@@ -67,6 +67,9 @@ Plain success and error messages are not listed. They should use the alert and s
 | Rank picker circles | Held ranks green, ranks being given or recommended blue, already on this court orange. | `revised.css`, `court-planner.css`, `recs-manager.css`, `Scrollery_create.tpl` | Three separate versions with different greens and blues. |
 | Ladder maxed and master | Gold for a maxed ladder or a master. | `revised.css` |  |
 | Class level badges | At max level, about to level, just levelled. | `revised.css` |  |
+| Class progress on the dashboard | Green bar while levelling, orange at the top level. Green dots are weeks attended. | `Playernew_index.tpl` |  |
+| Dashboard celebrations | Gold for congratulations and anniversaries, green for a welcome. | `Playernew_index.tpl` |  |
+| Bonus credits | Gold star and badge. | `Playernew_index.tpl` |  |
 | Court award types | Award type on a court: ladder, title, award, paragon, masterhood, knighthood, custom, note. | `Court_detail.tpl` | Peerage colours differ between here and State of Amtgard. |
 | State of Amtgard peerages | Knight red, paragon purple, master teal. | `StateOfAmtgard_index.tpl` | See Court award types. |
 | Beltline roles | Squire, man-at-arms, woman-at-arms, page, lord's page. | `Reports_beltlineexplorer.tpl`, `reports.css` |  |
@@ -97,6 +100,9 @@ Plain success and error messages are not listed. They should use the alert and s
 | Recommendation age | Green to red as a recommendation gets older. | `revised.css`, `Court_detail.tpl` | The same scale with two sets of colours. |
 | Court status | Draft, published, complete, staged, granted, skipped. | `Court_detail.tpl`, `Court_list.tpl`, `court-planner.css`, `Kingdomnew_index.tpl`, `Parknew_index.tpl` | The same statuses are defined in four or more files. |
 | Recommendations Manager tracking | Pending, working and done. | `recs-manager.css` | Court_detail.tpl already has a named --cp-trk-* set for the same idea, so it needs no entry here. This could share it. |
+| Court awards that need a maker | Orange for a scroll or regalia with nobody assigned, green once nothing is missing. | `Court_detail.tpl` |  |
+| Court artisans | Purple marks who is making a scroll or regalia, matching the Assigned tracking colour. | `Court_detail.tpl` |  |
+| Live court sync and saves | Green when synced or just saved, orange while reconnecting. | `Court_detail.tpl` |  |
 | Court line flags | Passed from a local group, from a recommendation, monarchy only, cleared. | `Court_detail.tpl` |  |
 | Court record outcomes | Given, skipped, walk-on. | `Court_record.tpl` |  |
 | Public and internal notes | Green for text read aloud or shown, yellow for internal notes. | `Court_detail.tpl`, `court-planner.css` |  |
@@ -130,6 +136,9 @@ Plain success and error messages are not listed. They should use the alert and s
 | Feature | What the colours mean | Where | To standardize later |
 |---|---|---|---|
 | Scrollery certificates | Printed parchment and ink. A certificate looks the same in every theme. | `scrollery.css`, `scrollery-hand.css`, `scrollery-signature.css`, `scroll/` |  |
+| Printed court packet | Sheets and cards are paper in both themes: white with dark ink and ruled lines, so the preview matches what prints. | `Court_detail.tpl` |  |
+| Profile designer | The colours players can pick, and small sample pictures of what each option does. | `Playernew_index.tpl` |  |
+| Profile header text | Light text over the player's own picture or gradient. The same in both themes. | `Playernew_index.tpl` |  |
 | Page headers | Starting colour behind the banner at the top of kingdom, park, event list and court pages. Dark in both themes, and usually replaced by the colour of the heraldry. | `revised.css` |  |
 | Kingdom map directions | Parchment panel that matches the old-map frame. The same in both themes. | `revised.css` |  |
 

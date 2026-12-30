@@ -153,6 +153,13 @@ function splitSelectors(s) {
 
 const lineAt = (text, i) => text.slice(0, i).split('\n').length;
 
+/** The classes of the element a style attribute sits on, as a selector: ".a.b". */
+function classesOf(text, from, to) {
+    const tag = text.slice(text.lastIndexOf('<', from), from) + ' ' + text.slice(to, to + 400).split(/[<>]/)[0];
+    const m = /\bclass\s*=\s*\\?(["'])([\s\S]*?)\1/.exec(tag);
+    return m ? m[2].trim().split(/\s+/).filter(Boolean).map(c => '.' + c).join('') : '';
+}
+
 /** Every hardcoded colour in one file. Inline styles get the selector INLINE. */
 const INLINE = 'style=""';
 function scanFile(file, text) {
@@ -164,14 +171,17 @@ function scanFile(file, text) {
         const offset = lineAt(noPhp, m.index + m[0].indexOf('>')) - 1;
         scanCss(m[2]).forEach(h => out.push({ ...h, line: h.line + offset }));
     }
+    const marked = markedLines(text);
     const php = [...text.matchAll(/<\?[\s\S]*?(?:\?>|$)/g)].map(m => [m.index, m[0]]);
     for (const [base, chunk] of [[0, noPhp], ...php]) {
         for (const m of chunk.matchAll(/\bstyle\s*=\s*\\?(["'])([\s\S]*?)\1/g)) {
+            if (marked.has(lineAt(text, base + m.index))) continue;
+            const el = classesOf(chunk, m.index, m.index + m[0].length);
             m[2].split(';').forEach(d => {
                 const p = /^\s*([\w-]+)\s*:([\s\S]*)$/.exec(d);
                 if (!p) return;
                 colorsIn(p[1].toLowerCase(), p[2]).forEach(color => out.push({
-                    line: lineAt(text, base + m.index), selectors: [INLINE], prop: p[1].toLowerCase(), color,
+                    line: lineAt(text, base + m.index), selectors: [INLINE], prop: p[1].toLowerCase(), color, el,
                 }));
             });
         }
@@ -232,7 +242,7 @@ function added(base, head, catalog) {
                 inline.set(k, left - 1);
                 if (left > 0) return false;
             } else if (known.has(k)) return false;
-            return !entryFor(catalog, file, s);
+            return !entryFor(catalog, file, s === INLINE ? h.el || s : s);
         });
         if (fresh.length) out.push({ ...h, file, selector: fresh[0] });
     }));
@@ -293,7 +303,7 @@ function main(argv) {
         const left = new Map(), kept = new Map();
         let total = 0;
         load(allFiles().filter(f => STYLED.test(f)), readFrom(null)).forEach(({ file, text }) => scanFile(file, text).forEach(h => {
-            const e = h.selectors.map(s => entryFor(catalog, file, s)).find(Boolean);
+            const e = h.selectors.map(s => entryFor(catalog, file, s === INLINE ? h.el || s : s)).find(Boolean);
             if (e) kept.set(e, (kept.get(e) || 0) + 1);
             else { left.set(file, (left.get(file) || 0) + 1); total++; }
         }));

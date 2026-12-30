@@ -84,3 +84,12 @@ test('the table in the doc matches the catalogue', function () {
   assert.strictEqual(doc.split(C.DOC_MARK)[1].trim(), C.catalogTable(catalogJson).trim(),
     'run: node bin/check-css-colors.js --write-docs');
 });
+
+test('an inline colour is matched to the catalogue by its element class, or by a color-ok note', () => {
+  const swatch = '<div class="pn-color-swatch" style="background:#123456"></div>';
+  const cat = C.compileCatalog({ entries: [{ files: ['a.tpl'], selectors: ['\\.pn-color-swatch\\b'] }] });
+  const file = 'orkui/template/a.tpl';
+  assert.strictEqual(C.added([], [{ file, text: swatch }], cat).length, 0);
+  assert.strictEqual(C.added([], [{ file, text: swatch.replace('pn-color-swatch', 'other') }], cat).length, 1);
+  assert.strictEqual(C.scanFile(file, '<b style="color:#123456"><?php /* color-ok: sample */ ?></b>').length, 0);
+});

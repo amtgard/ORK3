@@ -17,6 +17,30 @@
  * are never duplicated here.
  */
 
+/* ---- Court colours ----
+ * The Court Planner is darker than the rest of the site in dark mode. That look
+ * lives here only; in light mode these are the site colours. */
+:root {
+    --cp-panel:      var(--ork-card-bg);        /* Lists, cards and dialogs */
+    --cp-panel-head: var(--ork-bg-secondary);   /* Headers, toolbars, footers */
+    --cp-raised:     var(--ork-bg-tertiary);    /* Hovered rows, chips and counts */
+    --cp-row-alt:    #fafbfc;                   /* Every other row */
+    --cp-panel-line: var(--ork-divider);        /* Edge of a panel */
+    --cp-row-line:   var(--ork-divider);        /* Line between rows */
+    --cp-text-dim:   var(--ork-text-on-ground); /* Park names, dates and row numbers */
+    --cp-mark:       var(--ork-border-dark);    /* Drag handles, arrows and separators */
+}
+html[data-theme="dark"] {
+    --cp-panel:      #161b22;
+    --cp-panel-head: #1f2733;
+    --cp-raised:     #2d3748;
+    --cp-row-alt:    #1a2030;
+    --cp-panel-line: #2d3748;
+    --cp-row-line:   #1f2733;
+    --cp-text-dim:   #97a3b4;
+    --cp-mark:       #4a5568;
+}
+
 /* ---- Shell ---- */
 .cp-page { padding: 0 16px 24px; font-family: inherit; }
 
@@ -117,7 +141,7 @@ html[data-theme="dark"] .cp-fieldbox-internal > .cp-fieldbox-icon { color: #c9a9
    rather than deleted, because it is the visual spec the JS node copies -- and
    because a ::after here is clipped by .cp-award-list / .cp-rm-list /
    .cp-sidebar-card, which is why the JS node exists at all. */
-.cp-page [data-tip]:hover::after, #cp-note-popup [data-tip]:hover::after, .cp-overlay [data-tip]:hover::after { display: none !important; content: attr(data-tip); position: absolute; top: 100%; left: 0; margin-top: 4px; width: max-content; max-width: 240px; white-space: normal; background: #2d3748; color: #fff; padding: 6px 8px; border-radius: 4px; font-size: 11px; line-height: 1.35; text-align: left; box-shadow: 0 2px 6px rgba(0,0,0,0.25); z-index: 1001; pointer-events: none; }
+.cp-page [data-tip]:hover::after, #cp-note-popup [data-tip]:hover::after, .cp-overlay [data-tip]:hover::after { display: none !important; content: attr(data-tip); position: absolute; top: 100%; left: 0; margin-top: 4px; width: max-content; max-width: 240px; white-space: normal; background: var(--ork-tip-bg); color: var(--ork-tip-text); padding: 6px 8px; border-radius: 4px; font-size: 11px; line-height: 1.35; text-align: left; box-shadow: 0 2px 6px rgba(0,0,0,0.25); z-index: 1001; pointer-events: none; }
 /* Right-anchor tooltips in the flags columns so they don't overflow the row edge */
 .cp-flag-local[data-tip]:hover::after,
 .cp-rm-qualified[data-tip]:hover::after, .cp-rm-snooze-chip[data-tip]:hover::after, .cp-rm-onother[data-tip]:hover::after, .cp-rm-seconds[data-tip]:hover::after, .cp-rm-age-badge[data-tip]:hover::after, .cp-btn-undo[data-tip]:hover::after { left: auto; right: 0; }
@@ -132,8 +156,7 @@ html[data-theme="dark"] .cp-fieldbox-internal > .cp-fieldbox-icon { color: #c9a9
 .cp-ac-dropdown { position: fixed; top: 0; left: 0; width: 0; background: #fff; border: 1px solid #cbd5e0; border-radius: 5px; box-shadow: 0 4px 12px rgba(0,0,0,.1); z-index: 1100; max-height: 200px; overflow-y: auto; display: none; }
 /* The one tooltip node, positioned by cpTipShow(). z-index clears the modals
    (.cp-overlay is 1000) so it stays readable over a dialog too. */
-.cp-jstip { position: fixed; display: none; max-width: 240px; white-space: normal; background: #2d3748; color: #fff; padding: 6px 8px; border-radius: 4px; font-size: 11px; line-height: 1.35; text-align: left; box-shadow: 0 2px 6px rgba(0,0,0,0.25); z-index: 2000; pointer-events: none; }
-html[data-theme="dark"] .cp-jstip { background: #000; }
+.cp-jstip { position: fixed; display: none; max-width: 240px; white-space: normal; background: var(--ork-tip-bg); color: var(--ork-tip-text); padding: 6px 8px; border-radius: 4px; font-size: 11px; line-height: 1.35; text-align: left; box-shadow: 0 2px 6px rgba(0,0,0,0.25); z-index: 2000; pointer-events: none; }
 .cp-ac-item { padding: 8px 12px; cursor: pointer; font-size: 13px; }
 /* .cp-ac-active mirrors :hover so the keyboard-highlighted row and the
    mouse-hovered row look the same. Arrow keys move it; Enter picks it. */
@@ -293,7 +316,6 @@ html[data-theme="dark"] .cp-cite-note i { color: #90cdf4; }
 /* ---- Rescued from light-mode section (dedup pass) ---- */
 
 
-html[data-theme="dark"] .cp-page [data-tip]:hover::after, html[data-theme="dark"] #cp-note-popup [data-tip]:hover::after, html[data-theme="dark"] .cp-overlay [data-tip]:hover::after { background: #000; }
 
 html[data-theme="dark"] .cp-toast { background: #9b2c2c; }
 /* .cp-toast-info MUST be declared after the plain .cp-toast rule above — same

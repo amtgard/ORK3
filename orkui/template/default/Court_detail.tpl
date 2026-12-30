@@ -185,10 +185,10 @@ if (!function_exists('cp_track_chip')) {
 
 /* Published mode: Grant / Skip */
 .cp-grant-actions { display: flex; gap: 6px; justify-content: flex-end; }
-.cp-btn-grant { background: #276749; color: #fff; border: none; padding: 5px 12px; border-radius: 5px; font-size: 12px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; transition: background .1s; }
-.cp-btn-grant:hover { background: #22543d; }
-.cp-btn-skip  { background: #edf2f7; color: #718096; border: 1px solid #cbd5e0; padding: 5px 10px; border-radius: 5px; font-size: 12px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; transition: background .1s; }
-.cp-btn-skip:hover  { background: #e2e8f0; color: #4a5568; }
+.cp-btn-grant { background: var(--ork-btn-success-bg); color: var(--ork-text-on-accent); border: none; padding: 5px 12px; border-radius: 5px; font-size: 12px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; transition: background .1s; }
+.cp-btn-grant:hover { background: var(--ork-btn-success-hover-bg); }
+.cp-btn-skip  { background: var(--cp-panel-head); color: var(--ork-text-muted); border: 1px solid var(--ork-border-dark); padding: 5px 10px; border-radius: 5px; font-size: 12px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; transition: background .1s; }
+.cp-btn-skip:hover  { background: var(--cp-raised); color: var(--ork-text-secondary); }
 .cp-award-row.cp-granted { opacity: .6; }
 .cp-award-row.cp-skipped  { opacity: .45; }
 .cp-award-row.cp-granted .cp-award-row-main,
@@ -204,26 +204,26 @@ if (!function_exists('cp_track_chip')) {
 /* QW#1a / S3: horizontal scroll so the Grant/Skip columns are reachable on narrow
    viewports (the page <html> is overflow-x:hidden). Below 600px the grid collapses to
    stacked cards (see the mobile @media block) so this scroll only bites at 601–768px. */
-.cp-award-list { border: 1px solid #e2e8f0; border-radius: 8px; overflow-x: auto; -webkit-overflow-scrolling: touch; margin-bottom: 20px; }
-.cp-award-row { background: #fff; border-bottom: 1px solid #edf2f7; }
+.cp-award-list { border: 1px solid var(--cp-panel-line); border-radius: 8px; overflow-x: auto; -webkit-overflow-scrolling: touch; margin-bottom: 20px; }
+.cp-award-row { background: var(--cp-panel); border-bottom: 1px solid var(--ork-divider); }
 .cp-award-row:last-child { border-bottom: none; }
 .cp-award-row-main { display: flex; align-items: center; gap: 10px; padding: 10px 16px; cursor: pointer; }
-.cp-award-row-main:hover { background: #f7fafc; }
-.cp-award-drag { color: #cbd5e0; cursor: grab; font-size: 14px; }
+.cp-award-row-main:hover { background: var(--cp-panel-head); }
+.cp-award-drag { color: var(--cp-mark); cursor: grab; font-size: 14px; }
 .cp-award-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.cp-award-line1 { display: flex; align-items: center; gap: 6px; font-weight: 700; color: #2d3748; font-size: 14px; min-width: 0; }
-.cp-award-park { font-weight: 400; color: #718096; font-size: 11px; letter-spacing: .2px; flex-shrink: 0; }
-.cp-award-line2 { display: flex; align-items: center; gap: 5px; color: #4a5568; font-size: 13px; min-width: 0; flex-wrap: wrap; }
+.cp-award-line1 { display: flex; align-items: center; gap: 6px; font-weight: 700; color: var(--ork-text); font-size: 14px; min-width: 0; }
+.cp-award-park { font-weight: 400; color: var(--ork-text-muted); font-size: 11px; letter-spacing: .2px; flex-shrink: 0; }
+.cp-award-line2 { display: flex; align-items: center; gap: 5px; color: var(--ork-text-secondary); font-size: 13px; min-width: 0; flex-wrap: wrap; }
 .cp-award-name-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex-shrink: 1; }
-.cp-note-btn { background: none; border: none; cursor: pointer; color: #a0aec0; font-size: 12px; padding: 0 2px; flex-shrink: 0; line-height: 1; transition: color .15s; }
-.cp-note-btn:hover { color: #4a5568; }
-#cp-note-popup { position: fixed; background: #2d3748; color: #e2e8f0; font-size: 12px; line-height: 1.55; border-radius: 6px; padding: 10px 12px; max-width: 280px; z-index: 1200; box-shadow: 0 4px 16px rgba(0,0,0,.3); display: none; }
+.cp-note-btn { background: none; border: none; cursor: pointer; color: var(--ork-text-hint); font-size: 12px; padding: 0 2px; flex-shrink: 0; line-height: 1; transition: color .15s; }
+.cp-note-btn:hover { color: var(--ork-text-secondary); }
+#cp-note-popup { position: fixed; background: var(--ork-tip-bg); color: var(--ork-tip-text); font-size: 12px; line-height: 1.55; border-radius: 6px; padding: 10px 12px; max-width: 280px; z-index: 1200; box-shadow: 0 4px 16px rgba(0,0,0,.3); display: none; }
 #cp-note-popup-text { white-space: pre-wrap; word-break: break-word; display: block; }
 #cp-note-popup-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
-#cp-note-popup-title { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .6px; color: #a0aec0; }
-#cp-note-popup-close { background: none; border: none; color: #718096; cursor: pointer; font-size: 14px; line-height: 1; padding: 0; margin-left: 12px; flex-shrink: 0; }
-#cp-note-popup-close:hover { color: #fff; }
-.cp-award-rank:not(.ladder-rank) { color: #a0aec0; font-size: 12px; flex-shrink: 0; }
+#cp-note-popup-title { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .6px; opacity: .75; }
+#cp-note-popup-close { background: none; border: none; color: inherit; opacity: .7; cursor: pointer; font-size: 14px; line-height: 1; padding: 0; margin-left: 12px; flex-shrink: 0; }
+#cp-note-popup-close:hover { opacity: 1; }
+.cp-award-rank:not(.ladder-rank) { color: var(--ork-text-hint); font-size: 12px; flex-shrink: 0; }
 .cp-award-rank.ladder-rank { font-size: 12px; flex-shrink: 0; }
 .cp-award-flags { display: inline-flex; gap: 5px; align-items: center; flex-shrink: 0; }
 .cp-award-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
@@ -237,18 +237,18 @@ if (!function_exists('cp_track_chip')) {
 .cp-type-knighthood { background: #fff5f5; color: #9b2c2c; border: 1px solid #feb2b2; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 700; }
 .cp-type-custom     { background: #f7fafc; color: #4a5568; border: 1px solid #cbd5e0; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 700; }
 .cp-type-note       { background: #fff; color: #718096; border: 1px dashed #a0aec0; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 700; }
-.cp-award-row-expand { display: none; padding: 12px 16px 16px 52px; border-top: 1px solid #edf2f7; background: #f7fafc; }
+.cp-award-row-expand { display: none; padding: 12px 16px 16px 52px; border-top: 1px solid var(--ork-divider); background: var(--cp-row-alt); }
 .cp-award-row-expand.open { display: block; }
 /* Highlight the main line of the row whose details panel is open, so it's clear
    which row the expanded panel belongs to. Uses an inset left accent (no layout
    shift) plus a subtle tint; the granted/skipped/staged states only alter row
    opacity, so this doesn't fight those tints. */
-.cp-award-row-main:has(+ .cp-award-row-expand.open) { background: #ebf4ff; box-shadow: inset 3px 0 0 #4299e1; }
+.cp-award-row-main:has(+ .cp-award-row-expand.open) { background: var(--ork-alert-info-bg); box-shadow: inset 3px 0 0 #4299e1; }
 html[data-theme="dark"] .cp-award-row-main:has(+ .cp-award-row-expand.open) { background: rgba(66,153,225,.12); box-shadow: inset 3px 0 0 #4299e1; }
 .cp-expand-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
 .cp-expand-ptl { margin-bottom: 12px; }
-.cp-expand-label { font-size: 11px; font-weight: 700; color: #718096; text-transform: uppercase; letter-spacing: .4px; margin-bottom: 3px; }
-.cp-expand-val { font-size: 13px; color: #2d3748; }
+.cp-expand-label { font-size: 11px; font-weight: 700; color: var(--ork-text-muted); text-transform: uppercase; letter-spacing: .4px; margin-bottom: 3px; }
+.cp-expand-val { font-size: 13px; color: var(--ork-text); }
 /* Base font-size for the maker autocompletes; was inline, moved here so the
    pointer:coarse 16px rule can win without an inline style outranking it. */
 /* box-sizing, so the two maker inputs actually sit in their grid cells. Each
@@ -261,10 +261,10 @@ html[data-theme="dark"] .cp-award-row-main:has(+ .cp-award-row-expand.open) { ba
 .cp-notes-area { width: 100%; border: 1px solid #cbd5e0; border-radius: 5px; padding: 7px 10px; font-size: 13px; resize: vertical; min-height: 60px; box-sizing: border-box; }
 .cp-pubcomment-wrap .cp-notes-area { border-color: #9ae6b4; box-shadow: 0 0 0 1px rgba(72, 187, 120, .2); }
 .cp-notes-area.cp-notes-internal { border-color: #f6e05e; box-shadow: 0 0 0 1px rgba(236, 201, 75, .2); }
-button.cp-btn-primary.cp-row-save { background: #3182ce; border-color: #3182ce; color: #fff; }
+button.cp-btn-primary.cp-row-save { background: var(--ork-btn-bright-bg); border-color: var(--ork-btn-bright-bg); color: var(--ork-text-on-accent); }
 button.cp-btn-primary.cp-row-save.is-saved { background: #2f855a; border-color: #2f855a; }
 .cp-pc-label-row { display: flex; align-items: center; gap: 8px; }
-.cp-rec-hint-btn { background: none; border: none; padding: 0; cursor: pointer; font-size: 12px; color: #3182ce; line-height: 1; }
+.cp-rec-hint-btn { background: none; border: none; padding: 0; cursor: pointer; font-size: 12px; color: var(--ork-blue-link); line-height: 1; }
 .cp-rec-hint-btn:hover { text-decoration: underline; }
 .cp-pubcomment-wrap { position: relative; }
 /* No placeholder when the rec-reason ghost text is showing. .cp-rec-hint is an
@@ -272,7 +272,7 @@ button.cp-btn-primary.cp-row-save.is-saved { background: #2f855a; border-color: 
    the placeholder on the same empty field, so the two rendered on top of each
    other. The hint is the more useful of the two -- it is the actual wording
    being offered -- so the generic placeholder stands down while it is shown. */
-.cp-rec-hint { position: absolute; top: 1px; left: 1px; right: 1px; padding: 7px 38px 7px 10px; font-size: 13px; line-height: 1.35; color: #718096; font-style: italic; white-space: normal; overflow: hidden; pointer-events: none; box-sizing: border-box; max-height: calc(100% - 2px); }
+.cp-rec-hint { position: absolute; top: 1px; left: 1px; right: 1px; padding: 7px 38px 7px 10px; font-size: 13px; line-height: 1.35; color: var(--ork-text-muted); font-style: italic; white-space: normal; overflow: hidden; pointer-events: none; box-sizing: border-box; max-height: calc(100% - 2px); }
 /* Item 4: a DELIBERATELY cleared citation must not look like an untouched one — an
    untouched row still shows the rec text as a ghost hint, a cleared row shows this. */
 .cp-pc-cleared { margin-top: 6px; font-size: 11px; line-height: 1.4; color: #744210; background: #fffbeb; border: 1px solid #f6e05e; border-radius: 5px; padding: 6px 8px; }
@@ -297,11 +297,11 @@ button.cp-btn-primary.cp-row-save.is-saved { background: #2f855a; border-color: 
 
 /* Reorder arrows */
 .cp-reorder-btns { display: flex; flex-direction: column; gap: 1px; }
-.cp-reorder-btn { background: none; border: 1px solid #e2e8f0; color: #a0aec0; width: 18px; height: 14px; font-size: 9px; cursor: pointer; border-radius: 2px; display: flex; align-items: center; justify-content: center; padding: 0; }
-.cp-reorder-btn:hover { background: #edf2f7; color: #4a5568; }
+.cp-reorder-btn { background: none; border: 1px solid var(--cp-panel-line); color: var(--ork-text-hint); width: 18px; height: 14px; font-size: 9px; cursor: pointer; border-radius: 2px; display: flex; align-items: center; justify-content: center; padding: 0; }
+.cp-reorder-btn:hover { background: var(--cp-raised); color: var(--ork-text-secondary); }
 
 /* Empty */
-.cp-award-empty { text-align: center; padding: 36px 24px; color: #a0aec0; font-size: 14px; }
+.cp-award-empty { text-align: center; padding: 36px 24px; color: var(--ork-text-hint); font-size: 14px; }
 
 /* Rank pill picker (ad-hoc Add Award modal) — .cp-rank-pills/.cp-rank-pill live in the
    shared court-planner.css (Task 8 moved them there so Court_record.tpl's rank popover
@@ -311,11 +311,11 @@ button.cp-btn-primary.cp-row-save.is-saved { background: #2f855a; border-color: 
 /* Rec list */
 /* Rec modal redesign */
 .cp-rm-search-wrap { position: relative; margin-bottom: 10px; }
-.cp-rm-search-wrap i { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: #a0aec0; font-size: 13px; pointer-events: none; }
-.cp-rm-search { width: 100%; padding: 8px 10px 8px 32px; border: 1px solid #cbd5e0; border-radius: 6px; font-size: 13px; box-sizing: border-box; outline: none; }
-.cp-rm-search:focus { border-color: #4299e1; box-shadow: 0 0 0 3px rgba(66,153,225,.15); }
-.cp-rm-meta { font-size: 12px; color: #718096; margin-bottom: 10px; }
-.cp-rm-meta strong { color: #2b6cb0; }
+.cp-rm-search-wrap i { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--ork-text-hint); font-size: 13px; pointer-events: none; }
+.cp-rm-search { width: 100%; padding: 8px 10px 8px 32px; border: 1px solid var(--ork-border-dark); border-radius: 6px; font-size: 13px; box-sizing: border-box; outline: none; }
+.cp-rm-search:focus { border-color: var(--ork-focus-ring); box-shadow: 0 0 0 3px rgba(66,153,225,.15); }
+.cp-rm-meta { font-size: 12px; color: var(--ork-text-muted); margin-bottom: 10px; }
+.cp-rm-meta strong { color: var(--ork-link); }
 /* A FIXED height, not max-height. The list is the only thing in this modal
    that changes size, so with max-height the whole dialog grew and shrank as
    the filter matched more or fewer rows -- typing a name made it jump under
@@ -324,14 +324,14 @@ button.cp-btn-primary.cp-row-save.is-saved { background: #2f855a; border-color: 
    460px so a short viewport does not end up with the list taller than the
    dialog that holds it (.cp-modal caps at 90vh and .cp-modal-body scrolls,
    which would otherwise give two nested scrollbars). */
-.cp-rm-list { height: min(460px, 52vh); overflow-y: auto; border: 1px solid #e2e8f0; border-radius: 8px; }
-.cp-rm-row { display: flex; align-items: center; gap: 10px; padding: 7px 12px; border-bottom: 1px solid #edf2f7; cursor: pointer; transition: background .1s; position: relative; }
+.cp-rm-list { height: min(460px, 52vh); overflow-y: auto; border: 1px solid var(--cp-panel-line); border-radius: 8px; }
+.cp-rm-row { display: flex; align-items: center; gap: 10px; padding: 7px 12px; border-bottom: 1px solid var(--ork-divider); cursor: pointer; transition: background .1s; position: relative; }
 .cp-rm-row:last-child { border-bottom: none; }
-.cp-rm-row:hover:not(.already) { background: #f7fafc; }
-.cp-rm-row.selected { background: #ebf8ff; }
-.cp-rm-row.selected::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: #2c5282; border-radius: 8px 0 0 8px; }
-.cp-rm-row.already { cursor: default; background: #fafafa; }
-.cp-rm-avatar { width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: #fff; flex-shrink: 0; }
+.cp-rm-row:hover:not(.already) { background: var(--cp-panel-head); }
+.cp-rm-row.selected { background: var(--ork-alert-info-bg); }
+.cp-rm-row.selected::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--ork-blue-primary); border-radius: 8px 0 0 8px; }
+.cp-rm-row.already { cursor: default; background: var(--cp-row-alt); }
+.cp-rm-avatar { width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: var(--ork-text-on-accent); flex-shrink: 0; }
 .cp-rm-main { flex: 1; min-width: 0; }
 /* Header line: persona · award · rank · date — all on one row, bullet-separated */
 .cp-rm-head { display: flex; align-items: baseline; gap: 6px; flex-wrap: nowrap; overflow: hidden; line-height: 1.25; }
@@ -341,13 +341,13 @@ button.cp-btn-primary.cp-row-save.is-saved { background: #2f855a; border-color: 
    the one field you actually need to judge the row. The persona now shrinks
    first (and twice as fast), which costs less: it repeats down the list and is
    usually the same player several rows running. */
-.cp-rm-persona { font-weight: 700; font-size: 13px; color: #1a202c; flex-shrink: 2; min-width: 90px; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cp-rm-park    { font-size: 11px; font-weight: 400; color: #a0aec0; letter-spacing: .2px; flex-shrink: 0; }
-.cp-rm-award   { font-size: 12px; color: #4a5568; flex-shrink: 1; min-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cp-rm-rank    { display: inline-block; background: #edf2f7; color: #4a5568; border-radius: 4px; font-size: 10px; font-weight: 700; padding: 1px 6px; flex-shrink: 0; }
-.cp-rm-date    { font-size: 11px; color: #a0aec0; white-space: nowrap; flex-shrink: 0; }
-.cp-rm-sep     { color: #cbd5e0; font-size: 11px; flex-shrink: 0; user-select: none; }
-.cp-rm-reason  { font-size: 11px; color: #718096; line-height: 1.35; margin-top: 2px; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; font-style: italic; }
+.cp-rm-persona { font-weight: 700; font-size: 13px; color: var(--ork-text-strong); flex-shrink: 2; min-width: 90px; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cp-rm-park    { font-size: 11px; font-weight: 400; color: var(--ork-text-hint); letter-spacing: .2px; flex-shrink: 0; }
+.cp-rm-award   { font-size: 12px; color: var(--ork-text-secondary); flex-shrink: 1; min-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cp-rm-rank    { display: inline-block; background: var(--cp-raised); color: var(--ork-text-secondary); border-radius: 4px; font-size: 10px; font-weight: 700; padding: 1px 6px; flex-shrink: 0; }
+.cp-rm-date    { font-size: 11px; color: var(--ork-text-hint); white-space: nowrap; flex-shrink: 0; }
+.cp-rm-sep     { color: var(--cp-mark); font-size: 11px; flex-shrink: 0; user-select: none; }
+.cp-rm-reason  { font-size: 11px; color: var(--ork-text-muted); line-height: 1.35; margin-top: 2px; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; font-style: italic; }
 .cp-rm-right { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; flex-shrink: 0; }
 .cp-rm-in-plan { background: #fefcbf; color: #744210; border: 1px solid #f6e05e; padding: 2px 8px; border-radius: 10px; font-size: 10px; font-weight: 700; white-space: nowrap; }
 /* Icon only. The words 'Can't add' cost more width than they earned: this
@@ -356,9 +356,9 @@ button.cp-btn-primary.cp-row-save.is-saved { background: #2f855a; border-color: 
    reason now lives entirely in the tooltip and the aria-label, which say
    'Cannot be added: <why>' rather than restating the pill next to it. */
 .cp-rm-cantadd { display: inline-flex; align-items: center; justify-content: center; padding: 0; width: 20px; height: 20px; border-radius: 50%; font-size: 11px; }
-.cp-rm-check { width: 20px; height: 20px; border-radius: 50%; background: #2c5282; color: #fff; display: none; align-items: center; justify-content: center; font-size: 11px; }
+.cp-rm-check { width: 20px; height: 20px; border-radius: 50%; background: var(--ork-btn-primary-bg); color: var(--ork-text-on-accent); display: none; align-items: center; justify-content: center; font-size: 11px; }
 .cp-rm-row.selected .cp-rm-check { display: flex; }
-.cp-rm-empty { text-align: center; padding: 28px 16px; color: #a0aec0; font-size: 13px; }
+.cp-rm-empty { text-align: center; padding: 28px 16px; color: var(--ork-text-hint); font-size: 13px; }
 /* A FLEX CHILD, not absolutely positioned. .cp-rm-check is a flex child that
    lands at the right-hand end of the row, so an absolute trash at right:8px
    sat on top of it -- but only on .selected rows, because the check is
@@ -373,18 +373,15 @@ button.cp-btn-primary.cp-row-save.is-saved { background: #2f855a; border-color: 
 .cp-rm-trash { order: 3; flex: none; position: relative; background: none; border: none; color: #fed7d7; cursor: pointer; font-size: 13px; padding: 3px 5px; border-radius: 4px; opacity: 0; transition: opacity .15s, color .15s; }
 .cp-rm-check { order: 2; }
 .cp-rm-row:hover .cp-rm-trash { opacity: 1; }
-.cp-rm-trash:hover { color: #e53e3e; background: #fff5f5; }
+.cp-rm-trash:hover { color: var(--ork-red-danger); background: var(--ork-bg-danger-soft); }
 /* Visual spec only -- see the catch-all suppression further down. Nothing here
    paints: cpTipShow() in court-planner.js renders a position:fixed node on
    <body> instead, because .cp-rm-list clips its descendants. */
-.cp-rm-trash[data-tip]:hover::after { content: attr(data-tip); position: absolute; right: 0; top: 100%; margin-top: 4px; width: 200px; white-space: normal; background: #2d3748; color: #fff; padding: 6px 8px; border-radius: 4px; font-size: 11px; line-height: 1.35; text-align: left; box-shadow: 0 2px 6px rgba(0,0,0,0.25); z-index: 1001; pointer-events: none; }
-html[data-theme="dark"] .cp-rm-trash[data-tip]:hover::after { background: #000; }
+.cp-rm-trash[data-tip]:hover::after { content: attr(data-tip); position: absolute; right: 0; top: 100%; margin-top: 4px; width: 200px; white-space: normal; background: var(--ork-tip-bg); color: var(--ork-tip-text); padding: 6px 8px; border-radius: 4px; font-size: 11px; line-height: 1.35; text-align: left; box-shadow: 0 2px 6px rgba(0,0,0,0.25); z-index: 1001; pointer-events: none; }
 .cp-flag-rec[data-tip] { position: relative; }
-.cp-flag-rec[data-tip]:hover::after { content: attr(data-tip); position: absolute; top: 100%; right: 0; margin-top: 4px; width: max-content; max-width: 200px; white-space: normal; background: #2d3748; color: #fff; padding: 6px 8px; border-radius: 4px; font-size: 11px; line-height: 1.35; text-align: left; box-shadow: 0 2px 6px rgba(0,0,0,0.25); z-index: 50; pointer-events: none; }
-html[data-theme="dark"] .cp-flag-rec[data-tip]:hover::after { background: #000; }
+.cp-flag-rec[data-tip]:hover::after { content: attr(data-tip); position: absolute; top: 100%; right: 0; margin-top: 4px; width: max-content; max-width: 200px; white-space: normal; background: var(--ork-tip-bg); color: var(--ork-tip-text); padding: 6px 8px; border-radius: 4px; font-size: 11px; line-height: 1.35; text-align: left; box-shadow: 0 2px 6px rgba(0,0,0,0.25); z-index: 50; pointer-events: none; }
 .cp-send-local-btn { position: relative; }
-.cp-send-local-btn[data-tip]:hover::after { content: attr(data-tip); position: absolute; top: 100%; left: 0; margin-top: 4px; width: max-content; max-width: 240px; white-space: normal; background: #2d3748; color: #fff; padding: 6px 8px; border-radius: 4px; font-size: 11px; line-height: 1.35; text-align: left; box-shadow: 0 2px 6px rgba(0,0,0,0.25); z-index: 50; pointer-events: none; }
-html[data-theme="dark"] .cp-send-local-btn[data-tip]:hover::after { background: #000; }
+.cp-send-local-btn[data-tip]:hover::after { content: attr(data-tip); position: absolute; top: 100%; left: 0; margin-top: 4px; width: max-content; max-width: 240px; white-space: normal; background: var(--ork-tip-bg); color: var(--ork-tip-text); padding: 6px 8px; border-radius: 4px; font-size: 11px; line-height: 1.35; text-align: left; box-shadow: 0 2px 6px rgba(0,0,0,0.25); z-index: 50; pointer-events: none; }
 /* Catch-all: every ::after tooltip on this page is replaced by the .cp-jstip
    node from court-planner.js. The per-element rules above are left in place
    as the visual spec that node copies, but none of them may paint -- they
@@ -395,15 +392,15 @@ html[data-theme="dark"] .cp-send-local-btn[data-tip]:hover::after { background: 
 [data-tip]:hover::after { display: none !important; }
 .cp-rm-row.dismissing { opacity: 0; transition: opacity .3s; }
 .cp-rm-controls { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
-.cp-rm-sort-label { font-size: 11px; font-weight: 600; color: #718096; text-transform: uppercase; letter-spacing: .4px; margin-right: 2px; }
-.cp-rm-sort-btn { background: #edf2f7; border: 1px solid #e2e8f0; color: #4a5568; padding: 4px 10px; border-radius: 20px; font-size: 12px; cursor: pointer; font-weight: 600; transition: background .1s, border-color .1s; white-space: nowrap; }
-.cp-rm-sort-btn:hover { background: #e2e8f0; }
-.cp-rm-sort-btn.active { background: #2c5282; border-color: #2c5282; color: #fff; }
+.cp-rm-sort-label { font-size: 11px; font-weight: 600; color: var(--ork-text-muted); text-transform: uppercase; letter-spacing: .4px; margin-right: 2px; }
+.cp-rm-sort-btn { background: var(--cp-panel-head); border: 1px solid var(--cp-panel-line); color: var(--ork-text-secondary); padding: 4px 10px; border-radius: 20px; font-size: 12px; cursor: pointer; font-weight: 600; transition: background .1s, border-color .1s; white-space: nowrap; }
+.cp-rm-sort-btn:hover { background: var(--cp-raised); }
+.cp-rm-sort-btn.active { background: var(--ork-btn-primary-bg); border-color: var(--ork-btn-primary-bg); color: var(--ork-text-on-accent); }
 
 /* View filter (Open / All / Snoozed / Already Qualified) */
-.cp-rm-view-btn { background: #edf2f7; border: 1px solid #e2e8f0; color: #4a5568; padding: 4px 12px; border-radius: 20px; font-size: 12px; cursor: pointer; font-weight: 600; transition: background .1s, border-color .1s; white-space: nowrap; }
-.cp-rm-view-btn:hover { background: #e2e8f0; }
-.cp-rm-view-btn.active { background: #2c5282; border-color: #2c5282; color: #fff; }
+.cp-rm-view-btn { background: var(--cp-panel-head); border: 1px solid var(--cp-panel-line); color: var(--ork-text-secondary); padding: 4px 12px; border-radius: 20px; font-size: 12px; cursor: pointer; font-weight: 600; transition: background .1s, border-color .1s; white-space: nowrap; }
+.cp-rm-view-btn:hover { background: var(--cp-raised); }
+.cp-rm-view-btn.active { background: var(--ork-btn-primary-bg); border-color: var(--ork-btn-primary-bg); color: var(--ork-text-on-accent); }
 
 /* Rank-range filter (cpRkf*): the shared .rkf-* popover (revised-frontend/style/rank-filter.css).
    Court deltas only: z-index above .cp-overlay (1000), the "10+" stop, and the trigger button.
@@ -414,7 +411,7 @@ html[data-theme="dark"] .cp-send-local-btn[data-tip]:hover::after { background: 
 #cp-rkf-pop .rkf-hint { margin: 8px 0 4px; }
 .cp-rkf-note { margin: 0 0 10px; font-size: 12px; color: var(--ork-text-muted); }
 .cp-rkf-btn { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; }
-.cp-rkf-btn.is-active { background: #2c5282; border-color: #2c5282; color: #fff; }
+.cp-rkf-btn.is-active { background: var(--ork-btn-primary-bg); border-color: var(--ork-btn-primary-bg); color: var(--ork-text-on-accent); }
 @media (max-width: 600px) {
     .cp-rkf-btn { min-height: 32px; }
     /* Reset / Done are planner buttons, not .rkf-fbtn, so rank-filter.css's phone
@@ -438,7 +435,7 @@ html[data-theme="dark"] .cp-send-local-btn[data-tip]:hover::after { background: 
 .cp-rm-qualified { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; color: #276749; font-weight: 600; flex-shrink: 0; background: #f0fff4; border: 1px solid #9ae6b4; padding: 0 5px; border-radius: 4px; }
 .cp-rm-qualified i { font-size: 9px; }
 
-.cp-rm-snooze-chip { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; color: #4a5568; font-weight: 600; flex-shrink: 0; background: #edf2f7; border: 1px solid #cbd5e0; padding: 0 5px; border-radius: 4px; }
+.cp-rm-snooze-chip { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; color: var(--ork-text-secondary); font-weight: 600; flex-shrink: 0; background: var(--ork-bg-tertiary); border: 1px solid var(--ork-border-dark); padding: 0 5px; border-radius: 4px; }
 .cp-rm-snooze-chip i { font-size: 9px; }
 
 /* Snoozed rows render with a slight muting */
@@ -449,11 +446,11 @@ html[data-theme="dark"] .cp-send-local-btn[data-tip]:hover::after { background: 
 .cp-body { display: flex; gap: 20px; align-items: flex-start; }
 .cp-sidebar { width: 210px; flex-shrink: 0; }
 .cp-main-content { flex: 1; min-width: 0; }
-.cp-sidebar-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden; margin-bottom: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.04); }
-.cp-sidebar-card-header { padding: 9px 14px; background: #f7fafc; border-bottom: 1px solid #e2e8f0; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: #718096; display: flex; align-items: center; gap: 6px; }
+.cp-sidebar-card { background: var(--cp-panel); border: 1px solid var(--cp-panel-line); border-radius: 8px; overflow: hidden; margin-bottom: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.04); }
+.cp-sidebar-card-header { padding: 9px 14px; background: var(--cp-panel-head); border-bottom: 1px solid var(--cp-panel-line); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--cp-text-dim); display: flex; align-items: center; gap: 6px; }
 .cp-sidebar-card-body { padding: 12px 14px; }
-.cp-sb-sort-btn { width: 100%; text-align: left; background: #edf2f7; border: 1px solid #e2e8f0; color: #4a5568; padding: 7px 10px; border-radius: 6px; font-size: 12px; cursor: pointer; font-weight: 600; margin-bottom: 6px; display: flex; align-items: center; gap: 6px; transition: background .1s; }
-.cp-sb-sort-btn:hover { background: #e2e8f0; }
+.cp-sb-sort-btn { width: 100%; text-align: left; background: var(--ork-bg-tertiary); border: 1px solid var(--ork-divider); color: var(--ork-text-secondary); padding: 7px 10px; border-radius: 6px; font-size: 12px; cursor: pointer; font-weight: 600; margin-bottom: 6px; display: flex; align-items: center; gap: 6px; transition: background .1s; }
+.cp-sb-sort-btn:hover { background: var(--ork-btn-secondary-hover-bg); }
 /* The (?) on a sidebar card header: pushed to the right edge, the header's own muted ink. */
 .cp-sb-help { margin-left: auto; cursor: help; font-size: 12px; opacity: .8; }
 .cp-sb-help:hover, .cp-sb-help:focus-visible { opacity: 1; }
@@ -477,8 +474,8 @@ html[data-theme="dark"] .cp-send-local-btn[data-tip]:hover::after { background: 
    over the top of the sheet and the backdrop stopped at the nav's bottom edge. */
 .cp-script-overlay { position: fixed; inset: 0; z-index: var(--z-modal, 10100); background: rgba(0,0,0,.5); display: flex; align-items: flex-start; justify-content: center; padding: 30px 16px; overflow: auto; }
 .cp-script-overlay[hidden] { display: none; }
-.cp-script-modal { background: #fff; color: #1a202c; width: 100%; max-width: 760px; border-radius: 10px; box-shadow: 0 10px 40px rgba(0,0,0,.3); overflow: hidden; }
-.cp-script-chrome { position: relative; padding: 18px 22px; border-bottom: 1px solid #e2e8f0; }
+.cp-script-modal { background: var(--cp-panel); color: var(--ork-text-strong); width: 100%; max-width: 760px; border-radius: 10px; box-shadow: 0 10px 40px rgba(0,0,0,.3); overflow: hidden; }
+.cp-script-chrome { position: relative; padding: 18px 22px; border-bottom: 1px solid var(--cp-panel-line); }
 /* Symmetric gutters: the title is centred, so padding only on the right would
    shift it off centre, and none at all lets a long court name run under the X. */
 .cp-script-titlebar { text-align: center; margin-bottom: 12px; padding: 0 40px; }
@@ -488,44 +485,44 @@ html[data-theme="dark"] .cp-send-local-btn[data-tip]:hover::after { background: 
     display: flex; align-items: center; justify-content: center;
     width: 36px; height: 36px; padding: 0;
     border: none; border-radius: 50%; background: none;
-    color: #718096; font-size: 20px; line-height: 1; cursor: pointer;
+    color: var(--ork-text-muted); font-size: 20px; line-height: 1; cursor: pointer;
     transition: background .15s, color .15s;
 }
-.cp-script-x:hover { background: #edf2f7; color: #1a202c; }
+.cp-script-x:hover { background: var(--cp-raised); color: var(--ork-text-strong); }
 .cp-script-x:focus-visible { outline: 2px solid #2c5282; outline-offset: 2px; }
-.cp-script-h1 { font-size: 22px; font-weight: 700; margin: 0; background: transparent; border: none; padding: 0; border-radius: 0; text-shadow: none; color: #1a202c; }
+.cp-script-h1 { font-size: 22px; font-weight: 700; margin: 0; background: transparent; border: none; padding: 0; border-radius: 0; text-shadow: none; color: var(--ork-text-strong); }
 .cp-script-date { color: #718096; margin: 4px 0 0; font-size: 13px; }
 .cp-script-controls { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .cp-script-sheetpick { display: flex; align-items: center; gap: 8px; }
-.cp-script-sheetpick-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: #718096; }
-.cp-script-density { display: inline-flex; border: 1px solid #cbd5e0; border-radius: 6px; overflow: hidden; }
-.cp-script-density button { border: none; background: #fff; color: #4a5568; font-size: 13px; font-weight: 600; padding: 6px 14px; cursor: pointer; }
-.cp-script-density button + button { border-left: 1px solid #cbd5e0; }
-.cp-script-density button.active { background: #2c5282; color: #fff; }
+.cp-script-sheetpick-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--ork-text-muted); }
+.cp-script-density { display: inline-flex; border: 1px solid var(--ork-border-dark); border-radius: 6px; overflow: hidden; }
+.cp-script-density button { border: none; background: var(--ork-card-bg); color: var(--ork-text-secondary); font-size: 13px; font-weight: 600; padding: 6px 14px; cursor: pointer; }
+.cp-script-density button + button { border-left: 1px solid var(--ork-border-dark); }
+.cp-script-density button.active { background: var(--ork-btn-primary-bg); color: var(--ork-text-on-accent); }
 .cp-script-actions { display: flex; gap: 8px; flex: 1 1 100%; justify-content: center; }
 .cp-script-body { padding: 20px 24px; font-family: Georgia, serif; max-height: 60vh; overflow: auto; }
 .cp-script-empty { color: #718096; text-align: center; padding: 20px; }
 /* compact density */
 .cp-script-compact { width: 100%; border-collapse: collapse; font-size: 13px; }
-.cp-script-compact td { padding: 5px 8px 5px 0; vertical-align: top; border-bottom: 1px solid #eee; line-height: 1.35; }
-.cp-script-num { color: #a0aec0; font-size: 11px; width: 26px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cp-script-compact td { padding: 5px 8px 5px 0; vertical-align: top; border-bottom: 1px solid var(--ork-divider); line-height: 1.35; }
+.cp-script-num { color: var(--ork-text-hint); font-size: 11px; width: 26px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .cp-script-check { width: 22px; font-size: 16px; line-height: 1; }
 .cp-script-recip { font-weight: 700; white-space: nowrap; width: 38%; }
-.cp-script-award { color: #2d3748; }
-.cp-script-park { color: #718096; font-weight: 400; font-size: 11px; margin-left: 4px; }
+.cp-script-award { color: var(--ork-text); }
+.cp-script-park { color: var(--ork-text-muted); font-weight: 400; font-size: 11px; margin-left: 4px; }
 .cp-script-ptl { color: #b7791f; font-size: 11px; font-style: italic; }
 /* citation density */
-.cp-script-cite { padding: 10px 0; border-bottom: 1px solid #eee; }
+.cp-script-cite { padding: 10px 0; border-bottom: 1px solid var(--ork-divider); }
 .cp-script-cite-head { font-size: 14px; line-height: 1.4; }
 .cp-script-cite-num { color: #a0aec0; font-size: 12px; }
 .cp-script-cite-recip { font-weight: 700; }
-.cp-script-cite-award { color: #2d3748; }
-.cp-script-cite-text { margin-top: 4px; color: #2d3748; line-height: 1.5; }
-.cp-script-cite-artisans { margin-top: 4px; color: #4a5568; font-size: 13px; }
+.cp-script-cite-award { color: var(--ork-text); }
+.cp-script-cite-text { margin-top: 4px; color: var(--ork-text); line-height: 1.5; }
+.cp-script-cite-artisans { margin-top: 4px; color: var(--ork-text-secondary); font-size: 13px; }
 .cp-script-cite-artisans strong { color: #2d3748; }
 /* Item 17: an inherited citation is the RECOMMENDER's wording, not the Crown's — it
    reads on the sheet, but never looks like vetted copy. */
-.cp-script-cite-inherited { font-style: italic; color: #4a5568; }
+.cp-script-cite-inherited { font-style: italic; color: var(--ork-text-secondary); }
 .cp-script-cite-src { font-style: normal; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: #b7791f; margin-right: 4px; }
 /* skipped rows: struck through, dimmed, marked, on both densities */
 .cp-script-skipped { opacity: .65; }
@@ -537,23 +534,23 @@ html[data-theme="dark"] .cp-send-local-btn[data-tip]:hover::after { background: 
 .cp-script-skipped .cp-rec-award { text-decoration: line-through; }
 .cp-script-skipmark { font-size: 11px; font-style: italic; color: #718096; text-decoration: none; }
 /* dark mode (on-screen preview only) */
-html[data-theme="dark"] .cp-script-modal { background: #161b22; color: #e2e8f0; }
-html[data-theme="dark"] .cp-script-chrome { border-color: #2d3748; }
-html[data-theme="dark"] .cp-script-h1 { color: #e2e8f0; }
-html[data-theme="dark"] .cp-script-x { color: #a0aec0; }
-html[data-theme="dark"] .cp-script-x:hover { background: #2d3748; color: #e2e8f0; }
-html[data-theme="dark"] .cp-script-density { border-color: #2d3748; }
-html[data-theme="dark"] .cp-script-density button { background: #1f2733; color: #cbd5e0; }
-html[data-theme="dark"] .cp-script-density button + button { border-color: #2d3748; }
-html[data-theme="dark"] .cp-script-density button.active { background: #2b6cb0; color: #fff; }
+html[data-theme="dark"] .cp-script-modal { background: var(--cp-panel); color: var(--ork-text-strong); }
+html[data-theme="dark"] .cp-script-chrome { border-color: var(--cp-panel-line); }
+html[data-theme="dark"] .cp-script-h1 { color: var(--ork-text-strong); }
+html[data-theme="dark"] .cp-script-x { color: var(--ork-text-muted); }
+html[data-theme="dark"] .cp-script-x:hover { background: var(--cp-raised); color: var(--ork-text-strong); }
+html[data-theme="dark"] .cp-script-density { border-color: var(--cp-panel-line); }
+html[data-theme="dark"] .cp-script-density button { background: var(--cp-panel-head); color: var(--ork-text-secondary); }
+html[data-theme="dark"] .cp-script-density button + button { border-color: var(--cp-panel-line); }
+html[data-theme="dark"] .cp-script-density button.active { background: var(--ork-btn-primary-bg); color: var(--ork-text-on-accent); }
 html[data-theme="dark"] .cp-script-compact td,
-html[data-theme="dark"] .cp-script-cite { border-color: #2d3748; }
+html[data-theme="dark"] .cp-script-cite { border-color: var(--cp-panel-line); }
 /* The packet: all three sheets are always in the DOM (so "Print all 3 sheets" has
    something to print and the printed packet is exactly what was previewed); the
    segmented control only chooses which one is VISIBLE on screen. */
 .cp-script-body .cp-sheet { display: none; }
 .cp-script-body .cp-sheet.cp-sheet-active { display: block; }
-.cp-sheet-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: #718096; margin-bottom: 8px; }
+.cp-sheet-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--ork-text-muted); margin-bottom: 8px; }
 /* Sheet 1 (Order of Court) is read aloud at arm's length — larger than the screen default. */
 .cp-sheet-order { font-family: Georgia, 'Times New Roman', serif; }
 .cp-sheet-order .cp-script-cite-head { font-size: 16px; line-height: 1.5; }
@@ -563,7 +560,7 @@ html[data-theme="dark"] .cp-script-cite { border-color: #2d3748; }
    tabular-nums, ruled write-in fields, ~1.6em row height for real pen room. */
 .cp-sheet-record { width: 100%; border-collapse: collapse; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 12px; font-variant-numeric: tabular-nums; }
 .cp-sheet-record th { text-align: left; font-size: 10px; letter-spacing: .06em; text-transform: uppercase; color: #4a5568; border-bottom: 1.5px solid #333; padding: 4px 6px; }
-.cp-sheet-record td { padding: 6px; border-bottom: 1px solid #e2e8f0; height: 1.6em; vertical-align: bottom; }
+.cp-sheet-record td { padding: 6px; border-bottom: 1px solid var(--cp-panel-line); height: 1.6em; vertical-align: bottom; }
 .cp-rec-num { width: 26px; color: #a0aec0; }
 .cp-rec-box { width: 22px; text-align: center; font-size: 14px; }
 .cp-rec-rank { width: 46px; }
@@ -582,7 +579,7 @@ html[data-theme="dark"] .cp-script-cite { border-color: #2d3748; }
 .cp-rec-citelabel { font-size: 9px; text-transform: uppercase; letter-spacing: .06em; color: #a0aec0; }
 .cp-rec-walkon td, .cp-rec-walkon-cite td { border-bottom: none; height: 1.9em; }
 html[data-theme="dark"] .cp-sheet-record th { color: #cbd5e0; border-bottom-color: #cbd5e0; }
-html[data-theme="dark"] .cp-sheet-record td { border-bottom-color: #2d3748; }
+html[data-theme="dark"] .cp-sheet-record td { border-bottom-color: var(--cp-panel-line); }
 html[data-theme="dark"] .cp-rec-giver { color: rgba(226,232,240,.6); }
 html[data-theme="dark"] .cp-rule { border-bottom-color: #4a5568; }
 /* Sheet 3 (Prep Sheet) groups scroll/regalia work BY MAKER — see the "background:
@@ -592,12 +589,12 @@ html[data-theme="dark"] .cp-rule { border-bottom-color: #4a5568; }
 .cp-prep-head { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: #4a5568; margin: 16px 0 6px; padding-bottom: 4px; border-bottom: 1.5px solid #333; background: none; border-radius: 0; }
 .cp-prep-group { margin-bottom: 12px; break-inside: avoid; }
 .cp-prep-group h4 { font-size: 13px; margin: 8px 0 2px; background: none; border: none; padding: 0; border-radius: 0; }
-.cp-prep-group h4 span { color: #a0aec0; font-weight: 400; }
-.cp-prep-status { color: #718096; font-size: 11px; }
+.cp-prep-group h4 span { color: var(--ork-text-hint); font-weight: 400; }
+.cp-prep-status { color: var(--ork-text-muted); font-size: 11px; }
 html[data-theme="dark"] .cp-prep-head { color: #cbd5e0; border-bottom-color: #cbd5e0; background: none; }
 html[data-theme="dark"] .cp-prep-group h4 { background: none; }
 html[data-theme="dark"] .cp-prep-group h4 span,
-html[data-theme="dark"] .cp-prep-status { color: #97a3b4; }
+html[data-theme="dark"] .cp-prep-status { color: var(--cp-text-dim); }
 /* The class-only reset above loses the background-color cascade to the global
    html[data-theme="dark"] h1..h6 pill-box rule (equal class-count, higher type-
    selector count breaks the tie in its favor) — these dark-scoped duplicates
@@ -606,7 +603,7 @@ html[data-theme="dark"] .cp-prep-status { color: #97a3b4; }
 /* Court Cards: a 4 x 3.5 in card, six to a Letter page (2 x 3), laid out in physical
    units so the on-screen preview measures exactly as it prints (cpFitCards relies on
    it). Cards are paper in either theme — white, dark ink — like the certificates. */
-.cp-cards-hint { font-size: 12px; color: #718096; margin: 0 0 10px; }
+.cp-cards-hint { font-size: 12px; color: var(--ork-text-muted); margin: 0 0 10px; }
 .cp-sheet-cards { overflow-x: auto; }
 /* Two cards across are 8in; widen the dialog while they are previewed (narrower
    screens scroll the sheet sideways rather than shrinking the cards it measures). */
@@ -637,24 +634,24 @@ html[data-theme="dark"] .cp-prep-status { color: #97a3b4; }
 .cp-card-next { border-top: 1px solid #cbd5e0; padding-top: 3px; margin-top: 4px; font-size: 8.5pt; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cp-card-dim { color: #4a5568; }
 .cp-card-business .cp-card-head { border-bottom-style: double; border-bottom-width: 3px; }
-html[data-theme="dark"] .cp-cards-hint { color: #a0aec0; }
+html[data-theme="dark"] .cp-cards-hint { color: var(--ork-text-muted); }
 /* Shared chrome (printed stamp + court URL footer) every sheet embeds. */
-.cp-sheet-stamp { text-align: right; font-size: 11px; color: #718096; margin-bottom: 6px; }
-.cp-sheet-foot { margin-top: 14px; padding-top: 8px; border-top: 1px solid #e2e8f0; font-size: 11px; color: #718096; word-break: break-all; }
+.cp-sheet-stamp { text-align: right; font-size: 11px; color: var(--ork-text-muted); margin-bottom: 6px; }
+.cp-sheet-foot { margin-top: 14px; padding-top: 8px; border-top: 1px solid var(--cp-panel-line); font-size: 11px; color: var(--ork-text-muted); word-break: break-all; }
 html[data-theme="dark"] .cp-sheet-stamp,
-html[data-theme="dark"] .cp-sheet-foot { color: #97a3b4; }
-html[data-theme="dark"] .cp-sheet-foot { border-top-color: #2d3748; }
+html[data-theme="dark"] .cp-sheet-foot { color: var(--cp-text-dim); }
+html[data-theme="dark"] .cp-sheet-foot { border-top-color: var(--cp-panel-line); }
 html[data-theme="dark"] .cp-script-recip,
 html[data-theme="dark"] .cp-script-award,
 html[data-theme="dark"] .cp-script-cite-recip,
 html[data-theme="dark"] .cp-script-cite-award,
-html[data-theme="dark"] .cp-script-cite-text { color: #e2e8f0; }
-html[data-theme="dark"] .cp-script-cite-artisans { color: #a0aec0; }
-html[data-theme="dark"] .cp-script-sheetpick-label { color: #a0aec0; }
-html[data-theme="dark"] .cp-sheet-label { color: #a0aec0; }
-html[data-theme="dark"] .cp-script-cite-inherited { color: #a0aec0; }
+html[data-theme="dark"] .cp-script-cite-text { color: var(--ork-text-strong); }
+html[data-theme="dark"] .cp-script-cite-artisans { color: var(--ork-text-muted); }
+html[data-theme="dark"] .cp-script-sheetpick-label { color: var(--ork-text-muted); }
+html[data-theme="dark"] .cp-sheet-label { color: var(--ork-text-muted); }
+html[data-theme="dark"] .cp-script-cite-inherited { color: var(--ork-text-muted); }
 html[data-theme="dark"] .cp-script-cite-src { color: #f6e05e; }
-html[data-theme="dark"] .cp-rec-giver-own { color: #e2e8f0; }
+html[data-theme="dark"] .cp-rec-giver-own { color: var(--ork-text-strong); }
 /* print: show only the rendered script body, force light, avoid page breaks mid-entry */
 @media print {
     html { color-scheme: light; }
@@ -725,13 +722,13 @@ html[data-theme="dark"] .cp-rec-giver-own { color: #e2e8f0; }
     @page { margin: 0.6in; }
 }
 
-.cp-status-bar { display:flex; align-items:center; gap:6px; flex-wrap:wrap; font-size:13px; color:#4a5568; background:#f7fafc; border:1px solid #e2e8f0; border-radius:6px; padding:8px 14px; margin-bottom:14px; }
-.cp-status-sep { color:#cbd5e0; }
+.cp-status-bar { display:flex; align-items:center; gap:6px; flex-wrap:wrap; font-size:13px; color:var(--ork-text-secondary); background:var(--cp-panel-head); border:1px solid var(--cp-panel-line); border-radius:6px; padding:8px 14px; margin-bottom:14px; }
+.cp-status-sep { color:var(--cp-mark); }
 /* Status-bar tracking counts: coloured by the definition's group, like the chips. */
 .cp-stat                           { font-weight: 600; }
 .cp-stat[hidden], .cp-stat-none[hidden] { display: none; }
-.cp-stat-sep::before               { content: ", "; font-weight: 400; color: #4a5568; white-space: pre; }
-.cp-stat-none                      { color: #718096; }
+.cp-stat-sep::before               { content: ", "; font-weight: 400; color: var(--ork-text-secondary); white-space: pre; }
+.cp-stat-none                      { color: var(--cp-text-dim); }
 .cp-stat[data-group="pending"]     { color: var(--cp-trk-pending-fg); }
 .cp-stat[data-group="print"]       { color: var(--cp-trk-print-fg); }
 .cp-stat[data-group="assigned"]    { color: var(--cp-trk-assigned-fg); }
@@ -762,16 +759,16 @@ html[data-theme="dark"] .cp-rec-giver-own { color: #e2e8f0; }
 .cp-list-toolbar {
     display: flex; align-items: center; gap: 10px;
     padding: 7px 12px;
-    background: #f7fafc;
-    border: 1px solid #e2e8f0;
+    background: var(--cp-panel-head);
+    border: 1px solid var(--cp-panel-line);
     border-bottom: none;
     border-radius: 8px 8px 0 0;
     font-size: 12px;
-    color: #4a5568;
+    color: var(--ork-text-secondary);
     flex-wrap: wrap;
 }
 .cp-list-toolbar-label {
-    font-size: 10px; font-weight: 700; color: #a0aec0;
+    font-size: 10px; font-weight: 700; color: var(--ork-text-hint);
     text-transform: uppercase; letter-spacing: .08em;
 }
 .cp-list-toolbar-spacer { flex: 1 1 auto; min-width: 4px; }
@@ -779,23 +776,23 @@ html[data-theme="dark"] .cp-rec-giver-own { color: #e2e8f0; }
 /* Density segmented control */
 .cp-density-seg {
     display: inline-flex;
-    background: #fff;
-    border: 1px solid #e2e8f0;
+    background: var(--cp-panel);
+    border: 1px solid var(--cp-panel-line);
     border-radius: 6px;
     padding: 2px;
     gap: 1px;
 }
 .cp-density-seg button {
     background: none; border: none;
-    padding: 4px 9px; font-size: 11px; color: #4a5568;
+    padding: 4px 9px; font-size: 11px; color: var(--ork-text-secondary);
     cursor: pointer; border-radius: 4px;
     font-weight: 600; display: inline-flex; align-items: center; gap: 5px;
     transition: background .12s, color .12s;
     line-height: 1;
 }
-.cp-density-seg button:hover { background: #f7fafc; }
-.cp-density-seg button.active { background: #2c5282; color: #fff; }
-.cp-density-seg button.active:hover { background: #2c5282; }
+.cp-density-seg button:hover { background: var(--cp-panel-head); }
+.cp-density-seg button.active { background: var(--ork-btn-primary-bg); color: var(--ork-text-on-accent); }
+.cp-density-seg button.active:hover { background: var(--ork-btn-primary-bg); }
 .cp-density-seg button i { font-size: 10px; }
 button#cp-expand-all { font-size: 11px; padding: 3px 9px; }
 button#cp-expand-all i { font-size: 10px; }
@@ -819,11 +816,11 @@ button#cp-expand-all i { font-size: 10px; }
 
 /* Header row — sticky, label-style */
 .cp-list-header {
-    background: #f7fafc;
-    border-bottom: 1px solid #e2e8f0;
+    background: var(--cp-panel-head);
+    border-bottom: 1px solid var(--cp-panel-line);
     padding: 7px var(--cp-row-px, 12px);
     font-size: 10px; font-weight: 700;
-    color: #718096;
+    color: var(--cp-text-dim);
     text-transform: uppercase; letter-spacing: .07em;
     position: sticky; top: 0; z-index: 4;
 }
@@ -835,14 +832,14 @@ button#cp-expand-all i { font-size: 10px; }
 .cp-list-header .cp-hdr-status  { text-align: left; }
 
 /* The list itself becomes the spreadsheet container */
-.cp-award-list { background: #fff; }
+.cp-award-list { background: var(--cp-panel); }
 /* Override the old per-row border-bottom — single 1px on row instead */
-.cp-award-row { border-bottom: 1px solid #edf2f7; background: #fff; }
+.cp-award-row { border-bottom: 1px solid var(--ork-divider); background: var(--cp-panel); }
 .cp-award-row:last-child { border-bottom: none; }
 
 /* Zebra striping (subtle) — light mode */
-.cp-award-row:nth-child(even) { background: #fafbfc; }
-.cp-density-compact .cp-award-row:nth-child(even) { background: #fbfcfd; }
+.cp-award-row:nth-child(even) { background: var(--cp-row-alt); }
+.cp-density-compact .cp-award-row:nth-child(even) { background: var(--cp-row-alt); }
 
 /* The row's main interactive area becomes a grid */
 .cp-award-row-main {
@@ -853,27 +850,27 @@ button#cp-expand-all i { font-size: 10px; }
     /* Re-declare grid template since this overrides the old flex display */
     display: grid;
 }
-.cp-award-row-main:hover { background: #edf2f7; }
+.cp-award-row-main:hover { background: var(--cp-panel-head); }
 
 /* Cells */
 .cp-cell { min-width: 0; }
 .cp-cell-order  { display: flex; align-items: center; justify-content: flex-start; }
-.cp-cell-num    { color: #a0aec0; font-variant-numeric: tabular-nums; font-size: var(--cp-row-num, 12px); text-align: right; padding-right: 2px; font-weight: 600; }
-.cp-cell-recipient { display: flex; align-items: baseline; gap: 6px; min-width: 0; font-weight: 700; color: #2d3748; overflow: hidden; }
+.cp-cell-num    { color: var(--ork-text-hint); font-variant-numeric: tabular-nums; font-size: var(--cp-row-num, 12px); text-align: right; padding-right: 2px; font-weight: 600; }
+.cp-cell-recipient { display: flex; align-items: baseline; gap: 6px; min-width: 0; font-weight: 700; color: var(--ork-text); overflow: hidden; }
 .cp-cell-recipient .cp-recipient-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.cp-cell-recipient .cp-award-park    { font-weight: 400; color: #718096; font-size: 11px; letter-spacing: .2px; flex-shrink: 0; }
-.cp-cell-recipient .cp-note-btn      { background: none; border: none; cursor: pointer; color: #a0aec0; font-size: 11px; padding: 0; flex-shrink: 0; line-height: 1; transition: color .15s; }
-.cp-cell-recipient .cp-note-btn:hover { color: #4a5568; }
-.cp-cell-award   { color: #4a5568; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: flex; align-items: baseline; gap: 4px; min-width: 0; }
+.cp-cell-recipient .cp-award-park    { font-weight: 400; color: var(--ork-text-muted); font-size: 11px; letter-spacing: .2px; flex-shrink: 0; }
+.cp-cell-recipient .cp-note-btn      { background: none; border: none; cursor: pointer; color: var(--ork-text-hint); font-size: 11px; padding: 0; flex-shrink: 0; line-height: 1; transition: color .15s; }
+.cp-cell-recipient .cp-note-btn:hover { color: var(--ork-text-secondary); }
+.cp-cell-award   { color: var(--ork-text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: flex; align-items: baseline; gap: 4px; min-width: 0; }
 .cp-cell-award .cp-award-name-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.cp-cell-award .cp-award-rank:not(.ladder-rank) { color: #a0aec0; font-size: 11px; flex-shrink: 0; font-weight: 600; }
+.cp-cell-award .cp-award-rank:not(.ladder-rank) { color: var(--ork-text-hint); font-size: 11px; flex-shrink: 0; font-weight: 600; }
 .cp-cell-award .cp-award-rank.ladder-rank { font-size: 11px; flex-shrink: 0; font-weight: 600; }
 .cp-cell-type    { display: flex; align-items: center; }
 .cp-cell-type > * { width: 100%; text-align: center; }
 .cp-cell-flags   { display: flex; gap: 4px; align-items: center; flex-wrap: nowrap; overflow: hidden; }
 .cp-cell-tracking { display: flex; flex-direction: column; align-items: flex-start; gap: var(--cp-chip-gap, 3px); }
 .cp-cell-status  { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
-.cp-cell-chevron { color: #cbd5e0; font-size: 11px; text-align: center; display: flex; align-items: center; justify-content: center; }
+.cp-cell-chevron { color: var(--cp-mark); font-size: 11px; text-align: center; display: flex; align-items: center; justify-content: center; }
 
 /* ----- Scroll / regalia status chips -----
    A chip is a <button>: button.cp-chip (0,1,1) restates every box property so the UA
@@ -888,8 +885,8 @@ button.cp-chip, .cp-chip {
     display: inline-flex; align-items: center; gap: 4px;
     box-sizing: border-box; max-width: 100%; min-width: 0; min-height: 0;
     margin: 0; padding: var(--cp-chip-py, 2px) 7px var(--cp-chip-py, 2px) 6px;
-    border: 1px solid #e2e8f0; border-radius: 10px;
-    background: #edf2f7; color: #4a5568; box-shadow: none;
+    border: 1px solid var(--ork-divider); border-radius: 10px;
+    background: var(--cp-raised); color: var(--ork-text-secondary); box-shadow: none;
     font-family: inherit; font-size: var(--cp-chip-font, 10.5px); font-weight: 600;
     line-height: 1.25; letter-spacing: 0; text-transform: none; text-align: left;
     white-space: nowrap; cursor: pointer;
@@ -937,7 +934,7 @@ html[data-theme="dark"] {
 .cp-chip[data-group="inprogress"] { background: var(--cp-trk-inprogress-bg); color: var(--cp-trk-inprogress-fg); border-color: var(--cp-trk-inprogress-bd); }
 .cp-chip[data-group="done"]       { background: var(--cp-trk-done-bg);       color: var(--cp-trk-done-fg);       border-color: var(--cp-trk-done-bd); }
 .cp-chip[data-group="notneeded"]  { background: var(--cp-trk-notneeded-hatch); color: var(--cp-trk-notneeded-fg); border-color: var(--cp-trk-notneeded-bd); border-style: dashed; }
-html[data-theme="dark"] button.cp-chip, html[data-theme="dark"] .cp-chip { background: #2d3748; color: #cbd5e0; border-color: #4a5568; }
+html[data-theme="dark"] button.cp-chip, html[data-theme="dark"] .cp-chip { background: var(--cp-raised); color: var(--ork-text-secondary); border-color: var(--cp-mark); }
 html[data-theme="dark"] button.cp-chip:focus-visible,
 html[data-theme="dark"] button.cp-chip[aria-expanded="true"] { box-shadow: 0 0 0 2px #4299e1; }
 /* The dark base rule above is (0,2,2); restate the group fills at (0,3,1)+ so they win.
@@ -958,19 +955,19 @@ html[data-theme="dark"] .cp-chip[data-group="notneeded"]  { background: var(--cp
    cannot clip it. */
 .cp-track-menu {
     position: fixed; z-index: 1100; width: 214px; box-sizing: border-box;
-    background: #fff; border: 1px solid #e2e8f0; border-radius: 6px;
+    background: var(--ork-card-bg); border: 1px solid var(--cp-panel-line); border-radius: 6px;
     box-shadow: 0 6px 18px rgba(0,0,0,.14); padding: 4px;
-    font-size: 12px; color: #2d3748; text-align: left;
+    font-size: 12px; color: var(--ork-text); text-align: left;
 }
 .cp-track-menu[hidden] { display: none; }
-.cp-track-menu-head { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; color: #a0aec0; padding: 4px 8px 2px; }
+.cp-track-menu-head { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; color: var(--ork-text-hint); padding: 4px 8px 2px; }
 .cp-track-opt { display: flex; align-items: flex-start; gap: 8px; padding: 6px 8px; border-radius: 4px; cursor: pointer; outline: none; }
-.cp-track-opt:hover, .cp-track-opt:focus { background: #edf2f7; }
+.cp-track-opt:hover, .cp-track-opt:focus { background: var(--cp-raised); }
 .cp-track-opt:focus-visible { box-shadow: inset 0 0 0 2px #90cdf4; }
 .cp-track-opt-text { flex: 1 1 auto; min-width: 0; }
-.cp-track-opt-text small { display: block; color: #718096; font-size: 10.5px; margin-top: 1px; }
+.cp-track-opt-text small { display: block; color: var(--ork-text-muted); font-size: 10.5px; margin-top: 1px; }
 .cp-track-opt-current .cp-track-opt-text { font-weight: 700; }
-.cp-track-opt-check { color: #2b6cb0; font-size: 11px; margin-top: 2px; visibility: hidden; }
+.cp-track-opt-check { color: var(--ork-link); font-size: 11px; margin-top: 2px; visibility: hidden; }
 .cp-track-opt-current .cp-track-opt-check { visibility: visible; }
 .cp-track-opt[aria-disabled="true"] { opacity: .45; cursor: not-allowed; }
 .cp-track-opt[aria-disabled="true"]:hover { background: none; }
@@ -981,12 +978,12 @@ html[data-theme="dark"] .cp-chip[data-group="notneeded"]  { background: var(--cp
 .cp-track-dot[data-group="done"]       { background: var(--cp-trk-done-mark); }
 /* Not Needed: a hatched ring, so it never reads as the solid slate Pending dot. */
 .cp-track-dot[data-group="notneeded"]  { background: var(--cp-trk-notneeded-hatch); border: 1px solid var(--cp-trk-notneeded-bd); }
-html[data-theme="dark"] .cp-track-menu { background: #1f2733; border-color: #2d3748; color: #e2e8f0; box-shadow: 0 6px 18px rgba(0,0,0,.5); }
-html[data-theme="dark"] .cp-track-menu-head { color: #718096; }
-html[data-theme="dark"] .cp-track-opt:hover, html[data-theme="dark"] .cp-track-opt:focus { background: #2d3748; }
+html[data-theme="dark"] .cp-track-menu { background: var(--cp-panel-head); border-color: var(--cp-panel-line); color: var(--ork-text-strong); box-shadow: 0 6px 18px rgba(0,0,0,.5); }
+html[data-theme="dark"] .cp-track-menu-head { color: var(--ork-text-lighter); }
+html[data-theme="dark"] .cp-track-opt:hover, html[data-theme="dark"] .cp-track-opt:focus { background: var(--cp-raised); }
 html[data-theme="dark"] .cp-track-opt[aria-disabled="true"]:hover { background: none; }
-html[data-theme="dark"] .cp-track-opt-text small { color: #a0aec0; }
-html[data-theme="dark"] .cp-track-opt-check { color: #90cdf4; }
+html[data-theme="dark"] .cp-track-opt-text small { color: var(--ork-text-muted); }
+html[data-theme="dark"] .cp-track-opt-check { color: var(--ork-link-bright); }
 /* Dark dots: the --cp-trk-*-mark tokens carry the dark steps. */
 
 /* Print Scrollery scrolls (N): sized to sit in the toolbar beside the density control. */
@@ -995,14 +992,14 @@ html[data-theme="dark"] .cp-track-opt-check { color: #90cdf4; }
     padding: 4px 10px; font-size: 11px; font-weight: 600; line-height: 1.2;
 }
 .cp-list-toolbar .cp-scrollery-btn:disabled { opacity: .5; cursor: not-allowed; }
-.cp-list-toolbar .cp-scrollery-btn:disabled:hover { background: #fff; }
-html[data-theme="dark"] .cp-list-toolbar .cp-scrollery-btn:disabled:hover { background: #1f2733; }
+.cp-list-toolbar .cp-scrollery-btn:disabled:hover { background: var(--ork-card-bg); }
+html[data-theme="dark"] .cp-list-toolbar .cp-scrollery-btn:disabled:hover { background: var(--cp-panel-head); }
 
 /* The post-print bar: "N Scrollery scrolls opened…" / "K of N printed." · Complete those K? · Not yet */
-.cp-print-bar { background: #ebf8ff; border: 1px solid #90cdf4; color: #2c5282; border-radius: 8px; padding: 10px 14px; margin-bottom: 10px; font-size: 13px; }
+.cp-print-bar { background: var(--ork-alert-info-bg); border: 1px solid var(--ork-alert-info-border); color: var(--ork-blue-primary); border-radius: 8px; padding: 10px 14px; margin-bottom: 10px; font-size: 13px; }
 .cp-print-bar[hidden] { display: none; }
 .cp-print-bar-main { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.cp-print-bar-icon { font-size: 16px; color: #2b6cb0; flex-shrink: 0; }
+.cp-print-bar-icon { font-size: 16px; color: var(--ork-link); flex-shrink: 0; }
 .cp-print-bar-text-wrap { flex: 1 1 200px; min-width: 0; line-height: 1.4; }
 .cp-print-bar-text { font-weight: 600; }
 .cp-print-bar-progress { display: block; font-size: 12px; font-weight: 500; margin-top: 2px; }
@@ -1010,20 +1007,20 @@ html[data-theme="dark"] .cp-list-toolbar .cp-scrollery-btn:disabled:hover { back
 .cp-print-bar-text a { color: inherit; text-decoration: underline; font-weight: 700; margin-left: 4px; }
 .cp-print-bar-actions { display: inline-flex; gap: 8px; flex-wrap: wrap; }
 .cp-print-bar-actions[hidden], .cp-print-bar-close[hidden] { display: none; }
-.cp-print-bar-close { background: none; border: none; color: #4a5568; cursor: pointer; font-size: 18px; line-height: 1; padding: 2px 6px; flex-shrink: 0; }
-.cp-print-bar-close:hover { color: #2b6cb0; }
-.cp-print-bar-skipped, .cp-print-bar-note { margin-top: 8px; padding-top: 8px; border-top: 1px solid #bee3f8; color: #2d3748; font-size: 12px; line-height: 1.45; }
+.cp-print-bar-close { background: none; border: none; color: var(--ork-text-secondary); cursor: pointer; font-size: 18px; line-height: 1; padding: 2px 6px; flex-shrink: 0; }
+.cp-print-bar-close:hover { color: var(--ork-link); }
+.cp-print-bar-skipped, .cp-print-bar-note { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--ork-line-info); color: var(--ork-text); font-size: 12px; line-height: 1.45; }
 .cp-print-bar-skipped[hidden], .cp-print-bar-note[hidden] { display: none; }
 .cp-print-bar-skipped ul { margin: 4px 0 0; padding-left: 18px; }
 .cp-print-bar-skipped li { margin: 1px 0; }
 .cp-print-bar-note p { margin: 0; }
 .cp-print-bar-note p + p { margin-top: 3px; }
-html[data-theme="dark"] .cp-print-bar { background: rgba(99,179,237,.12); border-color: rgba(99,179,237,.4); color: #90cdf4; }
-html[data-theme="dark"] .cp-print-bar-icon { color: #90cdf4; }
-html[data-theme="dark"] .cp-print-bar-close { color: #a0aec0; }
-html[data-theme="dark"] .cp-print-bar-close:hover { color: #90cdf4; }
+html[data-theme="dark"] .cp-print-bar { background: rgba(99,179,237,.12); border-color: rgba(99,179,237,.4); color: var(--ork-link-bright); }
+html[data-theme="dark"] .cp-print-bar-icon { color: var(--ork-link-bright); }
+html[data-theme="dark"] .cp-print-bar-close { color: var(--ork-text-muted); }
+html[data-theme="dark"] .cp-print-bar-close:hover { color: var(--ork-link-bright); }
 html[data-theme="dark"] .cp-print-bar-skipped,
-html[data-theme="dark"] .cp-print-bar-note { color: #e2e8f0; border-top-color: rgba(99,179,237,.3); }
+html[data-theme="dark"] .cp-print-bar-note { color: var(--ork-text-strong); border-top-color: rgba(99,179,237,.3); }
 
 /* Reorder arrows compact in spreadsheet */
 .cp-row-grid .cp-reorder-btns { gap: 0; }
@@ -1102,7 +1099,7 @@ html[data-theme="dark"] .cp-print-bar-note { color: #e2e8f0; border-top-color: r
 }
 
 /* Expand area — match new alignment */
-.cp-award-row-expand { padding: 14px 18px 16px; border-top: 1px solid #edf2f7; background: #fafbfc; }
+.cp-award-row-expand { padding: 14px 18px 16px; border-top: 1px solid var(--ork-divider); background: var(--cp-row-alt); }
 .cp-density-compact .cp-award-row-expand { padding: 10px 14px 12px; }
 
 /* ----- Sidebar collapse ----- */
@@ -1112,17 +1109,17 @@ html[data-theme="dark"] .cp-print-bar-note { color: #e2e8f0; border-top-color: r
     margin-bottom: 8px; padding: 0 2px;
 }
 .cp-sidebar-rail-label {
-    font-size: 10px; font-weight: 700; color: #a0aec0;
+    font-size: 10px; font-weight: 700; color: var(--ork-text-hint);
     text-transform: uppercase; letter-spacing: .08em;
 }
 .cp-sidebar-collapse-btn {
-    background: #fff; border: 1px solid #e2e8f0;
+    background: var(--ork-card-bg); border: 1px solid var(--cp-panel-line);
     width: 26px; height: 26px; border-radius: 6px;
-    cursor: pointer; color: #718096;
+    cursor: pointer; color: var(--ork-text-muted);
     display: flex; align-items: center; justify-content: center;
     transition: color .12s, border-color .12s, background .12s;
 }
-.cp-sidebar-collapse-btn:hover { color: #2d3748; border-color: #cbd5e0; background: #f7fafc; }
+.cp-sidebar-collapse-btn:hover { color: var(--ork-text); border-color: var(--ork-border-dark); background: var(--cp-row-alt); }
 .cp-sidebar-collapse-btn i { font-size: 11px; }
 
 /* Collapsed state */
@@ -1139,26 +1136,26 @@ html[data-theme="dark"] .cp-print-bar-note { color: #e2e8f0; border-top-color: r
 .cp-body.cp-sidebar-collapsed .cp-sidebar-collapse-btn .cp-side-arrow-expand   { display: inline-block; }
 
 /* ----- Error box + section-header reusable bits ----- */
-.cp-h2-icon   { color: #4a5568; margin-right: 6px; }
-.cp-count     { font-size: 13px; color: #718096; font-weight: 400; }
-.cp-btn-danger-inline { background: #fff5f5 !important; border: 1px solid #fc8181 !important; color: #c53030 !important; }
+.cp-h2-icon   { color: var(--ork-text-secondary); margin-right: 6px; }
+.cp-count     { font-size: 13px; color: var(--ork-text-muted); font-weight: 400; }
+.cp-btn-danger-inline { background: var(--ork-alert-danger-bg) !important; border: 1px solid var(--ork-alert-danger-border) !important; color: var(--ork-status-danger) !important; }
 /* Item 13: a guarded action on a resolved row is DISABLED, not merely dimmed with the
    row. Style the disabled state so it reads as unavailable rather than broken; its
    data-tip (swapped in cpSyncRowGuards) says why. */
 .cp-expand-actions button:disabled, .cp-send-local-btn:disabled { opacity: .45; cursor: not-allowed; }
 
 /* ----- About-card pills & legend (light mode defaults) ----- */
-.cp-about-body { font-size: 12px; line-height: 1.55; color: #4a5568; }
-.cp-about-section { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: #a0aec0; margin-bottom: 6px; }
+.cp-about-body { font-size: 12px; line-height: 1.55; color: var(--ork-text-secondary); }
+.cp-about-section { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--ork-text-hint); margin-bottom: 6px; }
 .cp-about-flow { display: flex; align-items: center; gap: 5px; margin-bottom: 12px; flex-wrap: wrap; }
-.cp-about-arrow { color: #cbd5e0; font-size: 10px; }
+.cp-about-arrow { color: var(--cp-mark); font-size: 10px; }
 .cp-about-list { margin: 0 0 12px; padding-left: 14px; }
 .cp-about-list li { margin-bottom: 4px; }
 .cp-about-p { margin: 0 0 12px; }
 .cp-about-track-row { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 6px; }
 .cp-about-track-type { flex-shrink: 0; min-width: 52px; }
 .cp-about-chips { display: flex; flex-wrap: wrap; gap: 4px; }
-.cp-about-legend { background: #f7fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 8px 10px; font-size: 11px; color: #718096; margin-top: 4px; }
+.cp-about-legend { background: var(--cp-panel-head); border: 1px solid var(--cp-panel-line); border-radius: 6px; padding: 8px 10px; font-size: 11px; color: var(--cp-text-dim); margin-top: 4px; }
 
 /* Status pills used in About section (workflow chain + grant/skip examples) */
 .cp-pill { display: inline-block; padding: 2px 7px; border-radius: 4px; font-size: 11px; font-weight: 700; }
@@ -1170,47 +1167,48 @@ html[data-theme="dark"] .cp-print-bar-note { color: #e2e8f0; border-top-color: r
 
 /* ----- Dark-mode pre-emptive overrides ----- */
 /* New spreadsheet surfaces */
-html[data-theme="dark"] .cp-list-toolbar { background: #1f2733; border-color: #2d3748; color: #cbd5e0; }
+html[data-theme="dark"] .cp-list-toolbar { background: var(--cp-panel-head); border-color: var(--cp-panel-line); color: var(--ork-text-secondary); }
 html[data-theme="dark"] .cp-list-toolbar-label,
-html[data-theme="dark"] .cp-sidebar-rail-label { color: #718096; }
-html[data-theme="dark"] .cp-density-seg { background: #161b22; border-color: #2d3748; }
-html[data-theme="dark"] .cp-density-seg button { color: #cbd5e0; }
-html[data-theme="dark"] .cp-density-seg button:hover { background: #1f2733; }
-html[data-theme="dark"] .cp-list-header { background: #1f2733; color: #a0aec0; border-color: #2d3748; }
-html[data-theme="dark"] .cp-award-list { background: #161b22; border-color: #2d3748; }
-html[data-theme="dark"] .cp-award-row { background: #161b22; border-color: #1f2733; }
-html[data-theme="dark"] .cp-award-row:nth-child(even) { background: #1a2030; }
-html[data-theme="dark"] .cp-award-row-main:hover { background: #1f2733; }
-html[data-theme="dark"] .cp-cell-recipient { color: #e2e8f0; }
-html[data-theme="dark"] .cp-cell-award     { color: #a0aec0; }
+html[data-theme="dark"] .cp-sidebar-rail-label { color: var(--ork-text-lighter); }
+html[data-theme="dark"] .cp-density-seg { background: var(--cp-panel); border-color: var(--cp-panel-line); }
+html[data-theme="dark"] .cp-density-seg button { color: var(--ork-text-secondary); }
+html[data-theme="dark"] .cp-density-seg button.active { color: var(--ork-text-on-accent); }
+html[data-theme="dark"] .cp-density-seg button:hover { background: var(--cp-panel-head); }
+html[data-theme="dark"] .cp-list-header { background: var(--cp-panel-head); color: var(--ork-text-muted); border-color: var(--cp-panel-line); }
+html[data-theme="dark"] .cp-award-list { background: var(--cp-panel); border-color: var(--cp-panel-line); }
+html[data-theme="dark"] .cp-award-row { background: var(--cp-panel); border-color: var(--cp-row-line); }
+html[data-theme="dark"] .cp-award-row:nth-child(even) { background: var(--cp-row-alt); }
+html[data-theme="dark"] .cp-award-row-main:hover { background: var(--cp-panel-head); }
+html[data-theme="dark"] .cp-cell-recipient { color: var(--ork-text-strong); }
+html[data-theme="dark"] .cp-cell-award     { color: var(--ork-text-muted); }
 html[data-theme="dark"] .cp-cell-num,
-html[data-theme="dark"] .cp-cell-chevron   { color: #4a5568; }
-html[data-theme="dark"] .cp-award-row-expand { background: #1a2030; border-color: #2d3748; }
-html[data-theme="dark"] .cp-sidebar-collapse-btn { background: #1f2733; border-color: #2d3748; color: #cbd5e0; }
-html[data-theme="dark"] .cp-sidebar-collapse-btn:hover { background: #2d3748; }
+html[data-theme="dark"] .cp-cell-chevron   { color: var(--cp-mark); }
+html[data-theme="dark"] .cp-award-row-expand { background: var(--cp-row-alt); border-color: var(--cp-panel-line); }
+html[data-theme="dark"] .cp-sidebar-collapse-btn { background: var(--cp-panel-head); border-color: var(--cp-panel-line); color: var(--ork-text-secondary); }
+html[data-theme="dark"] .cp-sidebar-collapse-btn:hover { background: var(--cp-raised); }
 /* Collapsed rail: the state rule re-sizes the button at higher specificity, so restate
    the dark palette at that specificity or the chevron reads as a light-grey box. */
-html[data-theme="dark"] .cp-body.cp-sidebar-collapsed .cp-sidebar-collapse-btn { background: #1f2733; border-color: #2d3748; color: #cbd5e0; }
+html[data-theme="dark"] .cp-body.cp-sidebar-collapsed .cp-sidebar-collapse-btn { background: var(--cp-panel-head); border-color: var(--cp-panel-line); color: var(--ork-text-secondary); }
 
 /* Status bar + section heading */
-html[data-theme="dark"] .cp-status-bar { background: #1f2733; border-color: #2d3748; color: #cbd5e0; }
-html[data-theme="dark"] .cp-status-sep { color: #4a5568; }
-html[data-theme="dark"] .cp-stat-sep::before { color: #cbd5e0; }
-html[data-theme="dark"] .cp-stat-none { color: #a0aec0; }
-html[data-theme="dark"] #cp-award-count { color: #718096 !important; }
+html[data-theme="dark"] .cp-status-bar { background: var(--cp-panel-head); border-color: var(--cp-panel-line); color: var(--ork-text-secondary); }
+html[data-theme="dark"] .cp-status-sep { color: var(--cp-mark); }
+html[data-theme="dark"] .cp-stat-sep::before { color: var(--ork-text-secondary); }
+html[data-theme="dark"] .cp-stat-none { color: var(--ork-text-muted); }
+html[data-theme="dark"] #cp-award-count { color: var(--ork-text-lighter) !important; }
 
 /* Sidebar cards */
-html[data-theme="dark"] .cp-sidebar-card { background: #161b22; border-color: #2d3748; box-shadow: none; }
-html[data-theme="dark"] .cp-sidebar-card-header { background: #1f2733; border-color: #2d3748; color: #a0aec0; }
+html[data-theme="dark"] .cp-sidebar-card { background: var(--cp-panel); border-color: var(--cp-panel-line); box-shadow: none; }
+html[data-theme="dark"] .cp-sidebar-card-header { background: var(--cp-panel-head); border-color: var(--cp-panel-line); color: var(--ork-text-muted); }
 html[data-theme="dark"] .cp-sb-sort-btn,
 html[data-theme="dark"] .cp-sb-sort-btn:hover,
-html[data-theme="dark"] .cp-sidebar-card hr { border-top-color: #2d3748 !important; }
+html[data-theme="dark"] .cp-sidebar-card hr { border-top-color: var(--cp-panel-line) !important; }
 
 /* About card content */
-html[data-theme="dark"] .cp-about-body { color: #cbd5e0; }
-html[data-theme="dark"] .cp-about-section { color: #718096; }
-html[data-theme="dark"] .cp-about-arrow { color: #4a5568; }
-html[data-theme="dark"] .cp-about-legend { background: #1f2733; border-color: #2d3748; color: #a0aec0; }
+html[data-theme="dark"] .cp-about-body { color: var(--ork-text-secondary); }
+html[data-theme="dark"] .cp-about-section { color: var(--ork-text-lighter); }
+html[data-theme="dark"] .cp-about-arrow { color: var(--cp-mark); }
+html[data-theme="dark"] .cp-about-legend { background: var(--cp-panel-head); border-color: var(--cp-panel-line); color: var(--ork-text-muted); }
 
 /* Workflow / pill chips — soften the light pastel backgrounds */
 html[data-theme="dark"] .cp-pill-draft     { background: rgba(160,174,192,.15);  color: #cbd5e0; }
@@ -1239,56 +1237,56 @@ html[data-theme="dark"] .cp-flag-local { background: rgba(214,158,46,.20); color
 html[data-theme="dark"] .cp-flag-rec   { background: rgba(99,179,237,.18); color: #90cdf4; border-color: rgba(99,179,237,.4); }
 
 /* Reorder arrows */
-html[data-theme="dark"] .cp-reorder-btn { background: #1f2733; border-color: #2d3748; color: #718096; }
-html[data-theme="dark"] .cp-reorder-btn:hover { background: #2d3748; color: #cbd5e0; }
+html[data-theme="dark"] .cp-reorder-btn { background: var(--cp-panel-head); border-color: var(--cp-panel-line); color: var(--ork-text-lighter); }
+html[data-theme="dark"] .cp-reorder-btn:hover { background: var(--cp-raised); color: var(--ork-text-secondary); }
 
 /* Note popup is already dark, but ensure consistency on the trigger button */
-html[data-theme="dark"] .cp-note-btn { color: #718096; }
-html[data-theme="dark"] .cp-note-btn:hover { color: #cbd5e0; }
+html[data-theme="dark"] .cp-note-btn { color: var(--ork-text-lighter); }
+html[data-theme="dark"] .cp-note-btn:hover { color: var(--ork-text-secondary); }
 
 /* Award park abbreviation */
-html[data-theme="dark"] .cp-award-park { color: #718096; }
+html[data-theme="dark"] .cp-award-park { color: var(--ork-text-lighter); }
 
 /* Buttons */
-html[data-theme="dark"] .cp-btn-skip   { background: #1f2733; border-color: #2d3748; color: #cbd5e0; }
-html[data-theme="dark"] .cp-btn-skip:hover { background: #2d3748; color: #e2e8f0; }
-html[data-theme="dark"] .cp-btn-grant  { background: #276749; color: #fff; }
-html[data-theme="dark"] .cp-btn-grant:hover { background: #22543d; }
+html[data-theme="dark"] .cp-btn-skip   { background: var(--cp-panel-head); border-color: var(--cp-panel-line); color: var(--ork-text-secondary); }
+html[data-theme="dark"] .cp-btn-skip:hover { background: var(--cp-raised); color: var(--ork-text-strong); }
+html[data-theme="dark"] .cp-btn-grant  { background: var(--ork-btn-success-bg); color: var(--ork-text-on-accent); }
+html[data-theme="dark"] .cp-btn-grant:hover { background: var(--ork-badge-green-bg); }
 
 /* Empty state */
-html[data-theme="dark"] .cp-award-empty { color: #4a5568; }
+html[data-theme="dark"] .cp-award-empty { color: var(--ork-text-lighter); }
 
 /* .cp-rank-pill-selected dark rule lives in the shared court-planner.css. */
 
 /* Recommendation modal */
-html[data-theme="dark"] .cp-rm-search { background: #1f2733; border-color: #2d3748; color: #e2e8f0; }
-html[data-theme="dark"] .cp-rm-search::placeholder { color: #4a5568; }
-html[data-theme="dark"] .cp-rm-search-wrap i { color: #4a5568; }
-html[data-theme="dark"] .cp-rm-meta { color: #a0aec0; }
-html[data-theme="dark"] .cp-rm-meta strong { color: #90cdf4; }
-html[data-theme="dark"] .cp-rm-list { background: #161b22; border-color: #2d3748; }
-html[data-theme="dark"] .cp-rm-row { border-bottom-color: #1f2733; }
-html[data-theme="dark"] .cp-rm-row:hover:not(.already) { background: #1f2733; }
+html[data-theme="dark"] .cp-rm-search { background: var(--cp-panel-head); border-color: var(--cp-panel-line); color: var(--ork-text-strong); }
+html[data-theme="dark"] .cp-rm-search::placeholder { color: var(--ork-text-lighter); }
+html[data-theme="dark"] .cp-rm-search-wrap i { color: var(--cp-mark); }
+html[data-theme="dark"] .cp-rm-meta { color: var(--ork-text-muted); }
+html[data-theme="dark"] .cp-rm-meta strong { color: var(--ork-link-bright); }
+html[data-theme="dark"] .cp-rm-list { background: var(--cp-panel); border-color: var(--cp-panel-line); }
+html[data-theme="dark"] .cp-rm-row { border-bottom-color: var(--cp-row-line); }
+html[data-theme="dark"] .cp-rm-row:hover:not(.already) { background: var(--cp-panel-head); }
 html[data-theme="dark"] .cp-rm-row.selected { background: rgba(66,153,225,.15); }
 html[data-theme="dark"] .cp-rm-row.selected::before { background: #4299e1; }
-html[data-theme="dark"] .cp-rm-row.already { background: #161b22; opacity: .55; }
-html[data-theme="dark"] .cp-rm-persona { color: #e2e8f0; }
-html[data-theme="dark"] .cp-rm-park    { color: #718096; }
-html[data-theme="dark"] .cp-rm-award   { color: #cbd5e0; }
-html[data-theme="dark"] .cp-rm-reason  { color: #a0aec0; }
-html[data-theme="dark"] .cp-rm-date    { color: #718096; }
-html[data-theme="dark"] .cp-rm-sep     { color: #4a5568; }
-html[data-theme="dark"] .cp-rm-rank    { background: #2d3748; color: #cbd5e0; }
+html[data-theme="dark"] .cp-rm-row.already { background: var(--cp-panel); opacity: .55; }
+html[data-theme="dark"] .cp-rm-persona { color: var(--ork-text-strong); }
+html[data-theme="dark"] .cp-rm-park    { color: var(--ork-text-lighter); }
+html[data-theme="dark"] .cp-rm-award   { color: var(--ork-text-secondary); }
+html[data-theme="dark"] .cp-rm-reason  { color: var(--ork-text-muted); }
+html[data-theme="dark"] .cp-rm-date    { color: var(--ork-text-lighter); }
+html[data-theme="dark"] .cp-rm-sep     { color: var(--cp-mark); }
+html[data-theme="dark"] .cp-rm-rank    { background: var(--cp-raised); color: var(--ork-text-secondary); }
 html[data-theme="dark"] .cp-rm-in-plan { background: rgba(214,158,46,.18); color: #f6e05e; border-color: rgba(214,158,46,.4); }
-html[data-theme="dark"] .cp-rm-empty   { color: #4a5568; }
-html[data-theme="dark"] .cp-rm-sort-label { color: #a0aec0; }
-html[data-theme="dark"] .cp-rm-sort-btn { background: #1f2733; border-color: #2d3748; color: #cbd5e0; }
-html[data-theme="dark"] .cp-rm-sort-btn:hover { background: #2d3748; }
-html[data-theme="dark"] .cp-rm-sort-btn.active { background: #2b6cb0; border-color: #2b6cb0; color: #fff; }
-html[data-theme="dark"] .cp-rm-view-btn { background: #1f2733; border-color: #2d3748; color: #cbd5e0; }
-html[data-theme="dark"] .cp-rm-view-btn:hover { background: #2d3748; }
-html[data-theme="dark"] .cp-rm-view-btn.active { background: #2b6cb0; border-color: #2b6cb0; color: #fff; }
-html[data-theme="dark"] .cp-rkf-btn.is-active { background: #63b3ed; border-color: #63b3ed; color: #10161d; }
+html[data-theme="dark"] .cp-rm-empty   { color: var(--ork-text-lighter); }
+html[data-theme="dark"] .cp-rm-sort-label { color: var(--ork-text-muted); }
+html[data-theme="dark"] .cp-rm-sort-btn { background: var(--cp-panel-head); border-color: var(--cp-panel-line); color: var(--ork-text-secondary); }
+html[data-theme="dark"] .cp-rm-sort-btn:hover { background: var(--cp-raised); }
+html[data-theme="dark"] .cp-rm-sort-btn.active { background: var(--ork-btn-primary-bg); border-color: var(--ork-btn-primary-bg); color: var(--ork-text-on-accent); }
+html[data-theme="dark"] .cp-rm-view-btn { background: var(--cp-panel-head); border-color: var(--cp-panel-line); color: var(--ork-text-secondary); }
+html[data-theme="dark"] .cp-rm-view-btn:hover { background: var(--cp-raised); }
+html[data-theme="dark"] .cp-rm-view-btn.active { background: var(--ork-btn-primary-bg); border-color: var(--ork-btn-primary-bg); color: var(--ork-text-on-accent); }
+html[data-theme="dark"] .cp-rkf-btn.is-active { background: #63b3ed; border-color: var(--ork-input-focus); color: #10161d; }
 html[data-theme="dark"] .cp-age-green   { background: rgba(72,187,120,.18); color: #9ae6b4; }
 html[data-theme="dark"] .cp-age-yellow  { background: rgba(214,158,46,.18); color: #f6e05e; }
 html[data-theme="dark"] .cp-age-orange  { background: rgba(237,137,54,.18); color: #fbd38d; }
@@ -1296,31 +1294,31 @@ html[data-theme="dark"] .cp-age-red     { background: rgba(229,62,62,.16);  colo
 html[data-theme="dark"] .cp-rm-seconds  { color: #9ae6b4; }
 html[data-theme="dark"] .cp-rm-onother  { background: rgba(159,122,234,.16); border-color: rgba(159,122,234,.4); color: #d6bcfa; }
 html[data-theme="dark"] .cp-rm-qualified { background: rgba(72,187,120,.16); border-color: rgba(72,187,120,.4); color: #9ae6b4; }
-html[data-theme="dark"] .cp-rm-snooze-chip { background: rgba(160,174,192,.12); border-color: rgba(160,174,192,.3); color: #cbd5e0; }
+html[data-theme="dark"] .cp-rm-snooze-chip { background: rgba(160,174,192,.12); border-color: rgba(160,174,192,.3); color: var(--ork-text-secondary); }
 
 /* Expand area inner controls */
-html[data-theme="dark"] .cp-expand-label { color: #a0aec0; }
-html[data-theme="dark"] .cp-expand-val   { color: #e2e8f0; }
+html[data-theme="dark"] .cp-expand-label { color: var(--ork-text-muted); }
+html[data-theme="dark"] .cp-expand-val   { color: var(--ork-text-strong); }
 html[data-theme="dark"] .cp-notes-area   { background: #1f2733; border-color: #2d3748; color: #e2e8f0; }
 html[data-theme="dark"] .cp-notes-area::placeholder { color: #4a5568; }
 html[data-theme="dark"] #theme_container .cp-pubcomment-wrap .cp-notes-area { border-color: rgba(72, 187, 120, .6); }
 html[data-theme="dark"] #theme_container .cp-notes-area.cp-notes-internal { border-color: rgba(236, 201, 75, .55); }
-html[data-theme="dark"] .cp-rec-hint { color: #a0aec0; }
-html[data-theme="dark"] .cp-rec-hint-btn { color: #63b3ed; }
+html[data-theme="dark"] .cp-rec-hint { color: var(--ork-text-muted); }
+html[data-theme="dark"] .cp-rec-hint-btn { color: var(--ork-link); }
 html[data-theme="dark"] .cp-pc-cleared { background: rgba(214,158,46,.12); border-color: rgba(214,158,46,.4); color: #f6e05e; }
 html[data-theme="dark"] .cp-pc-monarchy { background: rgba(196,181,253,.10); border-color: rgba(196,181,253,.4); color: #d6bcfa; }
 html[data-theme="dark"] .cp-pc-monarchy i { color: #c4b5fd; }
 html[data-theme="dark"] .cp-pc-monarchy-reason { color: #cbd5e0; }
 html[data-theme="dark"] .cp-pc-cleared i { color: #f6e05e; }
-html[data-theme="dark"] .cp-artisan-row { color: #cbd5e0; }
-html[data-theme="dark"] .cp-maker-ac    { background: #1f2733 !important; border-color: #2d3748 !important; color: #e2e8f0 !important; }
-html[data-theme="dark"] .cp-maker-ac::placeholder { color: #4a5568; }
+html[data-theme="dark"] .cp-artisan-row { color: var(--ork-text-secondary); }
+html[data-theme="dark"] .cp-maker-ac    { background: var(--cp-panel-head) !important; border-color: var(--cp-panel-line) !important; color: var(--ork-text-strong) !important; }
+html[data-theme="dark"] .cp-maker-ac::placeholder { color: var(--ork-text-lighter); }
 
 
 /* Error inline */
-html[data-theme="dark"] .cp-h2-icon { color: #a0aec0; }
-html[data-theme="dark"] .cp-count   { color: #718096; }
-html[data-theme="dark"] .cp-btn-danger-inline { background: rgba(229,62,62,.12) !important; border-color: rgba(229,62,62,.4) !important; color: #fc8181 !important; }
+html[data-theme="dark"] .cp-h2-icon { color: var(--ork-text-muted); }
+html[data-theme="dark"] .cp-count   { color: var(--ork-text-lighter); }
+html[data-theme="dark"] .cp-btn-danger-inline { background: rgba(229,62,62,.12) !important; border-color: rgba(229,62,62,.4) !important; color: var(--ork-status-danger) !important; }
 
 /* ============================================================
    STAGE / FINALIZE — Court Planner v3 (spec §6)
@@ -1329,18 +1327,18 @@ html[data-theme="dark"] .cp-btn-danger-inline { background: rgba(229,62,62,.12) 
 
 
 /* Prev-court skipped banner (spec §6.5) */
-.cp-prev-banner { display: none; align-items: center; gap: 12px; background: #ebf8ff; border: 1px solid #90cdf4; color: #2c5282; border-radius: 8px; padding: 11px 16px; margin-bottom: 14px; font-size: 13px; }
+.cp-prev-banner { display: none; align-items: center; gap: 12px; background: var(--ork-alert-info-bg); border: 1px solid var(--ork-alert-info-border); color: var(--ork-blue-primary); border-radius: 8px; padding: 11px 16px; margin-bottom: 14px; font-size: 13px; }
 .cp-prev-banner.show { display: flex; }
-.cp-prev-banner i.cp-pb-icon { font-size: 18px; color: #2b6cb0; flex-shrink: 0; }
+.cp-prev-banner i.cp-pb-icon { font-size: 18px; color: var(--ork-link); flex-shrink: 0; }
 .cp-prev-banner .cp-pb-text { flex: 1; min-width: 0; line-height: 1.45; }
-.cp-prev-banner .cp-pb-btn { background: #2c5282; color: #fff; border: none; padding: 7px 14px; border-radius: 6px; font-size: 13px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
-.cp-prev-banner .cp-pb-btn:hover { background: #2a4a7f; }
+.cp-prev-banner .cp-pb-btn { background: var(--ork-btn-primary-bg); color: var(--ork-text-on-accent); border: none; padding: 7px 14px; border-radius: 6px; font-size: 13px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.cp-prev-banner .cp-pb-btn:hover { background: var(--ork-btn-primary-hover-bg); }
 .cp-prev-banner .cp-pb-dismiss { background: none; border: none; color: #90cdf4; cursor: pointer; font-size: 16px; padding: 2px 4px; flex-shrink: 0; }
-.cp-prev-banner .cp-pb-dismiss:hover { color: #2b6cb0; }
-html[data-theme="dark"] .cp-prev-banner { background: rgba(99,179,237,.12); border-color: rgba(99,179,237,.4); color: #90cdf4; }
-html[data-theme="dark"] .cp-prev-banner i.cp-pb-icon { color: #90cdf4; }
-html[data-theme="dark"] .cp-prev-banner .cp-pb-dismiss { color: #4a5568; }
-html[data-theme="dark"] .cp-prev-banner .cp-pb-dismiss:hover { color: #90cdf4; }
+.cp-prev-banner .cp-pb-dismiss:hover { color: var(--ork-link); }
+html[data-theme="dark"] .cp-prev-banner { background: rgba(99,179,237,.12); border-color: rgba(99,179,237,.4); color: var(--ork-link-bright); }
+html[data-theme="dark"] .cp-prev-banner i.cp-pb-icon { color: var(--ork-link-bright); }
+html[data-theme="dark"] .cp-prev-banner .cp-pb-dismiss { color: var(--cp-mark); }
+html[data-theme="dark"] .cp-prev-banner .cp-pb-dismiss:hover { color: var(--ork-link-bright); }
 
 /* Undo control on staged rows (spec §6.3) */
 .cp-btn-undo { background: #fffbeb; color: #b7791f; border: 1px solid #f6e05e; padding: 3px 10px; border-radius: 5px; font-size: 11px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; transition: background .1s; }
@@ -1356,25 +1354,25 @@ html[data-theme="dark"] .cp-award-row.cp-staged .cp-aw-badge { background: rgba(
 .cp-btn-record:hover { background: #975a16; }
 
 /* Drag handle for reorder (spec §6.2) */
-.cp-award-drag { color: #cbd5e0; cursor: grab; font-size: 12px; display: flex; align-items: center; justify-content: center; touch-action: none; user-select: none; padding: 2px; }
-.cp-award-drag:hover { color: #718096; }
+.cp-award-drag { color: var(--cp-mark); cursor: grab; font-size: 12px; display: flex; align-items: center; justify-content: center; touch-action: none; user-select: none; padding: 2px; }
+.cp-award-drag:hover { color: var(--ork-text-muted); }
 .cp-award-drag:active { cursor: grabbing; }
 .cp-list-published .cp-award-drag { display: none; }
 .cp-cell-order { flex-direction: column; gap: 2px; }
-.cp-award-row.cp-cp-dragging { opacity: .5; background: #ebf8ff !important; }
-.cp-award-drop-line { height: 0; border-top: 2px solid #2c5282; margin: -1px 0; }
-html[data-theme="dark"] .cp-award-drag { color: #4a5568; }
-html[data-theme="dark"] .cp-award-drag:hover { color: #a0aec0; }
-html[data-theme="dark"] .cp-award-row.cp-cp-dragging { background: #1f2733 !important; }
-html[data-theme="dark"] .cp-award-drop-line { border-top-color: #63b3ed; }
+.cp-award-row.cp-cp-dragging { opacity: .5; background: var(--ork-alert-info-bg) !important; }
+.cp-award-drop-line { height: 0; border-top: 2px solid var(--ork-blue-primary); margin: -1px 0; }
+html[data-theme="dark"] .cp-award-drag { color: var(--cp-mark); }
+html[data-theme="dark"] .cp-award-drag:hover { color: var(--ork-text-muted); }
+html[data-theme="dark"] .cp-award-row.cp-cp-dragging { background: var(--cp-panel-head) !important; }
+html[data-theme="dark"] .cp-award-drop-line { border-top-color: var(--ork-input-focus); }
 
 /* Grant modal — giver pills + fields */
-.cp-grant-ro { background: #f7fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 9px 12px; font-size: 14px; color: #2d3748; }
-.cp-grant-ro .cp-grant-ro-award { color: #4a5568; font-size: 13px; margin-top: 2px; }
+.cp-grant-ro { background: var(--cp-panel-head); border: 1px solid var(--cp-panel-line); border-radius: 6px; padding: 9px 12px; font-size: 14px; color: var(--ork-text); }
+.cp-grant-ro .cp-grant-ro-award { color: var(--ork-text-secondary); font-size: 13px; margin-top: 2px; }
 /* .cp-giver-pills/.cp-giver-pill (light+dark) live in the shared court-planner.css —
    Task 8 moved them there so Court_record.tpl's giver popover reuses the same rule. */
-html[data-theme="dark"] .cp-grant-ro { background: #1f2733; border-color: #2d3748; color: #e2e8f0; }
-html[data-theme="dark"] .cp-grant-ro .cp-grant-ro-award { color: #a0aec0; }
+html[data-theme="dark"] .cp-grant-ro { background: var(--cp-panel-head); border-color: var(--cp-panel-line); color: var(--ork-text-strong); }
+html[data-theme="dark"] .cp-grant-ro .cp-grant-ro-award { color: var(--ork-text-muted); }
 
 
 
@@ -1384,10 +1382,10 @@ html[data-theme="dark"] .cp-grant-ro .cp-grant-ro-award { color: #a0aec0; }
    ============================================================ */
 
 /* QW#7: inline Un-skip on cancelled/skipped rows (mirrors the staged Undo) */
-.cp-btn-unskip { background: #edf2f7; color: #4a5568; border: 1px solid #cbd5e0; padding: 3px 8px; border-radius: 5px; font-size: 11px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; transition: background .1s; }
-.cp-btn-unskip:hover { background: #e2e8f0; color: #2d3748; }
-html[data-theme="dark"] .cp-btn-unskip { background: #1f2733; border-color: #2d3748; color: #cbd5e0; }
-html[data-theme="dark"] .cp-btn-unskip:hover { background: #2d3748; color: #e2e8f0; }
+.cp-btn-unskip { background: var(--cp-panel-head); color: var(--ork-text-secondary); border: 1px solid var(--ork-border-dark); padding: 3px 8px; border-radius: 5px; font-size: 11px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; transition: background .1s; }
+.cp-btn-unskip:hover { background: var(--cp-raised); color: var(--ork-text); }
+html[data-theme="dark"] .cp-btn-unskip { background: var(--cp-panel-head); border-color: var(--cp-panel-line); color: var(--ork-text-secondary); }
+html[data-theme="dark"] .cp-btn-unskip:hover { background: var(--cp-raised); color: var(--ork-text-strong); }
 
 
 /* Published-mode "+ Add award" toolbar (QW#6) — compact/inline */
@@ -1395,12 +1393,12 @@ html[data-theme="dark"] .cp-btn-unskip:hover { background: #2d3748; color: #e2e8
 #cp-published-add-tools .cp-btn-sm { padding: 4px 10px; font-size: 12px; }
 
 /* Presence + honest sync chip (S5) */
-.cp-sb-presence { color: #4a5568; font-weight: 600; }
-.cp-sb-sync { color: #718096; font-weight: 600; }
+.cp-sb-presence { color: var(--ork-text-secondary); font-weight: 600; }
+.cp-sb-sync { color: var(--ork-text-muted); font-weight: 600; }
 .cp-sb-sync[data-state="synced"]       { color: #276749; }
 .cp-sb-sync[data-state="reconnecting"] { color: #c05621; }
-html[data-theme="dark"] .cp-sb-presence { color: #cbd5e0; }
-html[data-theme="dark"] .cp-sb-sync { color: #a0aec0; }
+html[data-theme="dark"] .cp-sb-presence { color: var(--ork-text-secondary); }
+html[data-theme="dark"] .cp-sb-sync { color: var(--ork-text-muted); }
 html[data-theme="dark"] .cp-sb-sync[data-state="synced"]       { color: #9ae6b4; }
 html[data-theme="dark"] .cp-sb-sync[data-state="reconnecting"] { color: #fbd38d; }
 
@@ -1417,11 +1415,11 @@ html[data-theme="dark"] .cp-sb-sync[data-state="reconnecting"] { color: #fbd38d;
 .cp-cell-award .cp-award-rank:not(.ladder-rank),
 .cp-award-rank:not(.ladder-rank),
 .cp-rm-date,
-.cp-script-num { color: #6b7280; }
+.cp-script-num { color: var(--cp-text-dim); }
 .cp-award-park,
 .cp-cell-recipient .cp-award-park,
 .cp-rm-park,
-.cp-script-park { color: #5a6472; }
+.cp-script-park { color: var(--cp-text-dim); }
 html[data-theme="dark"] .cp-cell-num,
 html[data-theme="dark"] .cp-cell-award .cp-award-rank:not(.ladder-rank),
 html[data-theme="dark"] .cp-award-rank:not(.ladder-rank),
@@ -1430,7 +1428,7 @@ html[data-theme="dark"] .cp-script-num,
 html[data-theme="dark"] .cp-award-park,
 html[data-theme="dark"] .cp-cell-recipient .cp-award-park,
 html[data-theme="dark"] .cp-rm-park,
-html[data-theme="dark"] .cp-script-park { color: #97a3b4; }
+html[data-theme="dark"] .cp-script-park { color: var(--cp-text-dim); }
 
 
 
@@ -1440,7 +1438,7 @@ html[data-theme="dark"] .cp-script-park { color: #97a3b4; }
    its own narrow grid: the same order + # tracks as .cp-row-grid (so the arrows and
    the note mark line up with the award rows above and below), then the text, then
    its two actions. */
-.cp-cn-row { border-bottom: 1px solid #edf2f7; background: #f7fafc; }
+.cp-cn-row { border-bottom: 1px solid var(--ork-divider); background: var(--cp-row-alt); }
 .cp-cn-row:last-child { border-bottom: none; }
 .cp-cn-main {
     /* The award rows' tracks (.cp-row-grid), so the Note badge sits in the Type column:
@@ -1450,57 +1448,57 @@ html[data-theme="dark"] .cp-script-park { color: #97a3b4; }
     padding: var(--cp-row-py, 6px) var(--cp-row-px, 12px);
     font-size: var(--cp-row-font, 13px);
 }
-.cp-cn-row .cp-cell-order::before { content: ''; position: absolute; left: -12px; top: 0; bottom: 0; width: 3px; background: #a0aec0; }
+.cp-cn-row .cp-cell-order::before { content: ''; position: absolute; left: -12px; top: 0; bottom: 0; width: 3px; background: var(--ork-text-hint); }
 .cp-cn-main .cp-reorder-btns { gap: 0; }
 .cp-cn-main .cp-reorder-btn { width: 18px; height: 13px; font-size: 8px; }
-.cp-cn-row .cp-cn-mark { color: #a0aec0; font-size: 12px; text-align: right; padding-right: 2px; }
+.cp-cn-row .cp-cn-mark { color: var(--ork-text-hint); font-size: 12px; text-align: right; padding-right: 2px; }
 .cp-cn-body { min-width: 0; padding: 2px 0; grid-column: 3 / 5; }
 .cp-cn-type { grid-column: 5; }
 .cp-cn-main .cp-cn-actions { grid-column: 6 / -1; justify-content: flex-end; }
 .cp-list-published .cp-cn-main { grid-template-columns: 28px 32px minmax(110px, 1.3fr) minmax(160px, 1.6fr) 78px 50px 132px 178px 22px; }
-.cp-cn-title { font-weight: 700; color: #2d3748; overflow-wrap: anywhere; }
-.cp-cn-people { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 4px; font-size: 12px; color: #718096; }
-.cp-cn-person { display: inline-flex; align-items: center; gap: 4px; background: #edf2f7; color: #2d3748; border-radius: 10px; padding: 1px 8px; font-weight: 600; }
-.cp-cn-person-park { color: #718096; font-weight: 400; font-size: 11px; }
+.cp-cn-title { font-weight: 700; color: var(--ork-text); overflow-wrap: anywhere; }
+.cp-cn-people { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 4px; font-size: 12px; color: var(--ork-text-muted); }
+.cp-cn-person { display: inline-flex; align-items: center; gap: 4px; background: var(--cp-raised); color: var(--ork-text); border-radius: 10px; padding: 1px 8px; font-weight: 600; }
+.cp-cn-person-park { color: var(--ork-text-muted); font-weight: 400; font-size: 11px; }
 /* The note dialog's people field: pills and the search box together in one input-looking box. */
-.cp-cn-people-box { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px 6px; border: 1px solid #cbd5e0; border-radius: 5px; background: #fff; cursor: text; min-height: 36px; box-sizing: border-box; }
-.cp-cn-people-box:focus-within { border-color: #3182ce; box-shadow: 0 0 0 2px rgba(49,130,206,.2); }
+.cp-cn-people-box { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px 6px; border: 1px solid var(--ork-border-dark); border-radius: 5px; background: var(--ork-card-bg); cursor: text; min-height: 36px; box-sizing: border-box; }
+.cp-cn-people-box:focus-within { border-color: var(--ork-focus-ring); box-shadow: 0 0 0 2px rgba(49,130,206,.2); }
 .cp-cn-pills { display: contents; }
-.cp-cn-pill { display: inline-flex; align-items: center; gap: 2px; background: #ebf4ff; color: #2c5282; border: 1px solid #bee3f8; border-radius: 12px; padding: 1px 4px 1px 9px; font-size: 12px; font-weight: 600; }
+.cp-cn-pill { display: inline-flex; align-items: center; gap: 2px; background: var(--ork-alert-info-bg); color: var(--ork-blue-primary); border: 1px solid var(--ork-line-info); border-radius: 12px; padding: 1px 4px 1px 9px; font-size: 12px; font-weight: 600; }
 .cp-cn-pill-x { background: none; border: none; color: inherit; cursor: pointer; font-size: 15px; line-height: 1; padding: 0 3px; border-radius: 50%; min-width: 20px; min-height: 20px; }
 .cp-cn-pill-x:hover, .cp-cn-pill-x:focus-visible { background: rgba(44,82,130,.15); }
 .cp-cn-person-wrap { flex: 1 1 140px; min-width: 140px; }
 .cp-cn-people-box input#cp-cn-person { border: none; outline: none; box-shadow: none; width: 100%; padding: 4px 2px; background: transparent; }
-.cp-optional { font-weight: 400; color: #a0aec0; }
-html[data-theme="dark"] .cp-cn-people { color: #a0aec0; }
-html[data-theme="dark"] .cp-cn-person { background: #2d3748; color: #e2e8f0; }
-html[data-theme="dark"] .cp-cn-person-park { color: #a0aec0; }
-html[data-theme="dark"] .cp-cn-people-box { background: #1a202c; border-color: #4a5568; }
+.cp-optional { font-weight: 400; color: var(--ork-text-hint); }
+html[data-theme="dark"] .cp-cn-people { color: var(--ork-text-muted); }
+html[data-theme="dark"] .cp-cn-person { background: var(--cp-raised); color: var(--ork-text-strong); }
+html[data-theme="dark"] .cp-cn-person-park { color: var(--ork-text-muted); }
+html[data-theme="dark"] .cp-cn-people-box { background: var(--ork-bg); border-color: var(--cp-mark); }
 html[data-theme="dark"] .cp-cn-pill-x:hover, html[data-theme="dark"] .cp-cn-pill-x:focus-visible { background: rgba(190,227,248,.2); }
-html[data-theme="dark"] .cp-cn-pill { background: rgba(66,153,225,.18); color: #bee3f8; border-color: rgba(66,153,225,.4); }
-html[data-theme="dark"] .cp-cn-people-box input#cp-cn-person { color: #e2e8f0; background: transparent; border: none; box-shadow: none; }
-.cp-cn-details { margin-top: 2px; font-size: 12px; line-height: 1.45; color: #4a5568; white-space: pre-line; overflow-wrap: anywhere; }
+html[data-theme="dark"] .cp-cn-pill { background: rgba(66,153,225,.18); color: var(--ork-text-info); border-color: rgba(66,153,225,.4); }
+html[data-theme="dark"] .cp-cn-people-box input#cp-cn-person { color: var(--ork-text-strong); background: transparent; border: none; box-shadow: none; }
+.cp-cn-details { margin-top: 2px; font-size: 12px; line-height: 1.45; color: var(--ork-text-secondary); white-space: pre-line; overflow-wrap: anywhere; }
 .cp-cn-actions { display: flex; align-items: center; gap: 2px; }
-.cp-cn-act { background: none; border: none; border-radius: 4px; width: 26px; height: 26px; color: #a0aec0; font-size: 12px; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; }
-.cp-cn-act:hover { background: #edf2f7; color: #4a5568; }
-.cp-cn-act-danger:hover { color: #c53030; }
-.cp-cn-row.cp-cp-dragging { opacity: .5; background: #ebf8ff !important; }
+.cp-cn-act { background: none; border: none; border-radius: 4px; width: 26px; height: 26px; color: var(--ork-text-hint); font-size: 12px; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; }
+.cp-cn-act:hover { background: var(--cp-raised); color: var(--ork-text-secondary); }
+.cp-cn-act-danger:hover { color: var(--ork-status-danger); }
+.cp-cn-row.cp-cp-dragging { opacity: .5; background: var(--ork-alert-info-bg) !important; }
 #cp-cn-details { resize: vertical; }
 /* Three actions in a 420px modal: let them wrap rather than squeeze. */
 .cp-cn-footer { flex-wrap: wrap; }
-html[data-theme="dark"] .cp-cn-row { background: #1a2030; border-color: #1f2733; }
-html[data-theme="dark"] .cp-cn-row .cp-cell-order::before { background: #4a5568; }
-html[data-theme="dark"] .cp-cn-row .cp-cn-mark { color: #718096; }
-html[data-theme="dark"] .cp-cn-title { color: #e2e8f0; }
-html[data-theme="dark"] .cp-cn-details { color: #a0aec0; }
-html[data-theme="dark"] .cp-cn-act { color: #718096; }
-html[data-theme="dark"] .cp-cn-act:hover { background: #2d3748; color: #cbd5e0; }
-html[data-theme="dark"] .cp-cn-act-danger:hover { color: #fc8181; }
-html[data-theme="dark"] .cp-cn-row.cp-cp-dragging { background: #1f2733 !important; }
+html[data-theme="dark"] .cp-cn-row { background: var(--cp-row-alt); border-color: var(--cp-row-line); }
+html[data-theme="dark"] .cp-cn-row .cp-cell-order::before { background: var(--ork-bg-tertiary); }
+html[data-theme="dark"] .cp-cn-row .cp-cn-mark { color: var(--ork-text-lighter); }
+html[data-theme="dark"] .cp-cn-title { color: var(--ork-text-strong); }
+html[data-theme="dark"] .cp-cn-details { color: var(--ork-text-muted); }
+html[data-theme="dark"] .cp-cn-act { color: var(--ork-text-lighter); }
+html[data-theme="dark"] .cp-cn-act:hover { background: var(--cp-raised); color: var(--ork-text-secondary); }
+html[data-theme="dark"] .cp-cn-act-danger:hover { color: var(--ork-status-danger); }
+html[data-theme="dark"] .cp-cn-row.cp-cp-dragging { background: var(--cp-panel-head) !important; }
 /* Order of Court sheet: a note prints in place, unnumbered and without a tick box. */
 .cp-script-note-title { font-weight: 700; }
 .cp-script-note .cp-script-cite-text { white-space: pre-line; }
-html[data-theme="dark"] .cp-script-note-title { color: #e2e8f0; }
+html[data-theme="dark"] .cp-script-note-title { color: var(--ork-text-strong); }
 @media print {
     body.cp-script-open .cp-script-note-title { color: #000; }
 }
@@ -1582,9 +1580,9 @@ html[data-theme="dark"] .cp-script-note-title { color: #e2e8f0; }
     /* --- Run-mode sticky bar: progress + presence + sync always on screen --- */
     #cp-mobile-runbar { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 900;
                         align-items: center; gap: 8px; height: 40px; padding: 0 12px; box-sizing: border-box;
-                        background: #1a2744; color: rgba(255,255,255,.85); font-size: 12px; line-height: 1;
+                        background: var(--ork-bg-navy); color: rgba(255,255,255,.85); font-size: 12px; line-height: 1;
                         white-space: nowrap; overflow: hidden; box-shadow: 0 -2px 8px rgba(0,0,0,.25); }
-    #cp-mobile-runbar .cp-mrb-name { font-weight: 700; color: #fff; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; }
+    #cp-mobile-runbar .cp-mrb-name { font-weight: 700; color: var(--ork-text-on-accent); overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; }
     #cp-mobile-runbar .cp-mrb-progress { flex: 0 0 auto; margin-left: auto; }
     #cp-mobile-runbar .cp-mrb-presence,
     #cp-mobile-runbar .cp-mrb-sync { flex: 0 0 auto; color: rgba(255,255,255,.6); }
@@ -1618,7 +1616,7 @@ html[data-theme="dark"] .cp-script-note-title { color: #e2e8f0; }
     .cp-script-sheetpick .cp-script-density button + button { border-left: 0; }
     .cp-script-sheetpick .cp-script-density button:nth-child(even) { border-left: 1px solid #cbd5e0; }
     .cp-script-sheetpick .cp-script-density button:nth-child(n+3) { border-top: 1px solid #cbd5e0; }
-    html[data-theme="dark"] .cp-script-sheetpick .cp-script-density button { border-color: #2d3748; }
+    html[data-theme="dark"] .cp-script-sheetpick .cp-script-density button { border-color: var(--cp-panel-line); }
     .cp-script-actions { flex: 1 1 100%; justify-content: center; gap: 20px; }
     /* Stack each entry — the 4-column table squeezed the award to ~54px and broke the
        name over five lines. This is the one genuinely on-stage surface: reading scale. */
@@ -1631,8 +1629,8 @@ html[data-theme="dark"] .cp-script-note-title { color: #e2e8f0; }
     html[data-theme="dark"] .cp-script-compact tr { border-color: #2d3748; }
 }
 
-html[data-theme="dark"] #cp-mobile-runbar { background: #11182a; color: #cbd5e0; box-shadow: 0 -2px 8px rgba(0,0,0,.5); }
-html[data-theme="dark"] #cp-mobile-runbar .cp-mrb-name { color: #e2e8f0; }
+html[data-theme="dark"] #cp-mobile-runbar { background: #11182a; color: var(--ork-text-secondary); box-shadow: 0 -2px 8px rgba(0,0,0,.5); }
+html[data-theme="dark"] #cp-mobile-runbar .cp-mrb-name { color: var(--ork-text-strong); }
 
 /* ============================================================
    VIEW TABS — Order of Court | Resource Planning
@@ -1644,23 +1642,23 @@ button.cp-view-tab {
     display: inline-flex; align-items: center; margin: 0; min-height: 0;
     padding: 6px 12px 7px; border: none; border-radius: 6px 6px 0 0;
     background: none; box-shadow: inset 0 -2px 0 transparent;
-    color: #718096; font-family: inherit; font-size: 15px; font-weight: 700;
+    color: var(--ork-text-muted); font-family: inherit; font-size: 15px; font-weight: 700;
     line-height: 1.3; letter-spacing: 0; text-transform: none; white-space: nowrap; cursor: pointer;
     transition: color .12s, background .12s, box-shadow .12s;
 }
-button.cp-view-tab:hover { color: #2d3748; background: #f7fafc; }
-button.cp-view-tab[aria-selected="true"] { color: #2d3748; box-shadow: inset 0 -2px 0 #2c5282; }
+button.cp-view-tab:hover { color: var(--ork-text); background: var(--cp-panel-head); }
+button.cp-view-tab[aria-selected="true"] { color: var(--ork-text); box-shadow: inset 0 -2px 0 #2c5282; }
 button.cp-view-tab .cp-count { margin-left: 5px; }
-button.cp-view-tab[aria-selected="false"] .cp-h2-icon { color: #a0aec0; }
+button.cp-view-tab[aria-selected="false"] .cp-h2-icon { color: var(--ork-text-hint); }
 /* The Order's header actions (adds, Court Script) belong to the Order tab only. They
    carry an inline display:flex, so the hide needs !important to win. */
 .cp-main-content[data-cp-view="resources"] .cp-section-header .cp-header-actions,
 .cp-main-content[data-cp-view="resources"] .cp-section-header #cp-script-btn { display: none !important; }
 .cp-view-panel[hidden] { display: none !important; }
-html[data-theme="dark"] button.cp-view-tab { color: #a0aec0; }
-html[data-theme="dark"] button.cp-view-tab:hover { color: #e2e8f0; background: #1f2733; }
-html[data-theme="dark"] button.cp-view-tab[aria-selected="true"] { color: #e2e8f0; box-shadow: inset 0 -2px 0 #63b3ed; }
-html[data-theme="dark"] button.cp-view-tab[aria-selected="false"] .cp-h2-icon { color: #718096; }
+html[data-theme="dark"] button.cp-view-tab { color: var(--ork-text-muted); }
+html[data-theme="dark"] button.cp-view-tab:hover { color: var(--ork-text-strong); background: var(--cp-panel-head); }
+html[data-theme="dark"] button.cp-view-tab[aria-selected="true"] { color: var(--ork-text-strong); box-shadow: inset 0 -2px 0 #63b3ed; }
+html[data-theme="dark"] button.cp-view-tab[aria-selected="false"] .cp-h2-icon { color: var(--ork-text-lighter); }
 
 /* ============================================================
    RESOURCE PLANNING — status bars, filters and the grid
@@ -1679,20 +1677,20 @@ html[data-theme="dark"] button.cp-view-tab[aria-selected="false"] .cp-h2-icon { 
     --cp-rp-bar-h: 18px;
     --cp-rp-sel: #1a202c;
     display: flex; flex-direction: column; gap: 7px;
-    background: #f7fafc; border: 1px solid #e2e8f0; border-radius: 8px;
-    padding: 11px 14px 10px; margin-bottom: 10px; font-size: 13px; color: #4a5568;
+    background: var(--cp-panel-head); border: 1px solid var(--cp-panel-line); border-radius: 8px;
+    padding: 11px 14px 10px; margin-bottom: 10px; font-size: 13px; color: var(--ork-text-secondary);
 }
 .cp-rp-bar-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .cp-rp-bar-label {
     flex: 0 0 auto; min-width: 96px; display: flex; align-items: baseline; gap: 5px; white-space: nowrap;
-    font-size: 11px; font-weight: 700; color: #4a5568; text-transform: uppercase; letter-spacing: .06em;
+    font-size: 11px; font-weight: 700; color: var(--ork-text-secondary); text-transform: uppercase; letter-spacing: .06em;
 }
-.cp-rp-bar-label i { color: #718096; width: 13px; text-align: center; }
-.cp-rp-bar-label b { font-size: 12px; color: #2d3748; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+.cp-rp-bar-label i { color: var(--ork-text-muted); width: 13px; text-align: center; }
+.cp-rp-bar-label b { font-size: 12px; color: var(--ork-text); letter-spacing: 0; font-variant-numeric: tabular-nums; }
 .cp-rp-bar { flex: 1 1 auto; min-width: 0; display: flex; gap: 2px; height: var(--cp-rp-bar-h); }
 .cp-rp-bar-empty {
     align-items: center; justify-content: center; border-radius: 3px;
-    background: #edf2f7; color: #718096; font-size: 11px; font-weight: 600;
+    background: var(--cp-raised); color: var(--ork-text-muted); font-size: 11px; font-weight: 600;
 }
 button.cp-rp-blk {
     -webkit-appearance: none; appearance: none;
@@ -1713,14 +1711,14 @@ button.cp-rp-blk {
 .cp-rp-blk[data-group="notneeded"] .cp-rp-slice,  [data-group="notneeded"] > .cp-rp-swatch  { background: var(--cp-trk-notneeded-bar); }
 .cp-rp-blk:hover .cp-rp-slice { filter: brightness(1.08) saturate(1.05); }
 button.cp-rp-blk.active { z-index: 1; box-shadow: 0 0 0 2px var(--cp-rp-sel); }
-button.cp-rp-blk:focus-visible { z-index: 2; outline: 2px solid #3182ce; outline-offset: 3px; }
+button.cp-rp-blk:focus-visible { z-index: 2; outline: 2px solid var(--ork-blue-link); outline-offset: 3px; }
 
 /* Legend: swatch + label + "scrolls · regalia" counts in text ink (identity is the
    swatch beside it), then the artisan callout, which is a filter. */
 .cp-rp-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding-top: 2px; font-size: 12px; }
-.cp-rp-leg-key { font-size: 10px; font-weight: 700; color: #718096; text-transform: uppercase; letter-spacing: .06em; }
-.cp-rp-leg-item { display: inline-flex; align-items: center; gap: 5px; color: #4a5568; white-space: nowrap; }
-.cp-rp-leg-item b { color: #2d3748; font-variant-numeric: tabular-nums; }
+.cp-rp-leg-key { font-size: 10px; font-weight: 700; color: var(--ork-text-muted); text-transform: uppercase; letter-spacing: .06em; }
+.cp-rp-leg-item { display: inline-flex; align-items: center; gap: 5px; color: var(--ork-text-secondary); white-space: nowrap; }
+.cp-rp-leg-item b { color: var(--ork-text); font-variant-numeric: tabular-nums; }
 .cp-rp-swatch { flex-shrink: 0; width: 10px; height: 10px; border-radius: 2px; background: var(--cp-trk-pending-mark); }
 button.cp-rp-need-btn {
     -webkit-appearance: none; appearance: none;
@@ -1734,7 +1732,7 @@ button.cp-rp-need-btn.active { background: #c05621; border-color: #c05621; color
 button.cp-rp-need-btn:focus-visible, button.cp-rp-fchip:focus-visible { outline: 2px solid #3182ce; outline-offset: 2px; }
 .cp-rp-need-ok { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; color: #4a5568; }
 .cp-rp-need-ok i { color: #2f855a; }
-.cp-rp-sum-note { font-size: 11px; color: #718096; }
+.cp-rp-sum-note { font-size: 11px; color: var(--ork-text-muted); }
 /* Windows High Contrast would flatten every fill to the system background: keep the
    bars' and swatches' own colours (the labels, legend and aria carry them too). */
 @media (forced-colors: active) {
@@ -1743,9 +1741,9 @@ button.cp-rp-need-btn:focus-visible, button.cp-rp-fchip:focus-visible { outline:
 /* Visually hidden, still read aloud (the legend's spoken counts). */
 .cp-rp-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 /* Shown while the heartbeat waits on an Order line's open expand panel. */
-.cp-rp-paused { margin: 0 0 8px; font-size: 12px; color: #718096; }
+.cp-rp-paused { margin: 0 0 8px; font-size: 12px; color: var(--ork-text-muted); }
 .cp-rp-paused[hidden] { display: none; }
-.cp-rp-paused i { margin-right: 4px; color: #a0aec0; }
+.cp-rp-paused i { margin-right: 4px; color: var(--ork-text-hint); }
 /* The grid root takes programmatic focus (tabIndex -1) when a focused line leaves the
    filter; it should not draw a ring for a mouse user. */
 #cp-rp-root:focus:not(:focus-visible) { outline: none; }
@@ -1757,33 +1755,33 @@ button.cp-rp-need-btn:focus-visible, button.cp-rp-fchip:focus-visible { outline:
 button.cp-rp-filter {
     -webkit-appearance: none; appearance: none;
     display: inline-flex; align-items: center; gap: 6px; margin: 0; min-height: 0;
-    padding: 4px 6px 4px 11px; border: 1px solid #e2e8f0; border-radius: 14px;
-    background: #fff; box-shadow: none; color: #4a5568;
+    padding: 4px 6px 4px 11px; border: 1px solid var(--cp-panel-line); border-radius: 14px;
+    background: var(--cp-panel); box-shadow: none; color: var(--ork-text-secondary);
     font-family: inherit; font-size: 12px; font-weight: 600; line-height: 1.3;
     letter-spacing: 0; text-transform: none; white-space: nowrap; cursor: pointer;
     transition: background .12s, color .12s, border-color .12s;
 }
-button.cp-rp-filter:hover { background: #f7fafc; border-color: #cbd5e0; }
+button.cp-rp-filter:hover { background: var(--cp-panel-head); border-color: var(--ork-border-dark); }
 button.cp-rp-filter.active,
-button.cp-rp-filter.active:hover { background: #2c5282; border-color: #2c5282; color: #fff; }
-.cp-rp-filter-n { min-width: 18px; padding: 0 6px; border-radius: 9px; background: #edf2f7; color: #4a5568; font-size: 11px; text-align: center; font-variant-numeric: tabular-nums; }
-button.cp-rp-filter.active .cp-rp-filter-n { background: rgba(255,255,255,.22); color: #fff; }
+button.cp-rp-filter.active:hover { background: var(--ork-blue-primary); border-color: var(--ork-btn-primary-bg); color: var(--ork-text-on-accent); }
+.cp-rp-filter-n { min-width: 18px; padding: 0 6px; border-radius: 9px; background: var(--cp-raised); color: var(--ork-text-secondary); font-size: 11px; text-align: center; font-variant-numeric: tabular-nums; }
+button.cp-rp-filter.active .cp-rp-filter-n { background: rgba(255,255,255,.22); color: var(--ork-text-on-accent); }
 /* The active bar filter, as a removable chip: "Regalia · In Progress ×". */
 button.cp-rp-fchip {
     -webkit-appearance: none; appearance: none;
     display: inline-flex; align-items: center; gap: 6px; margin: 0 0 0 4px; min-height: 0;
-    padding: 4px 10px 4px 9px; border: 1px solid #2d3748; border-radius: 16px;
-    background: #fff; color: #1a202c; box-shadow: none;
+    padding: 4px 10px 4px 9px; border: 1px solid var(--ork-text); border-radius: 16px;
+    background: var(--cp-panel); color: var(--ork-text-strong); box-shadow: none;
     font: inherit; font-size: 12px; font-weight: 600; line-height: 1.3; cursor: pointer; white-space: nowrap;
 }
-button.cp-rp-fchip i { font-size: 11px; color: #718096; }
-button.cp-rp-fchip:hover { background: #edf2f7; }
-button.cp-rp-fchip:hover i { color: #c53030; }
+button.cp-rp-fchip i { font-size: 11px; color: var(--ork-text-muted); }
+button.cp-rp-fchip:hover { background: var(--cp-raised); }
+button.cp-rp-fchip:hover i { color: var(--ork-status-danger); }
 
 .cp-rp-grid {
     --cp-rp-cols: 30px minmax(0, 1.3fr) minmax(0, 1.4fr) 122px minmax(0, 1.1fr) 114px minmax(0, 1.1fr);
     --cp-rp-areas: "num who award scroll smaker regalia rmaker";
-    border: 1px solid #e2e8f0; border-radius: 8px; background: #fff;
+    border: 1px solid var(--cp-panel-line); border-radius: 8px; background: var(--cp-panel);
 }
 .cp-rp-head, .cp-rp-row {
     display: grid; grid-template-columns: var(--cp-rp-cols); grid-template-areas: var(--cp-rp-areas);
@@ -1801,28 +1799,28 @@ button.cp-rp-fchip:hover i { color: #c53030; }
    the viewport for the length of the grid. */
 .cp-rp-head {
     position: sticky; top: 48px; z-index: 4;
-    background: #f7fafc; border-bottom: 1px solid #e2e8f0; border-radius: 8px 8px 0 0;
+    background: var(--cp-panel-head); border-bottom: 1px solid var(--cp-panel-line); border-radius: 8px 8px 0 0;
     padding: 7px var(--cp-row-px, 12px);
-    font-size: 10px; font-weight: 700; color: #718096; text-transform: uppercase; letter-spacing: .07em;
+    font-size: 10px; font-weight: 700; color: var(--cp-text-dim); text-transform: uppercase; letter-spacing: .07em;
 }
 .cp-rp-head > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cp-rp-head .cp-rp-num { text-align: right; padding-right: 2px; }
 .cp-rp-row {
     padding: var(--cp-row-py, 6px) var(--cp-row-px, 12px);
     font-size: var(--cp-row-font, 13px);
-    background: #fff; border-bottom: 1px solid #edf2f7;
+    background: var(--cp-panel); border-bottom: 1px solid var(--ork-divider);
 }
-.cp-rp-row:nth-child(odd) { background: #fafbfc; }
+.cp-rp-row:nth-child(odd) { background: var(--cp-row-alt); }
 .cp-rp-row:last-child { border-bottom: none; border-radius: 0 0 8px 8px; }
 /* Gaps first: a line still waiting on an artisan carries a left-edge accent. */
 .cp-rp-row.cp-rp-needs { box-shadow: inset 3px 0 0 #dd6b20; }
 /* Skipped lines stay in place, dimmed — as on the Order. */
 .cp-rp-row.cp-rp-skipped { opacity: .5; }
-.cp-rp-row .cp-rp-num { color: #6b7280; font-variant-numeric: tabular-nums; font-size: var(--cp-row-num, 12px); text-align: right; padding-right: 2px; font-weight: 600; }
+.cp-rp-row .cp-rp-num { color: var(--cp-text-dim); font-variant-numeric: tabular-nums; font-size: var(--cp-row-num, 12px); text-align: right; padding-right: 2px; font-weight: 600; }
 .cp-rp-row .cp-rp-who { display: flex; align-items: baseline; gap: 6px; overflow: hidden; }
-.cp-rp-persona { font-weight: 700; color: #2d3748; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.cp-rp-park { font-size: 11px; color: #5a6472; flex-shrink: 0; }
-.cp-rp-row .cp-rp-award { display: flex; align-items: baseline; gap: 4px; overflow: hidden; color: #4a5568; }
+.cp-rp-persona { font-weight: 700; color: var(--ork-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.cp-rp-park { font-size: 11px; color: var(--cp-text-dim); flex-shrink: 0; }
+.cp-rp-row .cp-rp-award { display: flex; align-items: baseline; gap: 4px; overflow: hidden; color: var(--ork-text-secondary); }
 .cp-rp-award-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .cp-rp-award .cp-award-rank.ladder-rank { font-size: 11px; flex-shrink: 0; font-weight: 600; }
 .cp-rp-row .cp-rp-scroll, .cp-rp-row .cp-rp-regalia { display: flex; }
@@ -1834,17 +1832,17 @@ button.cp-rp-maker {
     -webkit-appearance: none; appearance: none;
     display: inline-flex; align-items: center; gap: 5px; max-width: 100%; min-width: 0; min-height: 0;
     margin: 0; padding: 2px 7px; border: 1px solid transparent; border-radius: 5px;
-    background: none; box-shadow: none; color: #2d3748;
+    background: none; box-shadow: none; color: var(--ork-text);
     font-family: inherit; font-size: 12px; font-weight: 600; line-height: 1.35;
     letter-spacing: 0; text-transform: none; text-align: left; cursor: pointer;
 }
-button.cp-rp-maker:not(:disabled):hover { background: #edf2f7; border-color: #cbd5e0; }
+button.cp-rp-maker:not(:disabled):hover { background: var(--cp-raised); border-color: var(--ork-border-dark); }
 .cp-rp-maker-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .cp-rp-maker-icon { font-size: 10px; color: #9f7aea; flex-shrink: 0; }
 /* Unassigned is quiet where no artisan is needed; where one is, it is the gap to fill. */
-button.cp-rp-maker[data-state="empty"] { color: #a0aec0; font-weight: 500; border-style: dashed; }
+button.cp-rp-maker[data-state="empty"] { color: var(--ork-text-hint); font-weight: 500; border-style: dashed; }
 button.cp-rp-maker.cp-rp-maker-need { color: #c05621; border-color: #f6ad55; }
-button.cp-rp-maker[data-state="auto"] { color: #a0aec0; font-weight: 400; font-style: italic; padding-left: 0; cursor: default; }
+button.cp-rp-maker[data-state="auto"] { color: var(--ork-text-hint); font-weight: 400; font-style: italic; padding-left: 0; cursor: default; }
 /* A pick or clear on its way to the server. */
 button.cp-rp-maker.cp-rp-maker-busy { opacity: .6; cursor: progress; }
 .cp-rp-row .cp-rp-smaker, .cp-rp-row .cp-rp-rmaker { display: flex; align-items: center; gap: 2px; }
@@ -1853,19 +1851,19 @@ button.cp-rp-maker-clear {
     display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
     width: 20px; height: 20px; min-height: 0; margin: 0; padding: 0;
     border: 1px solid transparent; border-radius: 50%; background: none; box-shadow: none;
-    color: #a0aec0; font-size: 10px; line-height: 1; cursor: pointer;
+    color: var(--ork-text-hint); font-size: 10px; line-height: 1; cursor: pointer;
 }
-button.cp-rp-maker-clear:hover, button.cp-rp-maker-clear:focus-visible { background: #fed7d7; border-color: #feb2b2; color: #c53030; }
+button.cp-rp-maker-clear:hover, button.cp-rp-maker-clear:focus-visible { background: var(--ork-badge-red-bg); border-color: var(--ork-line-danger); color: var(--ork-status-danger); }
 /* The inline search that replaces the maker button while it is open. */
 .cp-rp-maker-edit { display: block; flex: 1 1 auto; width: 100%; min-width: 0; }
 .cp-rp-grid input.cp-rp-maker-input {
     display: block; box-sizing: border-box; width: 100%; height: auto; min-height: 0; margin: 0;
-    padding: 3px 7px; border: 1px solid #63b3ed; border-radius: 5px;
-    background: #fff; box-shadow: 0 0 0 2px rgba(66,153,225,.2); color: #2d3748;
+    padding: 3px 7px; border: 1px solid var(--ork-input-focus); border-radius: 5px;
+    background: var(--ork-card-bg); box-shadow: 0 0 0 2px rgba(66,153,225,.2); color: var(--ork-text);
     font-family: inherit; font-size: 12px; font-weight: 500; line-height: 1.35;
 }
-.cp-rp-grid input.cp-rp-maker-input:focus { outline: none; border-color: #3182ce; }
-.cp-rp-grid input.cp-rp-maker-input::placeholder { color: #a0aec0; }
+.cp-rp-grid input.cp-rp-maker-input:focus { outline: none; border-color: var(--ork-focus-ring); }
+.cp-rp-grid input.cp-rp-maker-input::placeholder { color: var(--ork-text-hint); }
 /* The results list is sized to its input; a narrow maker column needs more room for
    a persona and its kingdom:park. cpPositionAc clamps it to the viewport. */
 #cp-rp-root .cp-ac-dropdown { min-width: 240px; }
@@ -1876,17 +1874,17 @@ button.cp-rp-maker-clear:hover, button.cp-rp-maker-clear:focus-visible { backgro
     button.cp-rp-maker-clear { width: 28px; height: 28px; font-size: 12px; }
 }
 
-.cp-rp-nomatch { text-align: center; padding: 36px 24px; color: #a0aec0; font-size: 14px; }
+.cp-rp-nomatch { text-align: center; padding: 36px 24px; color: var(--ork-text-hint); font-size: 14px; }
 
-html[data-theme="dark"] .cp-rp-bars { --cp-rp-sel: #edf2f7; background: #1f2733; border-color: #2d3748; color: #cbd5e0; }
+html[data-theme="dark"] .cp-rp-bars { --cp-rp-sel: #edf2f7; background: var(--cp-panel-head); border-color: var(--cp-panel-line); color: var(--ork-text-secondary); }
 html[data-theme="dark"] .cp-rp-bar-label,
-html[data-theme="dark"] .cp-rp-leg-item { color: #cbd5e0; }
+html[data-theme="dark"] .cp-rp-leg-item { color: var(--ork-text-secondary); }
 html[data-theme="dark"] .cp-rp-bar-label i,
 html[data-theme="dark"] .cp-rp-leg-key,
-html[data-theme="dark"] .cp-rp-sum-note { color: #a0aec0; }
+html[data-theme="dark"] .cp-rp-sum-note { color: var(--ork-text-muted); }
 html[data-theme="dark"] .cp-rp-bar-label b,
-html[data-theme="dark"] .cp-rp-leg-item b { color: #edf2f7; }
-html[data-theme="dark"] .cp-rp-bar-empty { background: #2d3748; color: #a0aec0; }
+html[data-theme="dark"] .cp-rp-leg-item b { color: var(--ork-text-strong); }
+html[data-theme="dark"] .cp-rp-bar-empty { background: var(--cp-raised); color: var(--ork-text-muted); }
 html[data-theme="dark"] button.cp-rp-blk:focus-visible,
 html[data-theme="dark"] button.cp-rp-need-btn:focus-visible,
 html[data-theme="dark"] button.cp-rp-fchip:focus-visible { outline-color: #63b3ed; }
@@ -1895,39 +1893,39 @@ html[data-theme="dark"] button.cp-rp-need-btn:hover { border-color: #f6ad55; }
 html[data-theme="dark"] button.cp-rp-need-btn.active { background: #c05621; border-color: #c05621; color: #fff; }
 html[data-theme="dark"] .cp-rp-need-ok { color: #cbd5e0; }
 html[data-theme="dark"] .cp-rp-need-ok i { color: #68d391; }
-html[data-theme="dark"] button.cp-rp-fchip { background: #161b22; border-color: #a0aec0; color: #edf2f7; }
-html[data-theme="dark"] button.cp-rp-fchip:hover { background: #2d3748; }
-html[data-theme="dark"] button.cp-rp-fchip i { color: #a0aec0; }
-html[data-theme="dark"] button.cp-rp-fchip:hover i { color: #feb2b2; }
-html[data-theme="dark"] .cp-rp-paused { color: #a0aec0; }
-html[data-theme="dark"] .cp-rp-paused i { color: #718096; }
-html[data-theme="dark"] button.cp-rp-filter { background: #161b22; border-color: #2d3748; color: #cbd5e0; }
-html[data-theme="dark"] button.cp-rp-filter:hover { background: #1f2733; border-color: #4a5568; }
+html[data-theme="dark"] button.cp-rp-fchip { background: var(--cp-panel); border-color: var(--ork-text-muted); color: var(--ork-text-strong); }
+html[data-theme="dark"] button.cp-rp-fchip:hover { background: var(--cp-raised); }
+html[data-theme="dark"] button.cp-rp-fchip i { color: var(--ork-text-muted); }
+html[data-theme="dark"] button.cp-rp-fchip:hover i { color: var(--ork-badge-red-text); }
+html[data-theme="dark"] .cp-rp-paused { color: var(--ork-text-muted); }
+html[data-theme="dark"] .cp-rp-paused i { color: var(--ork-text-lighter); }
+html[data-theme="dark"] button.cp-rp-filter { background: var(--cp-panel); border-color: var(--cp-panel-line); color: var(--ork-text-secondary); }
+html[data-theme="dark"] button.cp-rp-filter:hover { background: var(--cp-panel-head); border-color: var(--cp-mark); }
 html[data-theme="dark"] button.cp-rp-filter.active,
-html[data-theme="dark"] button.cp-rp-filter.active:hover { background: #2b6cb0; border-color: #2b6cb0; color: #fff; }
-html[data-theme="dark"] .cp-rp-filter-n { background: #2d3748; color: #cbd5e0; }
-html[data-theme="dark"] button.cp-rp-filter.active .cp-rp-filter-n { background: rgba(255,255,255,.2); color: #fff; }
-html[data-theme="dark"] .cp-rp-grid { background: #161b22; border-color: #2d3748; }
-html[data-theme="dark"] .cp-rp-head { background: #1f2733; border-color: #2d3748; color: #a0aec0; }
-html[data-theme="dark"] .cp-rp-row { background: #161b22; border-color: #1f2733; }
-html[data-theme="dark"] .cp-rp-row:nth-child(odd) { background: #1a2030; }
+html[data-theme="dark"] button.cp-rp-filter.active:hover { background: var(--ork-btn-primary-bg); border-color: var(--ork-btn-primary-bg); color: var(--ork-text-on-accent); }
+html[data-theme="dark"] .cp-rp-filter-n { background: var(--cp-raised); color: var(--ork-text-secondary); }
+html[data-theme="dark"] button.cp-rp-filter.active .cp-rp-filter-n { background: rgba(255,255,255,.2); color: var(--ork-text-on-accent); }
+html[data-theme="dark"] .cp-rp-grid { background: var(--cp-panel); border-color: var(--cp-panel-line); }
+html[data-theme="dark"] .cp-rp-head { background: var(--cp-panel-head); border-color: var(--cp-panel-line); color: var(--ork-text-muted); }
+html[data-theme="dark"] .cp-rp-row { background: var(--cp-panel); border-color: var(--cp-row-line); }
+html[data-theme="dark"] .cp-rp-row:nth-child(odd) { background: var(--cp-row-alt); }
 html[data-theme="dark"] .cp-rp-row.cp-rp-needs { box-shadow: inset 3px 0 0 #f6ad55; }
 html[data-theme="dark"] .cp-rp-row .cp-rp-num,
-html[data-theme="dark"] .cp-rp-park { color: #97a3b4; }
-html[data-theme="dark"] .cp-rp-persona { color: #e2e8f0; }
-html[data-theme="dark"] .cp-rp-row .cp-rp-award { color: #a0aec0; }
-html[data-theme="dark"] button.cp-rp-maker { color: #e2e8f0; }
-html[data-theme="dark"] button.cp-rp-maker:not(:disabled):hover { background: #2d3748; border-color: #4a5568; }
+html[data-theme="dark"] .cp-rp-park { color: var(--cp-text-dim); }
+html[data-theme="dark"] .cp-rp-persona { color: var(--ork-text-strong); }
+html[data-theme="dark"] .cp-rp-row .cp-rp-award { color: var(--ork-text-muted); }
+html[data-theme="dark"] button.cp-rp-maker { color: var(--ork-text-strong); }
+html[data-theme="dark"] button.cp-rp-maker:not(:disabled):hover { background: var(--cp-raised); border-color: var(--cp-mark); }
 html[data-theme="dark"] .cp-rp-maker-icon { color: #b794f4; }
-html[data-theme="dark"] button.cp-rp-maker[data-state="empty"] { color: #718096; }
+html[data-theme="dark"] button.cp-rp-maker[data-state="empty"] { color: var(--ork-text-lighter); }
 html[data-theme="dark"] button.cp-rp-maker.cp-rp-maker-need { color: #fbd38d; border-color: rgba(246,173,85,.55); }
-html[data-theme="dark"] button.cp-rp-maker[data-state="auto"] { color: #718096; }
-html[data-theme="dark"] button.cp-rp-maker-clear { color: #718096; }
+html[data-theme="dark"] button.cp-rp-maker[data-state="auto"] { color: var(--ork-text-lighter); }
+html[data-theme="dark"] button.cp-rp-maker-clear { color: var(--ork-text-lighter); }
 html[data-theme="dark"] button.cp-rp-maker-clear:hover,
-html[data-theme="dark"] button.cp-rp-maker-clear:focus-visible { background: rgba(197,48,48,.25); border-color: rgba(252,129,129,.5); color: #feb2b2; }
-html[data-theme="dark"] .cp-rp-grid input.cp-rp-maker-input { background: #1f2733; border-color: #4299e1; box-shadow: 0 0 0 2px rgba(66,153,225,.25); color: #e2e8f0; }
-html[data-theme="dark"] .cp-rp-grid input.cp-rp-maker-input::placeholder { color: #718096; }
-html[data-theme="dark"] .cp-rp-nomatch { color: #718096; }
+html[data-theme="dark"] button.cp-rp-maker-clear:focus-visible { background: rgba(197,48,48,.25); border-color: rgba(252,129,129,.5); color: var(--ork-badge-red-text); }
+html[data-theme="dark"] .cp-rp-grid input.cp-rp-maker-input { background: var(--cp-panel-head); border-color: #4299e1; box-shadow: 0 0 0 2px rgba(66,153,225,.25); color: var(--ork-text-strong); }
+html[data-theme="dark"] .cp-rp-grid input.cp-rp-maker-input::placeholder { color: var(--ork-text-lighter); }
+html[data-theme="dark"] .cp-rp-nomatch { color: var(--ork-text-lighter); }
 
 /* Below 1280px the seven columns no longer fit beside the sidebar: each line takes two
    rows — recipient over award, each chip over its maker. */
@@ -2505,7 +2503,7 @@ $_stat_html = function ($type) use ($_track_counts) {
                     <?php if ($courtSt === 'published' && $ast === 'staged'): ?>
                     <div class="cp-grant-actions" onclick="event.stopPropagation()">
                         <?php if ($courtMode === 'run'): ?>
-                        <span class="cp-grant-static" style="font-size:12px;color:#276749;font-weight:700"><i class="fas fa-check-circle"></i> Given</span>
+                        <span class="cp-grant-static" style="font-size:12px;color:var(--ork-status-success);font-weight:700"><i class="fas fa-check-circle"></i> Given</span>
                         <button class="cp-btn-undo" onclick="cpUnstageAward(<?= (int)$aw['CourtAwardId'] ?>)" data-tip="Undo this grant"><i class="fas fa-undo"></i> Undo</button>
                         <?php else: ?>
                         <button class="cp-btn-undo" onclick="cpUnstageAward(<?= (int)$aw['CourtAwardId'] ?>)" data-tip="Un-stage — return to planned (nothing is recorded until finalize)"><i class="fas fa-undo"></i> Undo</button>
@@ -2519,7 +2517,7 @@ $_stat_html = function ($type) use ($_track_counts) {
                     <?php elseif ($courtSt === 'published' && $ast === 'cancelled'): ?>
                     <!-- QW#7: inline un-skip returns a skipped row to planned (guarded server-side). -->
                     <div class="cp-grant-actions" onclick="event.stopPropagation()">
-                        <span class="cp-grant-static" style="font-size:12px;color:#718096;font-weight:700"><i class="fas fa-forward"></i> Skipped</span>
+                        <span class="cp-grant-static" style="font-size:12px;color:var(--ork-text-muted);font-weight:700"><i class="fas fa-forward"></i> Skipped</span>
                         <button class="cp-btn-unskip" onclick="cpUnskipAward(<?= (int)$aw['CourtAwardId'] ?>)" data-tip="Un-skip — return this award to planned" aria-label="Un-skip award, return to planned"><i class="fas fa-undo"></i> Un-skip</button>
                     </div>
                     <?php endif; ?>
@@ -2630,7 +2628,7 @@ $_stat_html = function ($type) use ($_track_counts) {
                             <label class="cp-ptl-label" style="margin-top:4px">
                                 <input type="checkbox" class="cp-ptl-check" id="cp-ptl-<?= (int)$aw['CourtAwardId'] ?>"
                                        <?= $aw['PassToLocal'] ? 'checked' : '' ?>>
-                                <span style="font-size:13px;color:#4a5568">Kingdom approves — Park to give</span>
+                                <span style="font-size:13px;color:var(--ork-text-secondary)">Kingdom approves — Park to give</span>
                             </label>
                         <?php endif; ?>
                 </div>
@@ -2649,9 +2647,9 @@ $_stat_html = function ($type) use ($_track_counts) {
                                    placeholder="Search by persona…"
                                    value="<?= htmlspecialchars($aw['ScrollMakerPersona'] ?? '') ?>"
                                    autocomplete="off"
-                                   style="width:100%;padding:5px 8px;border:1px solid #cbd5e0;border-radius:5px">
+                                   style="width:100%;padding:5px 8px;border:1px solid var(--ork-border-dark);border-radius:5px">
                             <input type="hidden" id="cp-scroll-maker-id-<?= (int)$aw['CourtAwardId'] ?>" value="<?= (int)($aw['ScrollMakerId'] ?? 0) ?>">
-                            <div id="cp-scroll-drop-<?= (int)$aw['CourtAwardId'] ?>" class="cp-ac-dropdown" style="display:none;position:fixed;z-index:1000;background:#fff;border:1px solid #e2e8f0;border-radius:5px;box-shadow:0 4px 12px rgba(0,0,0,.12);max-height:200px;overflow-y:auto"></div>
+                            <div id="cp-scroll-drop-<?= (int)$aw['CourtAwardId'] ?>" class="cp-ac-dropdown" style="display:none;position:fixed;z-index:1000;background:var(--ork-card-bg);border:1px solid var(--ork-divider);border-radius:5px;box-shadow:0 4px 12px rgba(0,0,0,.12);max-height:200px;overflow-y:auto"></div>
                         </div>
                     </div>
                     <div>
@@ -2663,9 +2661,9 @@ $_stat_html = function ($type) use ($_track_counts) {
                                    placeholder="Search by persona…"
                                    value="<?= htmlspecialchars($aw['RegaliaMakerPersona'] ?? '') ?>"
                                    autocomplete="off"
-                                   style="width:100%;padding:5px 8px;border:1px solid #cbd5e0;border-radius:5px">
+                                   style="width:100%;padding:5px 8px;border:1px solid var(--ork-border-dark);border-radius:5px">
                             <input type="hidden" id="cp-regalia-maker-id-<?= (int)$aw['CourtAwardId'] ?>" value="<?= (int)($aw['RegaliaMakerId'] ?? 0) ?>">
-                            <div id="cp-regalia-drop-<?= (int)$aw['CourtAwardId'] ?>" class="cp-ac-dropdown" style="display:none;position:fixed;z-index:1000;background:#fff;border:1px solid #e2e8f0;border-radius:5px;box-shadow:0 4px 12px rgba(0,0,0,.12);max-height:200px;overflow-y:auto"></div>
+                            <div id="cp-regalia-drop-<?= (int)$aw['CourtAwardId'] ?>" class="cp-ac-dropdown" style="display:none;position:fixed;z-index:1000;background:var(--ork-card-bg);border:1px solid var(--ork-divider);border-radius:5px;box-shadow:0 4px 12px rgba(0,0,0,.12);max-height:200px;overflow-y:auto"></div>
                         </div>
                     </div>
                 </div>
@@ -2674,7 +2672,7 @@ $_stat_html = function ($type) use ($_track_counts) {
                 <div style="margin-bottom:10px">
                     <div class="cp-expand-label" style="margin-bottom:6px">Contributing Artisans</div>
                     <?php // The rows are the same markup as cpArtisanRowHtml() in the script below — keep the two in step. ?>
-                    <div id="cp-artisans-<?= (int)$aw['CourtAwardId'] ?>"><?php foreach ($aw['Artisans'] as $art): ?><div class="cp-artisan-row" id="cp-art-<?= (int)$art['CourtAwardArtisanId'] ?>"><i class="fas fa-paint-brush" style="color:#9f7aea"></i><strong><?= htmlspecialchars($art['Persona'] ?? '') ?></strong><?php if (!empty($art['IsLegend'])): ?> <span class="legend-pill">Legend</span><?php endif; ?><?php if ((string)($art['Contribution'] ?? '') !== ''): ?><span style="color:#718096">— <?= htmlspecialchars($art['Contribution']) ?></span><?php endif; ?><button class="cp-btn-danger-sm" data-tip="Remove artisan" aria-label="Remove artisan" onclick="cpRemoveArtisan(<?= (int)$art['CourtAwardArtisanId'] ?>)"><i class="fas fa-times"></i></button></div><?php endforeach; ?></div>
+                    <div id="cp-artisans-<?= (int)$aw['CourtAwardId'] ?>"><?php foreach ($aw['Artisans'] as $art): ?><div class="cp-artisan-row" id="cp-art-<?= (int)$art['CourtAwardArtisanId'] ?>"><i class="fas fa-paint-brush" style="color:var(--cp-trk-assigned-mark)"></i><strong><?= htmlspecialchars($art['Persona'] ?? '') ?></strong><?php if (!empty($art['IsLegend'])): ?> <span class="legend-pill">Legend</span><?php endif; ?><?php if ((string)($art['Contribution'] ?? '') !== ''): ?><span style="color:var(--ork-text-muted)">— <?= htmlspecialchars($art['Contribution']) ?></span><?php endif; ?><button class="cp-btn-danger-sm" data-tip="Remove artisan" aria-label="Remove artisan" onclick="cpRemoveArtisan(<?= (int)$art['CourtAwardArtisanId'] ?>)"><i class="fas fa-times"></i></button></div><?php endforeach; ?></div>
                     <button class="cp-btn-sm cp-btn-outline" style="margin-top:6px"
                             onclick="cpOpenArtisanModal(<?= (int)$aw['CourtAwardId'] ?>)">
                         <i class="fas fa-plus"></i> Add Artisan
@@ -2909,12 +2907,12 @@ $_stat_html = function ($type) use ($_track_counts) {
 <div class="cp-overlay" id="cp-adhoc-modal">
     <div class="cp-modal cp-modal-sm" role="dialog" aria-modal="true" aria-labelledby="cp-adhoc-modal-title">
         <div class="cp-modal-header">
-            <h3 id="cp-adhoc-modal-title"><i class="fas fa-award" style="margin-right:8px;color:#4a5568"></i>Add Award to Court</h3>
+            <h3 id="cp-adhoc-modal-title"><i class="fas fa-award" style="margin-right:8px;color:var(--ork-text-secondary)"></i>Add Award to Court</h3>
             <button class="cp-modal-close" onclick="cpCloseAdhocModal()" aria-label="Close">&times;</button>
         </div>
         <div class="cp-modal-body">
             <div class="cp-field">
-                <label for="cp-adhoc-persona">Recipient <span style="color:#e53e3e">*</span></label>
+                <label for="cp-adhoc-persona">Recipient <span style="color:var(--ork-red-danger)">*</span></label>
                 <div class="cp-ac-wrap">
                     <input type="text" id="cp-adhoc-persona" placeholder="Search player name…" autocomplete="off" aria-required="true" oninput="cpAcSearch(this,'cp-adhoc-ac','cp-adhoc-mundane-id',cpAdhocRecipientPicked,true)">
                     <div class="cp-ac-dropdown" id="cp-adhoc-ac"></div>
@@ -2922,7 +2920,7 @@ $_stat_html = function ($type) use ($_track_counts) {
                 <input type="hidden" id="cp-adhoc-mundane-id">
             </div>
             <div class="cp-field">
-                <label for="cp-adhoc-award-search" id="cp-adhoc-award-label">Award <span style="color:#e53e3e">*</span></label>
+                <label for="cp-adhoc-award-search" id="cp-adhoc-award-label">Award <span style="color:var(--ork-red-danger)">*</span></label>
                 <div class="cp-ac-wrap">
                     <input type="text" id="cp-adhoc-award-search" placeholder="Search awards &amp; titles…" autocomplete="off" aria-required="true" data-ladder="0" oninput="cpAwardSearch()" onfocus="cpAwardSearch()">
                     <div class="cp-ac-dropdown" id="cp-adhoc-award-ac"></div>
@@ -2930,25 +2928,25 @@ $_stat_html = function ($type) use ($_track_counts) {
                 <input type="hidden" id="cp-adhoc-award-id">
             </div>
             <div class="cp-field" id="cp-adhoc-rank-wrap" style="display:none">
-                <label>Rank <span id="cp-adhoc-rank-hint" style="color:#a0aec0;font-weight:400;font-size:11px;text-transform:none;letter-spacing:0">— select the rank being awarded</span></label>
+                <label>Rank <span id="cp-adhoc-rank-hint" style="color:var(--ork-text-hint);font-weight:400;font-size:11px;text-transform:none;letter-spacing:0">— select the rank being awarded</span></label>
                 <div class="cp-rank-pills" id="cp-adhoc-rank-pills"></div>
                 <input type="hidden" id="cp-adhoc-rank-val" value="">
             </div>
             <div class="cp-field">
                 <label for="cp-adhoc-pubcomment">Public Comment</label>
                 <div class="cp-fieldbox cp-fieldbox-public">
-                    <textarea id="cp-adhoc-pubcomment" rows="3" placeholder="Shown on the public Court Report…" style="width:100%;border:1px solid #cbd5e0;border-radius:5px;resize:vertical;box-sizing:border-box"></textarea>
+                    <textarea id="cp-adhoc-pubcomment" rows="3" placeholder="Shown on the public Court Report…" style="width:100%;border:1px solid var(--ork-border-dark);border-radius:5px;resize:vertical;box-sizing:border-box"></textarea>
                     <i class="fas fa-bullhorn cp-fieldbox-icon" aria-hidden="true"></i>
                 </div>
             </div>
             <div class="cp-field">
                 <label for="cp-adhoc-notes">Internal Notes</label>
                 <div class="cp-fieldbox cp-fieldbox-internal">
-                    <textarea id="cp-adhoc-notes" rows="3" placeholder="Monarchy notes (not public)…" style="width:100%;border:1px solid #cbd5e0;border-radius:5px;resize:vertical;box-sizing:border-box"></textarea>
+                    <textarea id="cp-adhoc-notes" rows="3" placeholder="Monarchy notes (not public)…" style="width:100%;border:1px solid var(--ork-border-dark);border-radius:5px;resize:vertical;box-sizing:border-box"></textarea>
                     <i class="fas fa-eye-slash cp-fieldbox-icon" aria-hidden="true"></i>
                 </div>
             </div>
-            <label class="cp-ptl-label" style="font-size:13px;color:#4a5568;margin-bottom:12px">
+            <label class="cp-ptl-label" style="font-size:13px;color:var(--ork-text-secondary);margin-bottom:12px">
                 <input type="checkbox" class="cp-ptl-check" id="cp-adhoc-ptl">
                 Pass to Local (Kingdom approves, Park to give)
             </label>
@@ -2967,12 +2965,12 @@ $_stat_html = function ($type) use ($_track_counts) {
 <div class="cp-overlay" id="cp-courtmeta-modal">
     <div class="cp-modal cp-modal-sm" role="dialog" aria-modal="true" aria-labelledby="cp-courtmeta-modal-title">
         <div class="cp-modal-header">
-            <h3 id="cp-courtmeta-modal-title"><i class="fas fa-pen" style="margin-right:8px;color:#4a5568"></i>Edit Court Details</h3>
+            <h3 id="cp-courtmeta-modal-title"><i class="fas fa-pen" style="margin-right:8px;color:var(--ork-text-secondary)"></i>Edit Court Details</h3>
             <button class="cp-modal-close" onclick="cpCloseCourtMetaModal()" aria-label="Close">&times;</button>
         </div>
         <div class="cp-modal-body">
             <div class="cp-field">
-                <label for="cp-cm-name">Court Name <span style="color:#e53e3e">*</span></label>
+                <label for="cp-cm-name">Court Name <span style="color:var(--ork-red-danger)">*</span></label>
                 <input type="text" id="cp-cm-name" placeholder="Summer Coronation Court, Crown Quals Court…" autocomplete="off">
             </div>
             <?php if (!empty($CanSetIssuedBy)): ?>
@@ -3002,7 +3000,7 @@ $_stat_html = function ($type) use ($_track_counts) {
             </div>
             <?php endif; ?>
             <div class="cp-field">
-                <label for="cp-cm-recorder-text">Recorder <span style="font-weight:400;color:#a0aec0">— who records this court's grants; defaults to the Prime Minister</span></label>
+                <label for="cp-cm-recorder-text">Recorder <span style="font-weight:400;color:var(--ork-text-hint)">— who records this court's grants; defaults to the Prime Minister</span></label>
                 <div class="cp-ac-wrap">
                     <input type="text" id="cp-cm-recorder-text" placeholder="Search player name…" autocomplete="off"
                            oninput="cpAcSearch(this,'cp-cm-recorder-ac','cp-cm-recorder-id')">
@@ -3025,12 +3023,12 @@ $_stat_html = function ($type) use ($_track_counts) {
 <div class="cp-overlay" id="cp-artisan-modal">
     <div class="cp-modal cp-modal-sm" role="dialog" aria-modal="true" aria-labelledby="cp-artisan-modal-title">
         <div class="cp-modal-header">
-            <h3 id="cp-artisan-modal-title"><i class="fas fa-paint-brush" style="color:#9f7aea;margin-right:8px"></i>Add Artisan</h3>
+            <h3 id="cp-artisan-modal-title"><i class="fas fa-paint-brush" style="color:var(--cp-trk-assigned-mark);margin-right:8px"></i>Add Artisan</h3>
             <button class="cp-modal-close" onclick="cpCloseArtisanModal()" aria-label="Close">&times;</button>
         </div>
         <div class="cp-modal-body">
             <div class="cp-field">
-                <label for="cp-art-persona">Artisan <span style="color:#e53e3e">*</span></label>
+                <label for="cp-art-persona">Artisan <span style="color:var(--ork-red-danger)">*</span></label>
                 <div class="cp-ac-wrap">
                     <input type="text" id="cp-art-persona" placeholder="Search player name…" autocomplete="off" aria-required="true" oninput="cpAcSearch(this,'cp-art-ac','cp-art-mundane-id',null,true)">
                     <div class="cp-ac-dropdown" id="cp-art-ac"></div>
@@ -3056,12 +3054,12 @@ $_stat_html = function ($type) use ($_track_counts) {
 <div class="cp-overlay" id="cp-cn-modal">
     <div class="cp-modal cp-modal-sm" role="dialog" aria-modal="true" aria-labelledby="cp-cn-modal-title">
         <div class="cp-modal-header">
-            <h3 id="cp-cn-modal-title"><i class="fas fa-sticky-note" style="margin-right:8px;color:#4a5568"></i><span id="cp-cn-modal-title-text">Add Note to Court</span></h3>
+            <h3 id="cp-cn-modal-title"><i class="fas fa-sticky-note" style="margin-right:8px;color:var(--ork-text-secondary)"></i><span id="cp-cn-modal-title-text">Add Note to Court</span></h3>
             <button class="cp-modal-close" onclick="cpCnClose()" aria-label="Close">&times;</button>
         </div>
         <div class="cp-modal-body">
             <div class="cp-field">
-                <label for="cp-cn-title">Note Title <span style="color:#e53e3e">*</span></label>
+                <label for="cp-cn-title">Note Title <span style="color:var(--ork-red-danger)">*</span></label>
                 <input type="text" id="cp-cn-title" maxlength="150" placeholder="Autocrat announcements, officer changeover…" autocomplete="off" aria-required="true">
             </div>
             <div class="cp-field">
@@ -3099,7 +3097,7 @@ $_stat_html = function ($type) use ($_track_counts) {
 <div class="cp-overlay" id="cp-grant-modal">
     <div class="cp-modal cp-modal-sm" role="dialog" aria-modal="true" aria-labelledby="cp-grant-modal-title">
         <div class="cp-modal-header">
-            <h3 id="cp-grant-modal-title"><i class="fas fa-check-circle" style="margin-right:8px;color:#276749"></i>Grant Award</h3>
+            <h3 id="cp-grant-modal-title"><i class="fas fa-check-circle" style="margin-right:8px;color:var(--ork-status-success)"></i>Grant Award</h3>
             <button class="cp-modal-close" onclick="cpCloseGrantModal()" aria-label="Close">&times;</button>
         </div>
         <div class="cp-modal-body">
@@ -3114,7 +3112,7 @@ $_stat_html = function ($type) use ($_track_counts) {
             <!-- Rank gets its own full-width row: ten pills do not fit in half the
                  modal, and the ad-hoc Add Award modal already lays it out this way. -->
             <div class="cp-field" id="cp-grant-rank-wrap">
-                <label>Rank <span id="cp-grant-rank-hint" style="color:#a0aec0;font-weight:400;font-size:11px;text-transform:none;letter-spacing:0">&mdash; select the rank being awarded</span></label>
+                <label>Rank <span id="cp-grant-rank-hint" style="color:var(--ork-text-hint);font-weight:400;font-size:11px;text-transform:none;letter-spacing:0">&mdash; select the rank being awarded</span></label>
                 <div class="cp-rank-pills" id="cp-grant-rank-pills"></div>
                 <!-- Informational only. Fires when the recipient holds the same ladder
                      in another kingdom (e.g. a principality's own row vs its parent's).
@@ -3129,7 +3127,7 @@ $_stat_html = function ($type) use ($_track_counts) {
                 <input type="text" id="cp-grant-date" readonly>
             </div>
             <div class="cp-field">
-                <label for="cp-grant-giver-text">Given By <span style="color:#e53e3e">*</span></label>
+                <label for="cp-grant-giver-text">Given By <span style="color:var(--ork-red-danger)">*</span></label>
                 <div class="cp-giver-pills" id="cp-grant-giver-pills"></div>
                 <div class="cp-ac-wrap">
                     <input type="text" id="cp-grant-giver-text" placeholder="Search for another giver…" autocomplete="off"
@@ -3141,7 +3139,7 @@ $_stat_html = function ($type) use ($_track_counts) {
             <div class="cp-field">
                 <label for="cp-grant-reason">Reason / Citation</label>
                 <div class="cp-fieldbox cp-fieldbox-public">
-                    <textarea id="cp-grant-reason" rows="3" placeholder="Citation shown on the public Court Report…" style="width:100%;border:1px solid #cbd5e0;border-radius:5px;resize:vertical;box-sizing:border-box"></textarea>
+                    <textarea id="cp-grant-reason" rows="3" placeholder="Citation shown on the public Court Report…" style="width:100%;border:1px solid var(--ork-border-dark);border-radius:5px;resize:vertical;box-sizing:border-box"></textarea>
                     <i class="fas fa-bullhorn cp-fieldbox-icon" aria-hidden="true"></i>
                 </div>
             </div>
@@ -3149,7 +3147,7 @@ $_stat_html = function ($type) use ($_track_counts) {
         </div>
         <div class="cp-modal-footer">
             <button class="cp-btn-outline" onclick="cpCloseGrantModal()">Cancel</button>
-            <button class="cp-btn-primary" id="cp-grant-confirm" onclick="cpGrantConfirm()" style="background:#276749">
+            <button class="cp-btn-primary" id="cp-grant-confirm" onclick="cpGrantConfirm()" style="background:var(--ork-btn-success-bg)">
                 <i class="fas fa-check"></i> Stage Grant
             </button>
         </div>
@@ -3160,7 +3158,7 @@ $_stat_html = function ($type) use ($_track_counts) {
 <div class="cp-overlay" id="cp-publish-modal">
     <div class="cp-modal cp-modal-sm" role="dialog" aria-modal="true" aria-labelledby="cp-publish-modal-title">
         <div class="cp-modal-header">
-            <h3 id="cp-publish-modal-title"><i class="fas fa-bullhorn" style="margin-right:8px;color:#2b6cb0"></i>Publish Court</h3>
+            <h3 id="cp-publish-modal-title"><i class="fas fa-bullhorn" style="margin-right:8px;color:var(--ork-link)"></i>Publish Court</h3>
             <button class="cp-modal-close" onclick="cpClosePublishModal()" aria-label="Close">&times;</button>
         </div>
         <div class="cp-modal-body">
@@ -3193,7 +3191,7 @@ $_stat_html = function ($type) use ($_track_counts) {
 <div class="cp-overlay" id="cp-complete-modal">
     <div class="cp-modal cp-modal-sm" role="dialog" aria-modal="true" aria-labelledby="cp-complete-modal-title">
         <div class="cp-modal-header">
-            <h3 id="cp-complete-modal-title"><i class="fas fa-stamp" style="margin-right:8px;color:#276749"></i>Complete Court</h3>
+            <h3 id="cp-complete-modal-title"><i class="fas fa-stamp" style="margin-right:8px;color:var(--ork-status-success)"></i>Complete Court</h3>
             <button class="cp-modal-close" onclick="cpCloseCompleteModal()" aria-label="Close">&times;</button>
         </div>
         <div class="cp-modal-body">
@@ -3395,7 +3393,7 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
               '<div class="cp-modal-body"><p class="cp-modal-lead">' + esc(opts.body || '') + '</p></div>' +
               '<div class="cp-modal-footer">' +
                 '<button class="cp-btn-outline" type="button" data-cp-cancel>' + esc(opts.cancelLabel || 'Cancel') + '</button>' +
-                '<button class="cp-btn-primary" type="button" data-cp-ok' + (opts.danger ? ' style="background:#c53030"' : '') + '>' + esc(opts.confirmLabel || 'OK') + '</button>' +
+                '<button class="cp-btn-primary" type="button" data-cp-ok' + (opts.danger ? ' style="background:var(--ork-btn-danger-hover-bg)"' : '') + '>' + esc(opts.confirmLabel || 'OK') + '</button>' +
               '</div>' +
             '</div>';
         function close() { ov.remove(); }
@@ -4563,9 +4561,9 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
         });
         var remaining = total - granted - skipped;
         prog.innerHTML =
-            '<span style="color:#276749;font-weight:600"><i class="fas fa-check-circle"></i> ' + granted + ' granted</span>' +
-            (skipped > 0 ? ' &nbsp;<span style="color:#718096">' + skipped + ' skipped</span>' : '') +
-            ' &nbsp;<span style="color:#4a5568">' + remaining + ' remaining</span>';
+            '<span style="color:var(--ork-status-success);font-weight:600"><i class="fas fa-check-circle"></i> ' + granted + ' granted</span>' +
+            (skipped > 0 ? ' &nbsp;<span style="color:var(--ork-text-on-ground)">' + skipped + ' skipped</span>' : '') +
+            ' &nbsp;<span style="color:var(--ork-text-secondary)">' + remaining + ' remaining</span>';
         // Mirror into the phone sticky run bar (mobile-only element).
         var mini = document.getElementById('cp-mini-progress');
         if (mini) mini.textContent = granted + ' of ' + total + ' granted';
@@ -4859,7 +4857,7 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
         return '<div class="cp-expand-label">Pass to Local</div>' +
             '<label class="cp-ptl-label" style="margin-top:4px">' +
             '<input type="checkbox" class="cp-ptl-check" id="cp-ptl-' + caid + '"' + (passToLocal ? ' checked' : '') + '>' +
-            '<span style="font-size:13px;color:#4a5568">Kingdom approves — Park to give</span></label>';
+            '<span style="font-size:13px;color:var(--ork-text-secondary)">Kingdom approves — Park to give</span></label>';
     }
 
     function cpPtlBlockHtml(caid, recId, passToLocal) {
@@ -5050,19 +5048,19 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
         if (status === 'staged') {
             if (cpMode === 'run') {
                 return '<div class="cp-grant-actions" onclick="event.stopPropagation()">' +
-                    '<span class="cp-grant-static" style="font-size:12px;color:#276749;font-weight:700"><i class="fas fa-check-circle"></i> Given</span>' +
+                    '<span class="cp-grant-static" style="font-size:12px;color:var(--ork-status-success);font-weight:700"><i class="fas fa-check-circle"></i> Given</span>' +
                     '<button class="cp-btn-undo" onclick="cpUnstageAward(' + caid + ')" data-tip="Undo this grant"><i class="fas fa-undo"></i> Undo</button></div>';
             }
             return '<div class="cp-grant-actions" onclick="event.stopPropagation()">' +
                 '<button class="cp-btn-undo" onclick="cpUnstageAward(' + caid + ')" data-tip="Un-stage — return to planned (nothing is recorded until finalize)"><i class="fas fa-undo"></i> Undo</button></div>';
         }
         if (status === 'given') {
-            return '<span class="cp-grant-static" style="font-size:12px;color:#276749;font-weight:700"><i class="fas fa-check-circle"></i> Granted</span>';
+            return '<span class="cp-grant-static" style="font-size:12px;color:var(--ork-status-success);font-weight:700"><i class="fas fa-check-circle"></i> Granted</span>';
         }
         if (status === 'cancelled') {
             // QW#7: inline Un-skip returns the row to planned (server-guarded vs given rows).
             return '<div class="cp-grant-actions" onclick="event.stopPropagation()">' +
-                '<span class="cp-grant-static" style="font-size:12px;color:#718096;font-weight:700"><i class="fas fa-forward"></i> Skipped</span>' +
+                '<span class="cp-grant-static" style="font-size:12px;color:var(--ork-text-muted);font-weight:700"><i class="fas fa-forward"></i> Skipped</span>' +
                 '<button class="cp-btn-unskip" onclick="cpUnskipAward(' + caid + ')" data-tip="Un-skip — return this award to planned" aria-label="Un-skip award, return to planned"><i class="fas fa-undo"></i> Un-skip</button></div>';
         }
         // planned / announced
@@ -5794,7 +5792,7 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
         var isTitle = cpAdhocMode === 'title';
         cpHideAcDropdowns();   // mirror of the close path — never reopen over stale results
         // Retitle the shared modal shell + award field for the chosen type.
-        gid('cp-adhoc-modal-title').innerHTML = '<i class="fas fa-award" style="margin-right:8px;color:#4a5568"></i>Add ' + (isTitle ? 'Title' : 'Award') + ' to Court';
+        gid('cp-adhoc-modal-title').innerHTML = '<i class="fas fa-award" style="margin-right:8px;color:var(--ork-text-secondary)"></i>Add ' + (isTitle ? 'Title' : 'Award') + ' to Court';
         gid('cp-adhoc-award-label').firstChild.textContent = (isTitle ? 'Title ' : 'Award ');
         var awSearch = gid('cp-adhoc-award-search');
         awSearch.placeholder = isTitle ? 'Search titles…' : 'Search awards…';
@@ -5884,7 +5882,7 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
             }
         }
         if (!any) {
-            drop.innerHTML = '<div class="cp-ac-item" style="color:#a0aec0;cursor:default">No ' + (wantTitle ? 'titles' : 'awards') + ' found</div>';
+            drop.innerHTML = '<div class="cp-ac-item" style="color:var(--ork-text-hint);cursor:default">No ' + (wantTitle ? 'titles' : 'awards') + ' found</div>';
         }
         cpPositionAc(input, drop);
         drop.style.display = 'block';
@@ -6216,7 +6214,7 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
             '<div class="cp-cell cp-cell-type"><span class="' + typeClass + '" data-tip="' + esc(typeTip) + '">' + typeLabel + '</span></div>' +
             '<div class="cp-cell cp-cell-flags cp-award-flags">' + ptlBadge + recBadge + '</div>' +
             '<div class="cp-cell cp-cell-tracking">' + cpTrackChipHtml('scroll', aw.ScrollStatus, aw.CourtAwardId) + cpTrackChipHtml('regalia', aw.RegaliaStatus, aw.CourtAwardId) + '</div>' +
-            '<div class="cp-cell cp-cell-status"><span class="cp-aw-badge" style="background:#edf2f7;color:#4a5568">Planned</span></div>' +
+            '<div class="cp-cell cp-cell-status"><span class="cp-aw-badge" style="background:var(--ork-bg-tertiary);color:var(--ork-text-secondary)">Planned</span></div>' +
             '<div class="cp-cell cp-cell-chevron"><i class="fas fa-chevron-down"></i></div>' +
             '</div>' +
             '<div class="cp-award-row-expand" id="cp-aw-expand-' + aw.CourtAwardId + '">' +
@@ -6226,8 +6224,8 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
             '</div>' +
             cpPtlBlockHtml(aw.CourtAwardId, aw.RecommendationsId, aw.PassToLocal) +
             '<div class="cp-expand-grid" style="margin-top:8px">' +
-            '<div class="cp-scroll-maker-field" id="cp-scroll-maker-field-' + aw.CourtAwardId + '"' + (cpTrackGroup('scroll', aw.ScrollStatus) === 'print' ? ' hidden' : '') + '><div class="cp-expand-label">Scroll Maker</div><div style="position:relative"><input type="text" id="cp-scroll-maker-text-' + aw.CourtAwardId + '" class="cp-maker-ac" data-drop="cp-scroll-drop-' + aw.CourtAwardId + '" data-hidden="cp-scroll-maker-id-' + aw.CourtAwardId + '" placeholder="Search by persona…" autocomplete="off" style="width:100%;padding:5px 8px;border:1px solid #cbd5e0;border-radius:5px"><input type="hidden" id="cp-scroll-maker-id-' + aw.CourtAwardId + '" value="0"><div id="cp-scroll-drop-' + aw.CourtAwardId + '" class="cp-ac-dropdown" style="display:none;position:fixed;z-index:1000;background:#fff;border:1px solid #e2e8f0;border-radius:5px;box-shadow:0 4px 12px rgba(0,0,0,.12);max-height:200px;overflow-y:auto"></div></div></div>' +
-            '<div><div class="cp-expand-label">Regalia Maker</div><div style="position:relative"><input type="text" id="cp-regalia-maker-text-' + aw.CourtAwardId + '" class="cp-maker-ac" data-drop="cp-regalia-drop-' + aw.CourtAwardId + '" data-hidden="cp-regalia-maker-id-' + aw.CourtAwardId + '" placeholder="Search by persona…" autocomplete="off" style="width:100%;padding:5px 8px;border:1px solid #cbd5e0;border-radius:5px"><input type="hidden" id="cp-regalia-maker-id-' + aw.CourtAwardId + '" value="0"><div id="cp-regalia-drop-' + aw.CourtAwardId + '" class="cp-ac-dropdown" style="display:none;position:fixed;z-index:1000;background:#fff;border:1px solid #e2e8f0;border-radius:5px;box-shadow:0 4px 12px rgba(0,0,0,.12);max-height:200px;overflow-y:auto"></div></div></div>' +
+            '<div class="cp-scroll-maker-field" id="cp-scroll-maker-field-' + aw.CourtAwardId + '"' + (cpTrackGroup('scroll', aw.ScrollStatus) === 'print' ? ' hidden' : '') + '><div class="cp-expand-label">Scroll Maker</div><div style="position:relative"><input type="text" id="cp-scroll-maker-text-' + aw.CourtAwardId + '" class="cp-maker-ac" data-drop="cp-scroll-drop-' + aw.CourtAwardId + '" data-hidden="cp-scroll-maker-id-' + aw.CourtAwardId + '" placeholder="Search by persona…" autocomplete="off" style="width:100%;padding:5px 8px;border:1px solid var(--ork-border-dark);border-radius:5px"><input type="hidden" id="cp-scroll-maker-id-' + aw.CourtAwardId + '" value="0"><div id="cp-scroll-drop-' + aw.CourtAwardId + '" class="cp-ac-dropdown" style="display:none;position:fixed;z-index:1000;background:var(--ork-card-bg);border:1px solid var(--ork-divider);border-radius:5px;box-shadow:0 4px 12px rgba(0,0,0,.12);max-height:200px;overflow-y:auto"></div></div></div>' +
+            '<div><div class="cp-expand-label">Regalia Maker</div><div style="position:relative"><input type="text" id="cp-regalia-maker-text-' + aw.CourtAwardId + '" class="cp-maker-ac" data-drop="cp-regalia-drop-' + aw.CourtAwardId + '" data-hidden="cp-regalia-maker-id-' + aw.CourtAwardId + '" placeholder="Search by persona…" autocomplete="off" style="width:100%;padding:5px 8px;border:1px solid var(--ork-border-dark);border-radius:5px"><input type="hidden" id="cp-regalia-maker-id-' + aw.CourtAwardId + '" value="0"><div id="cp-regalia-drop-' + aw.CourtAwardId + '" class="cp-ac-dropdown" style="display:none;position:fixed;z-index:1000;background:var(--ork-card-bg);border:1px solid var(--ork-divider);border-radius:5px;box-shadow:0 4px 12px rgba(0,0,0,.12);max-height:200px;overflow-y:auto"></div></div></div>' +
             '</div>' +
             '<div style="margin-bottom:10px"><div class="cp-expand-label" style="margin-bottom:6px">Contributing Artisans</div><div id="cp-artisans-' + aw.CourtAwardId + '">' + (Array.isArray(aw.Artisans) ? aw.Artisans.map(cpArtisanRowHtml).join('') : '') + '</div>' +
             '<button class="cp-btn-sm cp-btn-outline" style="margin-top:6px" onclick="cpOpenArtisanModal(' + aw.CourtAwardId + ')"><i class="fas fa-plus"></i> Add Artisan</button></div>' +
@@ -6498,9 +6496,9 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
     function cpArtisanRowHtml(art) {
         var id = parseInt(art.CourtAwardArtisanId, 10) || 0;
         return '<div class="cp-artisan-row" id="cp-art-' + id + '">' +
-            '<i class="fas fa-paint-brush" style="color:#9f7aea"></i>' +
+            '<i class="fas fa-paint-brush" style="color:var(--cp-trk-assigned-mark)"></i>' +
             '<strong>' + esc(art.Persona || '') + '</strong>' + (art.IsLegend ? ' <span class="legend-pill">Legend</span>' : '') +
-            (art.Contribution ? '<span style="color:#718096">— ' + esc(art.Contribution) + '</span>' : '') +
+            (art.Contribution ? '<span style="color:var(--ork-text-muted)">— ' + esc(art.Contribution) + '</span>' : '') +
             '<button class="cp-btn-danger-sm" data-tip="Remove artisan" aria-label="Remove artisan" onclick="cpRemoveArtisan(' + id + ')"><i class="fas fa-times"></i></button>' +
             '</div>';
     }
@@ -7731,7 +7729,7 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
         if (!el) return;
         if (ok) { cpLastSyncAt = Date.now(); el.dataset.state = 'synced'; cpRenderSync(); }
         else    {
-            el.dataset.state = 'reconnecting'; el.innerHTML = '<i class="fas fa-exclamation-triangle" style="margin-right:4px;color:#dd6b20"></i>Reconnecting…';
+            el.dataset.state = 'reconnecting'; el.innerHTML = '<i class="fas fa-exclamation-triangle" style="margin-right:4px;color:#dd6b20"></i>Reconnecting…' /* color-ok: warning while the court reconnects */;
             var miniErr = gid('cp-mini-sync');
             if (miniErr) { miniErr.textContent = 'Reconnecting…'; miniErr.dataset.state = 'reconnecting'; }
         }
@@ -7741,7 +7739,7 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
         if (!el || el.dataset.state !== 'synced' || !cpLastSyncAt) return;
         var secs = Math.max(0, Math.round((Date.now() - cpLastSyncAt) / 1000));
         var ago  = secs < 5 ? 'just now' : (secs + 's ago');
-        el.innerHTML = '<i class="fas fa-check-circle" style="margin-right:4px;color:#38a169"></i>Synced ' + ago;
+        el.innerHTML = '<i class="fas fa-check-circle" style="margin-right:4px;color:var(--ork-status-success)"></i>Synced ' + ago;
         var mini = gid('cp-mini-sync');
         if (mini) { mini.textContent = 'Synced ' + ago; mini.dataset.state = 'synced'; }
     }

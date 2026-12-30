@@ -70,6 +70,44 @@
       ]
     },
     {
+      "id": "class-progress",
+      "group": "Awards and ranks",
+      "name": "Class progress on the dashboard",
+      "meaning": "Green bar while levelling, orange at the top level. Green dots are weeks attended.",
+      "files": [
+        "revised-frontend/Playernew_index.tpl"
+      ],
+      "selectors": [
+        "\\.pna-bar(-max)?\\b",
+        "\\.pna-spark-(on|swatch-on)\\b",
+        "\\.pna-paragon-dot\\b"
+      ]
+    },
+    {
+      "id": "dashboard-celebrations",
+      "group": "Awards and ranks",
+      "name": "Dashboard celebrations",
+      "meaning": "Gold for congratulations and anniversaries, green for a welcome.",
+      "files": [
+        "revised-frontend/Playernew_index.tpl"
+      ],
+      "selectors": [
+        "\\.pna-(congrats|welcome|anni)-(banner|tip)\\b"
+      ]
+    },
+    {
+      "id": "bonus-credits",
+      "group": "Awards and ranks",
+      "name": "Bonus credits",
+      "meaning": "Gold star and badge.",
+      "files": [
+        "revised-frontend/Playernew_index.tpl"
+      ],
+      "selectors": [
+        "\\.pn-bonus-(badge|heading)\\b"
+      ]
+    },
+    {
       "id": "peerage-court",
       "group": "Awards and ranks",
       "name": "Court award types",
@@ -320,7 +358,9 @@
       ],
       "selectors": [
         "\\.cp-pill-(draft|published|complete|grant|skip)\\b",
-        "\\.((kn|pk)-)?cp-badge-(draft|published|complete|staged)\\b"
+        "\\.((kn|pk)-)?cp-badge-(draft|published|complete|staged)\\b",
+        "\\.cp-(granted|skipped|staged|award-row\\[data-status-tone=).*\\.cp-aw-badge\\b",
+        "\\.cp-btn-(undo|record)\\b"
       ],
       "later": "The same statuses are defined in four or more files."
     },
@@ -338,6 +378,43 @@
       "later": "Court_detail.tpl already has a named --cp-trk-* set for the same idea, so it needs no entry here. This could share it."
     },
     {
+      "id": "court-needs",
+      "group": "Workflow and status",
+      "name": "Court awards that need a maker",
+      "meaning": "Orange for a scroll or regalia with nobody assigned, green once nothing is missing.",
+      "files": [
+        "default/Court_detail.tpl"
+      ],
+      "selectors": [
+        "\\.cp-rp-(needs|need-btn|need-ok|maker-need)\\b"
+      ]
+    },
+    {
+      "id": "court-artisans",
+      "group": "Workflow and status",
+      "name": "Court artisans",
+      "meaning": "Purple marks who is making a scroll or regalia, matching the Assigned tracking colour.",
+      "files": [
+        "default/Court_detail.tpl"
+      ],
+      "selectors": [
+        "\\.cp-rp-maker-icon\\b"
+      ]
+    },
+    {
+      "id": "court-sync",
+      "group": "Workflow and status",
+      "name": "Live court sync and saves",
+      "meaning": "Green when synced or just saved, orange while reconnecting.",
+      "files": [
+        "default/Court_detail.tpl"
+      ],
+      "selectors": [
+        "\\.cp-(sb|mrb)-sync\\[data-state=",
+        "\\.cp-row-save\\.is-saved\\b"
+      ]
+    },
+    {
       "id": "court-line-flags",
       "group": "Workflow and status",
       "name": "Court line flags",
@@ -348,7 +425,8 @@
       "selectors": [
         "\\.cp-flag-(local|rec)\\b",
         "\\.cp-pc-(cleared|monarchy)\\b",
-        "\\.cp-rm-(onother|qualified|seconds)\\b"
+        "\\.cp-rm-(onother|qualified|seconds)\\b",
+        "\\.cp-rm-in-plan\\b"
       ]
     },
     {
@@ -389,7 +467,8 @@
       ],
       "selectors": [
         "\\.qt-status-pill-(pass|expired|none|blocked)\\b",
-        "\\.pn-qt-status-(pass|expired)\\b"
+        "\\.pn-qt-status-(pass|expired)\\b",
+        "\\.pn-qt-hist-row\\.(pass|fail)\\b"
       ]
     },
     {
@@ -404,7 +483,8 @@
       ],
       "selectors": [
         "\\.(qt|pn-quiz)-(ans-|fb-|review-opt-|review-q-|result-heading-|result-|preview-|vq-|lib-)?(correct|wrong|wrongpick|pass|fail)\\b",
-        "\\.(qt|pn-quiz)-progress-seg-(done|current)\\b"
+        "\\.(qt|pn-quiz)-progress-seg-(done|current)\\b",
+        "\\.pn-qt-rev-(q|opt)\\.(ok|bad|correct|wrong)\\b"
       ],
       "later": "Written once for the test page and again for the profile."
     },
@@ -572,7 +652,9 @@
       ],
       "selectors": [
         "\\.ev-ds-pill-(mild|severe)\\b",
-        "\\.dp-sl-(mild|severe)\\b"
+        "\\.dp-sl-(mild|severe)\\b",
+        "\\.dp-al-seg\\.dp-active\\[data-v=",
+        "\\.dp-sl-none\\b"
       ],
       "later": "The same scale is defined on two pages."
     },
@@ -641,6 +723,55 @@
         "revised-frontend/scroll/"
       ],
       "wholeFile": true
+    },
+    {
+      "id": "court-cards",
+      "group": "Artwork",
+      "name": "Printed court packet",
+      "meaning": "Sheets and cards are paper in both themes: white with dark ink and ruled lines, so the preview matches what prints.",
+      "files": [
+        "default/Court_detail.tpl"
+      ],
+      "selectors": [
+        "^\\.cp-card(?!s-hint)",
+        "\\.cp-script-(date|empty|ptl|cite-num|cite-src|skipmark|cite-artisans strong)(?![\\w-])",
+        "\\.cp-script-compact tr",
+        "\\.cp-rec-(num|sep|citelabel)\\b",
+        "\\.cp-rule\\b",
+        "\\.cp-prep-head\\b",
+        "\\.cp-sheet-record th"
+      ]
+    },
+    {
+      "id": "profile-design",
+      "group": "Artwork",
+      "name": "Profile designer",
+      "meaning": "The colours players can pick, and small sample pictures of what each option does.",
+      "files": [
+        "revised-frontend/Playernew_index.tpl"
+      ],
+      "selectors": [
+        "\\.pn-color-swatch\\b",
+        "\\.pn-amtpride-(swatch|active-badge)\\b",
+        "\\.pn-wc-(blue|purple|gold|teal|rose)\\b",
+        "\\.pn-welcome-icon\\b",
+        "\\.pn-wm-",
+        "\\.pn-welcome-(hero|tips)(?![\\w-])"
+      ]
+    },
+    {
+      "id": "profile-header",
+      "group": "Artwork",
+      "name": "Profile header text",
+      "meaning": "Light text over the player's own picture or gradient. The same in both themes.",
+      "files": [
+        "revised-frontend/Playernew_index.tpl"
+      ],
+      "selectors": [
+        "\\.pn-hero-(subline|preview|pride|name-shadow)\\b",
+        "\\.pn-sub-(pronunciation|pronouns|sep)\\b",
+        "\\.pn-persona\\b"
+      ]
     },
     {
       "id": "page-heroes",
