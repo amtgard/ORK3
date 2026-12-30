@@ -38,6 +38,16 @@
     --ork-btn-secondary-hover-bg: #e2e8f0;
     --ork-btn-danger-bg:          #e53e3e;
     --ork-btn-danger-hover-bg:    #c53030;
+    --ork-btn-success-bg:         #276749;
+    --ork-btn-success-hover-bg:   #22543d;
+    --ork-btn-bright-bg:          #3182ce;  /* Brighter blue button; same in both themes */
+    --ork-btn-bright-hover-bg:    #2b6cb0;
+    --ork-btn-teal-bg:            #0891b2;  /* Park and event buttons; same in both themes */
+    --ork-toggle-on:              #48bb78;  /* On/off switch */
+    --ork-toggle-off:             #e2e8f0;
+    --ork-toggle-knob:            #fff;
+    --ork-input-focus:            #7ac0f1;  /* Edge of a focused form field */
+    --ork-success-bright:         #38a169;  /* Green icon buttons, such as Save */
 
     /* ----- Status text and icons ---------------------------------------- */
     /* For words and icons on an ordinary surface. A coloured box has its own
@@ -123,6 +133,10 @@ html[data-theme="dark"] {
     --ork-btn-secondary-hover-bg: var(--ork-bg-tertiary);
     --ork-btn-danger-bg:          #c53030;
     --ork-btn-danger-hover-bg:    #9b2c2c;
+    --ork-btn-success-hover-bg:   #2f855a;
+    --ork-toggle-off:             #4a5568;
+    --ork-input-focus:            #63b3ed;
+    --ork-success-bright:         #68d391;
     --ork-status-success: #9ae6b4;
     --ork-status-warning: #f6e05e;
     --ork-status-danger:  #fc8181;

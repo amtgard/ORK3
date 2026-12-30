@@ -21,6 +21,10 @@ All of them have light and dark values. They live in `orkui/template/default/sty
 | Text in a pale blue box, hovered blue links | `--ork-text-info` |
 | Quiet red box, deep blue fill, image backdrop | `--ork-bg-danger-soft`, `--ork-bg-navy`, `--ork-bg-backdrop` |
 | Tooltips | `--ork-tip-bg`, `--ork-tip-text` |
+| Green, bright blue and teal buttons with white text | `--ork-btn-success-bg`, `--ork-btn-bright-bg`, `--ork-btn-teal-bg` |
+| On/off switches | `--ork-toggle-on`, `--ork-toggle-off`, `--ork-toggle-knob` |
+| Edge of a focused form field | `--ork-input-focus` |
+| Green icon buttons | `--ork-success-bright` |
 | Small badges | `--ork-badge-green-bg`, `-text`, and the other badge colours |
 
 ## Similar shades
@@ -126,6 +130,8 @@ Plain success and error messages are not listed. They should use the alert and s
 | Feature | What the colours mean | Where | To standardize later |
 |---|---|---|---|
 | Scrollery certificates | Printed parchment and ink. A certificate looks the same in every theme. | `scrollery.css`, `scrollery-hand.css`, `scrollery-signature.css`, `scroll/` |  |
+| Page headers | Starting colour behind the banner at the top of kingdom, park, event list and court pages. Dark in both themes, and usually replaced by the colour of the heraldry. | `revised.css` |  |
+| Kingdom map directions | Parchment panel that matches the old-map frame. The same in both themes. | `revised.css` |  |
 
 ### Colours in scripts (not checked)
 
