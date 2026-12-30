@@ -5028,8 +5028,11 @@ html[data-theme="dark"] .sor-awards-peerage-master {
      Award Grants — render function (called by sorFetch('awards'))
   ---------------------------------------------------------------- */
   // Overall split — matches trend chart palette so Knight/Paragon/Master
-  // hold the same color across charts. Order: Knights, Paragons, Masters.
-  var SOR_AWARDS_OVERALL_COLORS = ['#c0392b', '#7d3c98', '#2980b9'];
+  // hold the same color across charts. A function, so Paragon purple is
+  // re-read when the theme changes. Order: Knights, Paragons, Masters.
+  function sorAwardsOverallColors() {
+    return ['#c0392b', window.sorThemeColor('--ork-peerage-paragon', '#7d3c98'), '#2980b9'];
+  }
 
   var SOR_AWARDS_KNIGHT_COLORS = [
     '#c0392b', '#d4a017', '#27ae60', '#2980b9', '#7d3c98'
@@ -5088,7 +5091,7 @@ html[data-theme="dark"] .sor-awards-peerage-master {
     }
     document.getElementById('sor-awards-kpi-row').innerHTML =
       kpi('Total Knights Granted',  k, '#c0392b', '&#9876;', 'knights') +
-      kpi('Total Paragons Granted', p, '#7d3c98', '&#127942;', 'paragons') +
+      kpi('Total Paragons Granted', p, 'var(--ork-peerage-paragon)', '&#127942;', 'paragons') +
       kpi('Total Masters Granted',  m, '#2980b9', '&#127891;', 'masters');
 
     var ks = document.getElementById('sor-awards-knights-sub');
@@ -5339,7 +5342,7 @@ html[data-theme="dark"] .sor-awards-peerage-master {
       series: [
         { name: 'Knights',  data: knights,  color: '#c0392b' },
         { name: 'Masters',  data: masters,  color: '#2980b9' },
-        { name: 'Paragons', data: paragons, color: '#7d3c98' }
+        { name: 'Paragons', data: paragons, color: sorAwardsOverallColors()[1] }
       ]
     });
   }
@@ -5403,17 +5406,18 @@ html[data-theme="dark"] .sor-awards-peerage-master {
       sorAwardsDrawTrend(a.ten_year_trend || []);
       /* Synthesize an overall-split "pie rows" payload from the totals. */
       var t = a.totals || {};
+      var overallColors = sorAwardsOverallColors();
       var overallRows = [
-        { name: 'Knights',  count: parseInt(t.knights,  10) || 0, color: SOR_AWARDS_OVERALL_COLORS[0] },
-        { name: 'Paragons', count: parseInt(t.paragons, 10) || 0, color: SOR_AWARDS_OVERALL_COLORS[1] },
-        { name: 'Masters',  count: parseInt(t.masters,  10) || 0, color: SOR_AWARDS_OVERALL_COLORS[2] }
+        { name: 'Knights',  count: parseInt(t.knights,  10) || 0, color: overallColors[0] },
+        { name: 'Paragons', count: parseInt(t.paragons, 10) || 0, color: overallColors[1] },
+        { name: 'Masters',  count: parseInt(t.masters,  10) || 0, color: overallColors[2] }
       ];
       var overallTotal = overallRows.reduce(function (s, r) { return s + r.count; }, 0);
       var overallSub = document.getElementById('sor-awards-overall-sub');
       var lyT = data.compare && data.compare.awards && data.compare.awards.totals ? data.compare.awards.totals : null;
       var lyOverall = lyT ? (parseInt(lyT.knights, 10) || 0) + (parseInt(lyT.paragons, 10) || 0) + (parseInt(lyT.masters, 10) || 0) : null;
       if (overallSub) overallSub.textContent = overallTotal.toLocaleString('en-US') + ' total' + (lyOverall !== null ? ' · ' + lyOverall.toLocaleString('en-US') + ' last year' : '');
-      sorAwardsDrawPie('sor-awards-overall-chart',  overallRows,        SOR_AWARDS_OVERALL_COLORS, 'Peerage');
+      sorAwardsDrawPie('sor-awards-overall-chart',  overallRows,        overallColors, 'Peerage');
       sorAwardsDrawPie('sor-awards-knights-chart',  a.knights  || [], SOR_AWARDS_KNIGHT_COLORS,  'Knights');
       sorAwardsDrawPie('sor-awards-paragons-chart', a.paragons || [], SOR_AWARDS_PARAGON_COLORS, 'Paragons');
       sorAwardsDrawPie('sor-awards-masters-chart',  a.masters  || [], SOR_AWARDS_MASTER_COLORS,  'Masters');

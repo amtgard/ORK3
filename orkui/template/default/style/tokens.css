@@ -93,6 +93,7 @@
     --ork-soa-accent:        #c53030;  /* Titles, lines, selected edge */
     --ork-soa-fill:          #c53030;  /* Behind white text */
     --ork-soa-fill-hover:    #9b2c2c;
+    --ork-peerage-paragon:   #7d3c98;  /* Paragon totals and chart line */
 
     /* Loading placeholders */
     --ork-skeleton-base:     #e2e8f0;
@@ -234,6 +235,7 @@ html[data-theme="dark"] {
     --ork-soa-accent:        #fc8181;
     --ork-soa-fill:          #c53030;
     --ork-soa-fill-hover:    #9b2c2c;
+    --ork-peerage-paragon:   #c39bd3;
     --ork-skeleton-base:     #2d3748;
     --ork-skeleton-shine:    #374151;
     --ork-btn-neutral-bg:       #4a5568;
