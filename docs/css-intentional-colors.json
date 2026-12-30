@@ -192,6 +192,31 @@
       ]
     },
     {
+      "id": "in-memoriam",
+      "group": "Awards and ranks",
+      "name": "In Memoriam pill",
+      "meaning": "Parchment tan beside a deceased player's name, so it never reads as a status or a warning.",
+      "files": [
+        "default/style/orkui.css"
+      ],
+      "selectors": [
+        "\\.legend-pill\\b"
+      ]
+    },
+    {
+      "id": "jquery-ui-theme",
+      "group": "Artwork",
+      "name": "jQuery UI theme",
+      "meaning": "The stock ui-lightness theme that ships with the date picker library, matched to its image files.",
+      "files": [
+        "default/style/orkui.css"
+      ],
+      "selectors": [
+        "^\\.ui-(widget|state|selectable)\\b"
+      ],
+      "later": "Dark mode already uses the site variables. Light mode could follow if the picker is restyled."
+    },
+    {
       "id": "calendar-crowns",
       "group": "Categories and types",
       "name": "Calendar crowns",

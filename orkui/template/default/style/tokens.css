@@ -99,6 +99,8 @@
     --ork-skeleton-shine:    #edf2f7;
     --ork-btn-neutral-bg:       #e2e8f0;  /* Grey button: Cancel, Edit */
     --ork-btn-neutral-hover-bg: #cbd5e0;
+    --ork-btn-muted-bg:       #a0aec0;  /* Disabled or idle button, white text */
+    --ork-btn-muted-hover-bg: #718096;
     /* Soft coloured buttons rest on the matching --ork-badge-*-bg. */
     --ork-btn-soft-red-hover-bg:    #feb2b2;
     --ork-btn-soft-green-hover-bg:  #9ae6b4;
@@ -236,6 +238,8 @@ html[data-theme="dark"] {
     --ork-skeleton-shine:    #374151;
     --ork-btn-neutral-bg:       #4a5568;
     --ork-btn-neutral-hover-bg: #5a6578;
+    --ork-btn-muted-bg:       #4a5568;
+    --ork-btn-muted-hover-bg: #718096;
     --ork-btn-soft-red-hover-bg:    #9b2c2c;
     --ork-btn-soft-green-hover-bg:  #2f855a;
     --ork-btn-soft-purple-hover-bg: #553c9a;

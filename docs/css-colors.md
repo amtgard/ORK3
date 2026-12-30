@@ -78,6 +78,20 @@ Plain success and error messages are not listed. They should use the alert and s
 | Beltline roles | Squire, man-at-arms, woman-at-arms, page, lord's page. | `Reports_beltlineexplorer.tpl`, `reports.css` |  |
 | Top placings | Gold, silver and bronze for first to third. | `Admin_topparks.tpl`, `reports.css`, `StateOfAmtgard_index.tpl` | Two different sets of gold, silver and bronze. |
 | Legend status and Memories | Gold treatment reserved for Legends. | `revised.css` |  |
+| In Memoriam pill | Parchment tan beside a deceased player's name, so it never reads as a status or a warning. | `orkui.css` |  |
+
+### Artwork
+
+| Feature | What the colours mean | Where | To standardize later |
+|---|---|---|---|
+| jQuery UI theme | The stock ui-lightness theme that ships with the date picker library, matched to its image files. | `orkui.css` | Dark mode already uses the site variables. Light mode could follow if the picker is restyled. |
+| Scrollery certificates | Printed parchment and ink. A certificate looks the same in every theme. | `scrollery.css`, `scrollery-hand.css`, `scrollery-signature.css`, `scroll/` |  |
+| Printed court packet | Sheets and cards are paper in both themes: white with dark ink and ruled lines, so the preview matches what prints. | `Court_detail.tpl` |  |
+| Profile designer | The colours players can pick, and small sample pictures of what each option does. | `Playernew_index.tpl` |  |
+| Profile header text | Light text over the player's own picture or gradient. The same in both themes. | `Playernew_index.tpl` |  |
+| Page headers | Starting colour behind the banner at the top of kingdom, park, event list and court pages. Dark in both themes, and usually replaced by the colour of the heraldry. | `revised.css`, `court-planner.css` |  |
+| Kingdom map directions | Parchment panel that matches the old-map frame. The same in both themes. | `revised.css` |  |
+| Google Calendar button | Google's own blue. | `Kingdomnew_index.tpl` |  |
 
 ### Categories and types
 
@@ -135,18 +149,6 @@ Plain success and error messages are not listed. They should use the alert and s
 | Up and down trends | Growth green, decline red. | `revised.css`, `Reports_release_utilization.tpl` |  |
 | State of Amtgard park health | New and lost parks, good and bad ratios, risk levels. | `StateOfAmtgard_index.tpl` |  |
 | Expiring links | Timer turns gold, then red. | `SelfReg_form.tpl` |  |
-
-### Artwork
-
-| Feature | What the colours mean | Where | To standardize later |
-|---|---|---|---|
-| Scrollery certificates | Printed parchment and ink. A certificate looks the same in every theme. | `scrollery.css`, `scrollery-hand.css`, `scrollery-signature.css`, `scroll/` |  |
-| Printed court packet | Sheets and cards are paper in both themes: white with dark ink and ruled lines, so the preview matches what prints. | `Court_detail.tpl` |  |
-| Profile designer | The colours players can pick, and small sample pictures of what each option does. | `Playernew_index.tpl` |  |
-| Profile header text | Light text over the player's own picture or gradient. The same in both themes. | `Playernew_index.tpl` |  |
-| Page headers | Starting colour behind the banner at the top of kingdom, park, event list and court pages. Dark in both themes, and usually replaced by the colour of the heraldry. | `revised.css`, `court-planner.css` |  |
-| Kingdom map directions | Parchment panel that matches the old-map frame. The same in both themes. | `revised.css` |  |
-| Google Calendar button | Google's own blue. | `Kingdomnew_index.tpl` |  |
 
 ### Colours in scripts (not checked)
 
