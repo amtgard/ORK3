@@ -81,7 +81,7 @@
 }
 
 .svr-consent-part {
-    font-size: 12px;
+    font-size: var(--ork-font-size-sm);
     color    : var(--svr-text-muted);
     text-transform: uppercase;
     letter-spacing: 0.03em;
@@ -89,7 +89,7 @@
 
 .svr-consent-part b {
     display    : block;
-    font-size  : 18px;
+    font-size  : var(--ork-font-size-2xl);
     font-weight: 700;
     color      : var(--svr-accent);
     letter-spacing: 0;
@@ -115,7 +115,7 @@
 
 .svr-field-label {
     display       : block;
-    font-size     : 12px;
+    font-size     : var(--ork-font-size-sm);
     font-weight   : 700;
     text-transform: uppercase;
     letter-spacing: 0.05em;
@@ -125,7 +125,7 @@
 
 .svr-field-hint {
     margin    : 6px 0 0;
-    font-size : 12px;
+    font-size : var(--ork-font-size-sm);
     line-height: 1.45;
     color     : var(--svr-text-muted);
 }
@@ -175,7 +175,7 @@
 /* Kingdom counts beside each name (#33). */
 .svr-count {
     color      : var(--svr-text-muted);
-    font-size  : 12px;
+    font-size  : var(--ork-font-size-sm);
     white-space: nowrap;
 }
 
@@ -192,7 +192,7 @@
     background : none;
     padding    : 0 2px;
     font       : inherit;
-    font-size  : 12px;
+    font-size  : var(--ork-font-size-sm);
     font-weight: 600;
     color      : var(--svr-accent);
     cursor     : pointer;
@@ -241,7 +241,7 @@
 .svr-root .svr-card-title {
     /* .rp-chart-card-title is uppercase micro-type; question prompts are prose. */
     margin        : 0;
-    font-size     : 14px;
+    font-size     : var(--ork-font-size-md);
     font-weight   : 700;
     line-height   : 1.35;
     text-transform: none;
@@ -256,7 +256,7 @@
 
 .svr-card-type {
     display       : block;
-    font-size     : 11px;
+    font-size     : var(--ork-font-size-xs);
     font-weight   : 700;
     text-transform: uppercase;
     letter-spacing: 0.06em;
@@ -267,7 +267,7 @@
 .svr-badge {
     flex-shrink   : 0;
     align-self    : flex-start;
-    font-size     : 11px;
+    font-size     : var(--ork-font-size-xs);
     font-weight   : 700;
     padding       : 3px 9px;
     border-radius : 20px;
@@ -354,7 +354,7 @@
     background : var(--sv-l3);
     color      : var(--svr-text-muted);
     font       : inherit;
-    font-size  : 12px;
+    font-size  : var(--ork-font-size-sm);
     font-weight: 600;
     padding    : 4px 10px;
     min-height : 28px;
@@ -368,7 +368,7 @@
 
 .svr-card-note {
     margin     : 0 0 8px;
-    font-size  : 12px;
+    font-size  : var(--ork-font-size-sm);
     line-height: 1.45;
     color      : var(--svr-text-muted);
 }
@@ -403,7 +403,7 @@
 .svr-caption p { margin: 4px 0 0; }
 
 .svr-caption-title {
-    font-size     : 12px;
+    font-size     : var(--ork-font-size-sm);
     font-weight   : 700;
     text-transform: uppercase;
     letter-spacing: 0.06em;
@@ -411,7 +411,7 @@
 }
 
 .svr-caption-title i { color: var(--svr-accent); margin-right: 4px; }
-.svr-caption-foot { font-size: 12px; color: var(--svr-text-muted); }
+.svr-caption-foot { font-size: var(--ork-font-size-sm); color: var(--svr-text-muted); }
 
 .svr-summary-mode .svr-rows-area { display: none; }
 
@@ -476,7 +476,7 @@
 }
 
 .svr-callout-value {
-    font-size  : 18px;
+    font-size  : var(--ork-font-size-2xl);
     font-weight: 700;
     line-height: 1.2;
     color      : var(--svr-text);
@@ -484,7 +484,7 @@
 
 .svr-callout-label {
     margin-top    : 2px;
-    font-size     : 12px;
+    font-size     : var(--ork-font-size-sm);
     line-height   : 1.35;
     color         : var(--svr-text-muted);
 }
@@ -496,7 +496,7 @@
 }
 
 .svr-nps-tile .svr-callout-value {
-    font-size: 24px;
+    font-size: var(--ork-font-size-4xl);
     color    : var(--svr-accent);
 }
 
@@ -573,7 +573,7 @@
     align-items   : center;
     gap           : 7px;
     margin        : 0 0 4px;
-    font-size     : 14px;
+    font-size     : var(--ork-font-size-md);
     font-weight   : 700;
     color         : var(--svr-text);
     /* Fight the global orkui.css h1–h6 pill box. */
@@ -617,7 +617,7 @@
 
 .svr-qhead-num {
     display        : block;
-    font-size      : 12px;
+    font-size      : var(--ork-font-size-sm);
     font-weight    : 700;
     letter-spacing : 0.04em;
     text-decoration: underline dotted;
@@ -630,14 +630,14 @@
     -webkit-box-orient: vertical;
     overflow          : hidden;
     margin-top        : 2px;
-    font-size         : 12px;
+    font-size         : var(--ork-font-size-sm);
     font-weight       : 600;
     line-height       : 1.35;
 }
 
 .svr-when { white-space: nowrap; }
-.svr-when-time { display: block; font-size: 12px; color: var(--svr-text-muted); }
-.svr-when-icon { font-size: 11px; color: var(--svr-text-muted); margin-left: 2px; }
+.svr-when-time { display: block; font-size: var(--ork-font-size-sm); color: var(--svr-text-muted); }
+.svr-when-icon { font-size: var(--ork-font-size-xs); color: var(--svr-text-muted); margin-left: 2px; }
 .svr-masked { cursor: help; font-style: italic; }
 
 /* Long answers wrap inside a readable column instead of stretching the table,
@@ -695,7 +695,7 @@
     box-sizing     : border-box;
     padding        : 4px 8px;
     border-radius  : var(--ork-radius-md, 6px);
-    font-size      : 13px;
+    font-size      : var(--ork-font-size-base);
     font-weight    : 600;
     color          : rgba(255, 255, 255, 0.88);
     text-decoration: none;
@@ -710,7 +710,7 @@
 }
 
 .svr-export-menu { position: relative; }
-.svr-export-menu .svr-chev { font-size: 10px; transition: transform 0.15s; }
+.svr-export-menu .svr-chev { font-size: var(--ork-font-size-2xs); transition: transform 0.15s; }
 #svr-export-toggle[aria-expanded="true"] .svr-chev { transform: rotate(180deg); }
 
 .svr-export-list {
@@ -744,7 +744,7 @@
     display    : flex;
     align-items: center;
     gap        : 8px;
-    font-size  : 13px;
+    font-size  : var(--ork-font-size-base);
     font-weight: 700;
     color      : var(--svr-text);
 }
@@ -753,7 +753,7 @@
 .svr-export-desc {
     display    : block;
     margin     : 2px 0 0 22px;
-    font-size  : 12px;
+    font-size  : var(--ork-font-size-sm);
     line-height: 1.4;
     color      : var(--svr-text-muted);
 }
@@ -762,7 +762,7 @@
     margin     : 4px 10px 2px;
     padding-top: 7px;
     border-top : 1px solid var(--ork-divider, #e2e8f0);
-    font-size  : 12px;
+    font-size  : var(--ork-font-size-sm);
     line-height: 1.4;
     color      : var(--svr-text-muted);
 }
@@ -812,8 +812,8 @@ html[data-theme="dark"] #theme_container .svr-actions a.svr-export-item { color:
 /* reports.css paints the label 11px #718096 (4.02:1) and the hint 10px
    #a0aec0 (2.26:1); on this page both take the survey's darker muted
    (6.2:1 light; the global token in dark). */
-.svr-root .rp-stat-label { font-size: 12px; color: var(--svr-text-muted); }
-.svr-root .rp-stat-hint  { font-size: 12px; color: var(--svr-text-muted); line-height: 1.35; }
+.svr-root .rp-stat-label { font-size: var(--ork-font-size-sm); color: var(--svr-text-muted); }
+.svr-root .rp-stat-hint  { font-size: var(--ork-font-size-sm); color: var(--svr-text-muted); line-height: 1.35; }
 
 /* Each figure is a bar of the same size until the first load lands. */
 .svr-loading .rp-stat-number,
@@ -858,7 +858,7 @@ html[data-theme="dark"] #theme_container .svr-actions a.svr-export-item { color:
     gap          : 8px;
     margin       : -4px 0 14px;
     padding      : 8px 12px;
-    font-size    : 13px;
+    font-size    : var(--ork-font-size-base);
     line-height  : 1.45;
     color        : var(--svr-text);
     background   : var(--ork-card-bg, #fff);
@@ -871,7 +871,7 @@ html[data-theme="dark"] #theme_container .svr-actions a.svr-export-item { color:
 /* ── Filter card: header contrast, sticky on wide layouts ── */
 
 /* reports.css: 11px #718096 on the grey band (3.68:1). */
-.svr-root .rp-filter-card-header { font-size: 12px; color: var(--svr-text-muted); }
+.svr-root .rp-filter-card-header { font-size: var(--ork-font-size-sm); color: var(--svr-text-muted); }
 /* Its dark rule (#a0aec0 on #374151) is under 4.5:1. */
 html[data-theme="dark"] .svr-root .rp-filter-card-header { color: var(--rp-text-body, #cbd5e0); }
 
@@ -891,7 +891,7 @@ html[data-theme="dark"] .svr-root .rp-filter-card-header { color: var(--rp-text-
    step clears 4.5:1. */
 html[data-theme="dark"] .svr-consent-part b { color: var(--rp-accent-mid, #a5b4fc); }
 
-.svr-root .rp-scope-chip { font-size: 12px; }
+.svr-root .rp-scope-chip { font-size: var(--ork-font-size-sm); }
 
 
 /* ── Phones: one row of view actions, links and danger under it ── */
@@ -963,7 +963,7 @@ html[data-theme="dark"] .svr-consent-part b { color: var(--rp-accent-mid, #a5b4f
 
 .svr-root .svr-panel-title {
     margin        : 0;
-    font-size     : 14px;
+    font-size     : var(--ork-font-size-md);
     font-weight   : 700;
     color         : var(--svr-text);
     /* Fight the global orkui.css h1–h6 pill box. */
@@ -1001,7 +1001,7 @@ html[data-theme="dark"] .svr-consent-part b { color: var(--rp-accent-mid, #a5b4f
 }
 
 .svr-panel-meta dt {
-    font-size     : 12px;
+    font-size     : var(--ork-font-size-sm);
     font-weight   : 700;
     text-transform: uppercase;
     letter-spacing: 0.05em;
@@ -1025,7 +1025,7 @@ html[data-theme="dark"] .svr-consent-part b { color: var(--rp-accent-mid, #a5b4f
 }
 
 .svr-panel-q {
-    font-size  : 12px;
+    font-size  : var(--ork-font-size-sm);
     font-weight: 600;
     line-height: 1.4;
     color      : var(--svr-text-muted);
@@ -1037,7 +1037,7 @@ html[data-theme="dark"] .svr-consent-part b { color: var(--rp-accent-mid, #a5b4f
     padding      : 0 6px;
     border-radius: 20px;
     background   : var(--svr-badge-bg);
-    font-size    : 12px;
+    font-size    : var(--ork-font-size-sm);
     font-weight  : 700;
     color        : var(--svr-text-muted);
 }
@@ -1062,7 +1062,7 @@ html[data-theme="dark"] .svr-consent-part b { color: var(--rp-accent-mid, #a5b4f
 
 .svr-tag {
     display       : inline-block;
-    font-size     : 12px;
+    font-size     : var(--ork-font-size-sm);
     font-weight    : 700;
     text-transform: uppercase;
     letter-spacing: 0.04em;
@@ -1165,7 +1165,7 @@ html[data-theme="dark"] .svr-card .highcharts-data-label.svr-dl-ink-light tspan 
 }
 
 @media (max-width: 768px) {
-    .svr-consent-part b { font-size: 14px; }
+    .svr-consent-part b { font-size: var(--ork-font-size-md); }
     .svr-chart { --svr-chart-height: 260px; }
     .svr-checklist { max-height: 150px; }
     .svr-filter-actions { flex-wrap: wrap; }

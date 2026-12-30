@@ -27,7 +27,7 @@
 	text-align: center;
 }
 .sr-header .sr-eyebrow {
-	font-size: 11px;
+	font-size: var(--ork-font-size-xs);
 	font-weight: 700;
 	letter-spacing: 0.12em;
 	text-transform: uppercase;
@@ -36,7 +36,7 @@
 }
 .sr-header h1 {
 	margin: 0 0 6px;
-	font-size: 28px;
+	font-size: var(--ork-font-size-5xl);
 	font-weight: 800;
 	background: transparent;
 	border: none;
@@ -48,7 +48,7 @@
 }
 .sr-header h2 {
 	margin: 0 0 4px;
-	font-size: 22px;
+	font-size: var(--ork-font-size-4xl);
 	font-weight: 700;
 	background: transparent;
 	border: none;
@@ -59,7 +59,7 @@
 }
 .sr-header p {
 	margin: 0;
-	font-size: 13px;
+	font-size: var(--ork-font-size-base);
 	opacity: 0.85;
 }
 .sr-intro {
@@ -69,7 +69,7 @@
 	border-radius: 6px;
 	padding: 14px 16px;
 	margin-bottom: 22px;
-	font-size: 13px;
+	font-size: var(--ork-font-size-base);
 	line-height: 1.55;
 	color: #2d3748;
 }
@@ -90,14 +90,14 @@
 	border-radius: 6px;
 	padding: 10px 14px;
 	margin-bottom: 20px;
-	font-size: 13px;
+	font-size: var(--ork-font-size-base);
 }
 .sr-field {
 	margin-bottom: 16px;
 }
 .sr-field label {
 	display: block;
-	font-size: 11px;
+	font-size: var(--ork-font-size-xs);
 	font-weight: 700;
 	color: #718096;
 	text-transform: uppercase;
@@ -126,7 +126,7 @@
 	box-shadow: 0 0 0 3px rgba(39,103,73,0.1);
 }
 .sr-field-hint {
-	font-size: 11px;
+	font-size: var(--ork-font-size-xs);
 	color: #a0aec0;
 	margin-top: 4px;
 }
@@ -144,7 +144,7 @@
 	color: #fff;
 	border: none;
 	border-radius: 8px;
-	font-size: 16px;
+	font-size: var(--ork-font-size-xl);
 	font-weight: 600;
 	cursor: pointer;
 	transition: background 0.15s;
@@ -164,7 +164,7 @@
 	margin-bottom: 16px;
 }
 .sr-expired-wrap h3 {
-	font-size: 18px;
+	font-size: var(--ork-font-size-2xl);
 	color: #2d3748;
 	margin: 12px 0 8px;
 	background: transparent;
@@ -175,14 +175,14 @@
 }
 .sr-expired-wrap p {
 	color: #718096;
-	font-size: 14px;
+	font-size: var(--ork-font-size-md);
 }
 /* A5: Client-side countdown timer */
 .sr-timer {
 	text-align: center;
 	padding: 8px 14px;
 	margin-bottom: 16px;
-	font-size: 14px;
+	font-size: var(--ork-font-size-md);
 	font-weight: 600;
 	color: #2d3748;
 	background: #edf2f7;
@@ -205,7 +205,7 @@
 	padding: 8px 12px;
 	margin-top: 8px;
 	margin-bottom: 8px;
-	font-size: 13px;
+	font-size: var(--ork-font-size-base);
 	display: none;
 }
 /* A16: Full-bleed mobile pattern */
@@ -328,7 +328,7 @@ html[data-theme="dark"] .sr-timer.sr-timer-expired { background: var(--ork-alert
 			<i class="fas fa-exclamation-circle"></i>
 			<h3>Registration Link Unavailable</h3>
 			<p><?= htmlspecialchars($error) ?></p>
-			<p style="margin-top:16px;font-size:13px;color:#a0aec0;">Please ask the park officer to generate a new QR code.</p>
+			<p style="margin-top:16px;font-size:var(--ork-font-size-base);color:#a0aec0;">Please ask the park officer to generate a new QR code.</p>
 		</div>
 	</div>
 </div>
@@ -350,7 +350,7 @@ html[data-theme="dark"] .sr-timer.sr-timer-expired { background: var(--ork-alert
 				<li>RSVP to events and stay in the loop with your park</li>
 				<li>Show your kingdom officers you're an active player</li>
 			</ul>
-			<div style="margin-top:8px;font-size:12px;color:#718096">It only takes about a minute. After you register, you'll be automatically signed in and added to the park.</div>
+			<div style="margin-top:8px;font-size:var(--ork-font-size-sm);color:#718096">It only takes about a minute. After you register, you'll be automatically signed in and added to the park.</div>
 		</div>
 		<!-- A5: Client-side countdown timer -->
 		<div class="sr-timer" id="sr-timer" aria-live="polite">Time remaining: <span id="sr-timer-value">--:--</span></div>

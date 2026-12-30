@@ -49,11 +49,11 @@ if (($report_type ?? null) === 'Park') {
 	margin-bottom: 12px;
 }
 .psr-section-header h3 {
-	margin: 0; font-size: 15px; font-weight: 600;
+	margin: 0; font-size: var(--ork-font-size-lg); font-weight: 600;
 	background: transparent; border: none; padding: 0; border-radius: 0; text-shadow: none;
 }
 .psr-section-header .psr-count {
-	font-size: 13px; font-weight: 500; opacity: 0.85;
+	font-size: var(--ork-font-size-base); font-weight: 500; opacity: 0.85;
 }
 .psr-reactivate-header { background: #ebf8ff; color: #2b6cb0; border: 1px solid #bee3f8; }
 .psr-deactivate-header { background: #fff5f5; color: #c53030; border: 1px solid #fed7d7; }
@@ -61,11 +61,11 @@ if (($report_type ?? null) === 'Park') {
 .psr-bulk-bar {
 	display: flex; align-items: center; gap: 12px;
 	padding: 8px 12px; background: var(--ork-bg-inset); border: 1px solid var(--ork-border);
-	border-radius: 5px; margin-bottom: 10px; font-size: 13px;
+	border-radius: 5px; margin-bottom: 10px; font-size: var(--ork-font-size-base);
 }
 .psr-bulk-bar button {
 	border: none; border-radius: 4px; padding: 5px 14px;
-	font-size: 13px; font-weight: 500; cursor: pointer; color: #fff;
+	font-size: var(--ork-font-size-base); font-weight: 500; cursor: pointer; color: #fff;
 	transition: opacity 0.15s;
 }
 .psr-bulk-bar button:disabled { opacity: 0.4; cursor: default; }
@@ -78,7 +78,7 @@ if (($report_type ?? null) === 'Park') {
 
 .psr-action-btn {
 	border: none; border-radius: 4px; padding: 4px 12px;
-	font-size: 12px; font-weight: 500; cursor: pointer; color: #fff;
+	font-size: var(--ork-font-size-sm); font-weight: 500; cursor: pointer; color: #fff;
 	transition: opacity 0.15s;
 }
 .psr-action-btn:hover { opacity: 0.85; }
@@ -86,8 +86,8 @@ if (($report_type ?? null) === 'Park') {
 .psr-action-btn.psr-btn-reactivate { background: #2b6cb0; }
 .psr-action-btn.psr-btn-deactivate { background: #c53030; }
 
-.psr-done-icon { color: #38a169; font-weight: 600; font-size: 13px; }
-.psr-error-msg { color: #c53030; font-size: 12px; }
+.psr-done-icon { color: #38a169; font-weight: 600; font-size: var(--ork-font-size-base); }
+.psr-error-msg { color: #c53030; font-size: var(--ork-font-size-sm); }
 
 .psr-empty { text-align: center; padding: 24px; color: var(--ork-text-muted); font-style: italic; }
 

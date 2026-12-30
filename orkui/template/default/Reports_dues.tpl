@@ -115,7 +115,7 @@ if (isset($this->__session->park_id) && !empty($players)) {
 					<i class="fas fa-filter"></i> Filters
 				</div>
 				<div class="rp-filter-card-body">
-					<p style="font-size:0.8rem; color:var(--rp-text-muted); margin:0 0 8px;">Toggle row groups on or off:</p>
+					<p style="font-size:var(--ork-font-size-base); color:var(--rp-text-muted); margin:0 0 8px;">Toggle row groups on or off:</p>
 					<div class="rp-filter-pills">
 						<button class="rp-filter-pill active" data-filter="unwaivered">Unwaivered</button>
 						<button class="rp-filter-pill active" data-filter="duesforlife">Dues for Life</button>

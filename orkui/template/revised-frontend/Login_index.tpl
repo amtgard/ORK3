@@ -37,11 +37,11 @@
 	margin-bottom: 28px;
 }
 .lg-logo-sword {
-	font-size: 28px;
+	font-size: var(--ork-font-size-5xl);
 	color: var(--ork-blue-primary);
 }
 .lg-logo-text {
-	font-size: 20px;
+	font-size: var(--ork-font-size-3xl);
 	font-weight: 700;
 	color: #1a202c;
 	letter-spacing: 0.3px;
@@ -50,7 +50,7 @@
 	color: var(--ork-blue-primary);
 }
 .lg-heading {
-	font-size: 22px;
+	font-size: var(--ork-font-size-4xl);
 	font-weight: 700;
 	color: #1a202c;
 	margin: 0 0 4px 0;
@@ -61,7 +61,7 @@
 	text-shadow: none !important;
 }
 .lg-subheading {
-	font-size: 13px;
+	font-size: var(--ork-font-size-base);
 	color: var(--ork-text-muted);
 	margin: 0 0 24px 0;
 }
@@ -70,7 +70,7 @@
 }
 .lg-label {
 	display: block;
-	font-size: 12px;
+	font-size: var(--ork-font-size-sm);
 	font-weight: 600;
 	color: var(--ork-text-body);
 	text-transform: uppercase;
@@ -82,7 +82,7 @@
 	padding: 10px 12px;
 	border: 1px solid var(--ork-input-border);
 	border-radius: 6px;
-	font-size: 14px;
+	font-size: var(--ork-font-size-md);
 	color: #2d3748;
 	background: var(--ork-input-bg);
 	transition: border-color 0.15s, box-shadow 0.15s;
@@ -101,7 +101,7 @@
 	color: #fff;
 	border: none;
 	border-radius: 6px;
-	font-size: 15px;
+	font-size: var(--ork-font-size-lg);
 	font-weight: 600;
 	cursor: pointer;
 	transition: background 0.15s, transform 0.1s;
@@ -119,7 +119,7 @@
 	gap: 10px;
 	margin: 18px 0;
 	color: var(--ork-text-hint);
-	font-size: 12px;
+	font-size: var(--ork-font-size-sm);
 }
 .lg-divider::before,
 .lg-divider::after {
@@ -134,7 +134,7 @@
 	background: #fff;
 	border: 1px solid #cbd5e0;
 	border-radius: 6px;
-	font-size: 14px;
+	font-size: var(--ork-font-size-md);
 	font-weight: 500;
 	color: #2d3748;
 	cursor: pointer;
@@ -154,7 +154,7 @@
 }
 .lg-links {
 	margin-top: 16px;
-	font-size: 13px;
+	font-size: var(--ork-font-size-base);
 	color: var(--ork-text-muted);
 	display: flex;
 	flex-direction: column;
@@ -173,7 +173,7 @@
 	background: #ebf8ff;
 	border: 1px solid #bee3f8;
 	border-radius: 8px;
-	font-size: 13px;
+	font-size: var(--ork-font-size-base);
 	color: #2b6cb0;
 	line-height: 1.5;
 }
@@ -187,7 +187,7 @@
 	background: #fff5f5;
 	border: 1px solid #fed7d7;
 	border-radius: 6px;
-	font-size: 13px;
+	font-size: var(--ork-font-size-base);
 	color: #c53030;
 }
 .lg-error-detail {
@@ -201,7 +201,7 @@
 	background: #ebf8ff;
 	border: 1px solid #90cdf4;
 	border-radius: 6px;
-	font-size: 13px;
+	font-size: var(--ork-font-size-base);
 	color: #2b6cb0;
 	display: flex;
 	align-items: center;
@@ -236,7 +236,7 @@
 	background: rgba(255,255,255,0.04);
 }
 .lg-features-heading {
-	font-size: 20px;
+	font-size: var(--ork-font-size-3xl);
 	font-weight: 700;
 	margin: 0 0 6px 0;
 	color: #fff;
@@ -249,7 +249,7 @@
 	z-index: 1;
 }
 .lg-features-sub {
-	font-size: 13px;
+	font-size: var(--ork-font-size-base);
 	color: rgba(255,255,255,0.65);
 	margin: 0 0 28px 0;
 	position: relative;
@@ -279,23 +279,23 @@
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	font-size: 16px;
+	font-size: var(--ork-font-size-xl);
 	color: #90cdf4;
 }
 .lg-feature-text strong {
 	display: block;
-	font-size: 14px;
+	font-size: var(--ork-font-size-md);
 	font-weight: 600;
 	color: #fff;
 	margin-bottom: 2px;
 }
 .lg-feature-text span {
-	font-size: 12px;
+	font-size: var(--ork-font-size-sm);
 	color: rgba(255,255,255,0.6);
 	line-height: 1.4;
 }
 .lg-benefits-heading {
-	font-size: 13px;
+	font-size: var(--ork-font-size-base);
 	font-weight: 700;
 	text-transform: uppercase;
 	letter-spacing: 0.8px;
@@ -316,14 +316,14 @@
 	border-radius: 8px;
 	background: rgba(255,255,255,0.1);
 	border: 1px solid rgba(255,255,255,0.18);
-	font-size: 12px;
+	font-size: var(--ork-font-size-sm);
 	color: rgba(255,255,255,0.85);
 	display: flex;
 	align-items: center;
 	gap: 7px;
 }
 .lg-benefit-tag i {
-	font-size: 11px;
+	font-size: var(--ork-font-size-xs);
 	opacity: 0.75;
 }
 
@@ -428,7 +428,7 @@ html[data-theme="dark"] .lg-session-notice { background: #1a365d; border-color: 
 		<div class="lg-links">
 			<a href="<?= UIR ?>Login/forgotpassword"><i class="fas fa-key" style="margin-right:4px;opacity:0.6"></i>Forgot your password?</a>
 		</div>
-		<p class="lg-links" style="margin-top:6px;font-size:12px;line-height:1.5;opacity:0.85">
+		<p class="lg-links" style="margin-top:6px;font-size:var(--ork-font-size-sm);line-height:1.5;opacity:0.85">
 			No email on your account, or can't remember your username? Any officer at your park can reset it for you in person from your player profile.
 		</p>
 

@@ -20,7 +20,7 @@ $avg_attendance = $total_events > 0 ? round($total_attendance / $total_events, 1
 <style>
 .rp-stats-filter-notice {
 	display: none;
-	font-size: 12px;
+	font-size: var(--ork-font-size-sm);
 	color: #92400e;
 	background: #fffbeb;
 	border: 1px solid #fde68a;
@@ -128,7 +128,7 @@ html[data-theme="dark"] .rp-main table.dataTable tbody tr.even > td { background
 	<div class="rp-body">
 		<div class="rp-main" style="flex:1;min-width:0">
 			<div id="ea-table-loading" style="text-align:center;padding:40px 0;color:var(--ork-text-on-ground)">
-				<i class="fas fa-spinner fa-spin" style="font-size:28px;display:block;margin-bottom:10px"></i>
+				<i class="fas fa-spinner fa-spin" style="font-size:var(--ork-font-size-5xl);display:block;margin-bottom:10px"></i>
 				Loading&hellip;
 			</div>
 			<div id="ea-table-wrap" style="opacity:0">

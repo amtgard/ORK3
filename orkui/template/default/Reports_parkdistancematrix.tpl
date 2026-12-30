@@ -52,13 +52,13 @@ html[data-theme="dark"] .pdm-table td.pdm-self { background: var(--ork-bg-tertia
 	</div>
 
 <?php if (!empty($error)): ?>
-	<div style="padding:32px 16px;text-align:center;color:var(--rp-text-muted);font-size:14px;">
-		<i class="fas fa-exclamation-circle" style="font-size:28px;display:block;margin-bottom:10px;opacity:0.4;"></i>
+	<div style="padding:32px 16px;text-align:center;color:var(--rp-text-muted);font-size:var(--ork-font-size-md);">
+		<i class="fas fa-exclamation-circle" style="font-size:var(--ork-font-size-5xl);display:block;margin-bottom:10px;opacity:0.4;"></i>
 		<?=htmlspecialchars($error)?>
 	</div>
 <?php elseif ($_pdm_count === 0): ?>
-	<div style="padding:32px 16px;text-align:center;color:var(--rp-text-muted);font-size:14px;">
-		<i class="fas fa-map" style="font-size:28px;display:block;margin-bottom:10px;opacity:0.3;"></i>
+	<div style="padding:32px 16px;text-align:center;color:var(--rp-text-muted);font-size:var(--ork-font-size-md);">
+		<i class="fas fa-map" style="font-size:var(--ork-font-size-5xl);display:block;margin-bottom:10px;opacity:0.3;"></i>
 		No parks with geocoordinates found for this kingdom.
 	</div>
 <?php else:

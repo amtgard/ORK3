@@ -7,10 +7,10 @@ $_has_data = is_array($Parks) && count($Parks) > 0;
 <style>
 .rp-param-form { display: flex; flex-direction: column; gap: 10px; }
 .rp-form-group { display: flex; flex-direction: column; gap: 3px; }
-.rp-form-group label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--rp-text-muted); }
-.rp-form-input { width: 100%; border: 1px solid var(--ork-input-border); border-radius: 5px; padding: 6px 8px; font-size: 13px; color: var(--rp-text); background: var(--ork-input-bg); box-sizing: border-box; }
+.rp-form-group label { font-size: var(--ork-font-size-xs); font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--rp-text-muted); }
+.rp-form-input { width: 100%; border: 1px solid var(--ork-input-border); border-radius: 5px; padding: 6px 8px; font-size: var(--ork-font-size-base); color: var(--rp-text); background: var(--ork-input-bg); box-sizing: border-box; }
 .rp-form-input:focus { outline: none; background: var(--ork-card-bg); border-color: #6366f1; }
-.rp-btn-run { width: 100%; padding: 8px 0; background: #4338ca; color: #fff; border: none; border-radius: 6px; font-size: 13px; font-weight: 700; cursor: pointer; transition: background 0.15s; }
+.rp-btn-run { width: 100%; padding: 8px 0; background: #4338ca; color: #fff; border: none; border-radius: 6px; font-size: var(--ork-font-size-base); font-weight: 700; cursor: pointer; transition: background 0.15s; }
 .rp-btn-run:hover { background: #3730a3; }
 details > summary { list-style: none; }
 details > summary::-webkit-details-marker { display: none; }
@@ -95,8 +95,8 @@ details > summary::-webkit-details-marker { display: none; }
 		<!-- Table area -->
 		<div class="rp-table-area">
 <?php if (!$_has_data): ?>
-			<div style="padding:32px 16px;text-align:center;color:var(--rp-text-muted);font-size:14px;">
-				<i class="fas fa-check-circle" style="font-size:28px;display:block;margin-bottom:10px;opacity:0.4;"></i>
+			<div style="padding:32px 16px;text-align:center;color:var(--rp-text-muted);font-size:var(--ork-font-size-md);">
+				<i class="fas fa-check-circle" style="font-size:var(--ork-font-size-5xl);display:block;margin-bottom:10px;opacity:0.4;"></i>
 				No inactive parks found<?= $KingdomId ? ' for the selected kingdom.' : '.' ?>
 			</div>
 <?php else: ?>

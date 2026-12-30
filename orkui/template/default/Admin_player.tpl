@@ -39,11 +39,11 @@
 		</div>
 		<div>
 			<span></span>
-			<span style="font-size: 10px;">Supported Types: JPG, GIF, PNG</span>
+			<span style="font-size: var(--ork-font-size-2xs);">Supported Types: JPG, GIF, PNG</span>
 		</div>
 		<div>
 			<span></span>
-			<span style="font-size: 10px;">Max Size: 340 KB (348836 bytes)</span>
+			<span style="font-size: var(--ork-font-size-2xs);">Max Size: 340 KB (348836 bytes)</span>
 		</div>
 	</form>
 </div>
@@ -1157,7 +1157,7 @@ html {
 _:-ms-lang(x),
 .popup {
 	text-align: left;
-	font-size: 16px;
+	font-size: var(--ork-font-size-xl);
 	white-space: normal;
 }
 
@@ -1171,7 +1171,7 @@ _:-ms-lang(x),
 }
 
 .popup_wrapper .popup .title {
-	font-size: 18px;
+	font-size: var(--ork-font-size-2xl);
 	color: #444;
 	line-height: 64px;
 	padding: 0 20px;
@@ -1181,14 +1181,14 @@ _:-ms-lang(x),
 	text-shadow: none;
 }
 .popup_wrapper .popup p {
-	font-size: 16px;
+	font-size: var(--ork-font-size-xl);
 	color: #777;
 	line-height: 32px;
 	padding: 0 20px;
 }
 .popup_wrapper .popup .buttons button {
 	font-family: 'Roboto', sans-serif;
-	font-size: 14px;
+	font-size: var(--ork-font-size-md);
 	font-weight: 700;
 	color: #777;
 	line-height: 36px;

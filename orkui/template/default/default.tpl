@@ -81,12 +81,12 @@
 	padding: 11px 16px;
 	margin: 0 0 14px;
 	color: #1a4f72;
-	font-size: 14px;
+	font-size: var(--ork-font-size-md);
 	line-height: 1.5;
 }
 .hm-infobox-icon {
 	flex-shrink: 0;
-	font-size: 18px;
+	font-size: var(--ork-font-size-2xl);
 	margin-top: 1px;
 }
 
@@ -150,13 +150,13 @@
 .hm-stat-item-link { text-decoration: none; color: inherit; transition: background 0.15s; }
 .hm-stat-item-link:hover { background: var(--ork-bg-tertiary, #edf2f7); }
 .hm-stat-value {
-	font-size: 24px;
+	font-size: var(--ork-font-size-4xl);
 	font-weight: 700;
 	color: var(--ork-text);
 	line-height: 1;
 }
 .hm-stat-label {
-	font-size: 11px;
+	font-size: var(--ork-font-size-xs);
 	color: var(--ork-text-muted);
 	text-transform: uppercase;
 	letter-spacing: 0.06em;
@@ -173,14 +173,14 @@
 	border-bottom: 2px solid var(--ork-border);
 }
 .hm-section-title {
-	font-size: 17px;
+	font-size: var(--ork-font-size-xl);
 	font-weight: 700;
 	color: var(--ork-text);
 }
 .hm-section-title i { margin-right: 7px; color: var(--ork-text-secondary); }
-.hm-section-hint { font-size: 12px; color: var(--ork-text-on-ground); font-style: italic; }
+.hm-section-hint { font-size: var(--ork-font-size-sm); color: var(--ork-text-on-ground); font-style: italic; }
 .hm-view-all {
-	font-size: 13px;
+	font-size: var(--ork-font-size-base);
 	color: var(--ork-link);
 	text-decoration: none;
 }
@@ -247,7 +247,7 @@
 	flex: 1;
 }
 .hm-card-name {
-	font-size: 14px;
+	font-size: var(--ork-font-size-md);
 	font-weight: 700;
 	color: var(--ork-text);
 	margin-bottom: 8px;
@@ -259,13 +259,13 @@
 	flex-wrap: wrap;
 }
 .hm-card-stat {
-	font-size: 12px;
+	font-size: var(--ork-font-size-sm);
 	color: var(--ork-text-muted);
 	display: flex;
 	align-items: center;
 	gap: 4px;
 }
-.hm-card-stat i { font-size: 10px; }
+.hm-card-stat i { font-size: var(--ork-font-size-2xs); }
 .hm-card-stat-full { width: 100%; }
 .hm-stat-sep { margin: 0 2px; opacity: 0.5; }
 
@@ -299,13 +299,13 @@
 	object-fit: contain;
 }
 .hm-prinz-name {
-	font-size: 12px;
+	font-size: var(--ork-font-size-sm);
 	font-weight: 600;
 	color: var(--ork-text);
 	line-height: 1.3;
 }
 .hm-prinz-stat {
-	font-size: 11px;
+	font-size: var(--ork-font-size-xs);
 	color: var(--ork-text-muted);
 }
 
@@ -353,7 +353,7 @@
 }
 .hm-event-info { flex: 1; min-width: 0; }
 .hm-event-name {
-	font-size: 13px;
+	font-size: var(--ork-font-size-base);
 	font-weight: 600;
 	color: var(--ork-text);
 	white-space: nowrap;
@@ -361,7 +361,7 @@
 	text-overflow: ellipsis;
 }
 .hm-event-meta {
-	font-size: 11px;
+	font-size: var(--ork-font-size-xs);
 	color: var(--ork-text-muted);
 	white-space: nowrap;
 	overflow: hidden;
@@ -375,7 +375,7 @@
 	flex-shrink: 0;
 }
 .hm-event-date {
-	font-size: 12px;
+	font-size: var(--ork-font-size-sm);
 	font-weight: 600;
 	color: var(--ork-text-secondary);
 	background: var(--ork-bg-tertiary);
@@ -384,7 +384,7 @@
 	white-space: nowrap;
 }
 .hm-event-rsvp {
-	font-size: 11px;
+	font-size: var(--ork-font-size-xs);
 	color: var(--ork-link);
 	font-weight: 600;
 	white-space: nowrap;
@@ -407,7 +407,7 @@
 	background: var(--ork-card-bg);
 	border: 1px solid var(--ork-border);
 	border-radius: 7px;
-	font-size: 13px;
+	font-size: var(--ork-font-size-base);
 	font-weight: 500;
 	color: var(--ork-text);
 	text-decoration: none;
@@ -419,7 +419,7 @@
 	color: var(--ork-link);
 }
 .hm-find-item i {
-	font-size: 14px;
+	font-size: var(--ork-font-size-md);
 	width: 18px;
 	text-align: center;
 	color: var(--ork-text-secondary);
@@ -439,7 +439,7 @@
 	background: var(--ork-card-bg);
 	border: 1px solid var(--ork-border);
 	border-radius: 10px;
-	font-size: 10px;
+	font-size: var(--ork-font-size-2xs);
 	color: var(--ork-link);
 	padding: 2px 7px;
 	font-weight: 600;
@@ -450,7 +450,7 @@
 
 /* ---- Empty state ---- */
 .hm-empty {
-	font-size: 13px;
+	font-size: var(--ork-font-size-base);
 	color: var(--ork-text-muted);
 	font-style: italic;
 	padding: 20px 0;
@@ -477,7 +477,7 @@
 	.hm-stat-item:nth-last-child(2):nth-child(odd) { border-bottom: none; }
 	/* Last item spanning both columns when count is odd */
 	.hm-stat-item:last-child:nth-child(odd) { grid-column: span 2; border-right: none; }
-	.hm-stat-value { font-size: 20px; }
+	.hm-stat-value { font-size: var(--ork-font-size-3xl); }
 }
 
 /* ========================================

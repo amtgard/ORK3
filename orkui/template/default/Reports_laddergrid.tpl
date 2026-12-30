@@ -148,7 +148,7 @@ $_smartCourt = !empty($SmartCourt) && !empty($awardList);
 	overflow: hidden;
 	text-overflow: ellipsis;
 	padding: 4px 6px 4px 2px;
-	font-size: 0.75rem;
+	font-size: var(--ork-font-size-sm);
 	font-weight: 600;
 	color: var(--rp-text-body);
 	transition: color 0.15s;
@@ -166,7 +166,7 @@ $_smartCourt = !empty($SmartCourt) && !empty($awardList);
 /* ── Knighthood group header row ─────────────────────────────── */
 .lg-table thead tr.lg-group-header-row th {
 	padding: 5px 6px;
-	font-size: 0.68rem;
+	font-size: var(--ork-font-size-xs);
 	font-weight: 700;
 	text-align: center;
 	letter-spacing: 0.06em;
@@ -261,7 +261,7 @@ td.lg-group-serpent { background: #f0fdf5 !important; }
 	text-align: left; padding: 7px 12px;
 	border-right: 1px solid var(--rp-divider);
 	white-space: normal; word-break: break-word;
-	font-size: 0.85rem;
+	font-size: var(--ork-font-size-md);
 }
 .lg-table th.lg-col-park { background: var(--rp-bg-light); }
 .lg-table tbody tr:nth-child(even) td.lg-col-park { background: #f4f5f7; }
@@ -295,18 +295,18 @@ td.lg-group-serpent { background: #f0fdf5 !important; }
 .lg-table td.lg-col-award {
 	text-align: center; padding: 6px 4px;
 	border-left: 1px solid #f0f0f0;
-	font-size: 0.85rem;
+	font-size: var(--ork-font-size-md);
 	min-width: 36px; max-width: 36px; width: 36px;
 }
 
-.lg-cell-master { font-weight: 700; color: #7c3aed; font-size: 0.95rem; }
+.lg-cell-master { font-weight: 700; color: #7c3aed; font-size: var(--ork-font-size-lg); }
 .lg-cell-rank   { color: var(--rp-text-body); }
-.lg-cell-empty  { color: var(--rp-text-hint); font-size: 0.7rem; }
+.lg-cell-empty  { color: var(--rp-text-hint); font-size: var(--ork-font-size-xs); }
 
 .lg-player-link {
 	text-decoration: none;
 	color: var(--rp-accent);
-	font-size: 0.85rem;
+	font-size: var(--ork-font-size-md);
 }
 .lg-player-link:hover { text-decoration: underline; color: var(--rp-accent-mid); }
 
@@ -314,7 +314,7 @@ td.lg-group-serpent { background: #f0fdf5 !important; }
 .lg-filter-pills { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .lg-pill {
 	display: inline-flex; align-items: center; gap: 5px;
-	padding: 4px 12px; border-radius: 20px; font-size: 0.78rem; font-weight: 500;
+	padding: 4px 12px; border-radius: 20px; font-size: var(--ork-font-size-sm); font-weight: 500;
 	border: 1px solid var(--ork-input-border); background: #fff; color: var(--rp-text-muted);
 	text-decoration: none; cursor: pointer; transition: all 0.15s;
 }
@@ -323,13 +323,13 @@ td.lg-group-serpent { background: #f0fdf5 !important; }
 
 /* Search bar */
 .lg-search-bar { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 12px; }
-.lg-search-bar label { font-size: 0.82rem; color: var(--rp-text-muted); white-space: nowrap; }
+.lg-search-bar label { font-size: var(--ork-font-size-base); color: var(--rp-text-muted); white-space: nowrap; }
 .lg-search-bar input {
 	padding: 5px 9px;
 	border: 1px solid var(--ork-input-border);
 	background: var(--ork-input-bg);
 	border-radius: 5px;
-	font-size: 0.82rem;
+	font-size: var(--ork-font-size-base);
 	min-width: 200px;
 	outline: none;
 }
@@ -337,7 +337,7 @@ td.lg-group-serpent { background: #f0fdf5 !important; }
 
 /* Dual range slider */
 .lg-rank-range { display: flex; align-items: center; gap: 10px; }
-.lg-range-label { font-size: 0.82rem; color: var(--rp-text-muted); white-space: nowrap; }
+.lg-range-label { font-size: var(--ork-font-size-base); color: var(--rp-text-muted); white-space: nowrap; }
 .lg-range-label strong { color: var(--rp-accent); min-width: 2ch; display: inline-block; text-align: center; }
 .lg-dual-range {
 	position: relative;
@@ -389,12 +389,12 @@ td.lg-group-serpent { background: #f0fdf5 !important; }
 	margin-bottom: 10px; padding: 8px 10px;
 	background: var(--ork-bg-inset); border: 1px solid var(--rp-border); border-radius: 6px;
 }
-.lg-award-filter-label { font-size: 0.78rem; color: var(--rp-text-muted); white-space: nowrap; margin-right: 2px; }
+.lg-award-filter-label { font-size: var(--ork-font-size-sm); color: var(--rp-text-muted); white-space: nowrap; margin-right: 2px; }
 .lg-award-pills { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; flex: 1; }
 .lg-award-pill-sep { width: 1px; height: 18px; background: var(--rp-border); margin: 0 2px; }
 
 .lg-award-pill {
-	padding: 2px 9px; border-radius: 20px; font-size: 0.72rem; font-weight: 500;
+	padding: 2px 9px; border-radius: 20px; font-size: var(--ork-font-size-sm); font-weight: 500;
 	border: 1px solid var(--ork-input-border); background: #fff; color: var(--rp-text-muted);
 	cursor: pointer; transition: all 0.12s; white-space: nowrap;
 }
@@ -421,7 +421,7 @@ td.lg-group-serpent { background: #f0fdf5 !important; }
 /* ── Clickable stat card filter ─────────────────────────────── */
 .rp-stat-card-filter { cursor: pointer; transition: box-shadow 0.15s, border-color 0.15s; border: 1px dashed var(--rp-border); }
 .rp-stat-card-filter:hover { box-shadow: 0 0 0 2px var(--rp-accent-mid); border-color: var(--rp-accent-mid); }
-.rp-stat-card-filter .rp-stat-label::after { content: ' \f0b0'; font-family: 'Font Awesome 7 Free'; font-weight: 900; font-size: 0.65rem; color: var(--rp-text-hint); margin-left: 4px; }
+.rp-stat-card-filter .rp-stat-label::after { content: ' \f0b0'; font-family: 'Font Awesome 7 Free'; font-weight: 900; font-size: var(--ork-font-size-2xs); color: var(--rp-text-hint); margin-left: 4px; }
 .rp-stat-card-filter.lg-stat-active {
 	background: var(--rp-accent);
 	color: #fff;
@@ -438,7 +438,7 @@ td.lg-group-serpent { background: #f0fdf5 !important; }
 	content: 'inactive';
 	display: inline-block;
 	margin-left: 6px;
-	font-size: 0.65rem;
+	font-size: var(--ork-font-size-2xs);
 	font-style: normal;
 	font-weight: 600;
 	letter-spacing: 0.04em;
@@ -652,7 +652,7 @@ html[data-theme="dark"] .lg-cell-master { color: #c4b5fd; }
 
 <?php if (empty($awardList)) : ?>
 	<div class="rp-table-area" style="text-align:center; padding:40px; color:var(--rp-text-hint);">
-		<i class="fas fa-inbox" style="font-size:2rem; margin-bottom:10px; display:block;"></i>
+		<i class="fas fa-inbox" style="font-size:var(--ork-font-size-6xl); margin-bottom:10px; display:block;"></i>
 		No ladder award data found for this location.
 	</div>
 <?php else : ?>

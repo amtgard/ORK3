@@ -77,10 +77,10 @@ unset($__a);
    rather than a horizontal full-width strip above the grid — same fields,
    same ids, same JS (cpRecSaveField/flatpickr/cpAcSearch), just relaid out. */
 .cp-rec-topstrip { display: flex; flex-direction: column; gap: 12px; }
-.cp-rec-strip-field label { display: block; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .4px; color: #718096; margin-bottom: 4px; }
+.cp-rec-strip-field label { display: block; font-size: var(--ork-font-size-xs); font-weight: 700; text-transform: uppercase; letter-spacing: .4px; color: #718096; margin-bottom: 4px; }
 .cp-rec-strip-field input,
-.cp-rec-strip-field select { width: 100%; padding: 8px 10px; border: 1px solid #cbd5e0; border-radius: 5px; font-size: 14px; box-sizing: border-box; min-height: 38px; }
-.cp-rec-strip-status { display: block; font-size: 12px; color: #718096; min-height: 16px; }
+.cp-rec-strip-field select { width: 100%; padding: 8px 10px; border: 1px solid #cbd5e0; border-radius: 5px; font-size: var(--ork-font-size-md); box-sizing: border-box; min-height: 38px; }
+.cp-rec-strip-status { display: block; font-size: var(--ork-font-size-sm); color: #718096; min-height: 16px; }
 .cp-rec-strip-status.cp-rec-strip-saved { color: #276749; font-weight: 600; }
 .cp-rec-strip-status.cp-rec-strip-error { color: #c53030; font-weight: 600; }
 html[data-theme="dark"] .cp-rec-strip-field label { color: #97a3b4; }
@@ -116,11 +116,11 @@ html[data-theme="dark"] .cp-rec-strip-status.cp-rec-strip-saved { color: #68d391
     border-radius: 8px;
     padding: 10px 14px;
     margin-bottom: 14px;
-    font-size: 13px;
+    font-size: var(--ork-font-size-base);
     line-height: 1.45;
 }
 .cp-rec-drift-banner.cp-rec-drift-dismissed { display: none; }
-.cp-rec-drift-icon { font-size: 16px; flex-shrink: 0; }
+.cp-rec-drift-icon { font-size: var(--ork-font-size-xl); flex-shrink: 0; }
 .cp-rec-drift-text { flex: 1; min-width: 0; }
 .cp-rec-drift-dismiss {
     background: none;
@@ -128,7 +128,7 @@ html[data-theme="dark"] .cp-rec-strip-status.cp-rec-strip-saved { color: #68d391
     color: inherit;
     opacity: .65;
     cursor: pointer;
-    font-size: 16px;
+    font-size: var(--ork-font-size-xl);
     line-height: 1;
     padding: 2px 4px;
     flex-shrink: 0;
@@ -156,7 +156,7 @@ html[data-theme="dark"] .cp-rec-strip-status.cp-rec-strip-error { color: #fc8181
    the <=600px stacked layout. .cp-btn-primary's own padding lands at ~31px, so
    this must not be gated behind the mobile media query below. */
 #cp-rec-bulk-btn { min-height: 44px; }
-.cp-rec-empty { padding: 30px 16px; text-align: center; color: #a0aec0; font-size: 13px; border: 1px dashed #cbd5e0; border-radius: 8px; }
+.cp-rec-empty { padding: 30px 16px; text-align: center; color: #a0aec0; font-size: var(--ork-font-size-base); border: 1px dashed #cbd5e0; border-radius: 8px; }
 html[data-theme="dark"] .cp-rec-empty { color: #718096; border-color: #2d3748; }
 
 .cp-rec-list { border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden; background: #fff; }
@@ -167,9 +167,9 @@ html[data-theme="dark"] .cp-rec-empty { color: #718096; border-color: #2d3748; }
    is now sized to its tallest control, not doubled by a citation banner. */
 .cp-rec-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 5px; padding: 5px 12px; border-bottom: 1px solid #edf2f7; }
 .cp-rec-row:last-child { border-bottom: none; }
-.cp-rec-row-header { background: #f7fafc; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #718096; }
+.cp-rec-row-header { background: #f7fafc; font-size: var(--ork-font-size-xs); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #718096; }
 .cp-rec-c-label { display: none; }
-.cp-rec-c-num { flex: 0 0 26px; color: #a0aec0; font-size: 12px; }
+.cp-rec-c-num { flex: 0 0 26px; color: #a0aec0; font-size: var(--ork-font-size-sm); }
 .cp-rec-row-header .cp-rec-c-num { color: #718096; }
 /* Fix round 1 / Finding 1: mark control sits right after # — same position as
    the paper's ✓/✕ columns (cpSheetRecord in Court_detail.tpl: # · ✓ · ✕ ·
@@ -190,10 +190,10 @@ html[data-theme="dark"] .cp-rec-empty { color: #718096; border-color: #2d3748; }
    fighting over slack — a ~200px cap is comfortably wider than any real persona,
    and the reclaimed width goes to the award name and the now-inline citation. */
 .cp-rec-c-recip { flex: 0 1 170px; min-width: 90px; font-weight: 600; color: #1a202c; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cp-rec-park { font-size: 11px; color: #718096; font-weight: 400; margin-left: 4px; }
+.cp-rec-park { font-size: var(--ork-font-size-xs); color: #718096; font-weight: 400; margin-left: 4px; }
 .cp-rec-c-award { flex: 1 1 140px; min-width: 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cp-rec-c-rank { flex: 0 0 62px; }
-.cp-rec-c-giver { flex: 0 0 110px; font-size: 12px; color: #4a5568; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cp-rec-c-giver { flex: 0 0 110px; font-size: var(--ork-font-size-sm); color: #4a5568; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Widened from 30px (icon-only) to fit the "To Local" header label — see the
    header-cell comment below for why the full "Pass to Local" doesn't fit
    without pushing the >=1150px single-line row-height breakpoint higher
@@ -249,7 +249,7 @@ html[data-theme="dark"] .cp-rec-empty { color: #718096; border-color: #2d3748; }
    and it leaves the row with the collapsed textarea so its icon never lingers. */
 .cp-rec-cite > .cp-fieldbox { flex: 1 1 auto; min-width: 0; }
 .cp-rec-cite > .cp-fieldbox:has(> .cp-rec-hidden) { display: none; }
-.cp-rec-cite-preview { display: flex; align-items: center; gap: 6px; width: 100%; background: none; border: none; border-radius: 4px; padding: 3px 6px; box-sizing: border-box; cursor: pointer; text-align: left; font-size: 12px; color: #718096; }
+.cp-rec-cite-preview { display: flex; align-items: center; gap: 6px; width: 100%; background: none; border: none; border-radius: 4px; padding: 3px 6px; box-sizing: border-box; cursor: pointer; text-align: left; font-size: var(--ork-font-size-sm); color: #718096; }
 .cp-rec-cite-preview:hover { background: #f7fafc; }
 /* House convention: a coarse pointer still gets a real ≥44px hit area, added
    via padding (not by inflating the compact mouse-facing glyph/line-height). */
@@ -257,7 +257,7 @@ html[data-theme="dark"] .cp-rec-empty { color: #718096; border-color: #2d3748; }
     .cp-rec-cite-preview { min-height: 44px; padding: 10px 6px; }
 }
 .cp-rec-cite-icon,
-.cp-rec-cite-edit-icon { flex: 0 0 auto; color: #cbd5e0; font-size: 10px; }
+.cp-rec-cite-edit-icon { flex: 0 0 auto; color: #cbd5e0; font-size: var(--ork-font-size-2xs); }
 .cp-rec-cite-edit-icon { display: none; }
 .cp-rec-cite-preview-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cp-rec-cite-preview-text.cp-rec-cite-empty { color: #a0aec0; font-style: italic; }
@@ -267,12 +267,12 @@ html[data-theme="dark"] .cp-rec-empty { color: #718096; border-color: #2d3748; }
    as "there's nothing here") — this needs to read as real, legible content
    awaiting review, so a darker/warmer tone plus the "from recommendation" tag
    carries the distinction instead of italics-and-fade. */
-.cp-rec-cite-tag { flex: 0 0 auto; font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: .3px; color: #975a16; background: #fffaf0; border: 1px solid #f6e05e; border-radius: 3px; padding: 1px 5px; white-space: nowrap; }
+.cp-rec-cite-tag { flex: 0 0 auto; font-size: var(--ork-font-size-3xs); font-weight: 700; text-transform: uppercase; letter-spacing: .3px; color: #975a16; background: #fffaf0; border: 1px solid #f6e05e; border-radius: 3px; padding: 1px 5px; white-space: nowrap; }
 .cp-rec-cite-preview-text.cp-rec-cite-inherited { color: #744210; }
-.cp-rec-cite-textarea { width: 100%; min-height: 64px; padding: 8px 10px; border: 1px solid #90cdf4; border-radius: 6px; font-size: 13px; font-family: inherit; line-height: 1.4; box-sizing: border-box; resize: vertical; }
+.cp-rec-cite-textarea { width: 100%; min-height: 64px; padding: 8px 10px; border: 1px solid #90cdf4; border-radius: 6px; font-size: var(--ork-font-size-base); font-family: inherit; line-height: 1.4; box-sizing: border-box; resize: vertical; }
 .cp-rec-cite-textarea:disabled,
 .cp-rec-cite-textarea[readonly] { background: #f7fafc; color: #718096; cursor: not-allowed; }
-.cp-rec-cite-status { display: block; min-height: 14px; margin-top: 3px; font-size: 11px; color: #718096; }
+.cp-rec-cite-status { display: block; min-height: 14px; margin-top: 3px; font-size: var(--ork-font-size-xs); color: #718096; }
 .cp-rec-cite-status.cp-rec-cite-status-error { color: #c53030; font-weight: 600; }
 .cp-rec-hidden { display: none !important; }
 
@@ -290,7 +290,7 @@ html[data-theme="dark"] .cp-rec-empty { color: #718096; border-color: #2d3748; }
    the giver/rank chips above. ---- */
 .cp-rec-row-walkon { background: #f7fafc; border-top: 2px dashed #cbd5e0; }
 html[data-theme="dark"] .cp-rec-row-walkon { background: #171e28; border-top-color: #2d3748; }
-.cp-rec-walkon-input { width: 100%; padding: 8px 10px; border: 1px solid #cbd5e0; border-radius: 5px; font-size: 13px; box-sizing: border-box; min-height: 44px; }
+.cp-rec-walkon-input { width: 100%; padding: 8px 10px; border: 1px solid #cbd5e0; border-radius: 5px; font-size: var(--ork-font-size-base); box-sizing: border-box; min-height: 44px; }
 /* #theme_container wraps every page and already carries orkui.css's broad dark-mode
    input rule (html[data-theme="dark"] #theme_container input[type="text"]) — an
    ID selector PLUS a type+attribute selector, which outranks a same-scoped class
@@ -302,7 +302,7 @@ html[data-theme="dark"] .cp-rec-row-walkon { background: #171e28; border-top-col
    wins regardless of source order. */
 html[data-theme="dark"] #theme_container input[type="text"].cp-rec-walkon-input { background: #1f2733; border-color: #2d3748; color: #e2e8f0; }
 html[data-theme="dark"] #theme_container input[type="text"].cp-rec-walkon-input::placeholder { color: #718096; }
-.cp-rec-walkon-add-btn { display: inline-flex; align-items: center; gap: 6px; background: #2c5282; border: 1px solid #2c5282; color: #fff; padding: 0 14px; min-height: 44px; box-sizing: border-box; border-radius: 6px; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.cp-rec-walkon-add-btn { display: inline-flex; align-items: center; gap: 6px; background: #2c5282; border: 1px solid #2c5282; color: #fff; padding: 0 14px; min-height: 44px; box-sizing: border-box; border-radius: 6px; font-size: var(--ork-font-size-sm); font-weight: 700; cursor: pointer; white-space: nowrap; }
 .cp-rec-walkon-add-btn:hover:not(:disabled) { background: #2b6cb0; }
 .cp-rec-walkon-add-btn:disabled { opacity: .6; cursor: not-allowed; }
 html[data-theme="dark"] .cp-rec-walkon-add-btn { background: #2b6cb0; border-color: #2b6cb0; }
@@ -314,7 +314,7 @@ html[data-theme="dark"] .cp-rec-walkon-add-btn { background: #2b6cb0; border-col
    row's floor. Per the house convention, the hit area only needs to resolve to
    >=44px under a coarse pointer (added via padding below); a mouse gets a visually
    compact control instead of one double the height of its own label. */
-.cp-rec-seg-btn { background: #fff; border: none; border-right: 1px solid #e2e8f0; padding: 4px 7px; min-height: 28px; font-size: 11px; font-weight: 600; color: #4a5568; cursor: pointer; box-sizing: border-box; }
+.cp-rec-seg-btn { background: #fff; border: none; border-right: 1px solid #e2e8f0; padding: 4px 7px; min-height: 28px; font-size: var(--ork-font-size-xs); font-weight: 600; color: #4a5568; cursor: pointer; box-sizing: border-box; }
 .cp-rec-seg-btn:last-child { border-right: none; }
 .cp-rec-seg-btn:hover:not(:disabled) { background: #f7fafc; }
 .cp-rec-seg-btn:disabled { cursor: not-allowed; opacity: .5; }
@@ -326,7 +326,7 @@ html[data-theme="dark"] .cp-rec-walkon-add-btn { background: #2b6cb0; border-col
    two shared floating popovers below. Same density-pass-2b treatment as the mark
    buttons above: visually compact by default, >=44px only under pointer:coarse
    (padding-driven, not a bigger glyph), checked at both 390 and 768. ---- */
-.cp-rec-giver-chip { background: #edf2f7; border: 1px solid #cbd5e0; color: #2d3748; padding: 4px 8px; border-radius: 14px; font-size: 11px; font-weight: 600; cursor: pointer; max-width: 100%; min-height: 28px; box-sizing: border-box; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cp-rec-giver-chip { background: #edf2f7; border: 1px solid #cbd5e0; color: #2d3748; padding: 4px 8px; border-radius: 14px; font-size: var(--ork-font-size-xs); font-weight: 600; cursor: pointer; max-width: 100%; min-height: 28px; box-sizing: border-box; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cp-rec-giver-chip:hover:not(:disabled) { background: #e2e8f0; }
 .cp-rec-giver-chip:disabled { cursor: not-allowed; opacity: .6; }
 .cp-rec-giver-chip.cp-rec-chip-custom { background: #ebf8ff; border-color: #90cdf4; color: #2b6cb0; }
@@ -342,8 +342,8 @@ html[data-theme="dark"] .cp-rec-walkon-add-btn { background: #2b6cb0; border-col
    Court_detail.tpl's #cp-note-popup, positioned next to the chip that opened it. */
 .cp-rec-pop { display: none; position: fixed; background: #fff; border: 1px solid #cbd5e0; border-radius: 8px; padding: 12px; width: 270px; max-width: calc(100vw - 20px); box-shadow: 0 6px 20px rgba(0,0,0,.18); z-index: 1150; }
 .cp-rec-pop-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
-.cp-rec-pop-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: #718096; }
-.cp-rec-pop-close { background: none; border: none; color: #718096; cursor: pointer; font-size: 16px; line-height: 1; padding: 10px; margin: -10px; min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+.cp-rec-pop-title { font-size: var(--ork-font-size-xs); font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: #718096; }
+.cp-rec-pop-close { background: none; border: none; color: #718096; cursor: pointer; font-size: var(--ork-font-size-xl); line-height: 1; padding: 10px; margin: -10px; min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
 .cp-rec-pop-close:hover { color: #2d3748; }
 /* Popover pills get the same unconditional 44px — they're the giver/rank quick-picks
    called out by name in the house mobile rules. */
@@ -352,7 +352,7 @@ html[data-theme="dark"] .cp-rec-walkon-add-btn { background: #2b6cb0; border-col
 /* The rank digits (1..12) are narrow single/double-character labels — height alone
    isn't enough of a hit area, so give them an explicit minimum width too. */
 #cp-rec-rank-pop .cp-rank-pill { min-width: 44px; padding-left: 0; padding-right: 0; }
-.cp-rec-pop-apply-btn { display: none; align-items: center; justify-content: center; gap: 6px; width: 100%; margin-top: 10px; background: #edf2f7; border: 1px solid #cbd5e0; color: #2c5282; padding: 8px 10px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; min-height: 44px; box-sizing: border-box; }
+.cp-rec-pop-apply-btn { display: none; align-items: center; justify-content: center; gap: 6px; width: 100%; margin-top: 10px; background: #edf2f7; border: 1px solid #cbd5e0; color: #2c5282; padding: 8px 10px; border-radius: 6px; font-size: var(--ork-font-size-sm); font-weight: 600; cursor: pointer; min-height: 44px; box-sizing: border-box; }
 .cp-rec-pop-apply-btn:hover { background: #e2e8f0; }
 .cp-rec-pop-apply-btn.show { display: flex; }
 
@@ -429,7 +429,7 @@ html[data-theme="dark"] .cp-rec-cite-status.cp-rec-cite-status-error { color: #f
     .cp-rec-c-award,
     .cp-rec-c-rank,
     .cp-rec-c-giver { flex: 1 1 100%; }
-    .cp-rec-c-label { display: block; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #a0aec0; margin-bottom: 2px; }
+    .cp-rec-c-label { display: block; font-size: var(--ork-font-size-2xs); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #a0aec0; margin-bottom: 2px; }
     html[data-theme="dark"] .cp-rec-c-label { color: #718096; }
     .cp-rec-c-mark { flex: 1 1 100%; }
     .cp-rec-seg { width: 100%; }

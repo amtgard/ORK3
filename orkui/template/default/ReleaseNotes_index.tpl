@@ -31,14 +31,14 @@ $version = $ork_version ?? '3.x';
 }
 
 .rn-release-title {
-	font-size: 16px;
+	font-size: var(--ork-font-size-xl);
 	font-weight: 700;
 	color: var(--rp-text);
 	margin: 0;
 }
 
 .rn-release-date {
-	font-size: 12px;
+	font-size: var(--ork-font-size-sm);
 	color: var(--rp-text-muted);
 	font-weight: 600;
 }
@@ -70,7 +70,7 @@ $version = $ork_version ?? '3.x';
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	font-size: 15px;
+	font-size: var(--ork-font-size-lg);
 	flex-shrink: 0;
 	margin-top: 1px;
 }
@@ -81,14 +81,14 @@ $version = $ork_version ?? '3.x';
 }
 
 .rn-item-title {
-	font-size: 14px;
+	font-size: var(--ork-font-size-md);
 	font-weight: 700;
 	color: var(--rp-text);
 	margin: 0 0 3px 0;
 }
 
 .rn-item-body {
-	font-size: 13px;
+	font-size: var(--ork-font-size-base);
 	color: var(--rp-text-body);
 	line-height: 1.5;
 	margin: 0;

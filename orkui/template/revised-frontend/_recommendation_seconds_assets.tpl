@@ -12,17 +12,17 @@
 <?php if (isset($this->__session->user_id)): ?>
 <style>
 /* ---- Recommendation Seconds: action buttons + lists (rs- prefix, host-agnostic) ---- */
-.rs-action-btn,.rs-edit-reason-btn,.rs-second-edit,.rs-second-withdraw{position:relative;display:inline-flex;align-items:center;justify-content:center;height:24px;min-width:24px;padding:0 6px;border:1px solid #cbd5e0;border-radius:4px;background:#fff;color:#4a5568;font-size:11px;cursor:pointer;transition:all .12s;margin:0 2px;line-height:1}
+.rs-action-btn,.rs-edit-reason-btn,.rs-second-edit,.rs-second-withdraw{position:relative;display:inline-flex;align-items:center;justify-content:center;height:24px;min-width:24px;padding:0 6px;border:1px solid #cbd5e0;border-radius:4px;background:#fff;color:#4a5568;font-size:var(--ork-font-size-xs);cursor:pointer;transition:all .12s;margin:0 2px;line-height:1}
 .rs-action-btn:hover{border-color:#48bb78;color:#2f855a;background:#f0fff4}
 .rs-edit-reason-btn:hover,.rs-second-edit:hover{border-color:#4299e1;color:#2c5282;background:#ebf8ff}
 .rs-second-withdraw:hover{border-color:#fc8181;color:#c53030;background:#fff5f5}
-.rs-seconds-badge{position:relative;display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:10px;background:#c6f6d5;color:#22543d;font-size:11px;font-weight:700;margin-right:6px;cursor:default}
-.rs-edit-reason-btn{height:20px;min-width:20px;padding:0 4px;font-size:10px;margin-left:6px;vertical-align:1px}
+.rs-seconds-badge{position:relative;display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:10px;background:#c6f6d5;color:#22543d;font-size:var(--ork-font-size-xs);font-weight:700;margin-right:6px;cursor:default}
+.rs-edit-reason-btn{height:20px;min-width:20px;padding:0 4px;font-size:var(--ork-font-size-2xs);margin-left:6px;vertical-align:1px}
 .rs-seconds{margin-top:8px;padding-top:8px;border-top:1px dashed var(--ork-divider);display:flex;flex-direction:column;gap:4px;min-width:0}
-.rs-second{font-size:12px;color:#4a5568;display:flex;align-items:center;gap:6px;flex-wrap:wrap;position:relative;min-width:0;overflow-wrap:anywhere;word-break:break-word}
+.rs-second{font-size:var(--ork-font-size-sm);color:#4a5568;display:flex;align-items:center;gap:6px;flex-wrap:wrap;position:relative;min-width:0;overflow-wrap:anywhere;word-break:break-word}
 .rs-second .rs-supporter{font-weight:600;color:#2d3748}
 .rs-second .rs-notes{color:#718096;font-style:italic;min-width:0;overflow-wrap:anywhere;word-break:break-word}
-.rs-second .rs-notes-empty{color:#a0aec0;font-style:italic;font-size:11px}
+.rs-second .rs-notes-empty{color:#a0aec0;font-style:italic;font-size:var(--ork-font-size-xs)}
 /* Keep edit + withdraw together as a unit when wrapping */
 .rs-second .rs-second-actions{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
 
@@ -30,7 +30,7 @@
 /* Default: center over element, growing upward. */
 [data-rstip]:hover::after{
   content:attr(data-rstip);position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);
-  background:#1a202c;color:#fff;padding:5px 9px;border-radius:4px;font-size:11px;font-weight:500;
+  background:#1a202c;color:#fff;padding:5px 9px;border-radius:4px;font-size:var(--ork-font-size-xs);font-weight:500;
   z-index:10000;pointer-events:none;box-shadow:0 2px 6px rgba(0,0,0,.25);
   max-width:260px;width:max-content;white-space:normal;text-align:center;line-height:1.35;
 }
@@ -60,7 +60,7 @@ html.rs-jstip [data-rstip]:hover::before,
 html.rs-jstip .pn-rec-planned[data-tip]:hover::after{display:none !important}/* beats the generic [data-tip] rule's specificity */
 .rs-jstip-bubble{
   position:fixed;z-index:10000;pointer-events:none;
-  background:#1a202c;color:#fff;padding:5px 9px;border-radius:4px;font-size:11px;font-weight:500;
+  background:#1a202c;color:#fff;padding:5px 9px;border-radius:4px;font-size:var(--ork-font-size-xs);font-weight:500;
   box-shadow:0 2px 6px rgba(0,0,0,.25);max-width:260px;width:max-content;white-space:normal;text-align:center;line-height:1.35;
 }
 .rs-jstip-bubble[hidden]{display:none}
@@ -71,9 +71,9 @@ html.rs-jstip .pn-rec-planned[data-tip]:hover::after{display:none !important}/* 
 .rs-jstip-bubble.rs-jstip-below::before{bottom:100%;border-bottom-color:#1a202c}
 
 /* ---- Modals (rs-overlay-* IDs) — leverage the host's .pn-overlay/.pn-modal-box styles ---- */
-.rs-textarea{width:100%;resize:vertical;font-family:inherit;font-size:13px;padding:8px;border:1px solid var(--ork-input-border);border-radius:4px;box-sizing:border-box;background:var(--ork-input-bg)}
+.rs-textarea{width:100%;resize:vertical;font-family:inherit;font-size:var(--ork-font-size-base);padding:8px;border:1px solid var(--ork-input-border);border-radius:4px;box-sizing:border-box;background:var(--ork-input-bg)}
 .rs-textarea:focus{background:var(--ork-card-bg)}
-.rs-modal-context{margin:0 0 12px 0;color:#4a5568;font-size:13px}
+.rs-modal-context{margin:0 0 12px 0;color:#4a5568;font-size:var(--ork-font-size-base)}
 
 /* ---- Dark mode ---- */
 html[data-theme="dark"] .rs-action-btn,
@@ -106,7 +106,7 @@ html[data-theme="dark"] .rs-textarea { background: var(--ork-card-bg); color: va
 			<div class="pn-form-error" id="rs-second-error" style="display:none"></div>
 			<p class="rs-modal-context" id="rs-second-context"></p>
 			<div class="pn-rec-field">
-				<label for="rs-second-notes">Supporting Notes <span style="color:#a0aec0;font-weight:400;font-size:11px">(optional)</span></label>
+				<label for="rs-second-notes">Supporting Notes <span style="color:#a0aec0;font-weight:400;font-size:var(--ork-font-size-xs)">(optional)</span></label>
 				<textarea id="rs-second-notes" maxlength="400" rows="4" placeholder="Add anything you'd like the awarding officer to know about why you support this recommendation." class="rs-textarea"></textarea>
 				<span class="pn-char-count" id="rs-second-char-count">400 characters remaining</span>
 			</div>
@@ -283,7 +283,7 @@ html[data-theme="dark"] .rs-textarea { background: var(--ork-card-bg); color: va
 		var notesPart = buildNotesSpanHtml(notes);
 		var actions = '<button class="rs-second-edit" data-sid="' + parseInt(secondId) + '" data-notes="' + escAttr(notes) + '" data-rstip="Edit your notes"><i class="fas fa-pen"></i></button>'
 			+ '<button class="rs-second-withdraw" data-sid="' + parseInt(secondId) + '" data-supporter="' + escAttr(supPersona || '') + '" data-rstip="Withdraw your second"><i class="fas fa-times"></i></button>';
-		return '<div class="rs-second"><i class="fas fa-thumbs-up" style="color:#48bb78;font-size:10px"></i>' + supLink + notesPart + ' <span class="rs-second-actions">' + actions + '</span></div>';
+		return '<div class="rs-second"><i class="fas fa-thumbs-up" style="color:#48bb78;font-size:var(--ork-font-size-2xs)"></i>' + supLink + notesPart + ' <span class="rs-second-actions">' + actions + '</span></div>';
 	}
 
 	function patchSecondNotesEdited(secondId, newNotes) {

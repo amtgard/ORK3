@@ -262,7 +262,7 @@ $_canRemoveMap = is_array($RosterCanRemoveMap ?? null) ? $RosterCanRemoveMap : [
 		<!-- Table area -->
 		<div class="rp-table-area">
 			<div id="rp-roster-loading" style="text-align:center;padding:48px 32px;color:#a0aec0">
-				<i class="fas fa-spinner fa-spin" style="font-size:28px;display:block;margin-bottom:10px"></i>
+				<i class="fas fa-spinner fa-spin" style="font-size:var(--ork-font-size-5xl);display:block;margin-bottom:10px"></i>
 				Loading report&hellip;
 			</div>
 			<div id="rp-roster-table-wrap" style="opacity:0;overflow-x:auto">

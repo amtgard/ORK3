@@ -26,15 +26,15 @@ if ($_npa_has_summary) {
 <style>
 .rp-param-form { display: flex; flex-direction: column; gap: 10px; }
 .rp-form-group { display: flex; flex-direction: column; gap: 3px; }
-.rp-form-group label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--rp-text-muted); }
-.rp-form-input { width: 100%; border: 1px solid var(--rp-border); border-radius: 5px; padding: 6px 8px; font-size: 13px; color: var(--rp-text); box-sizing: border-box; }
+.rp-form-group label { font-size: var(--ork-font-size-xs); font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--rp-text-muted); }
+.rp-form-input { width: 100%; border: 1px solid var(--rp-border); border-radius: 5px; padding: 6px 8px; font-size: var(--ork-font-size-base); color: var(--rp-text); box-sizing: border-box; }
 .rp-form-input:focus { outline: none; border-color: #6366f1; }
-.rp-btn-run { width: 100%; padding: 8px 0; background: #4338ca; color: #fff; border: none; border-radius: 6px; font-size: 13px; font-weight: 700; cursor: pointer; transition: background 0.15s; }
+.rp-btn-run { width: 100%; padding: 8px 0; background: #4338ca; color: #fff; border: none; border-radius: 6px; font-size: var(--ork-font-size-base); font-weight: 700; cursor: pointer; transition: background 0.15s; }
 .rp-btn-run:hover { background: #3730a3; }
-.rp-table-section-title { font-size: 14px; font-weight: 700; color: var(--rp-text); margin: 20px 0 10px; padding-bottom: 6px; border-bottom: 2px solid var(--rp-border); }
+.rp-table-section-title { font-size: var(--ork-font-size-md); font-weight: 700; color: var(--rp-text); margin: 20px 0 10px; padding-bottom: 6px; border-bottom: 2px solid var(--rp-border); }
 .rp-table-section-title:first-child { margin-top: 0; }
-.rp-empty-state { padding: 32px 16px; text-align: center; color: var(--rp-text-muted); font-size: 14px; }
-.rp-empty-state i { font-size: 28px; display: block; margin-bottom: 10px; opacity: 0.4; }
+.rp-empty-state { padding: 32px 16px; text-align: center; color: var(--rp-text-muted); font-size: var(--ork-font-size-md); }
+.rp-empty-state i { font-size: var(--ork-font-size-5xl); display: block; margin-bottom: 10px; opacity: 0.4; }
 details > summary { list-style: none; }
 details > summary::-webkit-details-marker { display: none; }
 </style>
@@ -135,7 +135,7 @@ details > summary::-webkit-details-marker { display: none; }
 					<summary class="rp-filter-card-header" style="cursor:pointer;">
 						<i class="fas fa-info-circle"></i> About This Report
 					</summary>
-					<div class="rp-filter-card-body" style="font-size:12px;line-height:1.55;">
+					<div class="rp-filter-card-body" style="font-size:var(--ork-font-size-sm);line-height:1.55;">
 						<dl style="margin:0;color:var(--rp-text-body);">
 							<dt style="font-weight:700;margin-top:8px;color:var(--rp-text);">New Players</dt>
 							<dd style="margin:2px 0 0 0;color:var(--rp-text-muted);">Players whose very first sign-in in the entire ORK system falls within the selected date range, attributed to the kingdom of their first park.</dd>

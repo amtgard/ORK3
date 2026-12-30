@@ -18,10 +18,10 @@ $rangeLimitMonths = (int)($RangeLimitMonths ?? 0);  // 12 in production, 0 = unl
 <!-- HERO HEADER -->
 <div class="cp-hero" style="background:linear-gradient(135deg,#1a1a2e 0%,#c0392b 100%);color:#fff;padding:32px 28px 24px;border-radius:8px;margin-bottom:24px;position:relative;overflow:hidden">
   <div style="position:relative;z-index:1">
-    <h1 style="background:transparent!important;border:none!important;padding:0!important;border-radius:0!important;text-shadow:0 2px 8px rgba(0,0,0,0.4)!important;margin:0 0 6px 0;font-size:1.9rem;color:#fff">
+    <h1 style="background:transparent!important;border:none!important;padding:0!important;border-radius:0!important;text-shadow:0 2px 8px rgba(0,0,0,0.4)!important;margin:0 0 6px 0;font-size:var(--ork-font-size-6xl);color:#fff">
       <i class="fas fa-globe" style="margin-right:10px;opacity:0.85"></i>State of Amtgard Report
     </h1>
-    <p style="margin:0;opacity:0.85;font-size:0.95rem">Annual status report on recruitment, retention, parks, and class data from the ORK</p>
+    <p style="margin:0;opacity:0.85;font-size:var(--ork-font-size-lg)">Annual status report on recruitment, retention, parks, and class data from the ORK</p>
   </div>
 </div>
 
@@ -632,7 +632,7 @@ html {
   margin-bottom: 24px;
 }
 .sor-toc-title {
-  font-size: 0.78rem;
+  font-size: var(--ork-font-size-sm);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -659,7 +659,7 @@ html {
   border: 1px solid #e2e8f0;
   border-radius: 999px;
   color: #2d3748;
-  font-size: 0.85rem;
+  font-size: var(--ork-font-size-md);
   font-weight: 600;
   text-decoration: none;
   transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
@@ -671,7 +671,7 @@ html {
   transform: translateY(-1px);
 }
 .sor-toc-list a i {
-  font-size: 0.8rem;
+  font-size: var(--ork-font-size-base);
   opacity: 0.75;
 }
 
@@ -687,7 +687,7 @@ html {
   align-items: center;
   gap: 5px;
   color: var(--ork-text-on-ground);
-  font-size: 0.82rem;
+  font-size: var(--ork-font-size-base);
   font-weight: 600;
   text-decoration: none;
   padding: 4px 10px;
@@ -699,7 +699,7 @@ html {
   background: #f7fafc;
 }
 .sor-back-to-top a i {
-  font-size: 0.75rem;
+  font-size: var(--ork-font-size-sm);
 }
 
 /* ---- Filter Card ---- */
@@ -718,7 +718,7 @@ html {
   border-radius: 0 !important;
   text-shadow: none !important;
   margin: 0 0 16px 0;
-  font-size: 1.05rem;
+  font-size: var(--ork-font-size-xl);
   font-weight: 700;
   color: #2d3748;
   border-bottom: 2px solid #edf2f7 !important;
@@ -739,7 +739,7 @@ html {
 }
 
 .sor-filter-group label {
-  font-size: 0.82rem;
+  font-size: var(--ork-font-size-base);
   font-weight: 600;
   color: #4a5568;
   text-transform: uppercase;
@@ -750,7 +750,7 @@ html {
   padding: 7px 10px;
   border: 1px solid var(--ork-input-border);
   border-radius: 5px;
-  font-size: 0.9rem;
+  font-size: var(--ork-font-size-md);
   color: #2d3748;
   background: var(--ork-input-bg);
   outline: none;
@@ -766,7 +766,7 @@ html {
   border: 1px solid var(--ork-input-border);
   border-radius: 5px;
   padding: 6px 8px;
-  font-size: 0.88rem;
+  font-size: var(--ork-font-size-md);
   min-width: 200px;
   max-width: 360px;
   background: var(--ork-input-bg);
@@ -782,19 +782,19 @@ html {
 /* In-Person / Online / All. The control itself is styled by orkui.css. */
 .sor-filter-type { max-width: 100%; min-width: 0; }
 .sor-filter-compare { max-width: 240px; }
-.sor-compare-toggle { display: inline-flex; align-items: center; gap: 8px; font-size: 0.9rem; font-weight: 500; cursor: pointer; padding: 8px 0; }
+.sor-compare-toggle { display: inline-flex; align-items: center; gap: 8px; font-size: var(--ork-font-size-md); font-weight: 500; cursor: pointer; padding: 8px 0; }
 .sor-compare-toggle input { width: 16px; height: 16px; margin: 0; cursor: pointer; }
-.sor-cmp-badge { display: inline-block; font-size: 0.72rem; font-weight: 600; color: #4a5568; background: #edf2f7; border-radius: 4px; padding: 1px 6px; margin-left: 6px; vertical-align: middle; }
-.sor-cmp-sub { display: block; font-size: 0.72rem; color: #718096; margin-top: 2px; }
+.sor-cmp-badge { display: inline-block; font-size: var(--ork-font-size-sm); font-weight: 600; color: #4a5568; background: #edf2f7; border-radius: 4px; padding: 1px 6px; margin-left: 6px; vertical-align: middle; }
+.sor-cmp-sub { display: block; font-size: var(--ork-font-size-sm); color: #718096; margin-top: 2px; }
 #sor-classes-content .sor-table-wrap.sor-cmp { flex: 0 0 600px; max-width: 600px; }
 .sor-lon-legend-item { flex-wrap: wrap; }
-.sor-lon-cmp { flex-basis: 100%; padding-left: 24px; font-size: 0.78rem; line-height: 1.2; }
+.sor-lon-cmp { flex-basis: 100%; padding-left: 24px; font-size: var(--ork-font-size-sm); line-height: 1.2; }
 html[data-theme="dark"] .sor-cmp-badge { background: #2d3748; color: #cbd5e0; }
 html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
 .sor-type-note {
   margin: 0;
   max-width: 340px;
-  font-size: 0.8rem;
+  font-size: var(--ork-font-size-base);
   line-height: 1.4;
   text-align: left;
   color: var(--ork-text-secondary);
@@ -825,7 +825,7 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
 
 .sor-btn-sm {
   padding: 4px 10px;
-  font-size: 0.78rem;
+  font-size: var(--ork-font-size-sm);
   border: 1px solid #d1d5db;
   border-radius: 4px;
   background: #f4f4f5;
@@ -847,7 +847,7 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
   border: none;
   border-radius: 6px;
   padding: 10px 22px;
-  font-size: 0.95rem;
+  font-size: var(--ork-font-size-lg);
   font-weight: 600;
   cursor: pointer;
   transition: background 0.15s, transform 0.1s;
@@ -864,7 +864,7 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
 .sor-btn-print:hover:not(:disabled) { background: #1f6391; }
 
 .sor-status {
-  font-size: 0.85rem;
+  font-size: var(--ork-font-size-md);
   color: #718096;
   font-style: italic;
 }
@@ -898,7 +898,7 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
   border-radius: 0 !important;
   text-shadow: none !important;
   margin: 0;
-  font-size: 1.2rem;
+  font-size: var(--ork-font-size-3xl);
   font-weight: 700;
   color: #2d3748;
 }
@@ -921,11 +921,11 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
   text-align: center;
   min-width: 110px;
 }
-.sor-kpi-icon  { font-size: 18px; opacity: 0.45; margin-bottom: 4px; display: block; }
-.sor-kpi-value { font-size: 1.7rem; font-weight: 700; line-height: 1.1; display: block; }
-.sor-kpi-label { font-size: 0.68rem; font-weight: 600; color: #888;
+.sor-kpi-icon  { font-size: var(--ork-font-size-2xl); opacity: 0.45; margin-bottom: 4px; display: block; }
+.sor-kpi-value { font-size: var(--ork-font-size-5xl); font-weight: 700; line-height: 1.1; display: block; }
+.sor-kpi-label { font-size: var(--ork-font-size-xs); font-weight: 600; color: #888;
                  text-transform: uppercase; letter-spacing: 0.05em; margin-top: 4px; display: block; }
-.sor-kpi-sub   { font-size: 0.65rem; color: #aaa; display: block; margin-top: 2px; line-height: 1.35; }
+.sor-kpi-sub   { font-size: var(--ork-font-size-2xs); color: #aaa; display: block; margin-top: 2px; line-height: 1.35; }
 
 /* ---- Cohort Funnel ---- */
 .sor-players-funnel-wrap {
@@ -948,7 +948,7 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
   border-radius: 6px;
   padding: 10px 14px;
   margin-bottom: 12px;
-  font-size: 0.9rem;
+  font-size: var(--ork-font-size-md);
   color: #2d3748;
 }
 /* ---- Accent red for engagement rate ---- */
@@ -979,7 +979,7 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
 }
 
 .sor-section-title {
-  font-size: 20px;
+  font-size: var(--ork-font-size-3xl);
   font-weight: 700;
   color: #c0392b;
   margin: 0;
@@ -993,7 +993,7 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
 }
 
 .sor-section-subtitle {
-  font-size: 13px;
+  font-size: var(--ork-font-size-base);
   color: var(--ork-text-on-ground);
   font-weight: 400;
 }
@@ -1082,7 +1082,7 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
 .sor-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: var(--ork-font-size-base);
   box-shadow: 0 1px 6px rgba(0,0,0,0.08);
   border-radius: 6px;
   overflow: hidden;
@@ -1099,7 +1099,7 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
   cursor: pointer;
   user-select: none;
   border: none !important;
-  font-size: 12px;
+  font-size: var(--ork-font-size-sm);
   letter-spacing: 0.03em;
   text-transform: uppercase;
   /* Override global orkui.css h-tag / th styles */
@@ -1116,7 +1116,7 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
   font-style: normal;
   margin-left: 4px;
   opacity: 0.6;
-  font-size: 10px;
+  font-size: var(--ork-font-size-2xs);
 }
 
 .sor-table thead th.sor-sort-asc  .sor-sort-icon::after { content: " \25B2"; opacity: 1; }
@@ -1164,7 +1164,7 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  font-size: 11px;
+  font-size: var(--ork-font-size-xs);
   font-weight: 700;
   background: #e2e8f0;
   color: #4a5568;
@@ -1188,7 +1188,7 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
 
 .sor-pct-value {
   font-weight: 600;
-  font-size: 13px;
+  font-size: var(--ork-font-size-base);
   margin-bottom: 4px;
   display: block;
 }
@@ -1247,7 +1247,7 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
   transform: translateX(-50%);
   background: #1a1a2e;
   color: #e8eaf6;
-  font-size: 0.7rem;
+  font-size: var(--ork-font-size-xs);
   font-weight: 400;
   line-height: 1.4;
   padding: 7px 11px;
@@ -1325,7 +1325,7 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
 .sor-class-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.88rem;
+  font-size: var(--ork-font-size-md);
   box-shadow: 0 1px 4px rgba(0,0,0,0.09);
   background: var(--ork-card-bg);
   border-radius: 6px;
@@ -1334,7 +1334,7 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
 
 .sor-class-table caption {
   text-align: left;
-  font-size: 0.8rem;
+  font-size: var(--ork-font-size-base);
   color: #666;
   padding: 4px 0 8px 0;
   caption-side: bottom;
@@ -1349,7 +1349,7 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
   padding: 9px 12px;
   text-align: left;
   font-weight: 600;
-  font-size: 0.82rem;
+  font-size: var(--ork-font-size-base);
   letter-spacing: 0.04em;
   text-transform: uppercase;
   white-space: nowrap;
@@ -1398,7 +1398,7 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  font-size: 0.75rem;
+  font-size: var(--ork-font-size-sm);
   font-weight: 700;
   background: #e8eaf0;
   color: #555;
@@ -1433,7 +1433,7 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
   margin-left: 5px;
   position: relative;
   color: #e67e22;
-  font-size: 0.85rem;
+  font-size: var(--ork-font-size-md);
   flex-shrink: 0;
 }
 
@@ -1443,7 +1443,7 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
   width: 210px;
   background: #2c3e50;
   color: #fff;
-  font-size: 0.75rem;
+  font-size: var(--ork-font-size-sm);
   line-height: 1.4;
   padding: 7px 9px;
   border-radius: 5px;
@@ -1497,7 +1497,7 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
 }
 
 .sor-pct-label {
-  font-size: 0.78rem;
+  font-size: var(--ork-font-size-sm);
   font-weight: 600;
   color: #444;
   min-width: 38px;
@@ -1513,7 +1513,7 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
 
 /* ---- Chart wrap ---- */
 .sor-chart-title {
-  font-size: 0.9rem;
+  font-size: var(--ork-font-size-md);
   font-weight: 600;
   color: #555;
   margin: 0 0 8px 0;
@@ -1529,13 +1529,13 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
 
 .sor-note {
   margin: 8px 0 0 0;
-  font-size: 0.78rem;
+  font-size: var(--ork-font-size-sm);
   color: var(--ork-text-on-ground);
   line-height: 1.5;
 }
 
 .sor-table-label {
-  font-size: 0.78rem;
+  font-size: var(--ork-font-size-sm);
   color: var(--ork-text-on-ground);
   margin: 0 0 6px 0;
 }
@@ -1562,7 +1562,7 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
 }
 
 .sor-parks-stat-card .sor-parks-stat-value {
-  font-size: 2rem;
+  font-size: var(--ork-font-size-6xl);
   font-weight: 700;
   line-height: 1.1;
   color: #2c5f6e;
@@ -1581,7 +1581,7 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
 }
 
 .sor-parks-stat-card .sor-parks-stat-label {
-  font-size: 0.78rem;
+  font-size: var(--ork-font-size-sm);
   color: #666;
   margin-top: 4px;
   text-transform: uppercase;
@@ -1595,7 +1595,7 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
 
 .sor-parks-narrative p {
   margin: 0 0 10px 0;
-  font-size: 0.95rem;
+  font-size: var(--ork-font-size-lg);
   line-height: 1.6;
   color: #333;
 }
@@ -1621,7 +1621,7 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
   background: var(--ork-bg-secondary);
   cursor: pointer;
   user-select: none;
-  font-size: 0.9rem;
+  font-size: var(--ork-font-size-md);
   font-weight: 600;
   color: #333;
   border: none;
@@ -1634,7 +1634,7 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
 }
 
 .sor-parks-expandable-header .sor-parks-expand-icon {
-  font-size: 0.75rem;
+  font-size: var(--ork-font-size-sm);
   color: #888;
   transition: transform 0.2s;
 }
@@ -1662,7 +1662,7 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
 }
 
 .sor-parks-kingdom-label {
-  font-size: 0.8rem;
+  font-size: var(--ork-font-size-base);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -1685,7 +1685,7 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
   display: inline-block;
   padding: 3px 10px;
   border-radius: 12px;
-  font-size: 0.82rem;
+  font-size: var(--ork-font-size-base);
   line-height: 1.5;
 }
 
@@ -1713,7 +1713,7 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
 
 .sor-parks-alert-title {
   font-weight: 700;
-  font-size: 0.92rem;
+  font-size: var(--ork-font-size-lg);
   color: #6d4c00;
   margin-bottom: 6px;
   display: flex;
@@ -1722,7 +1722,7 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
 }
 
 .sor-parks-alert-subtitle {
-  font-size: 0.82rem;
+  font-size: var(--ork-font-size-base);
   color: #7a5800;
   margin-bottom: 10px;
   font-style: italic;
@@ -1731,7 +1731,7 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
 .sor-parks-risk-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.83rem;
+  font-size: var(--ork-font-size-base);
 }
 
 .sor-parks-risk-table th {
@@ -1745,7 +1745,7 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
   color: #6d4c00;
   border-bottom: 1px solid #ffe082 !important;
   font-weight: 700;
-  font-size: 0.78rem;
+  font-size: var(--ork-font-size-sm);
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
@@ -1764,7 +1764,7 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
   display: inline-block;
   padding: 2px 8px;
   border-radius: 10px;
-  font-size: 0.78rem;
+  font-size: var(--ork-font-size-sm);
   font-weight: 700;
 }
 
@@ -1790,7 +1790,7 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
 .sor-parks-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.875rem;
+  font-size: var(--ork-font-size-md);
 }
 
 .sor-parks-table thead th {
@@ -1803,7 +1803,7 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
   padding: 10px 12px !important;
   text-align: left;
   font-weight: 600;
-  font-size: 0.8rem;
+  font-size: var(--ork-font-size-base);
   text-transform: uppercase;
   letter-spacing: 0.04em;
   cursor: pointer;
@@ -1818,7 +1818,7 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
 .sor-parks-table thead th .sor-parks-sort-icon {
   margin-left: 4px;
   opacity: 0.6;
-  font-size: 0.7rem;
+  font-size: var(--ork-font-size-xs);
 }
 
 .sor-parks-table thead th.sor-parks-sort-asc .sor-parks-sort-icon::after { content: ' \25b2'; }
@@ -1863,7 +1863,7 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
 }
 
 .sor-parks-chart-title {
-  font-size: 0.88rem;
+  font-size: var(--ork-font-size-md);
   font-weight: 700;
   color: #333;
   margin-bottom: 8px;
@@ -2013,13 +2013,13 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
   position: absolute;
   top: 12px;
   right: 14px;
-  font-size: 28px;
+  font-size: var(--ork-font-size-5xl);
   opacity: 0.13;
   line-height: 1;
   user-select: none;
 }
 .sor-players-card-value {
-  font-size: 2.1rem;
+  font-size: var(--ork-font-size-6xl);
   font-weight: 700;
   color: #1a1a2e;
   line-height: 1.15;
@@ -2027,7 +2027,7 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
   letter-spacing: -0.5px;
 }
 .sor-players-card-label {
-  font-size: 0.78rem;
+  font-size: var(--ork-font-size-sm);
   font-weight: 600;
   color: #888;
   text-transform: uppercase;
@@ -2052,7 +2052,7 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
   border-radius: 10px;
   padding: 18px 20px;
   box-shadow: 0 2px 8px rgba(0,0,0,0.07);
-  font-size: 0.93rem;
+  font-size: var(--ork-font-size-lg);
   color: #333;
   line-height: 1.7;
 }
@@ -2064,7 +2064,7 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
   border-radius: 0 !important;
   text-shadow: none !important;
   margin: 0 0 10px 0;
-  font-size: 1rem;
+  font-size: var(--ork-font-size-xl);
   font-weight: 700;
   color: #1a1a2e;
   border-bottom: 2px solid var(--ork-divider) !important;
@@ -2079,7 +2079,7 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
   border-left: 4px solid #e67e22;
   border-radius: 0 8px 8px 0;
   padding: 10px 14px;
-  font-size: 0.83rem;
+  font-size: var(--ork-font-size-base);
   color: #7a5c1e;
   margin-bottom: 20px;
   line-height: 1.6;
@@ -2104,7 +2104,7 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
   border-radius: 0 !important;
   text-shadow: none !important;
   margin: 0 0 4px 0;
-  font-size: 1rem;
+  font-size: var(--ork-font-size-xl);
   font-weight: 700;
   color: #1a1a2e;
   border-bottom: 2px solid var(--ork-divider) !important;
@@ -2128,7 +2128,7 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
   border: none;
   border-radius: 8px;
   padding: 11px 18px;
-  font-size: 0.95rem;
+  font-size: var(--ork-font-size-lg);
   font-weight: 600;
   cursor: pointer;
   width: 100%;
@@ -2160,7 +2160,7 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
   padding: 14px 12px 12px;
 }
 .sor-players-cards.compact .sor-players-card-value {
-  font-size: 1.65rem;
+  font-size: var(--ork-font-size-5xl);
 }
 </style>
 
@@ -2168,9 +2168,9 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
 /* ===== New Player Retention ===== */
 .sor-ret-grid { display:flex; flex-wrap:wrap; gap:10px; margin:8px 0; }
 .sor-ret-card { flex:1 1 130px; min-width:120px; background:var(--ork-card-bg); border:1px solid var(--ork-border); border-radius:8px; padding:12px 10px; text-align:center; }
-.sor-ret-val { font-size:22px; font-weight:700; color:#2b6cb0; }
-.sor-ret-lbl { font-size:11px; color:#718096; margin-top:4px; line-height:1.3; }
-.sor-ret-sub { font-size:13px; font-weight:600; color:#4a5568; margin-top:6px; }
+.sor-ret-val { font-size:var(--ork-font-size-4xl); font-weight:700; color:#2b6cb0; }
+.sor-ret-lbl { font-size:var(--ork-font-size-xs); color:#718096; margin-top:4px; line-height:1.3; }
+.sor-ret-sub { font-size:var(--ork-font-size-base); font-weight:600; color:#4a5568; margin-top:6px; }
 html[data-theme="dark"] .sor-ret-card { background:var(--ork-bg-tertiary); border-color:var(--ork-border); }
 html[data-theme="dark"] .sor-ret-val { color:#63b3ed; }
 html[data-theme="dark"] .sor-ret-lbl { color:var(--ork-text-muted,#a0aec0); }
@@ -2201,14 +2201,14 @@ html[data-theme="dark"] .sor-ret-sub { color:var(--ork-text,#e2e8f0); }
   align-items: center;
   gap: 8px;
   padding: 6px 0;
-  font-size: 0.82rem;
+  font-size: var(--ork-font-size-base);
   border-bottom: 1px solid #f0f0f0;
 }
 .sor-lon-legend-item:last-child { border-bottom: none; }
 .sor-lon-swatch { width: 14px; height: 14px; border-radius: 3px; flex-shrink: 0; }
 .sor-lon-label  { flex: 1; color: #444; font-weight: 600; }
-.sor-lon-count  { color: #888; font-size: 0.78rem; white-space: nowrap; }
-.sor-lon-pct    { color: #2980b9; font-size: 0.78rem; font-weight: 700; min-width: 38px; text-align: right; }
+.sor-lon-count  { color: #888; font-size: var(--ork-font-size-sm); white-space: nowrap; }
+.sor-lon-pct    { color: #2980b9; font-size: var(--ork-font-size-sm); font-weight: 700; min-width: 38px; text-align: right; }
 
 /* ====================================================
    PRINT / PDF STYLES
@@ -2853,7 +2853,7 @@ html[data-theme="dark"] .sor-lon-pct {
   min-width: 0;
 }
 .sor-awards-chart-title {
-  font-size: 1rem;
+  font-size: var(--ork-font-size-xl);
   font-weight: 700;
   color: #2d3748;
   text-align: center;
@@ -2861,7 +2861,7 @@ html[data-theme="dark"] .sor-lon-pct {
 }
 .sor-awards-chart-sub {
   text-align: center;
-  font-size: 0.78rem;
+  font-size: var(--ork-font-size-sm);
   color: #718096;
   margin-bottom: 6px;
   letter-spacing: 0.02em;
@@ -2879,7 +2879,7 @@ html[data-theme="dark"] .sor-lon-pct {
   overflow-x: auto;
 }
 .sor-awards-table-title {
-  font-size: 0.95rem;
+  font-size: var(--ork-font-size-lg);
   font-weight: 700;
   color: #2d3748;
   margin-bottom: 10px;
@@ -2892,7 +2892,7 @@ html[data-theme="dark"] .sor-lon-pct {
   box-shadow: none;
 }
 .sor-awards-table thead th {
-  font-size: 0.78rem;
+  font-size: var(--ork-font-size-sm);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -2904,7 +2904,7 @@ html[data-theme="dark"] .sor-lon-pct {
 .sor-awards-table tbody td {
   padding: 8px 10px;
   border-bottom: 1px solid #edf2f7;
-  font-size: 0.88rem;
+  font-size: var(--ork-font-size-md);
   color: #2d3748;
   vertical-align: middle;
 }
@@ -2926,7 +2926,7 @@ html[data-theme="dark"] .sor-lon-pct {
   display: inline-block;
   padding: 2px 9px;
   border-radius: 10px;
-  font-size: 0.72rem;
+  font-size: var(--ork-font-size-sm);
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -2961,13 +2961,13 @@ html[data-theme="dark"] .sor-lon-pct {
   border: 1px solid var(--ork-border, #cfe2f3);
   border-left: 3px solid #2980b9;
   border-radius: 6px;
-  font-size: 0.82rem;
+  font-size: var(--ork-font-size-base);
   line-height: 1.45;
   color: var(--ork-text-secondary, #4a5568);
 }
 .sor-awards-data-note-icon {
   color: #2980b9;
-  font-size: 0.95rem;
+  font-size: var(--ork-font-size-lg);
   margin-top: 2px;
   flex-shrink: 0;
 }
@@ -3541,7 +3541,7 @@ html[data-theme="dark"] .sor-awards-skeleton-pie {
           + "</div>"
         + "</td>"
         + (cmpById
-            ? "<td class=\'sor-col-signins\' style=\'font-size:0.82rem\'>"
+            ? "<td class=\'sor-col-signins\' style=\'font-size:var(--ork-font-size-base)\'>"
               + window.sorCmpDelta(c.sign_in_count, cmpById[c.class_id] ? cmpById[c.class_id].sign_in_count : 0)
               + "<span class=\'sor-cmp-sub\'>" + fmtNumber(cmpById[c.class_id] ? cmpById[c.class_id].sign_in_count : 0) + " last year</span>"
               + "</td>"
@@ -3568,7 +3568,7 @@ html[data-theme="dark"] .sor-awards-skeleton-pie {
     if (divWrap) {
       divWrap.innerHTML = '<div class="sor-diversity-card" id="sor-diversity-card">' +
         '<strong>Class Diversity Index:</strong> ' + diversityIdx +
-        ' / 1.00 <span style="font-size:0.78rem;color:#888">(higher = more even spread across classes)</span>' +
+        ' / 1.00 <span style="font-size:var(--ork-font-size-sm);color:#888">(higher = more even spread across classes)</span>' +
         '</div>';
     }
 
@@ -3819,7 +3819,7 @@ html[data-theme="dark"] .sor-awards-skeleton-pie {
 
     if (bodyEl) {
       bodyEl.innerHTML = html ||
-        '<em style="color:#888;font-size:0.85rem">No parks to display.</em>';
+        '<em style="color:#888;font-size:var(--ork-font-size-md)">No parks to display.</em>';
     }
   }
 
@@ -3846,7 +3846,7 @@ html[data-theme="dark"] .sor-awards-skeleton-pie {
       var badge  = (r < -0.8)
         ? '<span class="sor-parks-risk-badge sor-parks-risk-high">High</span>'
         : '<span class="sor-parks-risk-badge sor-parks-risk-med">Moderate</span>';
-      var rSpan  = '<span style="font-size:0.75rem;color:#888;margin-left:4px">r\u00a0=\u00a0' + rLabel + '</span>';
+      var rSpan  = '<span style="font-size:var(--ork-font-size-sm);color:#888;margin-left:4px">r\u00a0=\u00a0' + rLabel + '</span>';
       // Build compact year-by-year sparkline text
       var trendHtml = '&mdash;';
       if (p.trend_years && p.trend_years.length) {
@@ -3976,7 +3976,7 @@ html[data-theme="dark"] .sor-awards-skeleton-pie {
     var container = document.getElementById('sor-parks-chart-container');
     if (typeof Highcharts === 'undefined') {
       container.innerHTML =
-        '<p style="padding:16px;color:#888;font-size:0.85rem">' +
+        '<p style="padding:16px;color:#888;font-size:var(--ork-font-size-md)">' +
           'Chart unavailable (Highcharts not loaded).' +
         '</p>';
       return;
@@ -4586,7 +4586,7 @@ html[data-theme="dark"] .sor-awards-skeleton-pie {
     var legendEl = document.getElementById('sor-longevity-legend');
     if (legendEl) {
       if (cmpByLabel) {
-        legendHtml += '<div class="sor-lon-legend-item" style="margin-top:6px"><span class="sor-lon-label" style="color:#718096;font-size:0.78rem">Change vs ' + data.compare.start + ' to ' + data.compare.end + '</span></div>';
+        legendHtml += '<div class="sor-lon-legend-item" style="margin-top:6px"><span class="sor-lon-label" style="color:#718096;font-size:var(--ork-font-size-sm)">Change vs ' + data.compare.start + ' to ' + data.compare.end + '</span></div>';
       }
       legendEl.innerHTML = legendHtml;
     }
@@ -5193,7 +5193,7 @@ html[data-theme="dark"] .sor-awards-skeleton-pie {
     if (!container) return;
     if (!data.length) {
       container.innerHTML =
-        '<p style="color:#999;padding:40px 12px;text-align:center;font-size:0.85rem">' +
+        '<p style="color:#999;padding:40px 12px;text-align:center;font-size:var(--ork-font-size-md)">' +
           'No grants in this period.' +
         '</p>';
       return;
@@ -5437,7 +5437,7 @@ html[data-theme="dark"] .sor-awards-skeleton-pie {
                 '<td style="text-align:right">' + (parseInt(r.paragons, 10) || 0).toLocaleString('en-US') + '</td>' +
                 '<td style="text-align:right">' + (parseInt(r.masters,  10) || 0).toLocaleString('en-US') + '</td>' +
                 '<td style="text-align:right"><strong>' + tot.toLocaleString('en-US') + '</strong></td>' +
-                (lyById ? '<td style="text-align:right;font-size:0.82rem">' + window.sorCmpDelta(tot, lyById[r.kingdom_id] || 0) +
+                (lyById ? '<td style="text-align:right;font-size:var(--ork-font-size-base)">' + window.sorCmpDelta(tot, lyById[r.kingdom_id] || 0) +
                           '<span class="sor-cmp-sub">' + (lyById[r.kingdom_id] || 0).toLocaleString('en-US') + ' last year</span></td>' : '') +
               '</tr>';
     }

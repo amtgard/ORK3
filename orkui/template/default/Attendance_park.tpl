@@ -63,7 +63,7 @@ $show_chart = $total > 0;
 .att-form-card-header {
 	background: var(--ork-bg-secondary);
 	padding: 10px 16px;
-	font-size: 0.82rem;
+	font-size: var(--ork-font-size-base);
 	font-weight: 600;
 	color: #374151;
 	border-bottom: 1px solid var(--ork-divider);
@@ -75,7 +75,7 @@ $show_chart = $total > 0;
 	color: var(--ork-alert-danger-text);
 	background: var(--ork-alert-danger-bg);
 	border: 1px solid var(--ork-alert-danger-border);
-	font-size: 0.82rem;
+	font-size: var(--ork-font-size-base);
 	border-radius: 6px;
 	padding: 8px 10px;
 	margin-bottom: 12px;
@@ -84,7 +84,7 @@ $show_chart = $total > 0;
 .att-form-group { margin-bottom: 10px; }
 .att-form-label {
 	display: block;
-	font-size: 0.72rem;
+	font-size: var(--ork-font-size-sm);
 	font-weight: 600;
 	color: #6b7280;
 	text-transform: uppercase;
@@ -96,7 +96,7 @@ $show_chart = $total > 0;
 	padding: 7px 10px;
 	border: 1px solid var(--ork-input-border);
 	border-radius: 6px;
-	font-size: 0.87rem;
+	font-size: var(--ork-font-size-md);
 	color: #111827;
 	background: var(--ork-input-bg);
 	box-sizing: border-box;
@@ -114,7 +114,7 @@ $show_chart = $total > 0;
 	color: #fff;
 	border: none;
 	border-radius: 6px;
-	font-size: 0.87rem;
+	font-size: var(--ork-font-size-md);
 	font-weight: 600;
 	cursor: pointer;
 	margin-top: 6px;
@@ -130,7 +130,7 @@ $show_chart = $total > 0;
 }
 .att-chart-title {
 	padding: 10px 16px;
-	font-size: 0.8rem;
+	font-size: var(--ork-font-size-base);
 	font-weight: 600;
 	color: #374151;
 	background: transparent;
@@ -149,7 +149,7 @@ $show_chart = $total > 0;
 .att-del-link {
 	color: #ef4444;
 	text-decoration: none;
-	font-size: 1rem;
+	font-size: var(--ork-font-size-xl);
 	font-weight: 700;
 }
 .att-del-link:hover { color: #b91c1c; }
@@ -170,21 +170,21 @@ $show_chart = $total > 0;
 	padding: 14px 18px; border-radius: 10px 10px 0 0;
 	display: flex; align-items: center; justify-content: space-between;
 }
-.att-edit-modal-title { font-size: 0.9rem; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+.att-edit-modal-title { font-size: var(--ork-font-size-md); font-weight: 700; display: flex; align-items: center; gap: 8px; }
 .att-edit-modal-close {
 	background: none; border: none; color: rgba(255,255,255,0.7);
-	font-size: 1.2rem; cursor: pointer; padding: 0 2px; line-height: 1;
+	font-size: var(--ork-font-size-3xl); cursor: pointer; padding: 0 2px; line-height: 1;
 }
 .att-edit-modal-close:hover { color: #fff; }
 .att-edit-modal-body { padding: 18px 18px 10px; }
 .att-edit-field { margin-bottom: 14px; }
 .att-edit-label {
-	display: block; font-size: 0.72rem; font-weight: 600;
+	display: block; font-size: var(--ork-font-size-sm); font-weight: 600;
 	color: #6b7280; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 4px;
 }
 .att-edit-input, .att-edit-select {
 	width: 100%; padding: 7px 10px; border: 1px solid var(--ork-input-border);
-	border-radius: 6px; font-size: 0.87rem; color: #111827;
+	border-radius: 6px; font-size: var(--ork-font-size-md); color: #111827;
 	background: var(--ork-input-bg); box-sizing: border-box;
 }
 .att-edit-input:focus, .att-edit-select:focus {
@@ -196,7 +196,7 @@ $show_chart = $total > 0;
 .att-edit-row .att-edit-field.att-edit-field-sm { flex: 0 0 90px; }
 .att-edit-feedback {
 	background: #fef2f2; border: 1px solid #fca5a5; color: #991b1b;
-	border-radius: 6px; padding: 8px 12px; font-size: 0.82rem; margin-bottom: 12px; display: none;
+	border-radius: 6px; padding: 8px 12px; font-size: var(--ork-font-size-base); margin-bottom: 12px; display: none;
 }
 .att-edit-modal-footer {
 	padding: 12px 18px; border-top: 1px solid var(--ork-divider);
@@ -204,11 +204,11 @@ $show_chart = $total > 0;
 }
 .att-edit-btn-cancel {
 	padding: 7px 16px; background: #f3f4f6; color: #374151;
-	border: 1px solid #d1d5db; border-radius: 6px; font-size: 0.85rem; cursor: pointer;
+	border: 1px solid #d1d5db; border-radius: 6px; font-size: var(--ork-font-size-md); cursor: pointer;
 }
 .att-edit-btn-save {
 	padding: 7px 16px; background: #4338ca; color: #fff;
-	border: none; border-radius: 6px; font-size: 0.85rem; font-weight: 600; cursor: pointer;
+	border: none; border-radius: 6px; font-size: var(--ork-font-size-md); font-weight: 600; cursor: pointer;
 }
 .att-edit-btn-save:hover:not(:disabled) { background: #3730a3; }
 .att-edit-btn-save:disabled { opacity: 0.5; cursor: not-allowed; }
@@ -223,27 +223,27 @@ $show_chart = $total > 0;
 	border-left: 3px solid var(--ork-alert-info-border, #90cdf4);
 	border-radius: 6px;
 	color: var(--ork-alert-info-text, #2a4365);
-	font-size: 0.82rem; line-height: 1.45;
+	font-size: var(--ork-font-size-base); line-height: 1.45;
 }
-.att-event-nudge-icon { font-size: 16px; color: var(--ork-alert-info-text, #2b6cb0); flex-shrink: 0; margin-top: 1px; }
+.att-event-nudge-icon { font-size: var(--ork-font-size-xl); color: var(--ork-alert-info-text, #2b6cb0); flex-shrink: 0; margin-top: 1px; }
 .att-event-nudge-body { flex: 1; min-width: 0; }
 .att-event-nudge-text { margin: 0 0 8px 0; }
 .att-event-nudge-btn {
 	display: inline-flex; align-items: center; gap: 6px;
 	padding: 6px 12px; border-radius: 6px;
 	background: var(--ork-link, #2b6cb0); color: #fff;
-	font-size: 0.78rem; font-weight: 600; text-decoration: none;
+	font-size: var(--ork-font-size-sm); font-weight: 600; text-decoration: none;
 	transition: background 0.15s;
 }
 .att-event-nudge-btn:hover { background: var(--ork-link-bright, #3182ce); color: #fff; text-decoration: none; }
-.att-event-nudge-btn i { font-size: 0.7rem; }
+.att-event-nudge-btn i { font-size: var(--ork-font-size-xs); }
 
 .ui-autocomplete-separator {
 	padding: 2px 12px;
 	cursor: default;
 	pointer-events: none;
 	color: #999;
-	font-size: 11px;
+	font-size: var(--ork-font-size-xs);
 }
 /* ── Quick Add modal ──────────────────────────────── */
 .att-qa-open-btn {
@@ -253,7 +253,7 @@ $show_chart = $total > 0;
 	color: #4338ca;
 	border: 1.5px solid #c7d2fe;
 	border-radius: 6px;
-	font-size: 0.85rem;
+	font-size: var(--ork-font-size-md);
 	font-weight: 600;
 	cursor: pointer;
 	margin-top: 8px;
@@ -296,7 +296,7 @@ $show_chart = $total > 0;
 	flex-shrink: 0;
 }
 .att-qa-modal-title {
-	font-size: 0.95rem;
+	font-size: var(--ork-font-size-lg);
 	font-weight: 700;
 	display: flex;
 	align-items: center;
@@ -308,7 +308,7 @@ $show_chart = $total > 0;
 	gap: 14px;
 }
 .att-qa-date-label {
-	font-size: 0.78rem;
+	font-size: var(--ork-font-size-sm);
 	color: rgba(255,255,255,0.7);
 	display: flex;
 	align-items: center;
@@ -320,14 +320,14 @@ $show_chart = $total > 0;
 	border-radius: 5px;
 	background: rgba(255,255,255,0.12);
 	color: #fff;
-	font-size: 0.82rem;
+	font-size: var(--ork-font-size-base);
 	width: 120px;
 }
 .att-qa-close-btn {
 	background: none;
 	border: none;
 	color: rgba(255,255,255,0.7);
-	font-size: 1.3rem;
+	font-size: var(--ork-font-size-3xl);
 	cursor: pointer;
 	line-height: 1;
 	padding: 0 2px;
@@ -341,11 +341,11 @@ $show_chart = $total > 0;
 .att-qa-table {
 	width: 100%;
 	border-collapse: collapse;
-	font-size: 0.87rem;
+	font-size: var(--ork-font-size-md);
 }
 .att-qa-table th {
 	text-align: left;
-	font-size: 0.72rem;
+	font-size: var(--ork-font-size-sm);
 	font-weight: 600;
 	text-transform: uppercase;
 	letter-spacing: 0.05em;
@@ -365,7 +365,7 @@ $show_chart = $total > 0;
 	border: 1px solid var(--ork-input-border);
 	background: var(--ork-input-bg);
 	border-radius: 5px;
-	font-size: 0.84rem;
+	font-size: var(--ork-font-size-base);
 	min-width: 140px;
 }
 .att-qa-credits-input {
@@ -373,7 +373,7 @@ $show_chart = $total > 0;
 	border: 1px solid var(--ork-input-border);
 	background: var(--ork-input-bg);
 	border-radius: 5px;
-	font-size: 0.84rem;
+	font-size: var(--ork-font-size-base);
 	width: 56px;
 	text-align: center;
 }
@@ -383,25 +383,25 @@ $show_chart = $total > 0;
 	color: #fff;
 	border: none;
 	border-radius: 5px;
-	font-size: 0.82rem;
+	font-size: var(--ork-font-size-base);
 	font-weight: 600;
 	cursor: pointer;
 	white-space: nowrap;
 }
 .att-qa-add-btn:hover:not(:disabled) { background: #3730a3; }
 .att-qa-add-btn:disabled { opacity: 0.6; cursor: default; }
-.att-qa-done-mark { color: #16a34a; font-weight: 700; font-size: 1rem; }
+.att-qa-done-mark { color: #16a34a; font-weight: 700; font-size: var(--ork-font-size-xl); }
 .att-qa-empty {
 	text-align: center;
 	color: #9ca3af;
 	padding: 30px 0;
-	font-size: 0.87rem;
+	font-size: var(--ork-font-size-md);
 }
 .att-qa-feedback {
 	margin-top: 10px;
 	padding: 8px 12px;
 	border-radius: 6px;
-	font-size: 0.84rem;
+	font-size: var(--ork-font-size-base);
 }
 .att-qa-feedback.att-qa-fb-err  { background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; }
 .att-qa-feedback.att-qa-fb-ok   { background: #f0fdf4; color: #16a34a; border: 1px solid #bbf7d0; }
@@ -502,7 +502,7 @@ html[data-theme="dark"] .att-qa-empty { color: var(--ork-text-muted); }
 		<div class="rp-stat-card" id="att-wx-card"
 		     data-park="<?=(int)$pid?>" data-date="<?=htmlspecialchars($AttendanceDate)?>">
 			<div class="rp-stat-icon" id="att-wx-icon"><i class="fas fa-cloud-sun" style="opacity:.4"></i></div>
-			<div class="rp-stat-number" id="att-wx-temps" style="font-size:1.1rem;padding-top:3px;opacity:.5">—</div>
+			<div class="rp-stat-number" id="att-wx-temps" style="font-size:var(--ork-font-size-2xl);padding-top:3px;opacity:.5">—</div>
 			<div class="rp-stat-label" id="att-wx-meta"><em style="opacity:.6">loading historical…</em></div>
 		</div>
 		<?php endif; ?>
@@ -590,7 +590,7 @@ html[data-theme="dark"] .att-qa-empty { color: var(--ork-text-muted); }
 <?php endif; ?>
 <?php if ($total === 0) : ?>
 			<div style="padding:40px 0;text-align:center;color:#9ca3af;">
-				<i class="fas fa-calendar-times" style="font-size:2rem;margin-bottom:8px;display:block;"></i>
+				<i class="fas fa-calendar-times" style="font-size:var(--ork-font-size-6xl);margin-bottom:8px;display:block;"></i>
 				No attendance records for this date.
 			</div>
 <?php else : ?>
@@ -632,7 +632,7 @@ html[data-theme="dark"] .att-qa-empty { color: var(--ork-text-muted); }
 					<td><?=(int)($row['Online'] ?? 0) === 1 ? 'Yes' : ''?></td>
 <?php if ($CanAddAttendance) : ?>
 					<td style="text-align:center;white-space:nowrap;">
-						<button class="att-edit-btn" title="Edit class &amp; credits" style="background:none;border:none;cursor:pointer;color:#9ca3af;font-size:0.8rem;margin-right:4px;" onclick="attOpenEdit(this)"><i class="fas fa-pencil-alt"></i></button>
+						<button class="att-edit-btn" title="Edit class &amp; credits" style="background:none;border:none;cursor:pointer;color:#9ca3af;font-size:var(--ork-font-size-base);margin-right:4px;" onclick="attOpenEdit(this)"><i class="fas fa-pencil-alt"></i></button>
 						<a class="att-del-link" href="<?=UIR?>Attendance/park/<?=$Id?>/delete/<?=$row['AttendanceId']?>&AttendanceDate=<?=$AttendanceDate?>" title="Remove">&times;</a>
 					</td>
 <?php endif; ?>
@@ -1128,7 +1128,7 @@ $(function() {
 		}
 		function showUnavailable() {
 			document.getElementById('att-wx-icon').innerHTML = '<i class="fas fa-cloud-sun" style="opacity:.35"></i>';
-			document.getElementById('att-wx-temps').innerHTML = '<span style="opacity:.55;font-size:12px;font-weight:400">unavailable</span>';
+			document.getElementById('att-wx-temps').innerHTML = '<span style="opacity:.55;font-size:var(--ork-font-size-sm);font-weight:400">unavailable</span>';
 			document.getElementById('att-wx-meta').innerHTML  = 'Historical';
 		}
 		fetch('<?=UIR?>AttendanceAjax/park/' + pid + '/weather/' + date, { credentials: 'same-origin' })
@@ -1142,14 +1142,14 @@ $(function() {
 				document.getElementById('att-wx-icon').textContent = wxIcon(w.code);
 				document.getElementById('att-wx-temps').style.opacity = '';
 				document.getElementById('att-wx-temps').innerHTML  = hi + '/' + hiC + '°' +
-					(lo != null ? '<div style="font-size:11px;color:var(--ork-text-muted,#718096);font-weight:400;margin-top:1px">L ' + lo + '/' + loC + '°</div>' : '');
+					(lo != null ? '<div style="font-size:var(--ork-font-size-xs);color:var(--ork-text-muted,#718096);font-weight:400;margin-top:1px">L ' + lo + '/' + loC + '°</div>' : '');
 				var metaParts = ['Historical'];
 				if (w.precip_inches != null && w.precip_inches >= 0.1) {
 					var mm = Math.round(w.precip_inches * 25.4);
 					metaParts.push(w.precip_inches.toFixed(2) + '" / ' + mm + ' mm rain');
 				}
 				document.getElementById('att-wx-meta').innerHTML = metaParts.join(' · ') +
-					' <a href="https://open-meteo.com/" target="_blank" rel="noopener" title="Weather data by Open-Meteo.com" aria-label="Weather data by Open-Meteo.com" style="margin-left:4px;opacity:.55;text-decoration:none;font-size:10px">ⓘ</a>';
+					' <a href="https://open-meteo.com/" target="_blank" rel="noopener" title="Weather data by Open-Meteo.com" aria-label="Weather data by Open-Meteo.com" style="margin-left:4px;opacity:.55;text-decoration:none;font-size:var(--ork-font-size-2xs)">ⓘ</a>';
 			})
 			.catch(showUnavailable);
 	})();

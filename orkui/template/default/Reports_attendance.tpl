@@ -233,13 +233,13 @@ if ($Type !== 'Event') {
 	display: inline-flex; align-items: center; justify-content: center;
 	width: 15px; height: 15px; border-radius: 50%;
 	background: #e2e8f0; color: #718096;
-	font-size: 9px; font-weight: 700; cursor: default; user-select: none;
+	font-size: var(--ork-font-size-3xs); font-weight: 700; cursor: default; user-select: none;
 }
 .rp-charts-row.rp-charts-visible { display: flex; flex-direction: column; }
 .rp-view-toggle { display: flex; flex-direction: row; align-items: center; gap: 6px; margin-bottom: 10px; }
 .rp-view-btn {
 	display: inline-block; width: auto; padding: 4px 14px;
-	font-size: 12px; font-weight: 600; border: 1px solid var(--ork-input-border);
+	font-size: var(--ork-font-size-sm); font-weight: 600; border: 1px solid var(--ork-input-border);
 	border-radius: 20px; background: var(--ork-card-bg); color: #4a5568;
 	cursor: pointer; white-space: nowrap;
 }
@@ -263,7 +263,7 @@ html[data-theme="dark"] .rp-att-key-on { color: #7dd3fc; }
 				<i class="fas fa-users rp-header-icon"></i>
 				<h1 class="rp-header-title">Attendance</h1>
 <?php if ($_period_label): ?>
-				<span style="display:inline-flex;align-items:center;background:rgba(255,255,255,0.15);border:1px solid rgba(255,255,255,0.25);border-radius:20px;padding:3px 11px;font-size:0.78rem;font-weight:600;color:rgba(255,255,255,0.9);white-space:nowrap;"><?=htmlspecialchars($_period_label)?></span>
+				<span style="display:inline-flex;align-items:center;background:rgba(255,255,255,0.15);border:1px solid rgba(255,255,255,0.25);border-radius:20px;padding:3px 11px;font-size:var(--ork-font-size-sm);font-weight:600;color:rgba(255,255,255,0.9);white-space:nowrap;"><?=htmlspecialchars($_period_label)?></span>
 <?php endif; ?>
 			</div>
 <?php if ($scope_label): ?>
@@ -331,10 +331,10 @@ html[data-theme="dark"] .rp-att-key-on { color: #7dd3fc; }
 			<div class="rp-stat-icon"><i class="fas fa-chart-line"></i></div>
 <?php if ($_trend_pct !== null): ?>
 			<div class="rp-stat-number" style="color:<?=$_trend_dir === 'up' ? '#059669' : ($_trend_dir === 'down' ? '#dc2626' : 'var(--rp-accent)')?>;">
-				<?=$_trend_dir === 'up' ? '<i class="fas fa-arrow-up" style="font-size:18px;"></i>' : ($_trend_dir === 'down' ? '<i class="fas fa-arrow-down" style="font-size:18px;"></i>' : '<i class="fas fa-minus" style="font-size:18px;"></i>')?> <?=number_format(abs($_trend_pct), 1)?>%
+				<?=$_trend_dir === 'up' ? '<i class="fas fa-arrow-up" style="font-size:var(--ork-font-size-2xl);"></i>' : ($_trend_dir === 'down' ? '<i class="fas fa-arrow-down" style="font-size:var(--ork-font-size-2xl);"></i>' : '<i class="fas fa-minus" style="font-size:var(--ork-font-size-2xl);"></i>')?> <?=number_format(abs($_trend_pct), 1)?>%
 			</div>
 <?php else: ?>
-			<div class="rp-stat-number" style="font-size:16px;color:var(--rp-text-hint);">—</div>
+			<div class="rp-stat-number" style="font-size:var(--ork-font-size-xl);color:var(--rp-text-hint);">—</div>
 <?php endif; ?>
 			<div class="rp-stat-label">Trend</div>
 		</div>
@@ -344,7 +344,7 @@ html[data-theme="dark"] .rp-att-key-on { color: #7dd3fc; }
 			<div class="rp-stat-number"><?=$_peak_count > 0 ? number_format($_peak_count) : '—'?></div>
 			<div class="rp-stat-label">Peak Week</div>
 <?php if ($_peak_date): ?>
-			<div style="font-size:10px;color:var(--rp-text-hint);margin-top:2px;"><?=$_peak_date?></div>
+			<div style="font-size:var(--ork-font-size-2xs);color:var(--rp-text-hint);margin-top:2px;"><?=$_peak_date?></div>
 <?php endif; ?>
 		</div>
 <?php if ($Type === 'Kingdom'): ?>
@@ -386,7 +386,7 @@ html[data-theme="dark"] .rp-att-key-on { color: #7dd3fc; }
 			<!-- About This Chart -->
 			<div class="rp-filter-card">
 				<div class="rp-filter-card-header"><i class="fas fa-info-circle"></i> Reading the Chart</div>
-				<div class="rp-filter-card-body" style="font-size:12px;line-height:1.55;color:var(--rp-text-body);">
+				<div class="rp-filter-card-body" style="font-size:var(--ork-font-size-sm);line-height:1.55;color:var(--rp-text-body);">
 					<p style="margin:0 0 8px;">Each <strong class="rp-att-key-ip">indigo bar</strong> shows distinct players for one week who signed in at least once in person.</p>
 					<p style="margin:0 0 8px;">The <strong class="rp-att-key-on">sky-blue segment</strong> stacked on top adds players who signed in only online that week, so the full bar is every distinct player.</p>
 					<p style="margin:0 0 8px;"><strong style="color:#d97706;">Amber bars</strong> highlight weeks that include an event — useful for seeing how events impact turnout.</p>
@@ -445,9 +445,9 @@ html[data-theme="dark"] .rp-att-key-on { color: #7dd3fc; }
 		<!-- Events in period -->
 		<div class="rp-table-area">
 			<div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;">
-				<i class="fas fa-calendar-alt" style="color:var(--rp-accent);font-size:14px;"></i>
-				<span style="font-size:13px;font-weight:700;color:var(--rp-text);">Events in Period</span>
-				<span style="font-size:12px;color:var(--rp-text-muted);">(<?=count($_event_rows)?>)</span>
+				<i class="fas fa-calendar-alt" style="color:var(--rp-accent);font-size:var(--ork-font-size-md);"></i>
+				<span style="font-size:var(--ork-font-size-base);font-weight:700;color:var(--rp-text);">Events in Period</span>
+				<span style="font-size:var(--ork-font-size-sm);color:var(--rp-text-muted);">(<?=count($_event_rows)?>)</span>
 			</div>
 			<table id="events-table" class="dataTable" style="width:100%">
 				<thead>
@@ -483,11 +483,11 @@ html[data-theme="dark"] .rp-att-key-on { color: #7dd3fc; }
 		<!-- Kingdom-level attendance -->
 		<div class="rp-table-area">
 			<div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;">
-				<i class="fas fa-chess-rook" style="color:var(--rp-accent);font-size:14px;"></i>
-				<span style="font-size:13px;font-weight:700;color:var(--rp-text);">Kingdom-Level Attendance</span>
-				<span style="font-size:12px;color:var(--rp-text-muted);">(<?=count($_kingdom_rows)?>)</span>
+				<i class="fas fa-chess-rook" style="color:var(--rp-accent);font-size:var(--ork-font-size-md);"></i>
+				<span style="font-size:var(--ork-font-size-base);font-weight:700;color:var(--rp-text);">Kingdom-Level Attendance</span>
+				<span style="font-size:var(--ork-font-size-sm);color:var(--rp-text-muted);">(<?=count($_kingdom_rows)?>)</span>
 			</div>
-			<p style="font-size:12px;color:var(--rp-text-muted);margin:0 0 10px;line-height:1.5;">These attendance records were entered at the kingdom level without a park or event. They may represent event credits or bulk entries that were not linked to a specific park.</p>
+			<p style="font-size:var(--ork-font-size-sm);color:var(--rp-text-muted);margin:0 0 10px;line-height:1.5;">These attendance records were entered at the kingdom level without a park or event. They may represent event credits or bulk entries that were not linked to a specific park.</p>
 			<table id="kingdom-att-table" class="dataTable" style="width:100%">
 				<thead>
 					<tr>

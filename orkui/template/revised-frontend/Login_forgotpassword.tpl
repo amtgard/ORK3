@@ -24,17 +24,17 @@
 	margin-bottom: 28px;
 }
 .fp-logo-icon {
-	font-size: 26px;
+	font-size: var(--ork-font-size-5xl);
 	color: var(--ork-blue-primary);
 }
 .fp-logo-text {
-	font-size: 18px;
+	font-size: var(--ork-font-size-2xl);
 	font-weight: 700;
 	color: #1a202c;
 }
 .fp-logo-text span { color: var(--ork-blue-primary); }
 .fp-heading {
-	font-size: 21px;
+	font-size: var(--ork-font-size-4xl);
 	font-weight: 700;
 	color: #1a202c;
 	margin: 0 0 6px 0;
@@ -45,7 +45,7 @@
 	text-shadow: none !important;
 }
 .fp-subheading {
-	font-size: 13px;
+	font-size: var(--ork-font-size-base);
 	color: var(--ork-text-muted);
 	margin: 0 0 24px 0;
 	line-height: 1.5;
@@ -55,7 +55,7 @@
 }
 .fp-label {
 	display: block;
-	font-size: 12px;
+	font-size: var(--ork-font-size-sm);
 	font-weight: 600;
 	color: var(--ork-text-body);
 	text-transform: uppercase;
@@ -67,7 +67,7 @@
 	padding: 10px 12px;
 	border: 1px solid var(--ork-input-border);
 	border-radius: 6px;
-	font-size: 14px;
+	font-size: var(--ork-font-size-md);
 	color: #2d3748;
 	background: var(--ork-input-bg);
 	transition: border-color 0.15s, box-shadow 0.15s;
@@ -85,7 +85,7 @@
 	gap: 10px;
 	margin: 14px 0;
 	color: var(--ork-text-hint);
-	font-size: 12px;
+	font-size: var(--ork-font-size-sm);
 }
 .fp-divider::before,
 .fp-divider::after {
@@ -101,7 +101,7 @@
 	color: #fff;
 	border: none;
 	border-radius: 6px;
-	font-size: 15px;
+	font-size: var(--ork-font-size-lg);
 	font-weight: 600;
 	cursor: pointer;
 	transition: background 0.15s;
@@ -112,7 +112,7 @@
 	display: block;
 	margin-top: 16px;
 	text-align: center;
-	font-size: 13px;
+	font-size: var(--ork-font-size-base);
 	color: var(--ork-blue-link);
 	text-decoration: none;
 }
@@ -121,7 +121,7 @@
 	margin-top: 16px;
 	padding: 10px 14px;
 	border-radius: 6px;
-	font-size: 13px;
+	font-size: var(--ork-font-size-base);
 	line-height: 1.5;
 }
 .fp-message-success {
@@ -240,6 +240,6 @@ html[data-theme="dark"] .fp-message-error {
 	<?php endif; ?>
 
 	<a href="<?= UIR ?>Login" class="fp-back">
-		<i class="fas fa-arrow-left" style="margin-right:5px;font-size:11px"></i> Back to sign in
+		<i class="fas fa-arrow-left" style="margin-right:5px;font-size:var(--ork-font-size-xs)"></i> Back to sign in
 	</a>
 </div>

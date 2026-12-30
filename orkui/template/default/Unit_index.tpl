@@ -147,13 +147,13 @@ $_show_claim    = !$_is_retired && $_logged_in && $_mgr_count === 0;
 	padding: 0;
 }
 .un-heraldry-wrap:hover .un-heraldry-edit-btn { opacity: 1; }
-.un-heraldry-edit-btn i { color: #fff; font-size: 11px; pointer-events: none; }
+.un-heraldry-edit-btn i { color: #fff; font-size: var(--ork-font-size-xs); pointer-events: none; }
 /* A touch screen has no hover, so the button never appeared; keep it showing
    there and give it a finger-sized target. Keyed on the pointer, not the
    width, so a phone in "desktop site" mode still gets it. */
 @media (hover: none), (pointer: coarse) {
 	.un-heraldry-edit-btn { opacity: 1; width: 32px; height: 32px; }
-	.un-heraldry-edit-btn i { font-size: 13px; }
+	.un-heraldry-edit-btn i { font-size: var(--ork-font-size-base); }
 }
 
 .un-hero-info {
@@ -164,7 +164,7 @@ $_show_claim    = !$_is_retired && $_logged_in && $_mgr_count === 0;
 	display: inline-flex;
 	align-items: center;
 	gap: 5px;
-	font-size: 11px;
+	font-size: var(--ork-font-size-xs);
 	font-weight: 700;
 	letter-spacing: 0.05em;
 	text-transform: uppercase;
@@ -176,7 +176,7 @@ $_show_claim    = !$_is_retired && $_logged_in && $_mgr_count === 0;
 	margin-bottom: 8px;
 }
 .un-hero-name {
-	font-size: 26px;
+	font-size: var(--ork-font-size-5xl);
 	font-weight: 700;
 	color: #fff;
 	margin: 0;
@@ -212,7 +212,7 @@ html:not([data-theme="light"]):not([data-theme="dark"]) .un-hero-name {
 	margin-bottom: 10px;
 }
 .un-section-title {
-	font-size: 13px;
+	font-size: var(--ork-font-size-base);
 	font-weight: 700;
 	color: var(--ork-text-secondary);
 	text-transform: uppercase;
@@ -241,7 +241,7 @@ html:not([data-theme="light"]):not([data-theme="dark"]) .un-hero-name {
 	border-radius: 6px;
 	color: var(--ork-alert-danger-text);
 	padding: 10px 14px;
-	font-size: 13px;
+	font-size: var(--ork-font-size-base);
 	margin-bottom: 16px;
 	display: flex;
 	align-items: center;
@@ -266,7 +266,7 @@ html:not([data-theme="light"]):not([data-theme="dark"]) .un-hero-name {
 	padding: 8px 10px;
 	border: 1px solid var(--ork-input-border);
 	border-radius: 6px;
-	font-size: 14px;
+	font-size: var(--ork-font-size-md);
 	color: var(--ork-text);
 	box-sizing: border-box;
 	background: var(--ork-input-bg);
@@ -280,14 +280,14 @@ html:not([data-theme="light"]):not([data-theme="dark"]) .un-hero-name {
 	box-shadow: 0 0 0 2px rgba(49,130,206,0.12);
 }
 .pn-modal-body .pn-acct-field input[type="file"] {
-	font-size: 13px;
+	font-size: var(--ork-font-size-base);
 	color: var(--ork-text-secondary);
 	padding: 6px 0;
 	display: block;
 	width: 100%;
 }
 .un-field-hint {
-	font-size: 11px;
+	font-size: var(--ork-font-size-xs);
 	color: var(--ork-text-lighter);
 	margin-top: 3px;
 }
@@ -314,7 +314,7 @@ html:not([data-theme="light"]):not([data-theme="dark"]) .un-hero-name {
 .un-ac-results.un-ac-open { display: block; }
 .un-ac-group-label {
 	padding: 6px 12px 3px;
-	font-size: 10px;
+	font-size: var(--ork-font-size-2xs);
 	font-weight: 700;
 	color: var(--ork-text-lighter);
 	text-transform: uppercase;
@@ -324,7 +324,7 @@ html:not([data-theme="light"]):not([data-theme="dark"]) .un-hero-name {
 }
 .un-ac-item {
 	padding: 8px 12px;
-	font-size: 13px;
+	font-size: var(--ork-font-size-base);
 	color: var(--ork-text);
 	cursor: pointer;
 	transition: background 0.1s;
@@ -334,14 +334,14 @@ html:not([data-theme="light"]):not([data-theme="dark"]) .un-hero-name {
 }
 .un-ac-item:hover, .un-ac-item.un-ac-focused { background: var(--ork-bg-tertiary); }
 .un-ac-scope {
-	font-size: 10px;
+	font-size: var(--ork-font-size-2xs);
 	color: var(--ork-text-muted);
 	margin-left: auto;
 	white-space: nowrap;
 }
 .un-ac-empty {
 	padding: 10px 12px;
-	font-size: 13px;
+	font-size: var(--ork-font-size-base);
 	color: var(--ork-text-muted);
 	font-style: italic;
 }
@@ -352,7 +352,7 @@ html:not([data-theme="light"]):not([data-theme="dark"]) .un-hero-name {
 	.un-hero { margin-bottom: 10px; }
 	.un-hero-content { flex-wrap: wrap; padding: 18px 20px; }
 	.un-hero-actions { flex-direction: row; flex-wrap: wrap; justify-content: flex-start; }
-	.un-hero-name { font-size: 21px; }
+	.un-hero-name { font-size: var(--ork-font-size-4xl); }
 	/* Sidebar above roster on mobile (override revised.css order values) */
 	.pn-sidebar { order: 1 !important; }
 	.pn-main    { order: 2 !important; }
@@ -381,7 +381,7 @@ html:not([data-theme="light"]):not([data-theme="dark"]) .un-hero-name {
 .kn-md-help-btn[data-tip]:hover::after {
 	content: attr(data-tip);
 	position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%);
-	background: #1a202c; color: #fff; font-size: 11px; line-height: 1.4;
+	background: #1a202c; color: #fff; font-size: var(--ork-font-size-xs); line-height: 1.4;
 	padding: 6px 10px; border-radius: 4px; white-space: nowrap;
 	pointer-events: none; z-index: 500;
 	box-shadow: 0 2px 8px rgba(0,0,0,0.18);
@@ -428,7 +428,7 @@ html.un-jstip #un-roster-table [data-tip]:hover::after { display: none !importan
 .un-jstip-bubble {
 	position: fixed; z-index: 10000; pointer-events: none;
 	background: #1a202c; color: #fff; padding: 6px 10px; border-radius: 4px;
-	font-size: 11px; line-height: 1.4; box-shadow: 0 2px 8px rgba(0,0,0,0.18);
+	font-size: var(--ork-font-size-xs); line-height: 1.4; box-shadow: 0 2px 8px rgba(0,0,0,0.18);
 	max-width: 240px; width: max-content; white-space: normal; text-align: center;
 }
 .un-jstip-bubble[hidden] { display: none; }
@@ -573,7 +573,7 @@ html[data-theme="dark"] .un-btn-danger { color: #fc8181 !important; border-color
 				</button>
 				<?php endif; ?>
 			</h4>
-			<div class="kn-description-body" style="font-size:13px;color:var(--ork-text-secondary);">
+			<div class="kn-description-body" style="font-size:var(--ork-font-size-base);color:var(--ork-text-secondary);">
 				<?=un_markdown($_desc)?>
 			</div>
 		</div>
@@ -589,7 +589,7 @@ html[data-theme="dark"] .un-btn-danger { color: #fc8181 !important; border-color
 				</button>
 				<?php endif; ?>
 			</h4>
-			<div class="kn-description-body" style="font-size:13px;color:var(--ork-text-secondary);">
+			<div class="kn-description-body" style="font-size:var(--ork-font-size-base);color:var(--ork-text-secondary);">
 				<?=un_markdown($_history)?>
 			</div>
 		</div>
@@ -613,7 +613,7 @@ if ($_can_edit && (count($_auths) > 0 || true)):
 	$__mgr_js   = addslashes($_auth['Persona'] ?: $_auth['UserName']);
 ?>
 				<li>
-					<span class="kn-officer-role" style="font-size:10px;">Manager</span>
+					<span class="kn-officer-role" style="font-size:var(--ork-font-size-2xs);">Manager</span>
 					<span class="kn-officer-name" style="display:flex;align-items:center;justify-content:space-between;">
 						<a href="<?=UIR?>Player/profile/<?=(int)$_auth['MundaneId']?>">
 							<?=htmlspecialchars($_auth['Persona'] ?: $_auth['UserName'])?>
@@ -632,7 +632,7 @@ if ($_can_edit && (count($_auths) > 0 || true)):
 <?php endforeach; ?>
 			</ul>
 <?php else: ?>
-			<p style="font-size:12px;color:var(--ork-text-muted);font-style:italic;margin:0;">No managers assigned.</p>
+			<p style="font-size:var(--ork-font-size-sm);color:var(--ork-text-muted);font-style:italic;margin:0;">No managers assigned.</p>
 <?php endif; ?>
 		</div>
 <?php endif; ?>
@@ -697,7 +697,7 @@ if ($_can_edit && (count($_auths) > 0 || true)):
 		<div class="un-roster-card">
 <?php if ($_total === 0): ?>
 			<div class="pn-empty">
-				<i class="fas fa-users" style="font-size:24px;display:block;margin-bottom:8px;opacity:0.25;"></i>
+				<i class="fas fa-users" style="font-size:var(--ork-font-size-4xl);display:block;margin-bottom:8px;opacity:0.25;"></i>
 				No members found.
 			</div>
 <?php else: ?>
@@ -734,7 +734,7 @@ if ($_can_edit && (count($_auths) > 0 || true)):
 						</a>
 						<?php if (!empty($_m['IsLegend'])): ?><span class="legend-pill">Legend</span><?php endif; ?>
 						<?php if (!$_is_active && !empty($_last_signin) && empty($_m['IsLegend'])): ?>
-						<span style="font-size:10px;color:var(--ork-text-lighter);margin-left:4px;">(inactive)</span>
+						<span style="font-size:var(--ork-font-size-2xs);color:var(--ork-text-lighter);margin-left:4px;">(inactive)</span>
 						<?php endif; ?>
 					</td>
 					<td>
@@ -826,10 +826,10 @@ if ($_can_edit && (count($_auths) > 0 || true)):
 			<input type="file" id="un-img-file-input" accept=".jpg,.jpeg,.gif,.png,image/jpeg,image/gif,image/png" style="display:none">
 <?php if (!empty($_unit['HasHeraldry'])): ?>
 			<div style="text-align:center;margin-top:14px">
-				<button type="button" id="un-img-remove-btn" class="pn-btn pn-btn-ghost" style="color:#e53e3e;border-color:var(--ork-alert-danger-border);font-size:12px;padding:4px 14px">
+				<button type="button" id="un-img-remove-btn" class="pn-btn pn-btn-ghost" style="color:#e53e3e;border-color:var(--ork-alert-danger-border);font-size:var(--ork-font-size-sm);padding:4px 14px">
 					<i class="fas fa-trash"></i> Remove Heraldry
 				</button>
-				<div id="un-img-remove-confirm" style="display:none;margin-top:10px;padding:10px;background:var(--ork-alert-danger-bg);border:1px solid var(--ork-alert-danger-border);border-radius:6px;font-size:13px;color:var(--ork-alert-danger-text);text-align:left">
+				<div id="un-img-remove-confirm" style="display:none;margin-top:10px;padding:10px;background:var(--ork-alert-danger-bg);border:1px solid var(--ork-alert-danger-border);border-radius:6px;font-size:var(--ork-font-size-base);color:var(--ork-alert-danger-text);text-align:left">
 					Remove this unit's heraldry image?
 					<div style="margin-top:8px;display:flex;gap:8px">
 						<button type="button" class="pn-btn pn-btn-ghost pn-btn-sm" onclick="document.getElementById('un-img-remove-confirm').style.display='none'">Cancel</button>
@@ -841,12 +841,12 @@ if ($_can_edit && (count($_auths) > 0 || true)):
 		</div>
 		<!-- Step: uploading -->
 		<div class="pn-modal-body" id="un-img-step-uploading" style="display:none;text-align:center;padding:40px 20px">
-			<i class="fas fa-spinner fa-spin" style="font-size:32px;color:var(--ork-link-bright)"></i>
+			<i class="fas fa-spinner fa-spin" style="font-size:var(--ork-font-size-6xl);color:var(--ork-link-bright)"></i>
 			<p style="margin-top:12px;color:var(--ork-text-muted)">Uploading&hellip;</p>
 		</div>
 		<!-- Step: done -->
 		<div class="pn-modal-body" id="un-img-step-done" style="display:none;text-align:center;padding:40px 20px">
-			<i class="fas fa-check-circle" style="font-size:32px;color:#48bb78"></i>
+			<i class="fas fa-check-circle" style="font-size:var(--ork-font-size-6xl);color:#48bb78"></i>
 			<p style="margin-top:12px;color:#48bb78;font-weight:600">Updated! Refreshing&hellip;</p>
 		</div>
 	</div>
@@ -869,7 +869,7 @@ if ($_can_edit && (count($_auths) > 0 || true)):
 				<div class="pn-acct-field" style="display:flex;align-items:center;gap:12px;">
 					<div style="flex:1;">
 						<label>Type</label>
-						<div style="font-size:14px;color:var(--ork-text);padding:8px 0 2px;">
+						<div style="font-size:var(--ork-font-size-md);color:var(--ork-text);padding:8px 0 2px;">
 							<i class="fas <?=$_type_icon?>"></i> <?=htmlspecialchars($_type)?>
 						</div>
 					</div>
@@ -1094,7 +1094,7 @@ if ($_can_edit && (count($_auths) > 0 || true)):
 		</div>
 <?php if ($_can_transfer): ?>
 		<div class="pn-modal-body">
-			<p style="margin:0 0 14px;color:var(--ork-text);font-size:14px;">
+			<p style="margin:0 0 14px;color:var(--ork-text);font-size:var(--ork-font-size-md);">
 				Are you sure you want to retire <strong><?=htmlspecialchars($_name)?></strong>? You can alternatively transfer ownership to another member.
 			</p>
 			<form method="post" action="<?=htmlspecialchars($_base_url)?>">
@@ -1131,7 +1131,7 @@ foreach ($_transfer_targets as $_tt):
 		</div>
 <?php else: ?>
 		<div class="pn-modal-body">
-			<p style="margin:0 0 14px;color:var(--ork-text);font-size:14px;">
+			<p style="margin:0 0 14px;color:var(--ork-text);font-size:var(--ork-font-size-md);">
 				Confirm you wish to retire <strong><?=htmlspecialchars($_name)?></strong> here. Please note, you will need a member of monarchy to reactivate a retired <?=htmlspecialchars($_type_l)?>.
 			</p>
 			<form method="post" action="<?=htmlspecialchars($_base_url)?>">
@@ -1172,11 +1172,11 @@ var UnBannerConfig = {
 		</div>
 
 		<div class="un-img-modal-body" id="un-banner-step-select">
-			<p style="margin:0 0 12px;font-size:13px;line-height:1.5">
+			<p style="margin:0 0 12px;font-size:var(--ork-font-size-base);line-height:1.5">
 				Banners are full-bleed across the unit header. Recommended size <strong>1800 &times; 240&nbsp;px</strong> (7.5:1). The shaded zones below are reserved for the logo, title, badges, and crumb — keep important art on the right side so it isn't covered by overlays.
 			</p>
 			<p style="margin:0 0 12px">
-				<a href="/assets/images/banner-template.png" download="ork-banner-template.png" style="font-size:13px;color:#4299e1;text-decoration:none;display:inline-flex;align-items:center;gap:5px">
+				<a href="/assets/images/banner-template.png" download="ork-banner-template.png" style="font-size:var(--ork-font-size-base);color:#4299e1;text-decoration:none;display:inline-flex;align-items:center;gap:5px">
 					<i class="fas fa-download"></i> Download blank template (1800 &times; 240 px PNG)
 				</a>
 			</p>
@@ -1259,16 +1259,16 @@ var UnBannerConfig = {
 				<small>JPG, PNG &middot; Max 1&nbsp;MB (larger images auto-resized)</small>
 			</label>
 			<input type="file" id="un-banner-file-input" accept=".jpg,.jpeg,.png,image/jpeg,image/png" style="display:none;" />
-			<div id="un-banner-resize-notice" style="font-size:12px;min-height:16px;margin-top:6px;"></div>
+			<div id="un-banner-resize-notice" style="font-size:var(--ork-font-size-sm);min-height:16px;margin-top:6px;"></div>
 			<div class="un-img-form-error" id="un-banner-error" style="display:none;"></div>
 
 			<div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;gap:12px;flex-wrap:wrap">
 				<?php if ($hasBanner): ?>
 				<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-					<button class="un-btn un-btn-outline" id="un-banner-adjust-btn" type="button" style="font-size:12px;padding:5px 14px"><i class="fas fa-arrows-alt"></i> Adjust Image Framing</button>
-					<button class="un-btn un-btn-outline" id="un-banner-save-config-btn" type="button" style="font-size:12px;padding:5px 14px"><i class="fas fa-save"></i> Save settings only</button>
+					<button class="un-btn un-btn-outline" id="un-banner-adjust-btn" type="button" style="font-size:var(--ork-font-size-sm);padding:5px 14px"><i class="fas fa-arrows-alt"></i> Adjust Image Framing</button>
+					<button class="un-btn un-btn-outline" id="un-banner-save-config-btn" type="button" style="font-size:var(--ork-font-size-sm);padding:5px 14px"><i class="fas fa-save"></i> Save settings only</button>
 				</div>
-				<button class="un-btn un-btn-outline un-btn-danger" id="un-banner-remove-btn" type="button" style="font-size:12px;padding:5px 14px;"><i class="fas fa-trash"></i> Remove Banner</button>
+				<button class="un-btn un-btn-outline un-btn-danger" id="un-banner-remove-btn" type="button" style="font-size:var(--ork-font-size-sm);padding:5px 14px;"><i class="fas fa-trash"></i> Remove Banner</button>
 				<?php else: ?>
 				<span class="un-field-hint">Upload an image to enable banner display settings.</span>
 				<?php endif; ?>
@@ -1276,7 +1276,7 @@ var UnBannerConfig = {
 		</div>
 
 		<div class="un-img-modal-body" id="un-banner-step-position" style="display:none;">
-			<p style="margin:0 0 10px;font-size:13px;line-height:1.5">
+			<p style="margin:0 0 10px;font-size:var(--ork-font-size-base);line-height:1.5">
 				Drag your image to set what shows through. The translucent shapes on top are where the logo, title, badges, and crumb will land — anything behind them will be partly covered.
 			</p>
 			<div class="un-banner-position-wrap">
@@ -1317,17 +1317,17 @@ var UnBannerConfig = {
 			</p>
 			<div class="un-img-form-error" id="un-banner-position-error" style="display:none;"></div>
 			<div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;gap:12px">
-				<button class="un-btn un-btn-outline" id="un-banner-position-back-btn" type="button" style="font-size:12px;padding:5px 14px"><i class="fas fa-arrow-left"></i> Back</button>
-				<button class="un-btn un-btn-white" id="un-banner-position-confirm-btn" type="button" style="font-size:13px;padding:7px 18px">Use This View <i class="fas fa-check"></i></button>
+				<button class="un-btn un-btn-outline" id="un-banner-position-back-btn" type="button" style="font-size:var(--ork-font-size-sm);padding:5px 14px"><i class="fas fa-arrow-left"></i> Back</button>
+				<button class="un-btn un-btn-white" id="un-banner-position-confirm-btn" type="button" style="font-size:var(--ork-font-size-base);padding:7px 18px">Use This View <i class="fas fa-check"></i></button>
 			</div>
 		</div>
 
 		<div class="un-img-modal-body" id="un-banner-step-uploading" style="display:none;text-align:center;padding:40px 20px;">
-			<i class="fas fa-spinner fa-spin" style="font-size:32px;color:#4299e1;"></i>
+			<i class="fas fa-spinner fa-spin" style="font-size:var(--ork-font-size-6xl);color:#4299e1;"></i>
 			<p style="margin-top:12px;">Uploading…</p>
 		</div>
 		<div class="un-img-modal-body" id="un-banner-step-success" style="display:none;text-align:center;padding:40px 20px;">
-			<i class="fas fa-check-circle" style="font-size:32px;color:#48bb78;"></i>
+			<i class="fas fa-check-circle" style="font-size:var(--ork-font-size-6xl);color:#48bb78;"></i>
 			<p style="margin-top:12px;color:#48bb78;font-weight:600;">Updated! Refreshing&hellip;</p>
 		</div>
 	</div>
@@ -1875,7 +1875,7 @@ html[data-theme="dark"] #un-roster-table_wrapper .dataTables_paginate .paginate_
 <style>
 /* ── Retire / Claim / Restore card elements ─────────────────────── */
 .un-card-text {
-  font-size: 13px;
+  font-size: var(--ork-font-size-base);
   color: var(--ork-text-secondary);
   line-height: 1.5;
   margin: 0 0 12px;
@@ -1886,7 +1886,7 @@ html[data-theme="dark"] #un-roster-table_wrapper .dataTables_paginate .paginate_
   border-top: 1px solid var(--ork-border, #e2e8f0);
 }
 .un-card-subhead {
-  font-size: 12px;
+  font-size: var(--ork-font-size-sm);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: .04em;
@@ -1901,7 +1901,7 @@ html[data-theme="dark"] #un-roster-table_wrapper .dataTables_paginate .paginate_
 }
 .un-mg-or-divider {
   text-align: center;
-  font-size: 11px;
+  font-size: var(--ork-font-size-xs);
   text-transform: uppercase;
   letter-spacing: .05em;
   color: var(--ork-text-lighter);
@@ -1920,7 +1920,7 @@ html[data-theme="dark"] #un-roster-table_wrapper .dataTables_paginate .paginate_
 .un-mg-or-divider::before { left: 0; }
 .un-mg-or-divider::after  { right: 0; }
 .un-retire-note {
-  font-size: 12px;
+  font-size: var(--ork-font-size-sm);
   color: var(--ork-text-secondary);
   background: var(--ork-alert-warning-bg, #fffaf0);
   border: 1px solid var(--ork-alert-warning-border, #f6e05e);

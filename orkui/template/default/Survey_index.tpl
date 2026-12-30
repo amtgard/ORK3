@@ -57,7 +57,7 @@ html[data-theme="dark"] .rp-filter-pill[data-sv-filter].active {
 }
 .sv-status-pill {
 	display: inline-block; padding: 3px 10px; border-radius: 20px;
-	font-size: 11px; font-weight: 700; white-space: nowrap;
+	font-size: var(--ork-font-size-xs); font-weight: 700; white-space: nowrap;
 }
 .sv-status-pill-draft    { background: #edf2f7; color: #4a5568; }
 .sv-status-pill-open     { background: #c6f6d5; color: #276749; }
@@ -85,16 +85,16 @@ html[data-theme="dark"] .sv-status-pill-archived { background: #2d3748; color: #
 /* :where() keeps this at (0,2,0), so the later .sv-row-btn-on state still wins under the pointer. */
 .sv-row-btn:hover:where(:not([disabled]))  { background: var(--rp-bg-light); border-color: var(--rp-border-strong); color: var(--rp-text); }
 .sv-row-btn[disabled], .sv-row-btn.sv-is-busy { opacity: 0.55; cursor: not-allowed; }
-.sv-row-btn i      { font-size: 11px; }
+.sv-row-btn i      { font-size: var(--ork-font-size-xs); }
 .sv-row-actions    { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
 
 /* The status pills are real <button>s so the filter is keyboard-operable; the
    shared .rp-filter-pill rule assumes a <span>, so the UA button defaults
    (font, line-height, text-align) are normalised here. */
-button.rp-filter-pill { font: inherit; font-size: 11px; font-weight: 600; line-height: 1.4; text-align: center; }
+button.rp-filter-pill { font: inherit; font-size: var(--ork-font-size-xs); font-weight: 600; line-height: 1.4; text-align: center; }
 
 .sv-empty-state { padding: 32px 16px; text-align: center; color: var(--rp-text-muted); font-size: var(--ork-font-size-base); }
-.sv-empty-state i { font-size: 24px; display: block; margin-bottom: 12px; opacity: 0.4; }
+.sv-empty-state i { font-size: var(--ork-font-size-4xl); display: block; margin-bottom: 12px; opacity: 0.4; }
 
 /* The list is a DataTable: header, row, toolbar, paging and dark-mode styling
    all come from reports.css's .rp-table-area table.dataTable rules. Only the
@@ -133,7 +133,7 @@ button.rp-filter-pill { font: inherit; font-size: 11px; font-weight: 600; line-h
    qualifier outranks it; the colours are the same tokens the buttons use. */
 html[data-theme="dark"] #theme_container a.sv-row-btn { color: var(--rp-text-body); }
 html[data-theme="dark"] #theme_container a.sv-row-btn:hover { color: var(--rp-text); }
-.sv-survey-meta { font-size: 11px; color: var(--ork-text-secondary); margin-top: 2px; }
+.sv-survey-meta { font-size: var(--ork-font-size-xs); color: var(--ork-text-secondary); margin-top: 2px; }
 html[data-theme="dark"] .sv-survey-meta { color: var(--ork-text-muted); }
 /* #theme_container-qualified for the same reason as a.sv-row-btn above: without
    it these lost to default.theme's dark link blue. */
@@ -144,7 +144,7 @@ html[data-theme="dark"] #theme_container .rp-table-area table.dataTable tbody .s
    The modal shell itself (.sv-overlay / .sv-modal*) is shared with the
    builder's Bonus credit panel and lives in survey.css. */
 .sv-field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
-.sv-field label { font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--sv-text-body); }
+.sv-field label { font-size: var(--ork-font-size-xs); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--sv-text-body); }
 
 /* Named .sv-toast, not .sv-notice: survey.css owns .sv-notice as an in-flow
    alert block, and a single-class collision would be settled by load order. */
@@ -228,7 +228,7 @@ html[data-theme="dark"] .sv-toast { background: #1a202c; border: 1px solid #4a55
 
 	#theme_container .sv-survey-table thead tr { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 0 10px; }
 	#theme_container .sv-survey-table thead tr::before {
-		content: "Sort by"; font-size: 11px; font-weight: 700; letter-spacing: 0.04em;
+		content: "Sort by"; font-size: var(--ork-font-size-xs); font-weight: 700; letter-spacing: 0.04em;
 		text-transform: uppercase; color: var(--ork-text-secondary); margin-right: 2px;
 	}
 	#theme_container .sv-survey-table thead th {
@@ -249,10 +249,10 @@ html[data-theme="dark"] .sv-toast { background: #1a202c; border: 1px solid #4a55
 	}
 	#theme_container .sv-survey-table tbody td[data-label]::before {
 		content: attr(data-label); flex: 0 0 auto; text-align: left;
-		font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase;
+		font-size: var(--ork-font-size-xs); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase;
 		color: var(--ork-text-secondary);
 	}
-	#theme_container .sv-survey-table tbody td.sv-survey-title { display: block; text-align: left; padding-top: 12px; font-size: 14px; }
+	#theme_container .sv-survey-table tbody td.sv-survey-title { display: block; text-align: left; padding-top: 12px; font-size: var(--ork-font-size-md); }
 	#theme_container .sv-survey-table tbody td.sv-row-actions-cell { display: block; padding: 10px 12px 12px; }
 	#theme_container .sv-survey-table tbody td.dataTables_empty { display: block; text-align: center; padding: 16px 12px; }
 
@@ -294,7 +294,7 @@ html[data-theme="dark"] .sv-toast { background: #1a202c; border: 1px solid #4a55
 @media (min-width: 1121px) and (pointer: fine) {
 	#theme_container .sv-survey-table .sv-row-actions { flex-wrap: nowrap; gap: 4px; }
 	#theme_container .sv-survey-table .sv-row-btn { width: 28px; padding: 0; }
-	#theme_container .sv-survey-table .sv-row-btn i { font-size: 12px; }
+	#theme_container .sv-survey-table .sv-row-btn i { font-size: var(--ork-font-size-sm); }
 	#theme_container .sv-survey-table .sv-row-btn-label {
 		position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
 		overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
@@ -310,15 +310,15 @@ html[data-theme="dark"] .sv-toast { background: #1a202c; border: 1px solid #4a55
 html[data-theme="dark"] #theme_container .sv-list-section-title {
 	display: flex; align-items: center; gap: 8px; margin: 0 0 10px; padding: 0;
 	background: none; border: 0; border-radius: 0; box-shadow: none;
-	font-size: 14px; font-weight: 700; color: var(--rp-text-body, var(--ork-text));
+	font-size: var(--ork-font-size-md); font-weight: 700; color: var(--rp-text-body, var(--ork-text));
 }
 .sv-list-section-count {
-	font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 10px;
+	font-size: var(--ork-font-size-xs); font-weight: 700; padding: 1px 8px; border-radius: 10px;
 	/* The rp chip surface: #e2e8f0 on the white table area, #374151 on the dark
 	   one (reports.css swaps it), so the pill reads in both themes. */
 	background: var(--rp-bg-tertiary); color: var(--ork-text-secondary);
 }
-.sv-list-section-empty { margin: 0; padding: 12px 14px; font-size: 13px; color: var(--ork-text-secondary);
+.sv-list-section-empty { margin: 0; padding: 12px 14px; font-size: var(--ork-font-size-base); color: var(--ork-text-secondary);
 	border: 1px dashed var(--rp-border-mid); border-radius: 8px; }
 /* Credits on: the survey accent (--sv-accent = --ork-blue-primary, which
    swaps per theme: 8.4:1 on the light button, 5.3:1 on the dark one) plus a
@@ -419,7 +419,7 @@ html[data-theme="dark"] #theme_container .sv-list-section-title {
 
 			<div class="rp-filter-card">
 				<div class="rp-filter-card-header"><i class="fas fa-question-circle"></i> About Surveys</div>
-				<div class="rp-filter-card-body" style="font-size:12px;line-height:1.55;color:var(--rp-text-body);">
+				<div class="rp-filter-card-body" style="font-size:var(--ork-font-size-sm);line-height:1.55;color:var(--rp-text-body);">
 					<p style="margin:0 0 8px;">Create a survey, add questions in the builder, then open it to your audience. Once opened its questions and pages are locked — clone it if you need to make structural changes.</p>
 					<p style="margin:0 0 10px;">Results update live as responses come in, with charts, a row-level export, and a consent-aware privacy model.</p>
 					<button type="button" class="sv-row-btn" id="sv-help-btn" style="width:100%;justify-content:center;"><i class="fas fa-book"></i> Read the guide</button>

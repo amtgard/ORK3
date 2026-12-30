@@ -256,7 +256,7 @@ html[data-theme="dark"] :where(.sv-root, .sv-scope) :is(h1, h2, h3, h4) {
 }
 
 .sv-title {
-    font-size: 20px;
+    font-size: var(--ork-font-size-3xl);
     font-weight: var(--ork-font-weight-bold);
 }
 
@@ -327,7 +327,7 @@ html[data-theme="dark"] :where(.sv-root, .sv-scope) :is(h1, h2, h3, h4) {
 }
 
 .sv-progress-text {
-    font-size: 12px;
+    font-size: var(--ork-font-size-sm);
     color: var(--sv-text-muted);
     margin-bottom: var(--sv-gap);
 }
@@ -415,7 +415,7 @@ html[data-theme="dark"] :where(.sv-root, .sv-scope) :is(h1, h2, h3, h4) {
 }
 
 .sv-q-prompt {
-    font-size: 14px;
+    font-size: var(--ork-font-size-md);
     font-weight: var(--ork-font-weight-semibold);
     line-height: 1.4;
     color: var(--sv-text);
@@ -465,7 +465,7 @@ html[data-theme="dark"] :where(.sv-root, .sv-scope) :is(h1, h2, h3, h4) {
 
 .sv-block { background: transparent; border-style: dashed; }
 
-.sv-block-title { font-size: 14px; font-weight: var(--ork-font-weight-bold); }
+.sv-block-title { font-size: var(--ork-font-size-md); font-weight: var(--ork-font-weight-bold); }
 
 .sv-block-body {
     font-size: var(--ork-font-size-base);
@@ -660,7 +660,7 @@ html[data-theme="dark"] #theme_container :is(.sv-input, .sv-textarea, .sv-select
     border-radius: var(--sv-radius-l3);
     background: var(--sv-l3);
     color: var(--sv-text-body);
-    font-size: 14px;
+    font-size: var(--ork-font-size-md);
     font-weight: var(--ork-font-weight-semibold);
     transition: var(--ork-transition-base);
 }
@@ -690,7 +690,7 @@ html[data-theme="dark"] #theme_container :is(.sv-input, .sv-textarea, .sv-select
     border-color: transparent;
     background: transparent;
     color: var(--sv-star-off);
-    font-size: 20px;
+    font-size: var(--ork-font-size-3xl);
     padding: 0 3px;
     min-width: 30px;
 }
@@ -704,7 +704,7 @@ html[data-theme="dark"] #theme_container :is(.sv-input, .sv-textarea, .sv-select
     display: flex;
     justify-content: space-between;
     gap: 12px;
-    font-size: 12px;
+    font-size: var(--ork-font-size-sm);
     color: var(--sv-text-muted);
 }
 
@@ -747,7 +747,7 @@ html[data-theme="dark"] #theme_container :is(.sv-input, .sv-textarea, .sv-select
 }
 
 .sv-matrix-col {
-    font-size: 12px;
+    font-size: var(--ork-font-size-sm);
     font-weight: var(--ork-font-weight-semibold);
     color: var(--sv-text-muted);
     line-height: 1.3;
@@ -1102,7 +1102,7 @@ html[data-theme="dark"] #theme_container :is(.sv-input, .sv-textarea, .sv-select
 
 @media (max-width: 420px) {
     .sv-root { padding: 14px 12px 56px; }
-    .sv-title { font-size: 20px; }
+    .sv-title { font-size: var(--ork-font-size-3xl); }
 
     .sv-scale { gap: 4px; }
     .sv-scale-face { padding: 0 4px; font-size: var(--ork-font-size-base); }
@@ -1298,7 +1298,7 @@ body:has(#sv-root) { background: var(--sv-l0); }
 .sv-page > .sv-q:not(:has(~ .sv-q:not([hidden]))) { margin-bottom: 0; }
 
 .sv-page-title {
-    font-size: 14px;
+    font-size: var(--ork-font-size-md);
     font-weight: var(--ork-font-weight-bold);
 }
 
@@ -1307,7 +1307,7 @@ body:has(#sv-root) { background: var(--sv-l0); }
 /* Welcome / thank-you card heading — the one place the module goes above the
    14px card title, and 18px is its ceiling (spec §7 Density). */
 .sv-card-title {
-    font-size: 18px;
+    font-size: var(--ork-font-size-2xl);
     font-weight: var(--ork-font-weight-bold);
 }
 
@@ -1359,8 +1359,8 @@ html[data-theme="dark"] .sv-md h5, html[data-theme="dark"] .sv-md h6 {
     overflow-wrap: anywhere;
 }
 
-.sv-md h1 { font-size: 18px; }
-.sv-md h2 { font-size: 14px; }
+.sv-md h1 { font-size: var(--ork-font-size-2xl); }
+.sv-md h2 { font-size: var(--ork-font-size-md); }
 .sv-md h3, .sv-md h4, .sv-md h5, .sv-md h6 { font-size: var(--ork-font-size-base); }
 
 .sv-md > :first-child { margin-top: 0; }
@@ -1450,11 +1450,11 @@ html[data-theme="dark"] .sv-md h5, html[data-theme="dark"] .sv-md h6 {
     .sv-root .sv-choice-input { width: 22px; height: 22px; min-width: 22px; }
     .sv-root .sv-choice-label { font-size: var(--ork-font-size-base); }
 
-    .sv-root .sv-scale-face { min-width: 44px; min-height: 44px; font-size: 16px; }
+    .sv-root .sv-scale-face { min-width: 44px; min-height: 44px; font-size: var(--ork-font-size-xl); }
     /* The glyph steps up over the 16px numeric face so a star is still legible,
        but the 44px tap target above is what makes it reachable — not the size
        of the character. 20px keeps it on the app's scale (spec §7 Density). */
-    .sv-root .sv-scale-star .sv-scale-face { font-size: 20px; padding: 0 4px; }
+    .sv-root .sv-scale-star .sv-scale-face { font-size: var(--ork-font-size-3xl); padding: 0 4px; }
     .sv-root .sv-scale-clear { min-height: 44px; min-width: 44px; }
 
     .sv-root .sv-matrix-opt { min-height: 44px; }
@@ -1631,7 +1631,7 @@ html[data-theme="dark"] #theme_container .rp-header-actions a.rp-btn-ghost:hover
 .sv-modal { position: relative; z-index: var(--z-modal, 10100); background: var(--sv-l1); border-radius: 8px; padding: 18px 20px; box-sizing: border-box; max-width: 440px; width: 100%; box-shadow: 0 4px 24px rgba(0,0,0,0.18); max-height: 82vh; overflow-y: auto; }
 /* .sv-scope on the panel already resets the global h1–h6 pill box and
    text-shadow in both themes (above); this only re-states the type scale. */
-.sv-modal > .sv-modal-title { margin: 0 0 12px; font-size: 14px; font-weight: 700; color: var(--sv-text); }
+.sv-modal > .sv-modal-title { margin: 0 0 12px; font-size: var(--ork-font-size-md); font-weight: 700; color: var(--sv-text); }
 .sv-modal-body { font-size: var(--ork-font-size-base); color: var(--sv-text-body); line-height: 1.5; }
 .sv-modal-footer { display: flex; gap: 10px; justify-content: flex-end; margin-top: 6px; }
 .sv-modal-btn { padding: 6px 16px; min-height: 32px; border-radius: 5px; font-size: var(--ork-font-size-base); font-weight: 600; cursor: pointer; border: none; }
@@ -1644,7 +1644,7 @@ html[data-theme="dark"] #theme_container .rp-header-actions a.rp-btn-ghost:hover
 /* White 13px/600 text on #e53e3e is ~4.1:1, under AA; #c53030 is 5.9:1. */
 .sv-modal-ok.sv-modal-danger { background: #c53030; }
 .sv-modal-ok.sv-modal-danger:hover { background: #9b2c2c; }
-.sv-modal-error { color: #c53030; font-size: 12px; margin-top: 4px; display: none; }
+.sv-modal-error { color: #c53030; font-size: var(--ork-font-size-sm); margin-top: 4px; display: none; }
 /* #c53030 is 2.19:1 on the dark panel — the same swap this file makes for
    .sv-notice-error / .sv-q-error. */
 html[data-theme="dark"] .sv-modal-error { color: #feb2b2; }
@@ -1661,7 +1661,7 @@ html[data-theme="dark"] .sv-modal-cancel:hover { background: #718096; }
    the global alert-warning tokens, softened in dark mode the same way
    .sv-notice-warn is. */
 .sv-credit-modal { max-width: 560px; overflow-wrap: anywhere; }
-.sv-credit-lead { margin: 0 0 8px; font-size: 14px; }
+.sv-credit-lead { margin: 0 0 8px; font-size: var(--ork-font-size-md); }
 .sv-credit-sub { margin: 10px 0 4px; font-size: var(--ork-font-size-sm); color: var(--ork-text-secondary); }
 .sv-credit-list { margin: 0 0 12px; padding-left: 18px; font-size: var(--ork-font-size-base); line-height: 1.5; }
 /* The event link: orkui.css's bare `a { color: #333; text-decoration: none }`
@@ -1722,7 +1722,7 @@ html[data-theme="dark"] .sv-credit-warning { background: rgba(214, 158, 46, 0.12
 .sv-tip {
     position: fixed; z-index: var(--z-modal-top, 10200);
     width: max-content; max-width: 260px; padding: 6px 9px; border-radius: 5px;
-    background: #1a202c; color: #fff; font-size: 12px; font-weight: 500;
+    background: #1a202c; color: #fff; font-size: var(--ork-font-size-sm); font-weight: 500;
     line-height: 1.35; text-align: left; white-space: normal;
     pointer-events: none; box-shadow: 0 4px 12px rgba(0,0,0,0.2);
 }
@@ -1831,16 +1831,16 @@ html[data-theme="dark"] .flatpickr-time .numInputWrapper span.arrowDown:after { 
         --ork-font-size-sm:   14px;
     }
 
-    .sv-root .sv-title          { font-size: 26px; }
+    .sv-root .sv-title          { font-size: var(--ork-font-size-5xl); }
     .sv-root .sv-progress-text,
     .sv-root .sv-scale-ends,
-    .sv-root .sv-matrix-col     { font-size: 14px; }
+    .sv-root .sv-matrix-col     { font-size: var(--ork-font-size-md); }
     .sv-root .sv-q-prompt,
     .sv-root .sv-block-title,
     .sv-root .sv-page-title,
-    .sv-root .sv-md h2          { font-size: 17px; }
-    .sv-root .sv-scale-face     { font-size: 16px; }
-    .sv-root .sv-scale-star .sv-scale-face { font-size: 24px; }
+    .sv-root .sv-md h2          { font-size: var(--ork-font-size-xl); }
+    .sv-root .sv-scale-face     { font-size: var(--ork-font-size-xl); }
+    .sv-root .sv-scale-star .sv-scale-face { font-size: var(--ork-font-size-4xl); }
     .sv-root .sv-card-title,
-    .sv-root .sv-md h1          { font-size: 22px; }
+    .sv-root .sv-md h1          { font-size: var(--ork-font-size-4xl); }
 }

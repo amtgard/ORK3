@@ -17,7 +17,7 @@ if ($_su_park_id)    $_su_ajax_params .= '&ParkId='    . $_su_park_id;
 }
 .su-type-badge {
 	display: inline-block; padding: 2px 8px; border-radius: 10px;
-	font-size: 10px; font-weight: 700; text-transform: uppercase;
+	font-size: var(--ork-font-size-2xs); font-weight: 700; text-transform: uppercase;
 	letter-spacing: 0.04em; margin-left: 6px; vertical-align: middle;
 }
 .su-badge-company   { background: #e0e7ff; color: #3730a3; }
@@ -33,33 +33,33 @@ if ($_su_park_id)    $_su_ajax_params .= '&ParkId='    . $_su_park_id;
 }
 .su-search-input {
 	flex: 1; padding: 8px 12px; border: 1.5px solid var(--ork-input-border); border-radius: 6px;
-	font-size: 14px; color: #2d3748; background: var(--ork-input-bg); box-sizing: border-box; font-family: inherit;
+	font-size: var(--ork-font-size-md); color: #2d3748; background: var(--ork-input-bg); box-sizing: border-box; font-family: inherit;
 	transition: border-color 0.15s;
 }
 .su-search-input:focus { outline: none; background: var(--ork-card-bg); border-color: #3182ce; box-shadow: 0 0 0 2px rgba(49,130,206,0.12); }
 .su-search-clear {
-	background: none; border: none; color: #a0aec0; cursor: pointer; font-size: 18px;
+	background: none; border: none; color: #a0aec0; cursor: pointer; font-size: var(--ork-font-size-2xl);
 	padding: 0 6px; line-height: 1; display: none;
 }
 .su-search-clear:hover { color: #4a5568; }
 .su-search-btn {
 	padding: 8px 18px; background: #38a169; color: #fff; border: none; border-radius: 6px;
-	font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap; font-family: inherit;
+	font-size: var(--ork-font-size-md); font-weight: 600; cursor: pointer; white-space: nowrap; font-family: inherit;
 	transition: background 0.15s;
 }
 .su-search-btn:hover { background: #2f855a; }
-.su-loading { text-align: center; padding: 32px; color: var(--rp-text-muted); font-size: 14px; }
+.su-loading { text-align: center; padding: 32px; color: var(--rp-text-muted); font-size: var(--ork-font-size-md); }
 
 /* Retired (Inactive) Units section */
-.su-retired-header { font-size: 15px; font-weight: 700; color: var(--rp-text, #2d3748); display: flex; align-items: center; gap: 8px; margin: 0 0 4px; }
+.su-retired-header { font-size: var(--ork-font-size-lg); font-weight: 700; color: var(--rp-text, #2d3748); display: flex; align-items: center; gap: 8px; margin: 0 0 4px; }
 .su-retired-header i { color: #c05621; }
-.su-retired-count { font-size: 13px; font-weight: 600; color: var(--rp-text-muted, #718096); }
-.su-retired-note { font-size: 12px; color: var(--rp-text-muted, #718096); margin: 0 0 12px; max-width: 70ch; }
-.su-retired-badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; margin-left: 6px; vertical-align: middle; background: #feebc8; color: #9c4221; }
+.su-retired-count { font-size: var(--ork-font-size-base); font-weight: 600; color: var(--rp-text-muted, #718096); }
+.su-retired-note { font-size: var(--ork-font-size-sm); color: var(--rp-text-muted, #718096); margin: 0 0 12px; max-width: 70ch; }
+.su-retired-badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: var(--ork-font-size-2xs); font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; margin-left: 6px; vertical-align: middle; background: #feebc8; color: #9c4221; }
 .su-thumb-retired { opacity: 0.55; filter: grayscale(0.5); }
 #su-retired-table { width: 100%; border-collapse: collapse; }
-#su-retired-table th, #su-retired-table td { padding: 8px 10px; border-bottom: 1px solid var(--rp-divider); font-size: 13px; text-align: left; vertical-align: middle; }
-#su-retired-table th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--rp-text-muted, #718096); }
+#su-retired-table th, #su-retired-table td { padding: 8px 10px; border-bottom: 1px solid var(--rp-divider); font-size: var(--ork-font-size-base); text-align: left; vertical-align: middle; }
+#su-retired-table th { font-size: var(--ork-font-size-xs); text-transform: uppercase; letter-spacing: 0.04em; color: var(--rp-text-muted, #718096); }
 #su-retired-table td:first-child, #su-retired-table th:first-child { width: 50px; padding-right: 4px; }
 html[data-theme="dark"] .su-retired-badge { background: rgba(192,86,33,0.25); color: #f6ad55; }
 
@@ -90,7 +90,7 @@ html[data-theme="dark"] .su-retired-badge { background: rgba(192,86,33,0.25); co
 	padding: 16px 20px; border-bottom: 1px solid var(--ork-divider);
 }
 .uc-modal-title {
-	font-size: 16px; font-weight: 700; color: #1a202c; margin: 0;
+	font-size: var(--ork-font-size-xl); font-weight: 700; color: #1a202c; margin: 0;
 	background: transparent !important; border: none !important; padding: 0 !important;
 	border-radius: 0 !important; text-shadow: none !important;
 }
@@ -107,17 +107,17 @@ html[data-theme="dark"] .uc-field select { background: var(--ork-bg-secondary); 
 html[data-theme="dark"] .uc-btn-secondary { background: var(--ork-bg-secondary); color: var(--ork-text-secondary); }
 html[data-theme="dark"] .uc-btn-secondary:hover { background: var(--ork-bg-tertiary); }
 html[data-theme="dark"] .uc-modal div[style*="background:#ebf8ff"] { background: rgba(66,153,225,0.1) !important; border-color: #4299e1 !important; color: #90cdf4 !important; }
-.uc-close-btn { background: none; border: none; font-size: 20px; color: #718096; cursor: pointer; line-height: 1; padding: 0 4px; }
+.uc-close-btn { background: none; border: none; font-size: var(--ork-font-size-3xl); color: #718096; cursor: pointer; line-height: 1; padding: 0 4px; }
 .uc-close-btn:hover { color: #2d3748; }
 .uc-modal-body { padding: 20px; display: flex; flex-direction: column; gap: 14px; }
-.uc-field label { display: block; font-size: 12px; font-weight: 600; color: #4a5568; margin-bottom: 5px; }
+.uc-field label { display: block; font-size: var(--ork-font-size-sm); font-weight: 600; color: #4a5568; margin-bottom: 5px; }
 .uc-field input, .uc-field select {
 	width: 100%; padding: 8px 10px; border: 1px solid var(--ork-input-border); border-radius: 6px;
-	font-size: 14px; color: #2d3748; background: var(--ork-input-bg); box-sizing: border-box; font-family: inherit;
+	font-size: var(--ork-font-size-md); color: #2d3748; background: var(--ork-input-bg); box-sizing: border-box; font-family: inherit;
 }
 .uc-field input:focus, .uc-field select:focus { outline: none; background: var(--ork-card-bg); border-color: #3182ce; box-shadow: 0 0 0 2px rgba(49,130,206,0.12); }
 .uc-modal-footer { display: flex; justify-content: flex-end; gap: 8px; padding: 14px 20px; border-top: 1px solid var(--ork-divider); }
-.uc-btn { border: none; border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer; padding: 7px 16px; }
+.uc-btn { border: none; border-radius: 6px; font-size: var(--ork-font-size-base); font-weight: 600; cursor: pointer; padding: 7px 16px; }
 .uc-btn-secondary { background: #edf2f7; color: #4a5568; }
 .uc-btn-secondary:hover { background: #e2e8f0; }
 .uc-btn-primary { background: #3182ce; color: #fff; }
@@ -125,7 +125,7 @@ html[data-theme="dark"] .uc-modal div[style*="background:#ebf8ff"] { background:
 .uc-new-btn {
 	display: inline-flex; align-items: center; gap: 6px;
 	background: #3182ce; color: #fff; border: none; border-radius: 6px;
-	font-size: 13px; font-weight: 600; padding: 6px 14px; cursor: pointer;
+	font-size: var(--ork-font-size-base); font-weight: 600; padding: 6px 14px; cursor: pointer;
 }
 .uc-new-btn:hover { background: #2b6cb0; }
 </style>
@@ -195,12 +195,12 @@ html[data-theme="dark"] .uc-modal div[style*="background:#ebf8ff"] { background:
 			<button class="rp-filter-pill" data-type="Company">Companies</button>
 			<button class="rp-filter-pill" data-type="Household">Households</button>
 			<button class="rp-filter-pill" id="su-pill-inactive" data-inactive="0" style="margin-left:8px;">
-				<i class="fas fa-eye-slash" style="font-size:10px;"></i> Include Inactive
+				<i class="fas fa-eye-slash" style="font-size:var(--ork-font-size-2xs);"></i> Include Inactive
 			</button>
 		</div>
 
 		<div id="su-loading" class="su-loading">
-			<i class="fas fa-search" style="font-size:22px;display:block;margin-bottom:8px;opacity:0.3;"></i>
+			<i class="fas fa-search" style="font-size:var(--ork-font-size-4xl);display:block;margin-bottom:8px;opacity:0.3;"></i>
 			Type a name to search companies &amp; households.
 		</div>
 
@@ -263,7 +263,7 @@ html[data-theme="dark"] .uc-modal div[style*="background:#ebf8ff"] { background:
 	function webCell(url) {
 		if (!url) return '&nbsp;';
 		var safe = url.replace(/"/g, '&quot;');
-		return '<a href="' + safe + '" target="_blank" rel="noopener" title="' + safe + '"><i class="fas fa-external-link-alt" style="color:#3730a3;font-size:13px"></i></a>';
+		return '<a href="' + safe + '" target="_blank" rel="noopener" title="' + safe + '"><i class="fas fa-external-link-alt" style="color:#3730a3;font-size:var(--ork-font-size-base)"></i></a>';
 	}
 
 	function buildRows(units) {
@@ -324,7 +324,7 @@ html[data-theme="dark"] .uc-modal div[style*="background:#ebf8ff"] { background:
 	}
 
 	function loadData(q) {
-		$('#su-loading').html('<i class="fas fa-spinner fa-spin" style="font-size:22px;display:block;margin-bottom:8px;opacity:0.4;"></i>Loading units…').show();
+		$('#su-loading').html('<i class="fas fa-spinner fa-spin" style="font-size:var(--ork-font-size-4xl);display:block;margin-bottom:8px;opacity:0.4;"></i>Loading units…').show();
 		$('#su-table-wrap').hide();
 		$('#su-retired-section').hide();
 		var url = AJAX_BASE + '&q=' + encodeURIComponent(q || '') + AJAX_PARAMS;
@@ -413,7 +413,7 @@ html[data-theme="dark"] .uc-modal div[style*="background:#ebf8ff"] { background:
 		$('#su-table-wrap').hide();
 		$('#su-stats-row').hide();
 		$('#su-retired-section').hide();
-		$('#su-loading').html('<i class="fas fa-search" style="font-size:22px;display:block;margin-bottom:8px;opacity:0.3;"></i>Type a name to search companies &amp; households.').show();
+		$('#su-loading').html('<i class="fas fa-search" style="font-size:var(--ork-font-size-4xl);display:block;margin-bottom:8px;opacity:0.3;"></i>Type a name to search companies &amp; households.').show();
 		$('#su-search-input').val('');
 		$('#su-search-clear').hide();
 		currentQuery = '';
@@ -430,7 +430,7 @@ html[data-theme="dark"] .uc-modal div[style*="background:#ebf8ff"] { background:
 	$('#su-search-clear').on('click', clearSearch);
 
 	// Initial state — no auto-load
-	$('#su-loading').html('<i class="fas fa-search" style="font-size:22px;display:block;margin-bottom:8px;opacity:0.3;"></i>Type a name to search companies &amp; households.').show();
+	$('#su-loading').html('<i class="fas fa-search" style="font-size:var(--ork-font-size-4xl);display:block;margin-bottom:8px;opacity:0.3;"></i>Type a name to search companies &amp; households.').show();
 }());
 </script>
 
@@ -441,7 +441,7 @@ html[data-theme="dark"] .uc-modal div[style*="background:#ebf8ff"] { background:
 			<h3 class="uc-modal-title"><i class="fas fa-shield-alt" style="margin-right:8px;color:#3182ce"></i>Create Company or Household</h3>
 			<button class="uc-close-btn" id="uc-close-btn" aria-label="Close">&times;</button>
 		</div>
-		<div style="background:#ebf8ff;border-bottom:1px solid #bee3f8;padding:10px 16px;display:flex;align-items:flex-start;gap:8px;font-size:12px;color:#2c5282;line-height:1.5;">
+		<div style="background:#ebf8ff;border-bottom:1px solid #bee3f8;padding:10px 16px;display:flex;align-items:flex-start;gap:8px;font-size:var(--ork-font-size-sm);color:#2c5282;line-height:1.5;">
 			<i class="fas fa-info-circle" style="margin-top:2px;flex-shrink:0;color:#3182ce;"></i>
 			<span>This creates a <strong>brand new</strong> Company or Household with you as the manager. To join an existing unit, ask its manager to add you.</span>
 		</div>
@@ -477,8 +477,8 @@ html[data-theme="dark"] .uc-modal div[style*="background:#ebf8ff"] { background:
 			<h3 class="uc-modal-title"><i class="fas fa-shield-alt" style="margin-right:8px;color:#3182ce"></i>Confirm Creation</h3>
 		</div>
 		<div class="uc-modal-body">
-			<p style="margin:0 0 8px;font-size:14px;">You are about to create a new <strong id="uc-confirm-type"></strong> named <strong id="uc-confirm-name"></strong>.</p>
-			<p style="margin:0;font-size:13px;color:#718096;">You will become its manager. Other players must be added by a manager — they cannot join on their own.</p>
+			<p style="margin:0 0 8px;font-size:var(--ork-font-size-md);">You are about to create a new <strong id="uc-confirm-type"></strong> named <strong id="uc-confirm-name"></strong>.</p>
+			<p style="margin:0;font-size:var(--ork-font-size-base);color:#718096;">You will become its manager. Other players must be added by a manager — they cannot join on their own.</p>
 		</div>
 		<div class="uc-modal-footer">
 			<button type="button" class="uc-btn uc-btn-secondary" id="uc-confirm-back">Go Back</button>

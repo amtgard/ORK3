@@ -44,7 +44,7 @@
     border-radius: var(--ork-radius-md);
     color: inherit;
     font: inherit;
-    font-size: 20px;
+    font-size: var(--ork-font-size-3xl);
     font-weight: var(--ork-font-weight-bold);
     padding: 3px 8px;
     margin: -3px 0 -3px -8px;
@@ -70,7 +70,7 @@
     border-radius: 999px;
     border: 1px solid rgba(255, 255, 255, 0.35);
     background: rgba(255, 255, 255, 0.16);
-    font-size: 11px;
+    font-size: var(--ork-font-size-xs);
     font-weight: var(--ork-font-weight-bold);
     letter-spacing: 0.06em;
     text-transform: uppercase;
@@ -85,7 +85,7 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    font-size: 12px;
+    font-size: var(--ork-font-size-sm);
     color: rgba(255, 255, 255, 0.85);
     white-space: nowrap;
     padding: 0 4px;
@@ -238,7 +238,7 @@
     border-radius: var(--ork-radius-sm);
     background: transparent;
     color: inherit;
-    font-size: 14px;
+    font-size: var(--ork-font-size-md);
     cursor: pointer;
 }
 
@@ -515,7 +515,7 @@ body:has(#svb-toc) { overflow-x: clip; }
     padding: 9px 12px;
     background: var(--ork-bg-secondary);
     border-bottom: 1px solid var(--ork-border);
-    font-size: 11px;
+    font-size: var(--ork-font-size-xs);
     font-weight: var(--ork-font-weight-bold);
     text-transform: uppercase;
     letter-spacing: 0.06em;
@@ -526,7 +526,7 @@ body:has(#svb-toc) { overflow-x: clip; }
 
 .svb-toc-page {
     padding: 10px 12px 4px;
-    font-size: 11px;
+    font-size: var(--ork-font-size-xs);
     font-weight: var(--ork-font-weight-bold);
     text-transform: uppercase;
     letter-spacing: 0.06em;
@@ -566,7 +566,7 @@ body:has(#svb-toc) { overflow-x: clip; }
     flex: 0 0 14px;
     width: 14px;
     text-align: center;
-    font-size: 11px;
+    font-size: var(--ork-font-size-xs);
     color: var(--sv-text-muted);
 }
 
@@ -656,7 +656,7 @@ body:has(#svb-toc) { overflow-x: clip; }
 
 .svb-page-num {
     font-family: var(--ork-font-heading);
-    font-size: 12px;
+    font-size: var(--ork-font-size-sm);
     font-weight: var(--ork-font-weight-bold);
     letter-spacing: 0.06em;
     text-transform: uppercase;
@@ -674,7 +674,7 @@ body:has(#svb-toc) { overflow-x: clip; }
     border-radius: var(--ork-radius-sm);
     color: var(--ork-text);
     font-family: inherit;
-    font-size: 14px;
+    font-size: var(--ork-font-size-md);
     font-weight: var(--ork-font-weight-semibold);
     padding: 4px 8px;
     min-height: 30px;
@@ -691,7 +691,7 @@ body:has(#svb-toc) { overflow-x: clip; }
 }
 
 .svb-page-count {
-    font-size: 12px;
+    font-size: var(--ork-font-size-sm);
     color: var(--sv-text-muted);
     white-space: nowrap;
 }
@@ -713,7 +713,7 @@ body:has(#svb-toc) { overflow-x: clip; }
     border-radius: var(--ork-radius-md);
     text-align: center;
     color: var(--sv-text-muted);
-    font-size: 13px;
+    font-size: var(--ork-font-size-base);
 }
 
 .svb-page-foot { padding: 0 10px 10px; }
@@ -760,7 +760,7 @@ body:has(#svb-toc) { overflow-x: clip; }
     border: 1px solid var(--ork-border-dark);
     background: var(--ork-card-bg);
     color: var(--sv-accent);
-    font-size: 11px;
+    font-size: var(--ork-font-size-xs);
     cursor: pointer;
     opacity: 0;
     transition: opacity 0.12s;
@@ -871,7 +871,7 @@ body:has(#svb-toc) { overflow-x: clip; }
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 11px;
+    font-size: var(--ork-font-size-xs);
     color: var(--sv-accent);
 }
 
@@ -883,7 +883,7 @@ body:has(#svb-toc) { overflow-x: clip; }
     border-radius: 999px;
     border: 1px solid var(--ork-border-dark);
     background: var(--ork-bg-secondary);
-    font-size: 11px;
+    font-size: var(--ork-font-size-xs);
     color: var(--ork-text-secondary);
     max-width: 100%;
     overflow-wrap: anywhere;
@@ -918,7 +918,7 @@ body:has(#svb-toc) { overflow-x: clip; }
     background: transparent;
     color: var(--ork-text-muted);
     cursor: pointer;
-    font-size: 13px;
+    font-size: var(--ork-font-size-base);
     flex: 0 0 auto;
 }
 
@@ -947,7 +947,7 @@ body:has(#svb-toc) { overflow-x: clip; }
     background: var(--sv-danger);
     color: #fff;
     font: inherit;
-    font-size: 12px;
+    font-size: var(--ork-font-size-sm);
     font-weight: var(--ork-font-weight-semibold);
     line-height: 1;
     white-space: nowrap;
@@ -962,7 +962,7 @@ body:has(#svb-toc) { overflow-x: clip; }
 
 /* The keyboard reorder pair. Narrower than a normal icon button so the two of
    them together take about the room the grip they sit beside does. */
-.svb-move-btn { width: 18px; height: 18px; font-size: 10px; }
+.svb-move-btn { width: 18px; height: 18px; font-size: var(--ork-font-size-2xs); }
 
 /* ── Inline text links ────────────────────────────────────────────────── */
 
@@ -1008,7 +1008,7 @@ body:has(#svb-toc) { overflow-x: clip; }
     border-radius: var(--sv-radius-l3) var(--sv-radius-l3) 0 0;
     color: var(--ork-text);
     font-family: inherit;
-    font-size: 14px;
+    font-size: var(--ork-font-size-md);
     font-weight: var(--ork-font-weight-semibold);
     line-height: 1.35;
     padding: 6px 10px;
@@ -1042,7 +1042,7 @@ body:has(#svb-toc) { overflow-x: clip; }
     left: 9px;
     top: 50%;
     transform: translateY(-50%);
-    font-size: 12px;
+    font-size: var(--ork-font-size-sm);
     color: var(--sv-accent);
     pointer-events: none;
 }
@@ -1073,7 +1073,7 @@ body:has(#svb-toc) { overflow-x: clip; }
     background: var(--ork-card-bg);
     color: var(--ork-text);
     font-family: inherit;
-    font-size: 13px;
+    font-size: var(--ork-font-size-base);
     line-height: 1.2;
     cursor: pointer;
 }
@@ -1148,7 +1148,7 @@ body:has(#svb-toc) { overflow-x: clip; }
 .svb-opt:focus-within > .svb-icon-btn,
 .svb-opt .svb-icon-btn:focus-visible { opacity: 1; }
 
-.svb-opt > .svb-icon-btn { width: 18px; height: 18px; font-size: 12px; }
+.svb-opt > .svb-icon-btn { width: 18px; height: 18px; font-size: var(--ork-font-size-sm); }
 
 .svb-glyph {
     width: 18px;
@@ -1159,7 +1159,7 @@ body:has(#svb-toc) { overflow-x: clip; }
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 10px;
+    font-size: var(--ork-font-size-2xs);
     color: var(--sv-text-muted);
 }
 
@@ -1207,7 +1207,7 @@ body:has(#svb-toc) { overflow-x: clip; }
     border-radius: 999px;
     background: var(--sv-accent-soft);
     color: var(--sv-accent);
-    font-size: 11px;
+    font-size: var(--ork-font-size-xs);
     font-weight: var(--ork-font-weight-semibold);
     cursor: help;
 }
@@ -1236,7 +1236,7 @@ body:has(#svb-toc) { overflow-x: clip; }
 .svb-mx-caption {
     display: block;
     font-family: var(--ork-font-heading);
-    font-size: 11px;
+    font-size: var(--ork-font-size-xs);
     font-weight: var(--ork-font-weight-bold);
     letter-spacing: 0.06em;
     text-transform: uppercase;
@@ -1336,7 +1336,7 @@ body:has(#svb-toc) { overflow-x: clip; }
    otherwise repaint this muted label the full text colour in dark mode. */
 .svb-more .svb-sub {
     font-family: var(--ork-font-heading);
-    font-size: 11px;
+    font-size: var(--ork-font-size-xs);
     font-weight: var(--ork-font-weight-bold);
     letter-spacing: 0.06em;
     text-transform: uppercase;
@@ -1357,7 +1357,7 @@ body:has(#svb-toc) { overflow-x: clip; }
     border-top: 1px solid var(--ork-border);
 }
 
-.svb-card-foot .svb-icon-btn { width: 18px; height: 18px; font-size: 12px; }
+.svb-card-foot .svb-icon-btn { width: 18px; height: 18px; font-size: var(--ork-font-size-sm); }
 
 .svb-foot-div {
     width: 1px;
@@ -1441,7 +1441,7 @@ body:has(#svb-toc) { overflow-x: clip; }
 .svb-label {
     display: block;
     font-family: var(--ork-font-heading);
-    font-size: 11px;
+    font-size: var(--ork-font-size-xs);
     font-weight: var(--ork-font-weight-bold);
     letter-spacing: 0.05em;
     text-transform: uppercase;
@@ -1513,7 +1513,7 @@ body:has(#svb-toc) { overflow-x: clip; }
     background: var(--ork-bg-secondary);
     color: var(--ork-text-secondary);
     cursor: pointer;
-    font-size: 12px;
+    font-size: var(--ork-font-size-sm);
     padding: 0;
 }
 
@@ -1528,7 +1528,7 @@ body:has(#svb-toc) { overflow-x: clip; }
     border: 1px dashed var(--ork-border);
     border-radius: var(--ork-radius-md);
     background: var(--ork-bg-secondary);
-    font-size: 13px;
+    font-size: var(--ork-font-size-base);
     line-height: 1.5;
     color: var(--ork-text-secondary);
     overflow-wrap: anywhere;
@@ -1560,7 +1560,7 @@ body:has(#svb-toc) { overflow-x: clip; }
     border: 1px dashed var(--ork-border-dark);
     border-radius: var(--ork-radius-sm);
     color: var(--ork-text-hint);
-    font-size: 11px;
+    font-size: var(--ork-font-size-xs);
 }
 
 .svb-imgpick-btns { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -1598,7 +1598,7 @@ body:has(#svb-toc) { overflow-x: clip; }
 
 .svb-sec-caret {
     flex: 0 0 auto;
-    font-size: 10px;
+    font-size: var(--ork-font-size-2xs);
     transition: transform 0.15s ease;
 }
 
@@ -1632,7 +1632,7 @@ body:has(#svb-toc) { overflow-x: clip; }
     line-height: 1.4;
 }
 
-.svb-scope-chip i { color: var(--sv-accent); font-size: 10px; }
+.svb-scope-chip i { color: var(--sv-accent); font-size: var(--ork-font-size-2xs); }
 
 /* The fixed data-gate wording, quoted for reference — read-only, so it is set
    at the 12px meta size rather than the 13px base of the live controls. */
@@ -1685,7 +1685,7 @@ body:has(#svb-toc) { overflow-x: clip; }
 }
 
 .svb-date-clear { margin: 2px 0 0 -6px; font-size: var(--ork-font-size-sm); }
-.svb-date-clear .fa-xmark { font-size: 11px; }
+.svb-date-clear .fa-xmark { font-size: var(--ork-font-size-xs); }
 
 /* ── Help modal ───────────────────────────────────────────────────────── */
 
@@ -1744,7 +1744,7 @@ body:has(#svb-toc) { overflow-x: clip; }
     margin: 0;
 }
 
-.svb-modal-title { font-size: 14px; font-weight: var(--ork-font-weight-bold); }
+.svb-modal-title { font-size: var(--ork-font-size-md); font-weight: var(--ork-font-weight-bold); }
 .svb-modal-close { margin-left: auto; }
 
 .svb-modal-body {
@@ -1783,7 +1783,7 @@ body:has(#svb-toc) { overflow-x: clip; }
 .svb-qq-section + .svb-qq-section { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--ork-border); }
 .svb-modal-body .svb-qq-sechead {
     margin: 0 0 8px;
-    font-size: 11px;
+    font-size: var(--ork-font-size-xs);
     font-weight: var(--ork-font-weight-bold);
     letter-spacing: 0.06em;
     text-transform: uppercase;
@@ -1810,9 +1810,9 @@ body:has(#svb-toc) { overflow-x: clip; }
 }
 .svb-qq-tile:hover { border-color: var(--sv-accent); background: var(--sv-accent-soft); }
 .svb-qq-tile:focus-visible { outline: 2px solid var(--sv-accent); outline-offset: 2px; }
-.svb-qq-icon { flex: 0 0 auto; width: 20px; margin-top: 2px; font-size: 16px; text-align: center; color: var(--sv-accent); }
+.svb-qq-icon { flex: 0 0 auto; width: 20px; margin-top: 2px; font-size: var(--ork-font-size-xl); text-align: center; color: var(--sv-accent); }
 .svb-qq-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.svb-qq-title { font-weight: var(--ork-font-weight-bold); font-size: 14px; color: var(--ork-text); }
+.svb-qq-title { font-weight: var(--ork-font-weight-bold); font-size: var(--ork-font-size-md); color: var(--ork-text); }
 .svb-qq-blurb { font-size: var(--ork-font-size-sm); color: var(--ork-text-secondary); }
 
 /* Paste List: one textarea, one label per line. */
@@ -1877,7 +1877,7 @@ body:has(#svb-toc) { overflow-x: clip; }
    back to a 44px tap target here — this block is the accessibility contract,
    so anything sized under 44px above must appear in it. */
 @media (pointer: coarse), (max-width: 900px) {
-    .svb-delconfirm { height: 44px; padding: 0 14px; font-size: 14px; }
+    .svb-delconfirm { height: 44px; padding: 0 14px; font-size: var(--ork-font-size-md); }
     .svb-icon-btn,
     .svb-card-foot .svb-icon-btn,
     .svb-opt > .svb-icon-btn,
@@ -1914,7 +1914,7 @@ body:has(#svb-toc) { overflow-x: clip; }
     .svb-prompt { min-height: 44px; font-size: 16px; padding: 10px 12px; }
     .svb-typesel { height: 44px; font-size: 16px; }
     .svb-typepick { max-width: 100%; }
-    .svb-title-input { min-height: 44px; font-size: 20px; }
+    .svb-title-input { min-height: 44px; font-size: var(--ork-font-size-3xl); }
     .svb-page-title { min-height: 44px; font-size: 16px; }
     .svb-addbtn { min-height: 44px; font-size: var(--ork-font-size-base); }
     .svb-link { min-height: 44px; padding: 8px 6px; }

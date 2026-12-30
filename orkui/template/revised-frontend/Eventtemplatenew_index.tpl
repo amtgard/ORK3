@@ -81,7 +81,7 @@
 			</div>
 			<div class="en-owner-inline">
 				<?php if ($kingdomId): ?>
-					<i class="fas fa-crown" style="font-size:10px;opacity:0.6;margin-right:3px"></i>
+					<i class="fas fa-crown" style="font-size:var(--ork-font-size-2xs);opacity:0.6;margin-right:3px"></i>
 					<a href="<?= UIR ?>Kingdom/profile/<?= $kingdomId ?>"><?= $kingdomName ?></a>
 				<?php endif; ?>
 				<?php if ($kingdomId && $parkId): ?>
@@ -133,12 +133,12 @@
 	</div>
 	<div class="en-stat-card">
 		<div class="en-stat-icon"><i class="fas fa-star"></i></div>
-		<div class="en-stat-value" style="font-size:15px;padding-top:3px"><?= $nextDateLabel ?></div>
+		<div class="en-stat-value" style="font-size:var(--ork-font-size-lg);padding-top:3px"><?= $nextDateLabel ?></div>
 		<div class="en-stat-label">Next Date</div>
 	</div>
 	<div class="en-stat-card">
 		<div class="en-stat-icon"><i class="fas fa-map-marker-alt"></i></div>
-		<div class="en-stat-value" style="font-size:14px;padding-top:3px"><?= $ownerLabel ?></div>
+		<div class="en-stat-value" style="font-size:var(--ork-font-size-md);padding-top:3px"><?= $ownerLabel ?></div>
 		<div class="en-stat-label">Hosted By</div>
 	</div>
 </div>
@@ -227,7 +227,7 @@
 					<h4><i class="fas fa-clock"></i> Upcoming</h4>
 					<?php if ($canManage): ?>
 					<button onclick="enOpenCreateModal()"
-						style="display:inline-flex;align-items:center;gap:5px;background:#276749;color:#fff;border-radius:5px;padding:5px 12px;font-size:12px;font-weight:600;border:none;cursor:pointer;">
+						style="display:inline-flex;align-items:center;gap:5px;background:#276749;color:#fff;border-radius:5px;padding:5px 12px;font-size:var(--ork-font-size-sm);font-weight:600;border:none;cursor:pointer;">
 						<i class="fas fa-plus"></i> Add Occurrence
 					</button>
 					<?php endif; ?>
@@ -282,7 +282,7 @@
 						</tr>
 						<?php if (!empty(trim($cd['Description'] ?? ''))): ?>
 						<tr>
-							<td colspan="6" style="background:var(--ork-bg-inset);color:var(--ork-text-secondary);font-size:12px;padding:6px 10px;">
+							<td colspan="6" style="background:var(--ork-bg-inset);color:var(--ork-text-secondary);font-size:var(--ork-font-size-sm);padding:6px 10px;">
 								<?= nl2br(htmlspecialchars(strip_tags($cd['Description']))) ?>
 							</td>
 						</tr>
@@ -393,7 +393,7 @@ var EnConfig = {
 		</div>
 		<div class="en-cmod-body">
 			<p class="en-cmod-event-name">
-				<i class="fas fa-layer-group" style="color:#a0aec0;font-size:14px"></i>
+				<i class="fas fa-layer-group" style="color:#a0aec0;font-size:var(--ork-font-size-md)"></i>
 				<?= $eventName ?>
 			</p>
 			<p>Create a new scheduled occurrence for this event template. You'll configure the dates, location, pricing, and other details on the next page.</p>

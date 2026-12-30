@@ -110,9 +110,9 @@ if (!empty($Players)) {
 	background: var(--ork-card-bg); border: 1px solid var(--ork-border); border-radius: 8px; box-shadow: var(--ork-shadow-card);
 	padding: 40px 32px; text-align: center; color: var(--ork-text-muted); margin: 24px 0;
 }
-.rp-not-supported i { font-size: 2rem; margin-bottom: 12px; display: block; color: #a0aec0; }
-.rp-not-supported h3 { margin: 0 0 8px; color: var(--ork-text-secondary); font-size: 1.1rem; background: none; border: 0; padding: 0; text-shadow: none; }
-.rp-not-supported p  { margin: 0; font-size: 0.9rem; }
+.rp-not-supported i { font-size: var(--ork-font-size-6xl); margin-bottom: 12px; display: block; color: #a0aec0; }
+.rp-not-supported h3 { margin: 0 0 8px; color: var(--ork-text-secondary); font-size: var(--ork-font-size-2xl); background: none; border: 0; padding: 0; text-shadow: none; }
+.rp-not-supported p  { margin: 0; font-size: var(--ork-font-size-md); }
 </style>
 
 <div class="rp-root">
@@ -521,7 +521,7 @@ if (!empty($Players)) {
 	$_until = $p['SuspendedUntil'] ?? '';
 	$_until_str = ($_until && $_until !== '0000-00-00') ? ' until ' . htmlspecialchars($_until) : '';
 ?>
-						<span style="font-size:11px;font-weight:600;color:#c53030;margin-left:6px;"><i class="fas fa-ban"></i> Suspended<?=$_until_str?></span>
+						<span style="font-size:var(--ork-font-size-xs);font-weight:600;color:#c53030;margin-left:6px;"><i class="fas fa-ban"></i> Suspended<?=$_until_str?></span>
 <?php endif; ?>
 					</td>
 <?php if ($ProvinceMode) : ?>

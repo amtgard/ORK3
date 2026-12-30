@@ -52,7 +52,7 @@ if ($kingdom_id && !empty($knights)) {
 	padding: 7px 10px;
 	border: 1px solid var(--ork-input-border);
 	border-radius: 6px;
-	font-size: 14px;
+	font-size: var(--ork-font-size-md);
 	background: var(--ork-input-bg);
 	color: #3a3f5c;
 }
@@ -73,7 +73,7 @@ if ($kingdom_id && !empty($knights)) {
 	background: #f0f2f8;
 	color: #555;
 	cursor: pointer;
-	font-size: 13px;
+	font-size: var(--ork-font-size-base);
 	transition: all 0.15s;
 }
 .be-view-btn.active, .be-view-btn:hover {
@@ -112,7 +112,7 @@ if ($kingdom_id && !empty($knights)) {
 	overflow-x: auto;
 }
 .be-tree-title {
-	font-size: 13px;
+	font-size: var(--ork-font-size-base);
 	font-weight: 600;
 	color: #8a93b2;
 	text-transform: uppercase;
@@ -187,7 +187,7 @@ if ($kingdom_id && !empty($knights)) {
 .be-persona {
 	color: #3a3f5c;
 	text-decoration: none;
-	font-size: 14px;
+	font-size: var(--ork-font-size-md);
 }
 .be-persona:hover {
 	color: #4f5bd5;
@@ -195,13 +195,13 @@ if ($kingdom_id && !empty($knights)) {
 }
 
 .be-knight-types {
-	font-size: 11px;
+	font-size: var(--ork-font-size-xs);
 	color: #7a6000;
 	font-style: italic;
 }
 
 .be-title-badge {
-	font-size: 11px;
+	font-size: var(--ork-font-size-xs);
 	font-weight: 600;
 	padding: 2px 7px;
 	border-radius: 20px;
@@ -215,7 +215,7 @@ if ($kingdom_id && !empty($knights)) {
 .be-badge-womanatarms { background: #f3e8ff; color: #5b2d8e; border: 1px solid #c084fc; }
 
 .be-date {
-	font-size: 11px;
+	font-size: var(--ork-font-size-xs);
 	color: #9aa1bc;
 }
 

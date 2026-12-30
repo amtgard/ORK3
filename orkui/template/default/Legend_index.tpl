@@ -19,16 +19,16 @@ foreach ((is_array($Legends ?? null) ? $Legends : array()) as $_lgr) {
 	margin: 0 0 20px; padding: 18px 26px 20px; text-align: center;
 	background: #f7efe0; border: 1px solid #dcc9a4; border-radius: 8px; color: #5a4220;
 }
-.lgr-hall { margin: 0 0 10px; font: 700 26px/1.2 Georgia, 'Times New Roman', serif; overflow-wrap: anywhere; }
-.lgr-title { margin: 0 0 8px; color: #8a6a33; font: 700 11px/1 system-ui, sans-serif; letter-spacing: .2em; text-transform: uppercase; }
-.lgr-kingdom { margin: 0 0 10px; font: 18px/1.3 Georgia, 'Times New Roman', serif; overflow-wrap: anywhere; }
-.lgr-all { margin: 10px 0 0; text-align: center; font-size: 13px; }
+.lgr-hall { margin: 0 0 10px; font: 700 var(--ork-font-size-5xl)/1.2 Georgia, 'Times New Roman', serif; overflow-wrap: anywhere; }
+.lgr-title { margin: 0 0 8px; color: #8a6a33; font: 700 var(--ork-font-size-xs)/1 system-ui, sans-serif; letter-spacing: .2em; text-transform: uppercase; }
+.lgr-kingdom { margin: 0 0 10px; font: var(--ork-font-size-2xl)/1.3 Georgia, 'Times New Roman', serif; overflow-wrap: anywhere; }
+.lgr-all { margin: 10px 0 0; text-align: center; font-size: var(--ork-font-size-base); }
 .lgr-all a { display: inline-block; padding: 12px 8px; }
 .lgr-rule { width: 64px; height: 1px; margin: 0 auto 10px; background: #b08d4f; }
-.lgr-words { font: italic 16px/1.55 Georgia, 'Times New Roman', serif; overflow-wrap: anywhere; text-wrap: balance; }
+.lgr-words { font: italic var(--ork-font-size-xl)/1.55 Georgia, 'Times New Roman', serif; overflow-wrap: anywhere; text-wrap: balance; }
 .lgr-year {
 	display: flex; align-items: center; gap: 12px; margin: 22px 0 10px;
-	color: #8a6a33; font: 700 13px/1 system-ui, sans-serif; letter-spacing: .12em;
+	color: #8a6a33; font: 700 var(--ork-font-size-base)/1 system-ui, sans-serif; letter-spacing: .12em;
 }
 .lgr-year::after { content: ""; flex: 1; height: 1px; background: #dcc9a4; }
 .lgr-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
@@ -37,10 +37,10 @@ a.lgr-entry, a.lgr-entry:visited {
 	background: #fdfaf3; border: 1px solid #e6dcc8; border-radius: 8px; text-decoration: none;
 }
 a.lgr-entry:hover, a.lgr-entry:focus-visible { border-color: #b08d4f; }
-.lgr-name { color: #3f3423; font: 16px/1.4 Georgia, 'Times New Roman', serif; overflow-wrap: anywhere; }
-.lgr-home, .lgr-memories { margin-top: 3px; color: #7a6a50; font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
-.lgr-memories i { font-size: 11px; }
-.lgr-empty { color: var(--ork-text-muted); font-size: 14px; text-align: center; }
+.lgr-name { color: #3f3423; font: var(--ork-font-size-xl)/1.4 Georgia, 'Times New Roman', serif; overflow-wrap: anywhere; }
+.lgr-home, .lgr-memories { margin-top: 3px; color: #7a6a50; font-size: var(--ork-font-size-sm); line-height: 1.4; overflow-wrap: anywhere; }
+.lgr-memories i { font-size: var(--ork-font-size-xs); }
+.lgr-empty { color: var(--ork-text-muted); font-size: var(--ork-font-size-md); text-align: center; }
 html[data-theme="dark"] .lgr-card { background: #322819; border-color: #5e4a2c; color: #e8dbc2; }
 html[data-theme="dark"] .lgr-title, html[data-theme="dark"] .lgr-year { color: #d8b878; }
 html[data-theme="dark"] .lgr-year::after { background: #5e4a2c; }
@@ -50,8 +50,8 @@ html[data-theme="dark"] .lgr-name { color: #e8dbc2; }
 html[data-theme="dark"] .lgr-home, html[data-theme="dark"] .lgr-memories { color: #b8a684; }
 @media (max-width: 600px) {
 	.lgr-card { padding: 14px 16px 15px; }
-	.lgr-words { font-size: 15px; }
-	.lgr-hall { font-size: 22px; }
+	.lgr-words { font-size: var(--ork-font-size-lg); }
+	.lgr-hall { font-size: var(--ork-font-size-4xl); }
 }
 </style>
 

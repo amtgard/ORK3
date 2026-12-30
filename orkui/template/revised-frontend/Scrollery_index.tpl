@@ -53,11 +53,11 @@ $doorPath = static function (string $route, array $scope): string {
 /* The theme's dark link tint is an id selector and would turn the label blue. */
 html[data-theme="dark"] #theme_container .sc-door a.adm-btn-primary,
 html[data-theme="dark"] #theme_container .sc-door a.adm-btn-primary:hover { color: #fff; }
-.sc-door h2   { font-size: 15px; margin: 0 0 6px; background: none; border: 0; padding: 0;
+.sc-door h2   { font-size: var(--ork-font-size-lg); margin: 0 0 6px; background: none; border: 0; padding: 0;
                 color: var(--rp-text); }
-.sc-door p    { font-size: 12.5px; color: var(--rp-text-muted); line-height: 1.5; margin: 0 0 16px;
+.sc-door p    { font-size: var(--ork-font-size-sm); color: var(--rp-text-muted); line-height: 1.5; margin: 0 0 16px;
                 flex: 1; text-align: left; }
-.sc-door-icon { font-size: 20px; color: var(--rp-accent); margin-bottom: 10px; }
+.sc-door-icon { font-size: var(--ork-font-size-3xl); color: var(--rp-accent); margin-bottom: 10px; }
 /* The door is a flex COLUMN, so its default stretch would blow the button out to
    the full card width — it should read as a button, not a bar. */
 .sc-door .adm-btn { align-self: flex-start; }
@@ -65,30 +65,30 @@ html[data-theme="dark"] #theme_container .sc-door a.adm-btn-primary:hover { colo
    a flex ROW inside the column, so the buttons stop stretching and wrap instead. */
 .sc-door-scopes       { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; align-self: stretch; }
 .sc-door-scopes .adm-btn { align-self: auto; }
-.sc-door-scopes-label { font-size: 10px; letter-spacing: .05em; text-transform: uppercase;
+.sc-door-scopes-label { font-size: var(--ork-font-size-2xs); letter-spacing: .05em; text-transform: uppercase;
                         font-weight: 700; color: var(--rp-text-muted); width: 100%; }
-.sc-credit    { margin-top: 26px; font-size: 11px; color: var(--rp-text-muted); line-height: 1.6;
+.sc-credit    { margin-top: 26px; font-size: var(--ork-font-size-xs); color: var(--rp-text-muted); line-height: 1.6;
                 text-align: left; }
 /* The ORK Admin panel. Set apart from the doors above it on purpose (its own row, a
    dashed amber edge, a badge): an admin has to be able to tell at a glance that this
    is theirs by role, and that an officer looking at the same page does not have it. */
 .sc-admin        { margin-top: 16px; padding: 20px; border: 1.5px dashed #b7791f; }
 .sc-admin-badge  { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px;
-                   background: #b7791f; color: #fff; font-size: 11px; font-weight: 700;
+                   background: #b7791f; color: #fff; font-size: var(--ork-font-size-xs); font-weight: 700;
                    letter-spacing: .05em; text-transform: uppercase; }
-.sc-admin h2     { font-size: 15px; margin: 10px 0 6px; background: none; border: 0; padding: 0;
+.sc-admin h2     { font-size: var(--ork-font-size-lg); margin: 10px 0 6px; background: none; border: 0; padding: 0;
                    color: var(--rp-text); }
-.sc-admin p      { font-size: 12.5px; color: var(--rp-text-muted); line-height: 1.5; margin: 0 0 12px; text-align: left; }
+.sc-admin p      { font-size: var(--ork-font-size-sm); color: var(--rp-text-muted); line-height: 1.5; margin: 0 0 12px; text-align: left; }
 .sc-admin label  { display: block; margin-bottom: 4px; }
 .sc-admin-search { width: 100%; max-width: 420px; box-sizing: border-box; padding: 8px 10px; font: inherit;
-                   font-size: 14px; border: 1px solid var(--rp-border, #cbd5e0); border-radius: 6px;
+                   font-size: var(--ork-font-size-md); border: 1px solid var(--rp-border, #cbd5e0); border-radius: 6px;
                    background: var(--rp-surface, #fff); color: var(--rp-text); }
 .sc-admin-results { list-style: none; margin: 10px 0 0; padding: 0; max-width: 720px; }
 .sc-admin-results li { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 0;
-                   border-top: 1px solid var(--rp-border, #e2e8f0); font-size: 13.5px; color: var(--rp-text); }
+                   border-top: 1px solid var(--rp-border, #e2e8f0); font-size: var(--ork-font-size-base); color: var(--rp-text); }
 .sc-admin-results .sc-admin-name { flex: 1 1 220px; min-width: 0; }
-.sc-admin-results .sc-admin-sub  { color: var(--rp-text-muted); font-size: 12px; }
-.sc-admin-none   { color: var(--rp-text-muted); font-size: 12.5px; margin: 10px 0 0; }
+.sc-admin-results .sc-admin-sub  { color: var(--rp-text-muted); font-size: var(--ork-font-size-sm); }
+.sc-admin-none   { color: var(--rp-text-muted); font-size: var(--ork-font-size-sm); margin: 10px 0 0; }
 html[data-theme="dark"] .sc-admin h2 { color: var(--ork-text); background: none;
                                        border: 0; padding: 0; border-radius: 0; }
 html[data-theme="dark"] .sc-admin        { border-color: #d69e2e; }

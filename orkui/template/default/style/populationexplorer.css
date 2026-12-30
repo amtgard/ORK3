@@ -34,11 +34,11 @@
     text-align: center;
     padding   : 40px 16px;
     color     : var(--rp-text-muted);
-    font-size : 14px;
+    font-size : var(--ork-font-size-md);
 }
 .pe-root .rp-empty-state > i {
     display      : block;
-    font-size    : 34px;
+    font-size    : var(--ork-font-size-6xl);
     margin-bottom: 12px;
     color        : var(--rp-text-hint);
 }
@@ -58,7 +58,7 @@ html[data-theme="dark"] .pe-root h3.pe-empty-title {
     border-radius: 0;
     box-shadow   : none;
     text-shadow  : none;
-    font-size    : 18px;
+    font-size    : var(--ork-font-size-2xl);
     margin       : 0 0 8px;
     color        : var(--ork-text);
 }
@@ -101,7 +101,7 @@ html[data-theme="dark"] .pe-root h3.pe-empty-title {
     white-space   : nowrap;
     text-transform: none;
     letter-spacing: 0;
-    font-size     : 12px;
+    font-size     : var(--ork-font-size-sm);
     font-weight   : 600;
     color         : var(--rp-text-body);
 }
@@ -124,7 +124,7 @@ html[data-theme="dark"] .pe-root h3.pe-empty-title {
     padding      : 10px 14px;
     border-radius: 6px;
     border       : 1px solid;
-    font-size    : 13px;
+    font-size    : var(--ork-font-size-base);
     line-height  : 1.45;
     margin       : 0 0 12px;
 }
@@ -164,7 +164,7 @@ html[data-theme="dark"] .pe-root h3.pe-empty-title {
     border-radius: 8px;
     background   : #1a202c;
     color        : #fff;
-    font-size    : 13px;
+    font-size    : var(--ork-font-size-base);
     line-height  : 1.4;
     box-shadow   : var(--ork-shadow-dropdown);
     opacity      : 0;
@@ -184,7 +184,7 @@ html[data-theme="dark"] .pe-root h3.pe-empty-title {
     border-radius: 6px;
     background   : var(--ork-input-bg);
     color        : var(--ork-text);
-    font-size    : 13px;
+    font-size    : var(--ork-font-size-base);
     min-width    : 0;
     max-width    : 100%;
 }
@@ -206,7 +206,7 @@ html[data-theme="dark"] .pe-root h3.pe-empty-title {
     color        : #fff;
     border       : none;
     border-radius: 6px;
-    font-size    : 14px;
+    font-size    : var(--ork-font-size-md);
     font-weight  : 700;
     cursor       : pointer;
     transition   : background 0.15s;
@@ -220,7 +220,7 @@ html[data-theme="dark"] .pe-root h3.pe-empty-title {
     border     : none;
     padding    : 4px 2px;
     color      : var(--pe-accent);
-    font-size  : 12px;
+    font-size  : var(--ork-font-size-sm);
     font-weight: 600;
     cursor     : pointer;
     text-transform: none;
@@ -238,7 +238,7 @@ html[data-theme="dark"] .pe-root h3.pe-empty-title {
     border-radius: 6px;
     background   : transparent;
     color        : var(--pe-accent);
-    font-size    : 12px;
+    font-size    : var(--ork-font-size-sm);
     font-weight  : 600;
     cursor       : pointer;
     white-space  : nowrap;
@@ -293,7 +293,7 @@ html[data-theme="dark"] .pe-root h3.pe-empty-title {
     border     : none;
     background : transparent;
     color      : var(--rp-text-body);
-    font-size  : 12px;
+    font-size  : var(--ork-font-size-sm);
     font-weight: 700;
     letter-spacing: 0.04em;
     cursor     : pointer;
@@ -331,7 +331,7 @@ html[data-theme="dark"] .pe-root h3.pe-empty-title {
     margin-bottom: 10px;
 }
 .pe-group-hint {
-    font-size: 12px;
+    font-size: var(--ork-font-size-sm);
     color    : var(--rp-text-muted);
 }
 .pe-group-actions {
@@ -342,7 +342,7 @@ html[data-theme="dark"] .pe-root h3.pe-empty-title {
 }
 .pe-group-body { display: flex; flex-direction: column; min-width: 0; }
 .pe-group-empty {
-    font-size  : 13px;
+    font-size  : var(--ork-font-size-base);
     color      : var(--rp-text-muted);
     font-style : italic;
     padding    : 8px 2px;
@@ -365,7 +365,7 @@ html[data-theme="dark"] .pe-root h3.pe-empty-title {
     display      : inline-block;
     padding      : 1px 8px;
     border-radius: 10px;
-    font-size    : 10px;
+    font-size    : var(--ork-font-size-2xs);
     font-weight  : 700;
     letter-spacing: 0.08em;
 }
@@ -394,7 +394,7 @@ html[data-theme="dark"] .pe-root h3.pe-empty-title {
 .pe-rule-op .pe-select { width: 100%; }
 .pe-rule-error {
     grid-area  : err;
-    font-size  : 12px;
+    font-size  : var(--ork-font-size-sm);
     font-weight: 600;
     color      : var(--pe-danger);
     padding    : 0 2px;
@@ -405,11 +405,11 @@ html[data-theme="dark"] .pe-root h3.pe-empty-title {
     display    : flex;
     align-items: center;
     gap        : 6px;
-    font-size  : 12px;
+    font-size  : var(--ork-font-size-sm);
     color      : var(--rp-text-muted);
 }
 .pe-param-input { width: 64px; }
-.pe-and { font-size: 12px; color: var(--rp-text-muted); }
+.pe-and { font-size: var(--ork-font-size-sm); color: var(--rp-text-muted); }
 .pe-date { display: inline-flex; flex: 1 1 140px; min-width: 0; max-width: 220px; }
 .pe-date .pe-input { width: 100%; }
 .pe-num-input { flex: 1 1 90px; width: 120px; max-width: 160px; }
@@ -443,7 +443,7 @@ html[data-theme="dark"] .pe-root h3.pe-empty-title {
     background   : var(--pe-accent-soft);
     border       : 1px solid #c7d2fe;
     color        : var(--pe-accent-text);
-    font-size    : 12px;
+    font-size    : var(--ork-font-size-sm);
     font-weight  : 600;
     line-height  : 1.4;
 }
@@ -459,7 +459,7 @@ html[data-theme="dark"] .pe-root h3.pe-empty-title {
     border-radius  : 50%;
     background     : transparent;
     color          : inherit;
-    font-size      : 11px;
+    font-size      : var(--ork-font-size-xs);
     cursor         : pointer;
     flex-shrink    : 0;
 }
@@ -473,7 +473,7 @@ html[data-theme="dark"] .pe-root h3.pe-empty-title {
     background : transparent;
     box-shadow : none;
     padding    : 0 2px;
-    font-size  : 13px;
+    font-size  : var(--ork-font-size-base);
     color      : var(--ork-text);
 }
 .pe-chips-single.has-value input.pe-chip-input { flex-basis: 20px; min-width: 20px; }
@@ -496,13 +496,13 @@ html[data-theme="dark"] .pe-root h3.pe-empty-title {
 .pe-chip-opt {
     padding      : 7px 10px;
     border-radius: 4px;
-    font-size    : 13px;
+    font-size    : var(--ork-font-size-base);
     color        : var(--ork-text);
     cursor       : pointer;
 }
 .pe-chip-opt:hover,
 .pe-chip-opt.is-active { background: var(--pe-accent-soft); color: var(--pe-accent-text); }
-.pe-chip-empty { padding: 7px 10px; font-size: 12px; font-style: italic; color: var(--rp-text-muted); }
+.pe-chip-empty { padding: 7px 10px; font-size: var(--ork-font-size-sm); font-style: italic; color: var(--rp-text-muted); }
 
 /* ── Builder foot (Clear all rules) ──────────────────────── */
 .pe-builder-foot {
@@ -531,12 +531,12 @@ html[data-theme="dark"] .pe-root h3.pe-empty-title {
     display    : inline-flex;
     align-items: center;
     gap        : 6px;
-    font-size  : 13px;
+    font-size  : var(--ork-font-size-base);
     font-weight: 600;
     color      : var(--rp-text-body);
 }
 .pe-type-label i { color: var(--rp-text-muted); }
-.pe-type-note { font-size: 12px; font-weight: 600; color: var(--pe-accent-text); text-align: left; }
+.pe-type-note { font-size: var(--ork-font-size-sm); font-weight: 600; color: var(--pe-accent-text); text-align: left; }
 .pe-type-note:empty { display: none; }
 
 /* ── Action bar: Run, dirty hint, Copy link, Export ────────
@@ -570,7 +570,7 @@ html[data-theme="dark"] .pe-root h3.pe-empty-title {
     border-radius: 6px;
     background   : var(--ork-input-bg);
     color        : var(--rp-text-body);
-    font-size    : 13px;
+    font-size    : var(--ork-font-size-base);
     font-weight  : 600;
     cursor       : pointer;
     transition   : background 0.15s, border-color 0.15s, color 0.15s;
@@ -585,7 +585,7 @@ html[data-theme="dark"] .pe-root h3.pe-empty-title {
     display    : inline-flex;
     align-items: center;
     gap        : 6px;
-    font-size  : 12px;
+    font-size  : var(--ork-font-size-sm);
     font-weight: 600;
     color      : var(--pe-or-text);
 }
@@ -600,7 +600,7 @@ html[data-theme="dark"] .pe-root h3.pe-empty-title {
 .pe-col-group-title {
     padding       : 0;
     margin-bottom : 6px;
-    font-size     : 11px;
+    font-size     : var(--ork-font-size-xs);
     font-weight   : 700;
     text-transform: uppercase;
     letter-spacing: 0.06em;
@@ -612,13 +612,13 @@ html[data-theme="dark"] .pe-root h3.pe-empty-title {
     align-items: center;
     gap        : 8px;
     padding    : 3px 0;
-    font-size  : 13px;
+    font-size  : var(--ork-font-size-base);
     color      : var(--rp-text-body);
     cursor     : pointer;
 }
 .pe-col-check input { width: 15px; height: 15px; margin: 0; accent-color: var(--pe-accent); cursor: pointer; }
 .pe-col-check.is-locked { cursor: default; }
-.pe-col-lock { font-size: 10px; color: var(--rp-text-hint); }
+.pe-col-lock { font-size: var(--ork-font-size-2xs); color: var(--rp-text-hint); }
 
 /* ── Results ─────────────────────────────────────────────── */
 .pe-results-body { min-width: 0; }
@@ -638,7 +638,7 @@ html[data-theme="dark"] .pe-root h3.pe-empty-title {
     align-items: center;
     gap        : 6px;
     margin     : 0 0 8px;
-    font-size  : 12px;
+    font-size  : var(--ork-font-size-sm);
     font-weight: 600;
     color      : var(--rp-text-muted);
 }
@@ -653,7 +653,7 @@ html[data-theme="dark"] .pe-root h3.pe-empty-title {
 .pe-root .dt-buttons .dt-button.pe-dt-btn {
     margin       : 0;
     padding      : 5px 12px;
-    font-size    : 12px;
+    font-size    : var(--ork-font-size-sm);
     font-weight  : 600;
     border       : 1px solid var(--ork-input-border);
     border-radius: 5px;
@@ -688,7 +688,7 @@ html[data-theme="dark"] .pe-root h3.pe-empty-title {
     border-radius: 5px;
     background   : #1a202c;
     color        : #fff;
-    font-size    : 11px;
+    font-size    : var(--ork-font-size-xs);
     font-weight  : 500;
     letter-spacing: 0;
     text-transform: none;
@@ -711,7 +711,7 @@ html[data-theme="dark"] .pe-root h3.pe-empty-title {
 }
 
 /* ── Flatpickr calendar tagged by the builder ────────────── */
-.flatpickr-calendar.pe-fp { font-size: 13px; }
+.flatpickr-calendar.pe-fp { font-size: var(--ork-font-size-base); }
 
 /* ── Phone ───────────────────────────────────────────────── */
 @media (max-width: 600px) {
@@ -735,7 +735,7 @@ html[data-theme="dark"] .pe-root h3.pe-empty-title {
     .pe-btn-add { height: 44px; padding: 0 12px; }
     .pe-seg-btn { height: 44px; min-width: 56px; }
     .pe-chip { min-height: 44px; padding: 0 2px 0 12px; }
-    .pe-chip-x { width: 44px; height: 44px; margin: -1px 0; font-size: 13px; }
+    .pe-chip-x { width: 44px; height: 44px; margin: -1px 0; font-size: var(--ork-font-size-base); }
     .pe-chip-opt { padding: 12px 10px; }
     .pe-group { padding: 8px 8px 10px; }
     .pe-group-root { padding: 0; }
@@ -912,7 +912,7 @@ html.pe-help-lock #newmenu { border-right: var(--pe-help-gutter, 0px) solid tran
     color         : var(--ork-text);
     border-radius : 12px;
     box-shadow    : 0 25px 60px rgba(0,0,0,0.25);
-    font-size     : 14px;
+    font-size     : var(--ork-font-size-md);
     line-height   : 1.55;
     text-align    : left;
     transform     : translateY(-16px) scale(0.98);
@@ -940,7 +940,7 @@ html.pe-help-lock #newmenu { border-right: var(--pe-help-gutter, 0px) solid tran
     border-radius  : 50%;
     background     : none;
     color          : var(--ork-text-muted);
-    font-size      : 20px;
+    font-size      : var(--ork-font-size-3xl);
     line-height    : 1;
     cursor         : pointer;
     transition     : background 0.15s, color 0.15s;
@@ -987,7 +987,7 @@ html[data-theme="dark"] .pe-help-overlay h2.pe-help-title {
     align-items: center;
     gap        : 8px;
     margin     : 0;
-    font-size  : 17px;
+    font-size  : var(--ork-font-size-2xl);
     font-weight: 700;
     line-height: 1.3;
 }
@@ -995,14 +995,14 @@ html[data-theme="dark"] .pe-help-overlay h2.pe-help-title {
 .pe-help-overlay h3.pe-help-h,
 html[data-theme="dark"] .pe-help-overlay h3.pe-help-h {
     margin     : 0 0 8px;
-    font-size  : 16px;
+    font-size  : var(--ork-font-size-xl);
     font-weight: 700;
     line-height: 1.3;
 }
 .pe-help-overlay h4.pe-help-h4,
 html[data-theme="dark"] .pe-help-overlay h4.pe-help-h4 {
     margin        : 14px 0 6px;
-    font-size     : 12px;
+    font-size     : var(--ork-font-size-sm);
     font-weight   : 700;
     line-height   : 1.3;
     text-transform: uppercase;
@@ -1042,7 +1042,7 @@ html[data-theme="dark"] .pe-help-overlay h4.pe-help-h4 {
     border       : 1px solid var(--ork-input-border);
     border-radius: 6px;
     background   : var(--ork-input-bg);
-    font-size    : 12.5px;
+    font-size    : var(--ork-font-size-sm);
     line-height  : 1.4;
     vertical-align: middle;
 }
@@ -1056,7 +1056,7 @@ html[data-theme="dark"] .pe-help-overlay h4.pe-help-h4 {
     border       : 1px solid #c7d2fe;
     background   : var(--pe-accent-soft);
     color        : var(--pe-accent-text);
-    font-size    : 12px;
+    font-size    : var(--ork-font-size-sm);
     font-weight  : 600;
     line-height  : 1.45;
 }
@@ -1068,7 +1068,7 @@ html[data-theme="dark"] .pe-help-overlay h4.pe-help-h4 {
     border       : 1px dashed var(--ork-input-border);
     border-radius: 6px;
     color        : var(--pe-accent-text);
-    font-size    : 12px;
+    font-size    : var(--ork-font-size-sm);
     font-weight  : 600;
     white-space  : nowrap;
 }
@@ -1099,7 +1099,7 @@ html[data-theme="dark"] .pe-help-overlay h4.pe-help-h4 {
     border-radius: 10px;
     background   : var(--ork-bg-secondary);
     color        : var(--ork-text-secondary);
-    font-size    : 11px;
+    font-size    : var(--ork-font-size-xs);
     font-weight  : 600;
     line-height  : 1.6;
 }
@@ -1110,12 +1110,12 @@ html[data-theme="dark"] .pe-help-overlay h4.pe-help-h4 {
     padding      : 1px 7px;
     border       : 1px solid var(--ork-border);
     border-radius: 4px;
-    font-size    : 12px;
+    font-size    : var(--ork-font-size-sm);
     color        : var(--ork-text-secondary);
     white-space  : nowrap;
 }
 .pe-help-op b { color: var(--pe-accent-text); }
-.pe-help-body .pe-help-ref-note { margin: 4px 0 0; font-size: 12.5px; color: var(--ork-text-muted); }
+.pe-help-body .pe-help-ref-note { margin: 4px 0 0; font-size: var(--ork-font-size-sm); color: var(--ork-text-muted); }
 
 @media (max-width: 600px) {
     /* Full screen on a phone. */

@@ -14,7 +14,7 @@
 	background: var(--rp-bg-light);
 	border-bottom: 1px solid var(--rp-divider);
 	padding: 10px 14px;
-	font-size: 0.8rem;
+	font-size: var(--ork-font-size-base);
 	font-weight: 700;
 	color: var(--rp-text-secondary, #374151);
 	display: flex;
@@ -30,14 +30,14 @@
 	border-radius: 4px;
 	background: #e5e7eb;
 	display: flex; align-items: center; justify-content: center;
-	font-size: 0.6rem; font-weight: 700; color: #fff;
+	font-size: var(--ork-font-size-2xs); font-weight: 700; color: #fff;
 	transition: background 0.3s;
 }
 .sh-worker.active  { background: #4f46e5; }
 .sh-worker.idle    { background: #16a34a; }
 
 /* Metric rows */
-.sh-metric { display: flex; justify-content: space-between; align-items: baseline; padding: 4px 0; border-bottom: 1px solid var(--rp-divider); font-size: 0.82rem; }
+.sh-metric { display: flex; justify-content: space-between; align-items: baseline; padding: 4px 0; border-bottom: 1px solid var(--rp-divider); font-size: var(--ork-font-size-base); }
 .sh-metric:last-child { border-bottom: none; }
 .sh-metric-label { color: var(--rp-text-muted, #6b7280); }
 .sh-metric-val { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--rp-text, #111827); }
@@ -45,18 +45,18 @@
 .sh-metric-val.alert { color: #dc2626; }
 
 /* Process table */
-.sh-proc-table { width: 100%; border-collapse: collapse; font-size: 0.78rem; }
-.sh-proc-table th { text-align: left; font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--rp-text-muted, #9ca3af); padding: 0 6px 6px; border-bottom: 2px solid var(--rp-divider); }
+.sh-proc-table { width: 100%; border-collapse: collapse; font-size: var(--ork-font-size-sm); }
+.sh-proc-table th { text-align: left; font-size: var(--ork-font-size-xs); font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--rp-text-muted, #9ca3af); padding: 0 6px 6px; border-bottom: 2px solid var(--rp-divider); }
 .sh-proc-table td { padding: 4px 6px; border-bottom: 1px solid var(--rp-divider); vertical-align: top; }
 .sh-proc-table tr:last-child td { border-bottom: none; }
-.sh-proc-table td.sh-query { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: monospace; font-size: 0.72rem; color: var(--rp-text-secondary, #374151); }
+.sh-proc-table td.sh-query { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: monospace; font-size: var(--ork-font-size-sm); color: var(--rp-text-secondary, #374151); }
 .sh-proc-slow { color: #d97706; font-weight: 700; }
 .sh-proc-very-slow { color: #dc2626; font-weight: 700; }
-.sh-empty { color: var(--rp-text-muted, #9ca3af); font-size: 0.8rem; text-align: center; padding: 16px 0; }
+.sh-empty { color: var(--rp-text-muted, #9ca3af); font-size: var(--ork-font-size-base); text-align: center; padding: 16px 0; }
 
 /* Worker legend */
 .sh-workers-legend { display: flex; gap: 12px; margin-bottom: 10px; }
-.sh-legend-item { display: flex; align-items: center; gap: 5px; font-size: 0.72rem; color: var(--rp-text-muted, #6b7280); }
+.sh-legend-item { display: flex; align-items: center; gap: 5px; font-size: var(--ork-font-size-sm); color: var(--rp-text-muted, #6b7280); }
 .sh-legend-dot { width: 14px; height: 14px; border-radius: 3px; flex-shrink: 0; }
 .sh-legend-dot.active { background: #4f46e5; }
 .sh-legend-dot.idle   { background: #16a34a; }
@@ -65,7 +65,7 @@
 .sh-status-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 4px; }
 .sh-status-dot.live { background: #16a34a; animation: sh-pulse 2s infinite; }
 @keyframes sh-pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
-.sh-last-updated { font-size: 0.72rem; color: var(--rp-text-muted, #9ca3af); margin-left: auto; }
+.sh-last-updated { font-size: var(--ork-font-size-sm); color: var(--rp-text-muted, #9ca3af); margin-left: auto; }
 
 /* Dark mode */
 html[data-theme="dark"] .sh-panel {
@@ -98,22 +98,22 @@ html[data-theme="dark"] .sh-empty        { color: #718096; }
 html[data-theme="dark"] .sh-last-updated { color: #718096; }
 
 /* Alert log */
-.sh-al-subtitle { font-weight: 400; font-size: 0.7rem; color: var(--rp-text-muted, #9ca3af); margin-left: 4px; }
-.sh-al-clear { margin-left: auto; font-size: 0.72rem; padding: 2px 10px; border: 1px solid var(--rp-border, #d1d5db); border-radius: 4px; background: transparent; cursor: pointer; color: var(--rp-text-muted, #6b7280); }
+.sh-al-subtitle { font-weight: 400; font-size: var(--ork-font-size-xs); color: var(--rp-text-muted, #9ca3af); margin-left: 4px; }
+.sh-al-clear { margin-left: auto; font-size: var(--ork-font-size-sm); padding: 2px 10px; border: 1px solid var(--rp-border, #d1d5db); border-radius: 4px; background: transparent; cursor: pointer; color: var(--rp-text-muted, #6b7280); }
 .sh-al-clear:hover { background: var(--rp-bg-light); }
 .sh-al-entry { padding: 10px 0; border-bottom: 1px solid var(--rp-divider); }
 .sh-al-entry:last-child { border-bottom: none; }
 .sh-al-header { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
-.sh-al-time { font-size: 0.75rem; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--rp-text, #111827); min-width: 70px; }
-.sh-al-tag { background: #fef3c7; border: 1px solid #fcd34d; color: #92400e; font-size: 0.7rem; font-weight: 700; padding: 1px 7px; border-radius: 10px; }
-.sh-al-ctx { margin-left: auto; font-size: 0.72rem; color: var(--rp-text-muted, #9ca3af); font-variant-numeric: tabular-nums; }
+.sh-al-time { font-size: var(--ork-font-size-sm); font-weight: 700; font-variant-numeric: tabular-nums; color: var(--rp-text, #111827); min-width: 70px; }
+.sh-al-tag { background: #fef3c7; border: 1px solid #fcd34d; color: #92400e; font-size: var(--ork-font-size-xs); font-weight: 700; padding: 1px 7px; border-radius: 10px; }
+.sh-al-ctx { margin-left: auto; font-size: var(--ork-font-size-sm); color: var(--rp-text-muted, #9ca3af); font-variant-numeric: tabular-nums; }
 .sh-al-rows { display: flex; flex-direction: column; gap: 3px; padding-left: 8px; border-left: 2px solid var(--rp-divider); }
-.sh-al-row { display: flex; gap: 8px; font-size: 0.76rem; align-items: baseline; }
+.sh-al-row { display: flex; gap: 8px; font-size: var(--ork-font-size-sm); align-items: baseline; }
 .sh-al-rowtime { min-width: 28px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.sh-al-state { min-width: 120px; color: var(--rp-text-muted, #9ca3af); font-size: 0.72rem; }
-.sh-al-user  { min-width: 100px; color: var(--rp-text-muted, #9ca3af); font-size: 0.72rem; }
-.sh-al-sql { font-family: monospace; font-size: 0.72rem; color: var(--rp-text-secondary, #374151); word-break: break-all; }
-.sh-al-none { font-size: 0.76rem; color: var(--rp-text-muted, #9ca3af); font-style: italic; }
+.sh-al-state { min-width: 120px; color: var(--rp-text-muted, #9ca3af); font-size: var(--ork-font-size-sm); }
+.sh-al-user  { min-width: 100px; color: var(--rp-text-muted, #9ca3af); font-size: var(--ork-font-size-sm); }
+.sh-al-sql { font-family: monospace; font-size: var(--ork-font-size-sm); color: var(--rp-text-secondary, #374151); word-break: break-all; }
+.sh-al-none { font-size: var(--ork-font-size-sm); color: var(--rp-text-muted, #9ca3af); font-style: italic; }
 
 html[data-theme="dark"] .sh-al-clear { border-color: #4a5568; color: #a0aec0; }
 html[data-theme="dark"] .sh-al-clear:hover { background: var(--ork-bg-tertiary); }
@@ -128,14 +128,14 @@ html[data-theme="dark"] .sh-al-sql   { color: #a0aec0; }
 html[data-theme="dark"] .sh-al-none  { color: #718096; }
 
 /* Optional filesystem check */
-.sh-fs-btn { font-size: 0.78rem; padding: 6px 14px; border: 1px solid var(--rp-border, #d1d5db); border-radius: 4px; background: var(--rp-bg-secondary, #f3f4f6); cursor: pointer; color: var(--rp-text, #111827); display: inline-flex; align-items: center; gap: 6px; }
+.sh-fs-btn { font-size: var(--ork-font-size-sm); padding: 6px 14px; border: 1px solid var(--rp-border, #d1d5db); border-radius: 4px; background: var(--rp-bg-secondary, #f3f4f6); cursor: pointer; color: var(--rp-text, #111827); display: inline-flex; align-items: center; gap: 6px; }
 .sh-fs-btn:hover:not(:disabled) { background: var(--rp-bg, #fff); }
 .sh-fs-btn:disabled { opacity: 0.6; cursor: wait; }
-.sh-fs-row { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--rp-divider); font-size: 0.85rem; }
+.sh-fs-row { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--rp-divider); font-size: var(--ork-font-size-md); }
 .sh-fs-row:last-child { border-bottom: none; }
 .sh-fs-row.warn  > span:last-child { color: #b45309; font-weight: 600; }
 .sh-fs-row.alert > span:last-child { color: #b91c1c; font-weight: 700; }
-.sh-fs-checked { font-size: 0.7rem; color: var(--rp-text-muted, #9ca3af); margin-top: 8px; font-style: italic; }
+.sh-fs-checked { font-size: var(--ork-font-size-xs); color: var(--rp-text-muted, #9ca3af); margin-top: 8px; font-style: italic; }
 #sh-fs-result { margin-top: 12px; }
 html[data-theme="dark"] .sh-fs-btn { background: var(--ork-bg-tertiary); border-color: #4a5568; color: #e2e8f0; }
 html[data-theme="dark"] .sh-fs-btn:hover:not(:disabled) { background: #4a5568; }
@@ -146,21 +146,21 @@ html[data-theme="dark"] .sh-fs-checked { color: #718096; }
 /* Load test (dev only) */
 .sh-lt-controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; margin-bottom: 16px; }
 .sh-lt-group { display: flex; flex-direction: column; gap: 3px; }
-.sh-lt-label { font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--rp-text-muted, #9ca3af); }
-.sh-lt-select { padding: 6px 10px; border: 1px solid var(--ork-input-border); border-radius: 6px; font-size: 0.84rem; color: var(--rp-text, #111827); background: var(--ork-input-bg); }
+.sh-lt-label { font-size: var(--ork-font-size-xs); font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--rp-text-muted, #9ca3af); }
+.sh-lt-select { padding: 6px 10px; border: 1px solid var(--ork-input-border); border-radius: 6px; font-size: var(--ork-font-size-base); color: var(--rp-text, #111827); background: var(--ork-input-bg); }
 .sh-lt-slider-row { display: flex; align-items: center; gap: 8px; }
 .sh-lt-slider { width: 120px; }
 .sh-lt-slider-val { font-weight: 700; min-width: 2ch; font-variant-numeric: tabular-nums; }
-.sh-lt-btn { padding: 7px 20px; border: none; border-radius: 6px; font-size: 0.85rem; font-weight: 700; cursor: pointer; }
+.sh-lt-btn { padding: 7px 20px; border: none; border-radius: 6px; font-size: var(--ork-font-size-md); font-weight: 700; cursor: pointer; }
 .sh-lt-btn-start { background: #4338ca; color: #fff; }
 .sh-lt-btn-start:hover { background: #3730a3; }
 .sh-lt-btn-stop  { background: #dc2626; color: #fff; }
 .sh-lt-btn-stop:hover { background: #b91c1c; }
 .sh-lt-stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
 .sh-lt-stat { background: var(--ork-bg-inset); border: 1px solid var(--rp-border, #e5e7eb); border-radius: 8px; padding: 10px 12px; text-align: center; }
-.sh-lt-stat-val { font-size: 1.4rem; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--rp-text, #111827); }
-.sh-lt-stat-label { font-size: 0.68rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--rp-text-muted, #9ca3af); margin-top: 2px; }
-.sh-lt-log { margin-top: 12px; max-height: 120px; overflow-y: auto; font-size: 0.75rem; font-family: monospace; color: var(--rp-text-secondary, #374151); background: var(--ork-bg-inset); border: 1px solid var(--rp-border, #e5e7eb); border-radius: 6px; padding: 8px 10px; }
+.sh-lt-stat-val { font-size: var(--ork-font-size-4xl); font-weight: 700; font-variant-numeric: tabular-nums; color: var(--rp-text, #111827); }
+.sh-lt-stat-label { font-size: var(--ork-font-size-xs); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--rp-text-muted, #9ca3af); margin-top: 2px; }
+.sh-lt-log { margin-top: 12px; max-height: 120px; overflow-y: auto; font-size: var(--ork-font-size-sm); font-family: monospace; color: var(--rp-text-secondary, #374151); background: var(--ork-bg-inset); border: 1px solid var(--rp-border, #e5e7eb); border-radius: 6px; padding: 8px 10px; }
 html[data-theme="dark"] .sh-lt-select { background: var(--ork-bg-tertiary); border-color: #4a5568; color: #e2e8f0; }
 html[data-theme="dark"] .sh-lt-stat { background: var(--ork-bg-tertiary); border-color: #4a5568; }
 html[data-theme="dark"] .sh-lt-stat-val { color: #e2e8f0; }
@@ -179,7 +179,7 @@ html[data-theme="dark"] .sh-lt-log { background: #1e2433; border-color: #4a5568;
 		</div>
 		<div class="rp-header-actions" style="display:flex;align-items:center;gap:10px;">
 			<span class="sh-status-dot live" id="sh-dot"></span>
-			<span style="font-size:0.8rem;color:var(--rp-text-secondary,#374151)">Live</span>
+			<span style="font-size:var(--ork-font-size-base);color:var(--rp-text-secondary,#374151)">Live</span>
 			<span class="sh-last-updated" id="sh-updated">—</span>
 		</div>
 	</div>
@@ -319,7 +319,7 @@ html[data-theme="dark"] .sh-lt-log { background: #1e2433; border-color: #4a5568;
 	/* ── Render FPM panel ───────────────────────────── */
 	function renderFpm(fpm) {
 		if (!fpm) {
-			document.getElementById('sh-workers').innerHTML = '<span style="color:#9ca3af;font-size:0.8rem">FPM status unavailable</span>';
+			document.getElementById('sh-workers').innerHTML = '<span style="color:#9ca3af;font-size:var(--ork-font-size-base)">FPM status unavailable</span>';
 			document.getElementById('sh-fpm-metrics').innerHTML = '';
 			return;
 		}
@@ -437,7 +437,7 @@ html[data-theme="dark"] .sh-lt-log { background: #1e2433; border-color: #4a5568;
 	/* ── Render process list ────────────────────────── */
 	function renderProcs(procs) {
 		if (!procs || !procs.length) {
-			document.getElementById('sh-procs').innerHTML = '<div class="sh-empty"><i class="fas fa-check-circle" style="font-size:1.5rem;color:#16a34a;margin-bottom:6px;display:block"></i>No active queries</div>';
+			document.getElementById('sh-procs').innerHTML = '<div class="sh-empty"><i class="fas fa-check-circle" style="font-size:var(--ork-font-size-4xl);color:#16a34a;margin-bottom:6px;display:block"></i>No active queries</div>';
 			return;
 		}
 		var html = '<table class="sh-proc-table"><thead><tr><th>Time</th><th>Cmd</th><th>User</th><th>State</th><th>Query</th></tr></thead><tbody>';

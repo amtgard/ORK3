@@ -185,9 +185,9 @@ if (!function_exists('cp_track_chip')) {
 
 /* Published mode: Grant / Skip */
 .cp-grant-actions { display: flex; gap: 6px; justify-content: flex-end; }
-.cp-btn-grant { background: var(--ork-btn-success-bg); color: var(--ork-text-on-accent); border: none; padding: 5px 12px; border-radius: 5px; font-size: 12px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; transition: background .1s; }
+.cp-btn-grant { background: var(--ork-btn-success-bg); color: var(--ork-text-on-accent); border: none; padding: 5px 12px; border-radius: 5px; font-size: var(--ork-font-size-sm); font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; transition: background .1s; }
 .cp-btn-grant:hover { background: var(--ork-btn-success-hover-bg); }
-.cp-btn-skip  { background: var(--cp-panel-head); color: var(--ork-text-muted); border: 1px solid var(--ork-border-dark); padding: 5px 10px; border-radius: 5px; font-size: 12px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; transition: background .1s; }
+.cp-btn-skip  { background: var(--cp-panel-head); color: var(--ork-text-muted); border: 1px solid var(--ork-border-dark); padding: 5px 10px; border-radius: 5px; font-size: var(--ork-font-size-sm); font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; transition: background .1s; }
 .cp-btn-skip:hover  { background: var(--cp-raised); color: var(--ork-text-secondary); }
 .cp-award-row.cp-granted { opacity: .6; }
 .cp-award-row.cp-skipped  { opacity: .45; }
@@ -209,34 +209,34 @@ if (!function_exists('cp_track_chip')) {
 .cp-award-row:last-child { border-bottom: none; }
 .cp-award-row-main { display: flex; align-items: center; gap: 10px; padding: 10px 16px; cursor: pointer; }
 .cp-award-row-main:hover { background: var(--cp-panel-head); }
-.cp-award-drag { color: var(--cp-mark); cursor: grab; font-size: 14px; }
+.cp-award-drag { color: var(--cp-mark); cursor: grab; font-size: var(--ork-font-size-md); }
 .cp-award-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.cp-award-line1 { display: flex; align-items: center; gap: 6px; font-weight: 700; color: var(--ork-text); font-size: 14px; min-width: 0; }
-.cp-award-park { font-weight: 400; color: var(--ork-text-muted); font-size: 11px; letter-spacing: .2px; flex-shrink: 0; }
-.cp-award-line2 { display: flex; align-items: center; gap: 5px; color: var(--ork-text-secondary); font-size: 13px; min-width: 0; flex-wrap: wrap; }
+.cp-award-line1 { display: flex; align-items: center; gap: 6px; font-weight: 700; color: var(--ork-text); font-size: var(--ork-font-size-md); min-width: 0; }
+.cp-award-park { font-weight: 400; color: var(--ork-text-muted); font-size: var(--ork-font-size-xs); letter-spacing: .2px; flex-shrink: 0; }
+.cp-award-line2 { display: flex; align-items: center; gap: 5px; color: var(--ork-text-secondary); font-size: var(--ork-font-size-base); min-width: 0; flex-wrap: wrap; }
 .cp-award-name-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex-shrink: 1; }
-.cp-note-btn { background: none; border: none; cursor: pointer; color: var(--ork-text-hint); font-size: 12px; padding: 0 2px; flex-shrink: 0; line-height: 1; transition: color .15s; }
+.cp-note-btn { background: none; border: none; cursor: pointer; color: var(--ork-text-hint); font-size: var(--ork-font-size-sm); padding: 0 2px; flex-shrink: 0; line-height: 1; transition: color .15s; }
 .cp-note-btn:hover { color: var(--ork-text-secondary); }
-#cp-note-popup { position: fixed; background: var(--ork-tip-bg); color: var(--ork-tip-text); font-size: 12px; line-height: 1.55; border-radius: 6px; padding: 10px 12px; max-width: 280px; z-index: 1200; box-shadow: 0 4px 16px rgba(0,0,0,.3); display: none; }
+#cp-note-popup { position: fixed; background: var(--ork-tip-bg); color: var(--ork-tip-text); font-size: var(--ork-font-size-sm); line-height: 1.55; border-radius: 6px; padding: 10px 12px; max-width: 280px; z-index: 1200; box-shadow: 0 4px 16px rgba(0,0,0,.3); display: none; }
 #cp-note-popup-text { white-space: pre-wrap; word-break: break-word; display: block; }
 #cp-note-popup-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
-#cp-note-popup-title { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .6px; opacity: .75; }
-#cp-note-popup-close { background: none; border: none; color: inherit; opacity: .7; cursor: pointer; font-size: 14px; line-height: 1; padding: 0; margin-left: 12px; flex-shrink: 0; }
+#cp-note-popup-title { font-size: var(--ork-font-size-2xs); font-weight: 700; text-transform: uppercase; letter-spacing: .6px; opacity: .75; }
+#cp-note-popup-close { background: none; border: none; color: inherit; opacity: .7; cursor: pointer; font-size: var(--ork-font-size-md); line-height: 1; padding: 0; margin-left: 12px; flex-shrink: 0; }
 #cp-note-popup-close:hover { opacity: 1; }
-.cp-award-rank:not(.ladder-rank) { color: var(--ork-text-hint); font-size: 12px; flex-shrink: 0; }
-.cp-award-rank.ladder-rank { font-size: 12px; flex-shrink: 0; }
+.cp-award-rank:not(.ladder-rank) { color: var(--ork-text-hint); font-size: var(--ork-font-size-sm); flex-shrink: 0; }
+.cp-award-rank.ladder-rank { font-size: var(--ork-font-size-sm); flex-shrink: 0; }
 .cp-award-flags { display: inline-flex; gap: 5px; align-items: center; flex-shrink: 0; }
 .cp-award-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
-.cp-flag-local { background: #fff3cd; color: #856404; border: 1px solid #ffc107; width: 20px; height: 20px; border-radius: 50%; font-size: 10px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; cursor: default; }
-.cp-flag-rec   { background: #e8f4fd; color: #1a6e9a; border: 1px solid #bee3f8; width: 20px; height: 20px; border-radius: 50%; font-size: 10px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; cursor: default; }
-.cp-type-ladder { background: #faf5ff; color: #6b46c1; border: 1px solid #d6bcfa; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 700; }
-.cp-type-title  { background: #fffff0; color: #975a16; border: 1px solid #f6e05e; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 700; }
-.cp-type-award  { background: #f0fff4; color: #276749; border: 1px solid #9ae6b4; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 700; }
-.cp-type-paragon    { background: #e6fffa; color: #234e52; border: 1px solid #81e6d9; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 700; }
-.cp-type-masterhood { background: #ebf8ff; color: #2c5282; border: 1px solid #90cdf4; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 700; }
-.cp-type-knighthood { background: #fff5f5; color: #9b2c2c; border: 1px solid #feb2b2; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 700; }
-.cp-type-custom     { background: #f7fafc; color: #4a5568; border: 1px solid #cbd5e0; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 700; }
-.cp-type-note       { background: #fff; color: #718096; border: 1px dashed #a0aec0; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 700; }
+.cp-flag-local { background: #fff3cd; color: #856404; border: 1px solid #ffc107; width: 20px; height: 20px; border-radius: 50%; font-size: var(--ork-font-size-2xs); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; cursor: default; }
+.cp-flag-rec   { background: #e8f4fd; color: #1a6e9a; border: 1px solid #bee3f8; width: 20px; height: 20px; border-radius: 50%; font-size: var(--ork-font-size-2xs); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; cursor: default; }
+.cp-type-ladder { background: #faf5ff; color: #6b46c1; border: 1px solid #d6bcfa; padding: 2px 8px; border-radius: 10px; font-size: var(--ork-font-size-xs); font-weight: 700; }
+.cp-type-title  { background: #fffff0; color: #975a16; border: 1px solid #f6e05e; padding: 2px 8px; border-radius: 10px; font-size: var(--ork-font-size-xs); font-weight: 700; }
+.cp-type-award  { background: #f0fff4; color: #276749; border: 1px solid #9ae6b4; padding: 2px 8px; border-radius: 10px; font-size: var(--ork-font-size-xs); font-weight: 700; }
+.cp-type-paragon    { background: #e6fffa; color: #234e52; border: 1px solid #81e6d9; padding: 2px 8px; border-radius: 10px; font-size: var(--ork-font-size-xs); font-weight: 700; }
+.cp-type-masterhood { background: #ebf8ff; color: #2c5282; border: 1px solid #90cdf4; padding: 2px 8px; border-radius: 10px; font-size: var(--ork-font-size-xs); font-weight: 700; }
+.cp-type-knighthood { background: #fff5f5; color: #9b2c2c; border: 1px solid #feb2b2; padding: 2px 8px; border-radius: 10px; font-size: var(--ork-font-size-xs); font-weight: 700; }
+.cp-type-custom     { background: #f7fafc; color: #4a5568; border: 1px solid #cbd5e0; padding: 2px 8px; border-radius: 10px; font-size: var(--ork-font-size-xs); font-weight: 700; }
+.cp-type-note       { background: #fff; color: #718096; border: 1px dashed #a0aec0; padding: 2px 8px; border-radius: 10px; font-size: var(--ork-font-size-xs); font-weight: 700; }
 .cp-award-row-expand { display: none; padding: 12px 16px 16px 52px; border-top: 1px solid var(--ork-divider); background: var(--cp-row-alt); }
 .cp-award-row-expand.open { display: block; }
 /* Highlight the main line of the row whose details panel is open, so it's clear
@@ -247,8 +247,8 @@ if (!function_exists('cp_track_chip')) {
 html[data-theme="dark"] .cp-award-row-main:has(+ .cp-award-row-expand.open) { background: rgba(66,153,225,.12); box-shadow: inset 3px 0 0 #4299e1; }
 .cp-expand-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
 .cp-expand-ptl { margin-bottom: 12px; }
-.cp-expand-label { font-size: 11px; font-weight: 700; color: var(--ork-text-muted); text-transform: uppercase; letter-spacing: .4px; margin-bottom: 3px; }
-.cp-expand-val { font-size: 13px; color: var(--ork-text); }
+.cp-expand-label { font-size: var(--ork-font-size-xs); font-weight: 700; color: var(--ork-text-muted); text-transform: uppercase; letter-spacing: .4px; margin-bottom: 3px; }
+.cp-expand-val { font-size: var(--ork-font-size-base); color: var(--ork-text); }
 /* Base font-size for the maker autocompletes; was inline, moved here so the
    pointer:coarse 16px rule can win without an inline style outranking it. */
 /* box-sizing, so the two maker inputs actually sit in their grid cells. Each
@@ -257,14 +257,14 @@ html[data-theme="dark"] .cp-award-row-main:has(+ .cp-award-row-expand.open) { ba
    .cp-notes-area each set it themselves, and this one was missed. The inputs
    therefore measured 18px wider than their column and swallowed the 12px
    .cp-expand-grid gap, so Scroll Maker and Regalia Maker ran together. */
-.cp-maker-ac { font-size: 13px; box-sizing: border-box; }
-.cp-notes-area { width: 100%; border: 1px solid #cbd5e0; border-radius: 5px; padding: 7px 10px; font-size: 13px; resize: vertical; min-height: 60px; box-sizing: border-box; }
+.cp-maker-ac { font-size: var(--ork-font-size-base); box-sizing: border-box; }
+.cp-notes-area { width: 100%; border: 1px solid #cbd5e0; border-radius: 5px; padding: 7px 10px; font-size: var(--ork-font-size-base); resize: vertical; min-height: 60px; box-sizing: border-box; }
 .cp-pubcomment-wrap .cp-notes-area { border-color: #9ae6b4; box-shadow: 0 0 0 1px rgba(72, 187, 120, .2); }
 .cp-notes-area.cp-notes-internal { border-color: #f6e05e; box-shadow: 0 0 0 1px rgba(236, 201, 75, .2); }
 button.cp-btn-primary.cp-row-save { background: var(--ork-btn-bright-bg); border-color: var(--ork-btn-bright-bg); color: var(--ork-text-on-accent); }
 button.cp-btn-primary.cp-row-save.is-saved { background: #2f855a; border-color: #2f855a; }
 .cp-pc-label-row { display: flex; align-items: center; gap: 8px; }
-.cp-rec-hint-btn { background: none; border: none; padding: 0; cursor: pointer; font-size: 12px; color: var(--ork-blue-link); line-height: 1; }
+.cp-rec-hint-btn { background: none; border: none; padding: 0; cursor: pointer; font-size: var(--ork-font-size-sm); color: var(--ork-blue-link); line-height: 1; }
 .cp-rec-hint-btn:hover { text-decoration: underline; }
 .cp-pubcomment-wrap { position: relative; }
 /* No placeholder when the rec-reason ghost text is showing. .cp-rec-hint is an
@@ -272,18 +272,18 @@ button.cp-btn-primary.cp-row-save.is-saved { background: #2f855a; border-color: 
    the placeholder on the same empty field, so the two rendered on top of each
    other. The hint is the more useful of the two -- it is the actual wording
    being offered -- so the generic placeholder stands down while it is shown. */
-.cp-rec-hint { position: absolute; top: 1px; left: 1px; right: 1px; padding: 7px 38px 7px 10px; font-size: 13px; line-height: 1.35; color: var(--ork-text-muted); font-style: italic; white-space: normal; overflow: hidden; pointer-events: none; box-sizing: border-box; max-height: calc(100% - 2px); }
+.cp-rec-hint { position: absolute; top: 1px; left: 1px; right: 1px; padding: 7px 38px 7px 10px; font-size: var(--ork-font-size-base); line-height: 1.35; color: var(--ork-text-muted); font-style: italic; white-space: normal; overflow: hidden; pointer-events: none; box-sizing: border-box; max-height: calc(100% - 2px); }
 /* Item 4: a DELIBERATELY cleared citation must not look like an untouched one — an
    untouched row still shows the rec text as a ghost hint, a cleared row shows this. */
-.cp-pc-cleared { margin-top: 6px; font-size: 11px; line-height: 1.4; color: #744210; background: #fffbeb; border: 1px solid #f6e05e; border-radius: 5px; padding: 6px 8px; }
+.cp-pc-cleared { margin-top: 6px; font-size: var(--ork-font-size-xs); line-height: 1.4; color: #744210; background: #fffbeb; border: 1px solid #f6e05e; border-radius: 5px; padding: 6px 8px; }
 .cp-pc-cleared i { margin-right: 4px; color: #b7791f; }
-.cp-pc-cleared .cp-rec-hint-btn { margin-left: 4px; font-size: 11px; }
+.cp-pc-cleared .cp-rec-hint-btn { margin-left: 4px; font-size: var(--ork-font-size-xs); }
 /* Monarchy Only rec: its reason is shown to officers for reference but is never a
    citation — no ghost text, no (Start from Rec), nothing that copies it. */
-.cp-pc-monarchy { margin-top: 6px; font-size: 11px; line-height: 1.4; color: #553c9a; background: #faf5ff; border: 1px solid #d6bcfa; border-radius: 5px; padding: 6px 8px; }
+.cp-pc-monarchy { margin-top: 6px; font-size: var(--ork-font-size-xs); line-height: 1.4; color: #553c9a; background: #faf5ff; border: 1px solid #d6bcfa; border-radius: 5px; padding: 6px 8px; }
 .cp-pc-monarchy i { margin-right: 4px; color: #6b46c1; }
 .cp-pc-monarchy-reason { margin-top: 4px; color: #4a5568; font-style: italic; white-space: pre-wrap; overflow-wrap: anywhere; }
-.cp-artisan-row { display: flex; align-items: center; gap: 8px; font-size: 13px; margin-bottom: 4px; }
+.cp-artisan-row { display: flex; align-items: center; gap: 8px; font-size: var(--ork-font-size-base); margin-bottom: 4px; }
 /* Right-aligned: Save and Remove act on the whole award row, but sitting
    left-aligned directly beneath "Add Artisan" they read as part of the
    artisan block above them. Pushing them to the opposite edge breaks that
@@ -297,11 +297,11 @@ button.cp-btn-primary.cp-row-save.is-saved { background: #2f855a; border-color: 
 
 /* Reorder arrows */
 .cp-reorder-btns { display: flex; flex-direction: column; gap: 1px; }
-.cp-reorder-btn { background: none; border: 1px solid var(--cp-panel-line); color: var(--ork-text-hint); width: 18px; height: 14px; font-size: 9px; cursor: pointer; border-radius: 2px; display: flex; align-items: center; justify-content: center; padding: 0; }
+.cp-reorder-btn { background: none; border: 1px solid var(--cp-panel-line); color: var(--ork-text-hint); width: 18px; height: 14px; font-size: var(--ork-font-size-3xs); cursor: pointer; border-radius: 2px; display: flex; align-items: center; justify-content: center; padding: 0; }
 .cp-reorder-btn:hover { background: var(--cp-raised); color: var(--ork-text-secondary); }
 
 /* Empty */
-.cp-award-empty { text-align: center; padding: 36px 24px; color: var(--ork-text-hint); font-size: 14px; }
+.cp-award-empty { text-align: center; padding: 36px 24px; color: var(--ork-text-hint); font-size: var(--ork-font-size-md); }
 
 /* Rank pill picker (ad-hoc Add Award modal) — .cp-rank-pills/.cp-rank-pill live in the
    shared court-planner.css (Task 8 moved them there so Court_record.tpl's rank popover
@@ -311,10 +311,10 @@ button.cp-btn-primary.cp-row-save.is-saved { background: #2f855a; border-color: 
 /* Rec list */
 /* Rec modal redesign */
 .cp-rm-search-wrap { position: relative; margin-bottom: 10px; }
-.cp-rm-search-wrap i { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--ork-text-hint); font-size: 13px; pointer-events: none; }
-.cp-rm-search { width: 100%; padding: 8px 10px 8px 32px; border: 1px solid var(--ork-border-dark); border-radius: 6px; font-size: 13px; box-sizing: border-box; outline: none; }
+.cp-rm-search-wrap i { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--ork-text-hint); font-size: var(--ork-font-size-base); pointer-events: none; }
+.cp-rm-search { width: 100%; padding: 8px 10px 8px 32px; border: 1px solid var(--ork-border-dark); border-radius: 6px; font-size: var(--ork-font-size-base); box-sizing: border-box; outline: none; }
 .cp-rm-search:focus { border-color: var(--ork-focus-ring); box-shadow: 0 0 0 3px rgba(66,153,225,.15); }
-.cp-rm-meta { font-size: 12px; color: var(--ork-text-muted); margin-bottom: 10px; }
+.cp-rm-meta { font-size: var(--ork-font-size-sm); color: var(--ork-text-muted); margin-bottom: 10px; }
 .cp-rm-meta strong { color: var(--ork-link); }
 /* A FIXED height, not max-height. The list is the only thing in this modal
    that changes size, so with max-height the whole dialog grew and shrank as
@@ -331,7 +331,7 @@ button.cp-btn-primary.cp-row-save.is-saved { background: #2f855a; border-color: 
 .cp-rm-row.selected { background: var(--ork-alert-info-bg); }
 .cp-rm-row.selected::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--ork-blue-primary); border-radius: 8px 0 0 8px; }
 .cp-rm-row.already { cursor: default; background: var(--cp-row-alt); }
-.cp-rm-avatar { width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: var(--ork-text-on-accent); flex-shrink: 0; }
+.cp-rm-avatar { width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: var(--ork-font-size-sm); font-weight: 700; color: var(--ork-text-on-accent); flex-shrink: 0; }
 .cp-rm-main { flex: 1; min-width: 0; }
 /* Header line: persona · award · rank · date — all on one row, bullet-separated */
 .cp-rm-head { display: flex; align-items: baseline; gap: 6px; flex-wrap: nowrap; overflow: hidden; line-height: 1.25; }
@@ -341,24 +341,24 @@ button.cp-btn-primary.cp-row-save.is-saved { background: #2f855a; border-color: 
    the one field you actually need to judge the row. The persona now shrinks
    first (and twice as fast), which costs less: it repeats down the list and is
    usually the same player several rows running. */
-.cp-rm-persona { font-weight: 700; font-size: 13px; color: var(--ork-text-strong); flex-shrink: 2; min-width: 90px; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cp-rm-park    { font-size: 11px; font-weight: 400; color: var(--ork-text-hint); letter-spacing: .2px; flex-shrink: 0; }
-.cp-rm-award   { font-size: 12px; color: var(--ork-text-secondary); flex-shrink: 1; min-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cp-rm-rank    { display: inline-block; background: var(--cp-raised); color: var(--ork-text-secondary); border-radius: 4px; font-size: 10px; font-weight: 700; padding: 1px 6px; flex-shrink: 0; }
-.cp-rm-date    { font-size: 11px; color: var(--ork-text-hint); white-space: nowrap; flex-shrink: 0; }
-.cp-rm-sep     { color: var(--cp-mark); font-size: 11px; flex-shrink: 0; user-select: none; }
-.cp-rm-reason  { font-size: 11px; color: var(--ork-text-muted); line-height: 1.35; margin-top: 2px; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; font-style: italic; }
+.cp-rm-persona { font-weight: 700; font-size: var(--ork-font-size-base); color: var(--ork-text-strong); flex-shrink: 2; min-width: 90px; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cp-rm-park    { font-size: var(--ork-font-size-xs); font-weight: 400; color: var(--ork-text-hint); letter-spacing: .2px; flex-shrink: 0; }
+.cp-rm-award   { font-size: var(--ork-font-size-sm); color: var(--ork-text-secondary); flex-shrink: 1; min-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cp-rm-rank    { display: inline-block; background: var(--cp-raised); color: var(--ork-text-secondary); border-radius: 4px; font-size: var(--ork-font-size-2xs); font-weight: 700; padding: 1px 6px; flex-shrink: 0; }
+.cp-rm-date    { font-size: var(--ork-font-size-xs); color: var(--ork-text-hint); white-space: nowrap; flex-shrink: 0; }
+.cp-rm-sep     { color: var(--cp-mark); font-size: var(--ork-font-size-xs); flex-shrink: 0; user-select: none; }
+.cp-rm-reason  { font-size: var(--ork-font-size-xs); color: var(--ork-text-muted); line-height: 1.35; margin-top: 2px; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; font-style: italic; }
 .cp-rm-right { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; flex-shrink: 0; }
-.cp-rm-in-plan { background: #fefcbf; color: #744210; border: 1px solid #f6e05e; padding: 2px 8px; border-radius: 10px; font-size: 10px; font-weight: 700; white-space: nowrap; }
+.cp-rm-in-plan { background: #fefcbf; color: #744210; border: 1px solid #f6e05e; padding: 2px 8px; border-radius: 10px; font-size: var(--ork-font-size-2xs); font-weight: 700; white-space: nowrap; }
 /* Icon only. The words 'Can't add' cost more width than they earned: this
    badge sits at the right-hand end of a row that was already squeezing the
    award name, and it pushed the green 'Already has' pill out of view. The
    reason now lives entirely in the tooltip and the aria-label, which say
    'Cannot be added: <why>' rather than restating the pill next to it. */
-.cp-rm-cantadd { display: inline-flex; align-items: center; justify-content: center; padding: 0; width: 20px; height: 20px; border-radius: 50%; font-size: 11px; }
-.cp-rm-check { width: 20px; height: 20px; border-radius: 50%; background: var(--ork-btn-primary-bg); color: var(--ork-text-on-accent); display: none; align-items: center; justify-content: center; font-size: 11px; }
+.cp-rm-cantadd { display: inline-flex; align-items: center; justify-content: center; padding: 0; width: 20px; height: 20px; border-radius: 50%; font-size: var(--ork-font-size-xs); }
+.cp-rm-check { width: 20px; height: 20px; border-radius: 50%; background: var(--ork-btn-primary-bg); color: var(--ork-text-on-accent); display: none; align-items: center; justify-content: center; font-size: var(--ork-font-size-xs); }
 .cp-rm-row.selected .cp-rm-check { display: flex; }
-.cp-rm-empty { text-align: center; padding: 28px 16px; color: var(--ork-text-hint); font-size: 13px; }
+.cp-rm-empty { text-align: center; padding: 28px 16px; color: var(--ork-text-hint); font-size: var(--ork-font-size-base); }
 /* A FLEX CHILD, not absolutely positioned. .cp-rm-check is a flex child that
    lands at the right-hand end of the row, so an absolute trash at right:8px
    sat on top of it -- but only on .selected rows, because the check is
@@ -370,18 +370,18 @@ button.cp-btn-primary.cp-row-save.is-saved { background: #2f855a; border-color: 
    margins therefore have nothing to distribute and the trash just stays on the
    left. Explicit order puts the pair at the right-hand end, check then trash,
    without touching the two places that render this row. */
-.cp-rm-trash { order: 3; flex: none; position: relative; background: none; border: none; color: #fed7d7; cursor: pointer; font-size: 13px; padding: 3px 5px; border-radius: 4px; opacity: 0; transition: opacity .15s, color .15s; }
+.cp-rm-trash { order: 3; flex: none; position: relative; background: none; border: none; color: #fed7d7; cursor: pointer; font-size: var(--ork-font-size-base); padding: 3px 5px; border-radius: 4px; opacity: 0; transition: opacity .15s, color .15s; }
 .cp-rm-check { order: 2; }
 .cp-rm-row:hover .cp-rm-trash { opacity: 1; }
 .cp-rm-trash:hover { color: var(--ork-red-danger); background: var(--ork-bg-danger-soft); }
 /* Visual spec only -- see the catch-all suppression further down. Nothing here
    paints: cpTipShow() in court-planner.js renders a position:fixed node on
    <body> instead, because .cp-rm-list clips its descendants. */
-.cp-rm-trash[data-tip]:hover::after { content: attr(data-tip); position: absolute; right: 0; top: 100%; margin-top: 4px; width: 200px; white-space: normal; background: var(--ork-tip-bg); color: var(--ork-tip-text); padding: 6px 8px; border-radius: 4px; font-size: 11px; line-height: 1.35; text-align: left; box-shadow: 0 2px 6px rgba(0,0,0,0.25); z-index: 1001; pointer-events: none; }
+.cp-rm-trash[data-tip]:hover::after { content: attr(data-tip); position: absolute; right: 0; top: 100%; margin-top: 4px; width: 200px; white-space: normal; background: var(--ork-tip-bg); color: var(--ork-tip-text); padding: 6px 8px; border-radius: 4px; font-size: var(--ork-font-size-xs); line-height: 1.35; text-align: left; box-shadow: 0 2px 6px rgba(0,0,0,0.25); z-index: 1001; pointer-events: none; }
 .cp-flag-rec[data-tip] { position: relative; }
-.cp-flag-rec[data-tip]:hover::after { content: attr(data-tip); position: absolute; top: 100%; right: 0; margin-top: 4px; width: max-content; max-width: 200px; white-space: normal; background: var(--ork-tip-bg); color: var(--ork-tip-text); padding: 6px 8px; border-radius: 4px; font-size: 11px; line-height: 1.35; text-align: left; box-shadow: 0 2px 6px rgba(0,0,0,0.25); z-index: 50; pointer-events: none; }
+.cp-flag-rec[data-tip]:hover::after { content: attr(data-tip); position: absolute; top: 100%; right: 0; margin-top: 4px; width: max-content; max-width: 200px; white-space: normal; background: var(--ork-tip-bg); color: var(--ork-tip-text); padding: 6px 8px; border-radius: 4px; font-size: var(--ork-font-size-xs); line-height: 1.35; text-align: left; box-shadow: 0 2px 6px rgba(0,0,0,0.25); z-index: 50; pointer-events: none; }
 .cp-send-local-btn { position: relative; }
-.cp-send-local-btn[data-tip]:hover::after { content: attr(data-tip); position: absolute; top: 100%; left: 0; margin-top: 4px; width: max-content; max-width: 240px; white-space: normal; background: var(--ork-tip-bg); color: var(--ork-tip-text); padding: 6px 8px; border-radius: 4px; font-size: 11px; line-height: 1.35; text-align: left; box-shadow: 0 2px 6px rgba(0,0,0,0.25); z-index: 50; pointer-events: none; }
+.cp-send-local-btn[data-tip]:hover::after { content: attr(data-tip); position: absolute; top: 100%; left: 0; margin-top: 4px; width: max-content; max-width: 240px; white-space: normal; background: var(--ork-tip-bg); color: var(--ork-tip-text); padding: 6px 8px; border-radius: 4px; font-size: var(--ork-font-size-xs); line-height: 1.35; text-align: left; box-shadow: 0 2px 6px rgba(0,0,0,0.25); z-index: 50; pointer-events: none; }
 /* Catch-all: every ::after tooltip on this page is replaced by the .cp-jstip
    node from court-planner.js. The per-element rules above are left in place
    as the visual spec that node copies, but none of them may paint -- they
@@ -392,13 +392,13 @@ button.cp-btn-primary.cp-row-save.is-saved { background: #2f855a; border-color: 
 [data-tip]:hover::after { display: none !important; }
 .cp-rm-row.dismissing { opacity: 0; transition: opacity .3s; }
 .cp-rm-controls { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
-.cp-rm-sort-label { font-size: 11px; font-weight: 600; color: var(--ork-text-muted); text-transform: uppercase; letter-spacing: .4px; margin-right: 2px; }
-.cp-rm-sort-btn { background: var(--cp-panel-head); border: 1px solid var(--cp-panel-line); color: var(--ork-text-secondary); padding: 4px 10px; border-radius: 20px; font-size: 12px; cursor: pointer; font-weight: 600; transition: background .1s, border-color .1s; white-space: nowrap; }
+.cp-rm-sort-label { font-size: var(--ork-font-size-xs); font-weight: 600; color: var(--ork-text-muted); text-transform: uppercase; letter-spacing: .4px; margin-right: 2px; }
+.cp-rm-sort-btn { background: var(--cp-panel-head); border: 1px solid var(--cp-panel-line); color: var(--ork-text-secondary); padding: 4px 10px; border-radius: 20px; font-size: var(--ork-font-size-sm); cursor: pointer; font-weight: 600; transition: background .1s, border-color .1s; white-space: nowrap; }
 .cp-rm-sort-btn:hover { background: var(--cp-raised); }
 .cp-rm-sort-btn.active { background: var(--ork-btn-primary-bg); border-color: var(--ork-btn-primary-bg); color: var(--ork-text-on-accent); }
 
 /* View filter (Open / All / Snoozed / Already Qualified) */
-.cp-rm-view-btn { background: var(--cp-panel-head); border: 1px solid var(--cp-panel-line); color: var(--ork-text-secondary); padding: 4px 12px; border-radius: 20px; font-size: 12px; cursor: pointer; font-weight: 600; transition: background .1s, border-color .1s; white-space: nowrap; }
+.cp-rm-view-btn { background: var(--cp-panel-head); border: 1px solid var(--cp-panel-line); color: var(--ork-text-secondary); padding: 4px 12px; border-radius: 20px; font-size: var(--ork-font-size-sm); cursor: pointer; font-weight: 600; transition: background .1s, border-color .1s; white-space: nowrap; }
 .cp-rm-view-btn:hover { background: var(--cp-raised); }
 .cp-rm-view-btn.active { background: var(--ork-btn-primary-bg); border-color: var(--ork-btn-primary-bg); color: var(--ork-text-on-accent); }
 
@@ -409,7 +409,7 @@ button.cp-btn-primary.cp-row-save.is-saved { background: #2f855a; border-color: 
 #cp-rkf-pop { z-index: 1002; }
 #cp-rkf-pop .rkf-num { min-width: 26px; width: auto; }
 #cp-rkf-pop .rkf-hint { margin: 8px 0 4px; }
-.cp-rkf-note { margin: 0 0 10px; font-size: 12px; color: var(--ork-text-muted); }
+.cp-rkf-note { margin: 0 0 10px; font-size: var(--ork-font-size-sm); color: var(--ork-text-muted); }
 .cp-rkf-btn { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; }
 .cp-rkf-btn.is-active { background: var(--ork-btn-primary-bg); border-color: var(--ork-btn-primary-bg); color: var(--ork-text-on-accent); }
 @media (max-width: 600px) {
@@ -420,23 +420,23 @@ button.cp-btn-primary.cp-row-save.is-saved { background: #2f855a; border-color: 
 }
 
 /* Inline metadata chips inside the rec head */
-.cp-rm-age-badge { font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 4px; letter-spacing: .03em; flex-shrink: 0; }
+.cp-rm-age-badge { font-size: var(--ork-font-size-2xs); font-weight: 700; padding: 1px 6px; border-radius: 4px; letter-spacing: .03em; flex-shrink: 0; }
 .cp-age-green   { background: #f0fff4; color: #276749; }
 .cp-age-yellow  { background: #fffff0; color: #975a16; }
 .cp-age-orange  { background: #fffaf0; color: #c05621; }
 .cp-age-red     { background: #fff5f5; color: #c53030; }
 
-.cp-rm-seconds  { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; color: #2f855a; font-weight: 600; flex-shrink: 0; }
-.cp-rm-seconds i { font-size: 9px; }
+.cp-rm-seconds  { display: inline-flex; align-items: center; gap: 3px; font-size: var(--ork-font-size-xs); color: #2f855a; font-weight: 600; flex-shrink: 0; }
+.cp-rm-seconds i { font-size: var(--ork-font-size-3xs); }
 
-.cp-rm-onother  { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; color: #6b46c1; font-weight: 600; flex-shrink: 0; background: #faf5ff; border: 1px solid #d6bcfa; padding: 0 5px; border-radius: 4px; }
-.cp-rm-onother i { font-size: 9px; }
+.cp-rm-onother  { display: inline-flex; align-items: center; gap: 3px; font-size: var(--ork-font-size-xs); color: #6b46c1; font-weight: 600; flex-shrink: 0; background: #faf5ff; border: 1px solid #d6bcfa; padding: 0 5px; border-radius: 4px; }
+.cp-rm-onother i { font-size: var(--ork-font-size-3xs); }
 
-.cp-rm-qualified { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; color: #276749; font-weight: 600; flex-shrink: 0; background: #f0fff4; border: 1px solid #9ae6b4; padding: 0 5px; border-radius: 4px; }
-.cp-rm-qualified i { font-size: 9px; }
+.cp-rm-qualified { display: inline-flex; align-items: center; gap: 3px; font-size: var(--ork-font-size-xs); color: #276749; font-weight: 600; flex-shrink: 0; background: #f0fff4; border: 1px solid #9ae6b4; padding: 0 5px; border-radius: 4px; }
+.cp-rm-qualified i { font-size: var(--ork-font-size-3xs); }
 
-.cp-rm-snooze-chip { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; color: var(--ork-text-secondary); font-weight: 600; flex-shrink: 0; background: var(--ork-bg-tertiary); border: 1px solid var(--ork-border-dark); padding: 0 5px; border-radius: 4px; }
-.cp-rm-snooze-chip i { font-size: 9px; }
+.cp-rm-snooze-chip { display: inline-flex; align-items: center; gap: 3px; font-size: var(--ork-font-size-xs); color: var(--ork-text-secondary); font-weight: 600; flex-shrink: 0; background: var(--ork-bg-tertiary); border: 1px solid var(--ork-border-dark); padding: 0 5px; border-radius: 4px; }
+.cp-rm-snooze-chip i { font-size: var(--ork-font-size-3xs); }
 
 /* Snoozed rows render with a slight muting */
 .cp-rm-row.cp-rm-snoozed:not(.already) { opacity: .8; }
@@ -447,12 +447,12 @@ button.cp-btn-primary.cp-row-save.is-saved { background: #2f855a; border-color: 
 .cp-sidebar { width: 210px; flex-shrink: 0; }
 .cp-main-content { flex: 1; min-width: 0; }
 .cp-sidebar-card { background: var(--cp-panel); border: 1px solid var(--cp-panel-line); border-radius: 8px; overflow: hidden; margin-bottom: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.04); }
-.cp-sidebar-card-header { padding: 9px 14px; background: var(--cp-panel-head); border-bottom: 1px solid var(--cp-panel-line); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--cp-text-dim); display: flex; align-items: center; gap: 6px; }
+.cp-sidebar-card-header { padding: 9px 14px; background: var(--cp-panel-head); border-bottom: 1px solid var(--cp-panel-line); font-size: var(--ork-font-size-xs); font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--cp-text-dim); display: flex; align-items: center; gap: 6px; }
 .cp-sidebar-card-body { padding: 12px 14px; }
-.cp-sb-sort-btn { width: 100%; text-align: left; background: var(--ork-bg-tertiary); border: 1px solid var(--ork-divider); color: var(--ork-text-secondary); padding: 7px 10px; border-radius: 6px; font-size: 12px; cursor: pointer; font-weight: 600; margin-bottom: 6px; display: flex; align-items: center; gap: 6px; transition: background .1s; }
+.cp-sb-sort-btn { width: 100%; text-align: left; background: var(--ork-bg-tertiary); border: 1px solid var(--ork-divider); color: var(--ork-text-secondary); padding: 7px 10px; border-radius: 6px; font-size: var(--ork-font-size-sm); cursor: pointer; font-weight: 600; margin-bottom: 6px; display: flex; align-items: center; gap: 6px; transition: background .1s; }
 .cp-sb-sort-btn:hover { background: var(--ork-btn-secondary-hover-bg); }
 /* The (?) on a sidebar card header: pushed to the right edge, the header's own muted ink. */
-.cp-sb-help { margin-left: auto; cursor: help; font-size: 12px; opacity: .8; }
+.cp-sb-help { margin-left: auto; cursor: help; font-size: var(--ork-font-size-sm); opacity: .8; }
 .cp-sb-help:hover, .cp-sb-help:focus-visible { opacity: 1; }
 .cp-sb-sort-btn:last-child { margin-bottom: 0; }
 /* House breakpoint (768px). .cp-body has align-items:flex-start, so once it stacks the
@@ -485,45 +485,45 @@ button.cp-btn-primary.cp-row-save.is-saved { background: #2f855a; border-color: 
     display: flex; align-items: center; justify-content: center;
     width: 36px; height: 36px; padding: 0;
     border: none; border-radius: 50%; background: none;
-    color: var(--ork-text-muted); font-size: 20px; line-height: 1; cursor: pointer;
+    color: var(--ork-text-muted); font-size: var(--ork-font-size-3xl); line-height: 1; cursor: pointer;
     transition: background .15s, color .15s;
 }
 .cp-script-x:hover { background: var(--cp-raised); color: var(--ork-text-strong); }
 .cp-script-x:focus-visible { outline: 2px solid #2c5282; outline-offset: 2px; }
-.cp-script-h1 { font-size: 22px; font-weight: 700; margin: 0; background: transparent; border: none; padding: 0; border-radius: 0; text-shadow: none; color: var(--ork-text-strong); }
-.cp-script-date { color: #718096; margin: 4px 0 0; font-size: 13px; }
+.cp-script-h1 { font-size: var(--ork-font-size-4xl); font-weight: 700; margin: 0; background: transparent; border: none; padding: 0; border-radius: 0; text-shadow: none; color: var(--ork-text-strong); }
+.cp-script-date { color: #718096; margin: 4px 0 0; font-size: var(--ork-font-size-base); }
 .cp-script-controls { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .cp-script-sheetpick { display: flex; align-items: center; gap: 8px; }
-.cp-script-sheetpick-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--ork-text-muted); }
+.cp-script-sheetpick-label { font-size: var(--ork-font-size-xs); font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--ork-text-muted); }
 .cp-script-density { display: inline-flex; border: 1px solid var(--ork-border-dark); border-radius: 6px; overflow: hidden; }
-.cp-script-density button { border: none; background: var(--ork-card-bg); color: var(--ork-text-secondary); font-size: 13px; font-weight: 600; padding: 6px 14px; cursor: pointer; }
+.cp-script-density button { border: none; background: var(--ork-card-bg); color: var(--ork-text-secondary); font-size: var(--ork-font-size-base); font-weight: 600; padding: 6px 14px; cursor: pointer; }
 .cp-script-density button + button { border-left: 1px solid var(--ork-border-dark); }
 .cp-script-density button.active { background: var(--ork-btn-primary-bg); color: var(--ork-text-on-accent); }
 .cp-script-actions { display: flex; gap: 8px; flex: 1 1 100%; justify-content: center; }
 .cp-script-body { padding: 20px 24px; font-family: Georgia, serif; max-height: 60vh; overflow: auto; }
 .cp-script-empty { color: #718096; text-align: center; padding: 20px; }
 /* compact density */
-.cp-script-compact { width: 100%; border-collapse: collapse; font-size: 13px; }
+.cp-script-compact { width: 100%; border-collapse: collapse; font-size: var(--ork-font-size-base); }
 .cp-script-compact td { padding: 5px 8px 5px 0; vertical-align: top; border-bottom: 1px solid var(--ork-divider); line-height: 1.35; }
-.cp-script-num { color: var(--ork-text-hint); font-size: 11px; width: 26px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.cp-script-check { width: 22px; font-size: 16px; line-height: 1; }
+.cp-script-num { color: var(--ork-text-hint); font-size: var(--ork-font-size-xs); width: 26px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cp-script-check { width: 22px; font-size: var(--ork-font-size-xl); line-height: 1; }
 .cp-script-recip { font-weight: 700; white-space: nowrap; width: 38%; }
 .cp-script-award { color: var(--ork-text); }
-.cp-script-park { color: var(--ork-text-muted); font-weight: 400; font-size: 11px; margin-left: 4px; }
-.cp-script-ptl { color: #b7791f; font-size: 11px; font-style: italic; }
+.cp-script-park { color: var(--ork-text-muted); font-weight: 400; font-size: var(--ork-font-size-xs); margin-left: 4px; }
+.cp-script-ptl { color: #b7791f; font-size: var(--ork-font-size-xs); font-style: italic; }
 /* citation density */
 .cp-script-cite { padding: 10px 0; border-bottom: 1px solid var(--ork-divider); }
-.cp-script-cite-head { font-size: 14px; line-height: 1.4; }
-.cp-script-cite-num { color: #a0aec0; font-size: 12px; }
+.cp-script-cite-head { font-size: var(--ork-font-size-md); line-height: 1.4; }
+.cp-script-cite-num { color: #a0aec0; font-size: var(--ork-font-size-sm); }
 .cp-script-cite-recip { font-weight: 700; }
 .cp-script-cite-award { color: var(--ork-text); }
 .cp-script-cite-text { margin-top: 4px; color: var(--ork-text); line-height: 1.5; }
-.cp-script-cite-artisans { margin-top: 4px; color: var(--ork-text-secondary); font-size: 13px; }
+.cp-script-cite-artisans { margin-top: 4px; color: var(--ork-text-secondary); font-size: var(--ork-font-size-base); }
 .cp-script-cite-artisans strong { color: #2d3748; }
 /* Item 17: an inherited citation is the RECOMMENDER's wording, not the Crown's — it
    reads on the sheet, but never looks like vetted copy. */
 .cp-script-cite-inherited { font-style: italic; color: var(--ork-text-secondary); }
-.cp-script-cite-src { font-style: normal; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: #b7791f; margin-right: 4px; }
+.cp-script-cite-src { font-style: normal; font-size: var(--ork-font-size-2xs); font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: #b7791f; margin-right: 4px; }
 /* skipped rows: struck through, dimmed, marked, on both densities */
 .cp-script-skipped { opacity: .65; }
 .cp-script-skipped .cp-script-recip,
@@ -532,7 +532,7 @@ button.cp-btn-primary.cp-row-save.is-saved { background: #2f855a; border-color: 
 .cp-script-skipped .cp-script-cite-award,
 .cp-script-skipped .cp-rec-recip,
 .cp-script-skipped .cp-rec-award { text-decoration: line-through; }
-.cp-script-skipmark { font-size: 11px; font-style: italic; color: #718096; text-decoration: none; }
+.cp-script-skipmark { font-size: var(--ork-font-size-xs); font-style: italic; color: #718096; text-decoration: none; }
 /* dark mode (on-screen preview only) */
 html[data-theme="dark"] .cp-script-modal { background: var(--cp-panel); color: var(--ork-text-strong); }
 html[data-theme="dark"] .cp-script-chrome { border-color: var(--cp-panel-line); }
@@ -550,19 +550,19 @@ html[data-theme="dark"] .cp-script-cite { border-color: var(--cp-panel-line); }
    segmented control only chooses which one is VISIBLE on screen. */
 .cp-script-body .cp-sheet { display: none; }
 .cp-script-body .cp-sheet.cp-sheet-active { display: block; }
-.cp-sheet-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--ork-text-muted); margin-bottom: 8px; }
+.cp-sheet-label { font-size: var(--ork-font-size-2xs); font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--ork-text-muted); margin-bottom: 8px; }
 /* Sheet 1 (Order of Court) is read aloud at arm's length — larger than the screen default. */
 .cp-sheet-order { font-family: Georgia, 'Times New Roman', serif; }
-.cp-sheet-order .cp-script-cite-head { font-size: 16px; line-height: 1.5; }
-.cp-sheet-order .cp-script-cite-text { font-size: 14px; line-height: 1.55; margin-top: 4px; }
-.cp-sheet-box { font-size: 15px; }
+.cp-sheet-order .cp-script-cite-head { font-size: var(--ork-font-size-xl); line-height: 1.5; }
+.cp-sheet-order .cp-script-cite-text { font-size: var(--ork-font-size-md); line-height: 1.55; margin-top: 4px; }
+.cp-sheet-box { font-size: var(--ork-font-size-lg); }
 /* Sheet 2 (Court Record) is the instrument the recorder writes on: tabular sans,
    tabular-nums, ruled write-in fields, ~1.6em row height for real pen room. */
-.cp-sheet-record { width: 100%; border-collapse: collapse; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 12px; font-variant-numeric: tabular-nums; }
-.cp-sheet-record th { text-align: left; font-size: 10px; letter-spacing: .06em; text-transform: uppercase; color: #4a5568; border-bottom: 1.5px solid #333; padding: 4px 6px; }
+.cp-sheet-record { width: 100%; border-collapse: collapse; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: var(--ork-font-size-sm); font-variant-numeric: tabular-nums; }
+.cp-sheet-record th { text-align: left; font-size: var(--ork-font-size-2xs); letter-spacing: .06em; text-transform: uppercase; color: #4a5568; border-bottom: 1.5px solid #333; padding: 4px 6px; }
 .cp-sheet-record td { padding: 6px; border-bottom: 1px solid var(--cp-panel-line); height: 1.6em; vertical-align: bottom; }
 .cp-rec-num { width: 26px; color: #a0aec0; }
-.cp-rec-box { width: 22px; text-align: center; font-size: 14px; }
+.cp-rec-box { width: 22px; text-align: center; font-size: var(--ork-font-size-md); }
 .cp-rec-rank { width: 46px; }
 .cp-rec-recip { font-weight: 700; }
 /* The giver is PRE-PRINTED FAINTLY so the common case is a tick, not a write-in.
@@ -575,8 +575,8 @@ html[data-theme="dark"] .cp-script-cite { border-color: var(--cp-panel-line); }
 .cp-rule { display: inline-block; width: 100%; border-bottom: 1px solid #999; height: 1.1em; }
 .cp-rule-sm { width: 40px; }
 .cp-rule-full { width: 88%; }
-.cp-rec-sep td { font-size: 10px; letter-spacing: .08em; font-weight: 700; color: #4a5568; border-bottom: 1.5px solid #333; padding-top: 14px; }
-.cp-rec-citelabel { font-size: 9px; text-transform: uppercase; letter-spacing: .06em; color: #a0aec0; }
+.cp-rec-sep td { font-size: var(--ork-font-size-2xs); letter-spacing: .08em; font-weight: 700; color: #4a5568; border-bottom: 1.5px solid #333; padding-top: 14px; }
+.cp-rec-citelabel { font-size: var(--ork-font-size-3xs); text-transform: uppercase; letter-spacing: .06em; color: #a0aec0; }
 .cp-rec-walkon td, .cp-rec-walkon-cite td { border-bottom: none; height: 1.9em; }
 html[data-theme="dark"] .cp-sheet-record th { color: #cbd5e0; border-bottom-color: #cbd5e0; }
 html[data-theme="dark"] .cp-sheet-record td { border-bottom-color: var(--cp-panel-line); }
@@ -586,11 +586,11 @@ html[data-theme="dark"] .cp-rule { border-bottom-color: #4a5568; }
    none; border: none; padding: 0; border-radius: 0" resets below: global h1-h6
    rules in orkui.css give headings a grey pill box, so every heading here has to
    reset it or the sheet prints a grey slab. */
-.cp-prep-head { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: #4a5568; margin: 16px 0 6px; padding-bottom: 4px; border-bottom: 1.5px solid #333; background: none; border-radius: 0; }
+.cp-prep-head { font-size: var(--ork-font-size-base); text-transform: uppercase; letter-spacing: .08em; color: #4a5568; margin: 16px 0 6px; padding-bottom: 4px; border-bottom: 1.5px solid #333; background: none; border-radius: 0; }
 .cp-prep-group { margin-bottom: 12px; break-inside: avoid; }
-.cp-prep-group h4 { font-size: 13px; margin: 8px 0 2px; background: none; border: none; padding: 0; border-radius: 0; }
+.cp-prep-group h4 { font-size: var(--ork-font-size-base); margin: 8px 0 2px; background: none; border: none; padding: 0; border-radius: 0; }
 .cp-prep-group h4 span { color: var(--ork-text-hint); font-weight: 400; }
-.cp-prep-status { color: var(--ork-text-muted); font-size: 11px; }
+.cp-prep-status { color: var(--ork-text-muted); font-size: var(--ork-font-size-xs); }
 html[data-theme="dark"] .cp-prep-head { color: #cbd5e0; border-bottom-color: #cbd5e0; background: none; }
 html[data-theme="dark"] .cp-prep-group h4 { background: none; }
 html[data-theme="dark"] .cp-prep-group h4 span,
@@ -603,7 +603,7 @@ html[data-theme="dark"] .cp-prep-status { color: var(--cp-text-dim); }
 /* Court Cards: a 4 x 3.5 in card, six to a Letter page (2 x 3), laid out in physical
    units so the on-screen preview measures exactly as it prints (cpFitCards relies on
    it). Cards are paper in either theme — white, dark ink — like the certificates. */
-.cp-cards-hint { font-size: 12px; color: var(--ork-text-muted); margin: 0 0 10px; }
+.cp-cards-hint { font-size: var(--ork-font-size-sm); color: var(--ork-text-muted); margin: 0 0 10px; }
 .cp-sheet-cards { overflow-x: auto; }
 /* Two cards across are 8in; widen the dialog while they are previewed (narrower
    screens scroll the sheet sideways rather than shrinking the cards it measures). */
@@ -636,8 +636,8 @@ html[data-theme="dark"] .cp-prep-status { color: var(--cp-text-dim); }
 .cp-card-business .cp-card-head { border-bottom-style: double; border-bottom-width: 3px; }
 html[data-theme="dark"] .cp-cards-hint { color: var(--ork-text-muted); }
 /* Shared chrome (printed stamp + court URL footer) every sheet embeds. */
-.cp-sheet-stamp { text-align: right; font-size: 11px; color: var(--ork-text-muted); margin-bottom: 6px; }
-.cp-sheet-foot { margin-top: 14px; padding-top: 8px; border-top: 1px solid var(--cp-panel-line); font-size: 11px; color: var(--ork-text-muted); word-break: break-all; }
+.cp-sheet-stamp { text-align: right; font-size: var(--ork-font-size-xs); color: var(--ork-text-muted); margin-bottom: 6px; }
+.cp-sheet-foot { margin-top: 14px; padding-top: 8px; border-top: 1px solid var(--cp-panel-line); font-size: var(--ork-font-size-xs); color: var(--ork-text-muted); word-break: break-all; }
 html[data-theme="dark"] .cp-sheet-stamp,
 html[data-theme="dark"] .cp-sheet-foot { color: var(--cp-text-dim); }
 html[data-theme="dark"] .cp-sheet-foot { border-top-color: var(--cp-panel-line); }
@@ -722,7 +722,7 @@ html[data-theme="dark"] .cp-rec-giver-own { color: var(--ork-text-strong); }
     @page { margin: 0.6in; }
 }
 
-.cp-status-bar { display:flex; align-items:center; gap:6px; flex-wrap:wrap; font-size:13px; color:var(--ork-text-secondary); background:var(--cp-panel-head); border:1px solid var(--cp-panel-line); border-radius:6px; padding:8px 14px; margin-bottom:14px; }
+.cp-status-bar { display:flex; align-items:center; gap:6px; flex-wrap:wrap; font-size:var(--ork-font-size-base); color:var(--ork-text-secondary); background:var(--cp-panel-head); border:1px solid var(--cp-panel-line); border-radius:6px; padding:8px 14px; margin-bottom:14px; }
 .cp-status-sep { color:var(--cp-mark); }
 /* Status-bar tracking counts: coloured by the definition's group, like the chips. */
 .cp-stat                           { font-weight: 600; }
@@ -763,12 +763,12 @@ html[data-theme="dark"] .cp-rec-giver-own { color: var(--ork-text-strong); }
     border: 1px solid var(--cp-panel-line);
     border-bottom: none;
     border-radius: 8px 8px 0 0;
-    font-size: 12px;
+    font-size: var(--ork-font-size-sm);
     color: var(--ork-text-secondary);
     flex-wrap: wrap;
 }
 .cp-list-toolbar-label {
-    font-size: 10px; font-weight: 700; color: var(--ork-text-hint);
+    font-size: var(--ork-font-size-2xs); font-weight: 700; color: var(--ork-text-hint);
     text-transform: uppercase; letter-spacing: .08em;
 }
 .cp-list-toolbar-spacer { flex: 1 1 auto; min-width: 4px; }
@@ -784,7 +784,7 @@ html[data-theme="dark"] .cp-rec-giver-own { color: var(--ork-text-strong); }
 }
 .cp-density-seg button {
     background: none; border: none;
-    padding: 4px 9px; font-size: 11px; color: var(--ork-text-secondary);
+    padding: 4px 9px; font-size: var(--ork-font-size-xs); color: var(--ork-text-secondary);
     cursor: pointer; border-radius: 4px;
     font-weight: 600; display: inline-flex; align-items: center; gap: 5px;
     transition: background .12s, color .12s;
@@ -793,9 +793,9 @@ html[data-theme="dark"] .cp-rec-giver-own { color: var(--ork-text-strong); }
 .cp-density-seg button:hover { background: var(--cp-panel-head); }
 .cp-density-seg button.active { background: var(--ork-btn-primary-bg); color: var(--ork-text-on-accent); }
 .cp-density-seg button.active:hover { background: var(--ork-btn-primary-bg); }
-.cp-density-seg button i { font-size: 10px; }
-button#cp-expand-all { font-size: 11px; padding: 3px 9px; }
-button#cp-expand-all i { font-size: 10px; }
+.cp-density-seg button i { font-size: var(--ork-font-size-2xs); }
+button#cp-expand-all { font-size: var(--ork-font-size-xs); padding: 3px 9px; }
+button#cp-expand-all i { font-size: var(--ork-font-size-2xs); }
 
 /* When the toolbar is present, the list should square its top corners */
 .cp-list-toolbar + .cp-award-list { border-radius: 0 0 8px 8px; border-top: none; }
@@ -819,7 +819,7 @@ button#cp-expand-all i { font-size: 10px; }
     background: var(--cp-panel-head);
     border-bottom: 1px solid var(--cp-panel-line);
     padding: 7px var(--cp-row-px, 12px);
-    font-size: 10px; font-weight: 700;
+    font-size: var(--ork-font-size-2xs); font-weight: 700;
     color: var(--cp-text-dim);
     text-transform: uppercase; letter-spacing: .07em;
     position: sticky; top: 0; z-index: 4;
@@ -858,19 +858,19 @@ button#cp-expand-all i { font-size: 10px; }
 .cp-cell-num    { color: var(--ork-text-hint); font-variant-numeric: tabular-nums; font-size: var(--cp-row-num, 12px); text-align: right; padding-right: 2px; font-weight: 600; }
 .cp-cell-recipient { display: flex; align-items: baseline; gap: 6px; min-width: 0; font-weight: 700; color: var(--ork-text); overflow: hidden; }
 .cp-cell-recipient .cp-recipient-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.cp-cell-recipient .cp-award-park    { font-weight: 400; color: var(--ork-text-muted); font-size: 11px; letter-spacing: .2px; flex-shrink: 0; }
-.cp-cell-recipient .cp-note-btn      { background: none; border: none; cursor: pointer; color: var(--ork-text-hint); font-size: 11px; padding: 0; flex-shrink: 0; line-height: 1; transition: color .15s; }
+.cp-cell-recipient .cp-award-park    { font-weight: 400; color: var(--ork-text-muted); font-size: var(--ork-font-size-xs); letter-spacing: .2px; flex-shrink: 0; }
+.cp-cell-recipient .cp-note-btn      { background: none; border: none; cursor: pointer; color: var(--ork-text-hint); font-size: var(--ork-font-size-xs); padding: 0; flex-shrink: 0; line-height: 1; transition: color .15s; }
 .cp-cell-recipient .cp-note-btn:hover { color: var(--ork-text-secondary); }
 .cp-cell-award   { color: var(--ork-text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: flex; align-items: baseline; gap: 4px; min-width: 0; }
 .cp-cell-award .cp-award-name-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.cp-cell-award .cp-award-rank:not(.ladder-rank) { color: var(--ork-text-hint); font-size: 11px; flex-shrink: 0; font-weight: 600; }
-.cp-cell-award .cp-award-rank.ladder-rank { font-size: 11px; flex-shrink: 0; font-weight: 600; }
+.cp-cell-award .cp-award-rank:not(.ladder-rank) { color: var(--ork-text-hint); font-size: var(--ork-font-size-xs); flex-shrink: 0; font-weight: 600; }
+.cp-cell-award .cp-award-rank.ladder-rank { font-size: var(--ork-font-size-xs); flex-shrink: 0; font-weight: 600; }
 .cp-cell-type    { display: flex; align-items: center; }
 .cp-cell-type > * { width: 100%; text-align: center; }
 .cp-cell-flags   { display: flex; gap: 4px; align-items: center; flex-wrap: nowrap; overflow: hidden; }
 .cp-cell-tracking { display: flex; flex-direction: column; align-items: flex-start; gap: var(--cp-chip-gap, 3px); }
 .cp-cell-status  { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
-.cp-cell-chevron { color: var(--cp-mark); font-size: 11px; text-align: center; display: flex; align-items: center; justify-content: center; }
+.cp-cell-chevron { color: var(--cp-mark); font-size: var(--ork-font-size-xs); text-align: center; display: flex; align-items: center; justify-content: center; }
 
 /* ----- Scroll / regalia status chips -----
    A chip is a <button>: button.cp-chip (0,1,1) restates every box property so the UA
@@ -957,17 +957,17 @@ html[data-theme="dark"] .cp-chip[data-group="notneeded"]  { background: var(--cp
     position: fixed; z-index: 1100; width: 214px; box-sizing: border-box;
     background: var(--ork-card-bg); border: 1px solid var(--cp-panel-line); border-radius: 6px;
     box-shadow: 0 6px 18px rgba(0,0,0,.14); padding: 4px;
-    font-size: 12px; color: var(--ork-text); text-align: left;
+    font-size: var(--ork-font-size-sm); color: var(--ork-text); text-align: left;
 }
 .cp-track-menu[hidden] { display: none; }
-.cp-track-menu-head { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; color: var(--ork-text-hint); padding: 4px 8px 2px; }
+.cp-track-menu-head { font-size: var(--ork-font-size-2xs); font-weight: 700; text-transform: uppercase; letter-spacing: .07em; color: var(--ork-text-hint); padding: 4px 8px 2px; }
 .cp-track-opt { display: flex; align-items: flex-start; gap: 8px; padding: 6px 8px; border-radius: 4px; cursor: pointer; outline: none; }
 .cp-track-opt:hover, .cp-track-opt:focus { background: var(--cp-raised); }
 .cp-track-opt:focus-visible { box-shadow: inset 0 0 0 2px #90cdf4; }
 .cp-track-opt-text { flex: 1 1 auto; min-width: 0; }
-.cp-track-opt-text small { display: block; color: var(--ork-text-muted); font-size: 10.5px; margin-top: 1px; }
+.cp-track-opt-text small { display: block; color: var(--ork-text-muted); font-size: var(--ork-font-size-xs); margin-top: 1px; }
 .cp-track-opt-current .cp-track-opt-text { font-weight: 700; }
-.cp-track-opt-check { color: var(--ork-link); font-size: 11px; margin-top: 2px; visibility: hidden; }
+.cp-track-opt-check { color: var(--ork-link); font-size: var(--ork-font-size-xs); margin-top: 2px; visibility: hidden; }
 .cp-track-opt-current .cp-track-opt-check { visibility: visible; }
 .cp-track-opt[aria-disabled="true"] { opacity: .45; cursor: not-allowed; }
 .cp-track-opt[aria-disabled="true"]:hover { background: none; }
@@ -989,27 +989,27 @@ html[data-theme="dark"] .cp-track-opt-check { color: var(--ork-link-bright); }
 /* Print Scrollery scrolls (N): sized to sit in the toolbar beside the density control. */
 .cp-list-toolbar .cp-scrollery-btn {
     display: inline-flex; align-items: center; gap: 5px;
-    padding: 4px 10px; font-size: 11px; font-weight: 600; line-height: 1.2;
+    padding: 4px 10px; font-size: var(--ork-font-size-xs); font-weight: 600; line-height: 1.2;
 }
 .cp-list-toolbar .cp-scrollery-btn:disabled { opacity: .5; cursor: not-allowed; }
 .cp-list-toolbar .cp-scrollery-btn:disabled:hover { background: var(--ork-card-bg); }
 html[data-theme="dark"] .cp-list-toolbar .cp-scrollery-btn:disabled:hover { background: var(--cp-panel-head); }
 
 /* The post-print bar: "N Scrollery scrolls opened…" / "K of N printed." · Complete those K? · Not yet */
-.cp-print-bar { background: var(--ork-alert-info-bg); border: 1px solid var(--ork-alert-info-border); color: var(--ork-blue-primary); border-radius: 8px; padding: 10px 14px; margin-bottom: 10px; font-size: 13px; }
+.cp-print-bar { background: var(--ork-alert-info-bg); border: 1px solid var(--ork-alert-info-border); color: var(--ork-blue-primary); border-radius: 8px; padding: 10px 14px; margin-bottom: 10px; font-size: var(--ork-font-size-base); }
 .cp-print-bar[hidden] { display: none; }
 .cp-print-bar-main { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.cp-print-bar-icon { font-size: 16px; color: var(--ork-link); flex-shrink: 0; }
+.cp-print-bar-icon { font-size: var(--ork-font-size-xl); color: var(--ork-link); flex-shrink: 0; }
 .cp-print-bar-text-wrap { flex: 1 1 200px; min-width: 0; line-height: 1.4; }
 .cp-print-bar-text { font-weight: 600; }
-.cp-print-bar-progress { display: block; font-size: 12px; font-weight: 500; margin-top: 2px; }
+.cp-print-bar-progress { display: block; font-size: var(--ork-font-size-sm); font-weight: 500; margin-top: 2px; }
 .cp-print-bar-progress:empty { display: none; }
 .cp-print-bar-text a { color: inherit; text-decoration: underline; font-weight: 700; margin-left: 4px; }
 .cp-print-bar-actions { display: inline-flex; gap: 8px; flex-wrap: wrap; }
 .cp-print-bar-actions[hidden], .cp-print-bar-close[hidden] { display: none; }
-.cp-print-bar-close { background: none; border: none; color: var(--ork-text-secondary); cursor: pointer; font-size: 18px; line-height: 1; padding: 2px 6px; flex-shrink: 0; }
+.cp-print-bar-close { background: none; border: none; color: var(--ork-text-secondary); cursor: pointer; font-size: var(--ork-font-size-2xl); line-height: 1; padding: 2px 6px; flex-shrink: 0; }
 .cp-print-bar-close:hover { color: var(--ork-link); }
-.cp-print-bar-skipped, .cp-print-bar-note { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--ork-line-info); color: var(--ork-text); font-size: 12px; line-height: 1.45; }
+.cp-print-bar-skipped, .cp-print-bar-note { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--ork-line-info); color: var(--ork-text); font-size: var(--ork-font-size-sm); line-height: 1.45; }
 .cp-print-bar-skipped[hidden], .cp-print-bar-note[hidden] { display: none; }
 .cp-print-bar-skipped ul { margin: 4px 0 0; padding-left: 18px; }
 .cp-print-bar-skipped li { margin: 1px 0; }
@@ -1038,7 +1038,7 @@ html[data-theme="dark"] .cp-print-bar-note { color: var(--ork-text-strong); bord
 .cp-cell-type .cp-type-custom,
 .cp-cell-type .cp-type-note {
     width: 100%; box-sizing: border-box;
-    text-align: center; padding: 1px 6px; font-size: 10px;
+    text-align: center; padding: 1px 6px; font-size: var(--ork-font-size-2xs);
     letter-spacing: .04em;
 }
 .cp-density-compact .cp-cell-type .cp-type-title,
@@ -1048,24 +1048,24 @@ html[data-theme="dark"] .cp-print-bar-note { color: var(--ork-text-strong); bord
 .cp-density-compact .cp-cell-type .cp-type-masterhood,
 .cp-density-compact .cp-cell-type .cp-type-knighthood,
 .cp-density-compact .cp-cell-type .cp-type-custom,
-.cp-density-compact .cp-cell-type .cp-type-note { font-size: 9px; padding: 0 4px; border-radius: 3px; }
+.cp-density-compact .cp-cell-type .cp-type-note { font-size: var(--ork-font-size-3xs); padding: 0 4px; border-radius: 3px; }
 
 /* Status badge sizing by density */
-.cp-density-compact .cp-aw-badge { padding: 1px 6px; font-size: 10px; }
+.cp-density-compact .cp-aw-badge { padding: 1px 6px; font-size: var(--ork-font-size-2xs); }
 
 /* Cozy mode: allow recipient to wrap park abbrev underneath */
 .cp-density-cozy .cp-cell-recipient { flex-direction: column; align-items: flex-start; gap: 1px; }
-.cp-density-cozy .cp-cell-recipient .cp-award-park { font-size: 10px; margin-left: 0; }
+.cp-density-cozy .cp-cell-recipient .cp-award-park { font-size: var(--ork-font-size-2xs); margin-left: 0; }
 .cp-density-cozy .cp-cell-award { flex-direction: column; align-items: flex-start; gap: 1px; line-height: 1.3; }
 
 /* Compact mode: shrink padding aggressively */
-.cp-density-compact .cp-cell-recipient { font-size: 12px; }
-.cp-density-compact .cp-cell-recipient .cp-award-park { font-size: 10px; }
-.cp-density-compact .cp-cell-award      { font-size: 12px; }
+.cp-density-compact .cp-cell-recipient { font-size: var(--ork-font-size-sm); }
+.cp-density-compact .cp-cell-recipient .cp-award-park { font-size: var(--ork-font-size-2xs); }
+.cp-density-compact .cp-cell-award      { font-size: var(--ork-font-size-sm); }
 .cp-density-compact .cp-flag-local,
 .cp-density-compact .cp-flag-rec        { width: 16px; height: 16px; font-size: 8px; }
 .cp-density-comfortable .cp-flag-local,
-.cp-density-comfortable .cp-flag-rec    { width: 18px; height: 18px; font-size: 9px; }
+.cp-density-comfortable .cp-flag-rec    { width: 18px; height: 18px; font-size: var(--ork-font-size-3xs); }
 
 /* Granted / Skipped rows */
 .cp-award-row.cp-granted .cp-award-row-main,
@@ -1091,11 +1091,11 @@ html[data-theme="dark"] .cp-print-bar-note { color: var(--ork-text-strong); bord
 /* Grant / Skip in published mode — sized to fit status column */
 .cp-list-published .cp-grant-actions .cp-btn-grant,
 .cp-list-published .cp-grant-actions .cp-btn-skip {
-    padding: 3px 8px; font-size: 11px; gap: 4px;
+    padding: 3px 8px; font-size: var(--ork-font-size-xs); gap: 4px;
 }
 .cp-density-compact .cp-list-published .cp-grant-actions .cp-btn-grant,
 .cp-density-compact .cp-list-published .cp-grant-actions .cp-btn-skip {
-    padding: 2px 6px; font-size: 10px;
+    padding: 2px 6px; font-size: var(--ork-font-size-2xs);
 }
 
 /* Expand area — match new alignment */
@@ -1109,7 +1109,7 @@ html[data-theme="dark"] .cp-print-bar-note { color: var(--ork-text-strong); bord
     margin-bottom: 8px; padding: 0 2px;
 }
 .cp-sidebar-rail-label {
-    font-size: 10px; font-weight: 700; color: var(--ork-text-hint);
+    font-size: var(--ork-font-size-2xs); font-weight: 700; color: var(--ork-text-hint);
     text-transform: uppercase; letter-spacing: .08em;
 }
 .cp-sidebar-collapse-btn {
@@ -1120,7 +1120,7 @@ html[data-theme="dark"] .cp-print-bar-note { color: var(--ork-text-strong); bord
     transition: color .12s, border-color .12s, background .12s;
 }
 .cp-sidebar-collapse-btn:hover { color: var(--ork-text); border-color: var(--ork-border-dark); background: var(--cp-row-alt); }
-.cp-sidebar-collapse-btn i { font-size: 11px; }
+.cp-sidebar-collapse-btn i { font-size: var(--ork-font-size-xs); }
 
 /* Collapsed state */
 .cp-body.cp-sidebar-collapsed .cp-sidebar { width: 30px; }
@@ -1137,7 +1137,7 @@ html[data-theme="dark"] .cp-print-bar-note { color: var(--ork-text-strong); bord
 
 /* ----- Error box + section-header reusable bits ----- */
 .cp-h2-icon   { color: var(--ork-text-secondary); margin-right: 6px; }
-.cp-count     { font-size: 13px; color: var(--ork-text-muted); font-weight: 400; }
+.cp-count     { font-size: var(--ork-font-size-base); color: var(--ork-text-muted); font-weight: 400; }
 .cp-btn-danger-inline { background: var(--ork-alert-danger-bg) !important; border: 1px solid var(--ork-alert-danger-border) !important; color: var(--ork-status-danger) !important; }
 /* Item 13: a guarded action on a resolved row is DISABLED, not merely dimmed with the
    row. Style the disabled state so it reads as unavailable rather than broken; its
@@ -1145,20 +1145,20 @@ html[data-theme="dark"] .cp-print-bar-note { color: var(--ork-text-strong); bord
 .cp-expand-actions button:disabled, .cp-send-local-btn:disabled { opacity: .45; cursor: not-allowed; }
 
 /* ----- About-card pills & legend (light mode defaults) ----- */
-.cp-about-body { font-size: 12px; line-height: 1.55; color: var(--ork-text-secondary); }
-.cp-about-section { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--ork-text-hint); margin-bottom: 6px; }
+.cp-about-body { font-size: var(--ork-font-size-sm); line-height: 1.55; color: var(--ork-text-secondary); }
+.cp-about-section { font-size: var(--ork-font-size-xs); font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--ork-text-hint); margin-bottom: 6px; }
 .cp-about-flow { display: flex; align-items: center; gap: 5px; margin-bottom: 12px; flex-wrap: wrap; }
-.cp-about-arrow { color: var(--cp-mark); font-size: 10px; }
+.cp-about-arrow { color: var(--cp-mark); font-size: var(--ork-font-size-2xs); }
 .cp-about-list { margin: 0 0 12px; padding-left: 14px; }
 .cp-about-list li { margin-bottom: 4px; }
 .cp-about-p { margin: 0 0 12px; }
 .cp-about-track-row { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 6px; }
 .cp-about-track-type { flex-shrink: 0; min-width: 52px; }
 .cp-about-chips { display: flex; flex-wrap: wrap; gap: 4px; }
-.cp-about-legend { background: var(--cp-panel-head); border: 1px solid var(--cp-panel-line); border-radius: 6px; padding: 8px 10px; font-size: 11px; color: var(--cp-text-dim); margin-top: 4px; }
+.cp-about-legend { background: var(--cp-panel-head); border: 1px solid var(--cp-panel-line); border-radius: 6px; padding: 8px 10px; font-size: var(--ork-font-size-xs); color: var(--cp-text-dim); margin-top: 4px; }
 
 /* Status pills used in About section (workflow chain + grant/skip examples) */
-.cp-pill { display: inline-block; padding: 2px 7px; border-radius: 4px; font-size: 11px; font-weight: 700; }
+.cp-pill { display: inline-block; padding: 2px 7px; border-radius: 4px; font-size: var(--ork-font-size-xs); font-weight: 700; }
 .cp-pill-draft     { background: #edf2f7; color: #718096; }
 .cp-pill-published { background: #ebf8ff; color: #2b6cb0; }
 .cp-pill-complete  { background: #f0fff4; color: #276749; }
@@ -1327,13 +1327,13 @@ html[data-theme="dark"] .cp-btn-danger-inline { background: rgba(229,62,62,.12) 
 
 
 /* Prev-court skipped banner (spec §6.5) */
-.cp-prev-banner { display: none; align-items: center; gap: 12px; background: var(--ork-alert-info-bg); border: 1px solid var(--ork-alert-info-border); color: var(--ork-blue-primary); border-radius: 8px; padding: 11px 16px; margin-bottom: 14px; font-size: 13px; }
+.cp-prev-banner { display: none; align-items: center; gap: 12px; background: var(--ork-alert-info-bg); border: 1px solid var(--ork-alert-info-border); color: var(--ork-blue-primary); border-radius: 8px; padding: 11px 16px; margin-bottom: 14px; font-size: var(--ork-font-size-base); }
 .cp-prev-banner.show { display: flex; }
-.cp-prev-banner i.cp-pb-icon { font-size: 18px; color: var(--ork-link); flex-shrink: 0; }
+.cp-prev-banner i.cp-pb-icon { font-size: var(--ork-font-size-2xl); color: var(--ork-link); flex-shrink: 0; }
 .cp-prev-banner .cp-pb-text { flex: 1; min-width: 0; line-height: 1.45; }
-.cp-prev-banner .cp-pb-btn { background: var(--ork-btn-primary-bg); color: var(--ork-text-on-accent); border: none; padding: 7px 14px; border-radius: 6px; font-size: 13px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.cp-prev-banner .cp-pb-btn { background: var(--ork-btn-primary-bg); color: var(--ork-text-on-accent); border: none; padding: 7px 14px; border-radius: 6px; font-size: var(--ork-font-size-base); font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
 .cp-prev-banner .cp-pb-btn:hover { background: var(--ork-btn-primary-hover-bg); }
-.cp-prev-banner .cp-pb-dismiss { background: none; border: none; color: #90cdf4; cursor: pointer; font-size: 16px; padding: 2px 4px; flex-shrink: 0; }
+.cp-prev-banner .cp-pb-dismiss { background: none; border: none; color: #90cdf4; cursor: pointer; font-size: var(--ork-font-size-xl); padding: 2px 4px; flex-shrink: 0; }
 .cp-prev-banner .cp-pb-dismiss:hover { color: var(--ork-link); }
 html[data-theme="dark"] .cp-prev-banner { background: rgba(99,179,237,.12); border-color: rgba(99,179,237,.4); color: var(--ork-link-bright); }
 html[data-theme="dark"] .cp-prev-banner i.cp-pb-icon { color: var(--ork-link-bright); }
@@ -1341,7 +1341,7 @@ html[data-theme="dark"] .cp-prev-banner .cp-pb-dismiss { color: var(--cp-mark); 
 html[data-theme="dark"] .cp-prev-banner .cp-pb-dismiss:hover { color: var(--ork-link-bright); }
 
 /* Undo control on staged rows (spec §6.3) */
-.cp-btn-undo { background: #fffbeb; color: #b7791f; border: 1px solid #f6e05e; padding: 3px 10px; border-radius: 5px; font-size: 11px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; transition: background .1s; }
+.cp-btn-undo { background: #fffbeb; color: #b7791f; border: 1px solid #f6e05e; padding: 3px 10px; border-radius: 5px; font-size: var(--ork-font-size-xs); font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; transition: background .1s; }
 .cp-btn-undo:hover { background: #fef5d7; }
 html[data-theme="dark"] .cp-btn-undo { background: rgba(214,158,46,.14); border-color: rgba(214,158,46,.4); color: #f6e05e; }
 html[data-theme="dark"] .cp-btn-undo:hover { background: rgba(214,158,46,.24); }
@@ -1350,11 +1350,11 @@ html[data-theme="dark"] .cp-btn-undo:hover { background: rgba(214,158,46,.24); }
 html[data-theme="dark"] .cp-award-row.cp-staged .cp-aw-badge { background: rgba(214,158,46,.18) !important; color: #f6e05e !important; box-shadow: inset 0 0 0 1px rgba(214,158,46,.35); }
 
 /* Bulk "Record grants" button (plan mode) */
-.cp-btn-record { background: #b7791f; color: #fff; border: none; padding: 8px 14px; border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.cp-btn-record { background: #b7791f; color: #fff; border: none; padding: 8px 14px; border-radius: 6px; font-size: var(--ork-font-size-base); font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
 .cp-btn-record:hover { background: #975a16; }
 
 /* Drag handle for reorder (spec §6.2) */
-.cp-award-drag { color: var(--cp-mark); cursor: grab; font-size: 12px; display: flex; align-items: center; justify-content: center; touch-action: none; user-select: none; padding: 2px; }
+.cp-award-drag { color: var(--cp-mark); cursor: grab; font-size: var(--ork-font-size-sm); display: flex; align-items: center; justify-content: center; touch-action: none; user-select: none; padding: 2px; }
 .cp-award-drag:hover { color: var(--ork-text-muted); }
 .cp-award-drag:active { cursor: grabbing; }
 .cp-list-published .cp-award-drag { display: none; }
@@ -1367,8 +1367,8 @@ html[data-theme="dark"] .cp-award-row.cp-cp-dragging { background: var(--cp-pane
 html[data-theme="dark"] .cp-award-drop-line { border-top-color: var(--ork-input-focus); }
 
 /* Grant modal — giver pills + fields */
-.cp-grant-ro { background: var(--cp-panel-head); border: 1px solid var(--cp-panel-line); border-radius: 6px; padding: 9px 12px; font-size: 14px; color: var(--ork-text); }
-.cp-grant-ro .cp-grant-ro-award { color: var(--ork-text-secondary); font-size: 13px; margin-top: 2px; }
+.cp-grant-ro { background: var(--cp-panel-head); border: 1px solid var(--cp-panel-line); border-radius: 6px; padding: 9px 12px; font-size: var(--ork-font-size-md); color: var(--ork-text); }
+.cp-grant-ro .cp-grant-ro-award { color: var(--ork-text-secondary); font-size: var(--ork-font-size-base); margin-top: 2px; }
 /* .cp-giver-pills/.cp-giver-pill (light+dark) live in the shared court-planner.css —
    Task 8 moved them there so Court_record.tpl's giver popover reuses the same rule. */
 html[data-theme="dark"] .cp-grant-ro { background: var(--cp-panel-head); border-color: var(--cp-panel-line); color: var(--ork-text-strong); }
@@ -1382,7 +1382,7 @@ html[data-theme="dark"] .cp-grant-ro .cp-grant-ro-award { color: var(--ork-text-
    ============================================================ */
 
 /* QW#7: inline Un-skip on cancelled/skipped rows (mirrors the staged Undo) */
-.cp-btn-unskip { background: var(--cp-panel-head); color: var(--ork-text-secondary); border: 1px solid var(--ork-border-dark); padding: 3px 8px; border-radius: 5px; font-size: 11px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; transition: background .1s; }
+.cp-btn-unskip { background: var(--cp-panel-head); color: var(--ork-text-secondary); border: 1px solid var(--ork-border-dark); padding: 3px 8px; border-radius: 5px; font-size: var(--ork-font-size-xs); font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; transition: background .1s; }
 .cp-btn-unskip:hover { background: var(--cp-raised); color: var(--ork-text); }
 html[data-theme="dark"] .cp-btn-unskip { background: var(--cp-panel-head); border-color: var(--cp-panel-line); color: var(--ork-text-secondary); }
 html[data-theme="dark"] .cp-btn-unskip:hover { background: var(--cp-raised); color: var(--ork-text-strong); }
@@ -1390,7 +1390,7 @@ html[data-theme="dark"] .cp-btn-unskip:hover { background: var(--cp-raised); col
 
 /* Published-mode "+ Add award" toolbar (QW#6) — compact/inline */
 #cp-published-add-tools { align-items: center; }
-#cp-published-add-tools .cp-btn-sm { padding: 4px 10px; font-size: 12px; }
+#cp-published-add-tools .cp-btn-sm { padding: 4px 10px; font-size: var(--ork-font-size-sm); }
 
 /* Presence + honest sync chip (S5) */
 .cp-sb-presence { color: var(--ork-text-secondary); font-weight: 600; }
@@ -1451,21 +1451,21 @@ html[data-theme="dark"] .cp-script-park { color: var(--cp-text-dim); }
 .cp-cn-row .cp-cell-order::before { content: ''; position: absolute; left: -12px; top: 0; bottom: 0; width: 3px; background: var(--ork-text-hint); }
 .cp-cn-main .cp-reorder-btns { gap: 0; }
 .cp-cn-main .cp-reorder-btn { width: 18px; height: 13px; font-size: 8px; }
-.cp-cn-row .cp-cn-mark { color: var(--ork-text-hint); font-size: 12px; text-align: right; padding-right: 2px; }
+.cp-cn-row .cp-cn-mark { color: var(--ork-text-hint); font-size: var(--ork-font-size-sm); text-align: right; padding-right: 2px; }
 .cp-cn-body { min-width: 0; padding: 2px 0; grid-column: 3 / 5; }
 .cp-cn-type { grid-column: 5; }
 .cp-cn-main .cp-cn-actions { grid-column: 6 / -1; justify-content: flex-end; }
 .cp-list-published .cp-cn-main { grid-template-columns: 28px 32px minmax(110px, 1.3fr) minmax(160px, 1.6fr) 78px 50px 132px 178px 22px; }
 .cp-cn-title { font-weight: 700; color: var(--ork-text); overflow-wrap: anywhere; }
-.cp-cn-people { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 4px; font-size: 12px; color: var(--ork-text-muted); }
+.cp-cn-people { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 4px; font-size: var(--ork-font-size-sm); color: var(--ork-text-muted); }
 .cp-cn-person { display: inline-flex; align-items: center; gap: 4px; background: var(--cp-raised); color: var(--ork-text); border-radius: 10px; padding: 1px 8px; font-weight: 600; }
-.cp-cn-person-park { color: var(--ork-text-muted); font-weight: 400; font-size: 11px; }
+.cp-cn-person-park { color: var(--ork-text-muted); font-weight: 400; font-size: var(--ork-font-size-xs); }
 /* The note dialog's people field: pills and the search box together in one input-looking box. */
 .cp-cn-people-box { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px 6px; border: 1px solid var(--ork-border-dark); border-radius: 5px; background: var(--ork-card-bg); cursor: text; min-height: 36px; box-sizing: border-box; }
 .cp-cn-people-box:focus-within { border-color: var(--ork-focus-ring); box-shadow: 0 0 0 2px rgba(49,130,206,.2); }
 .cp-cn-pills { display: contents; }
-.cp-cn-pill { display: inline-flex; align-items: center; gap: 2px; background: var(--ork-alert-info-bg); color: var(--ork-blue-primary); border: 1px solid var(--ork-line-info); border-radius: 12px; padding: 1px 4px 1px 9px; font-size: 12px; font-weight: 600; }
-.cp-cn-pill-x { background: none; border: none; color: inherit; cursor: pointer; font-size: 15px; line-height: 1; padding: 0 3px; border-radius: 50%; min-width: 20px; min-height: 20px; }
+.cp-cn-pill { display: inline-flex; align-items: center; gap: 2px; background: var(--ork-alert-info-bg); color: var(--ork-blue-primary); border: 1px solid var(--ork-line-info); border-radius: 12px; padding: 1px 4px 1px 9px; font-size: var(--ork-font-size-sm); font-weight: 600; }
+.cp-cn-pill-x { background: none; border: none; color: inherit; cursor: pointer; font-size: var(--ork-font-size-lg); line-height: 1; padding: 0 3px; border-radius: 50%; min-width: 20px; min-height: 20px; }
 .cp-cn-pill-x:hover, .cp-cn-pill-x:focus-visible { background: rgba(44,82,130,.15); }
 .cp-cn-person-wrap { flex: 1 1 140px; min-width: 140px; }
 .cp-cn-people-box input#cp-cn-person { border: none; outline: none; box-shadow: none; width: 100%; padding: 4px 2px; background: transparent; }
@@ -1477,9 +1477,9 @@ html[data-theme="dark"] .cp-cn-people-box { background: var(--ork-bg); border-co
 html[data-theme="dark"] .cp-cn-pill-x:hover, html[data-theme="dark"] .cp-cn-pill-x:focus-visible { background: rgba(190,227,248,.2); }
 html[data-theme="dark"] .cp-cn-pill { background: rgba(66,153,225,.18); color: var(--ork-text-info); border-color: rgba(66,153,225,.4); }
 html[data-theme="dark"] .cp-cn-people-box input#cp-cn-person { color: var(--ork-text-strong); background: transparent; border: none; box-shadow: none; }
-.cp-cn-details { margin-top: 2px; font-size: 12px; line-height: 1.45; color: var(--ork-text-secondary); white-space: pre-line; overflow-wrap: anywhere; }
+.cp-cn-details { margin-top: 2px; font-size: var(--ork-font-size-sm); line-height: 1.45; color: var(--ork-text-secondary); white-space: pre-line; overflow-wrap: anywhere; }
 .cp-cn-actions { display: flex; align-items: center; gap: 2px; }
-.cp-cn-act { background: none; border: none; border-radius: 4px; width: 26px; height: 26px; color: var(--ork-text-hint); font-size: 12px; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; }
+.cp-cn-act { background: none; border: none; border-radius: 4px; width: 26px; height: 26px; color: var(--ork-text-hint); font-size: var(--ork-font-size-sm); cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; }
 .cp-cn-act:hover { background: var(--cp-raised); color: var(--ork-text-secondary); }
 .cp-cn-act-danger:hover { color: var(--ork-status-danger); }
 .cp-cn-row.cp-cp-dragging { opacity: .5; background: var(--ork-alert-info-bg) !important; }
@@ -1510,12 +1510,12 @@ html[data-theme="dark"] .cp-script-note-title { color: var(--ork-text-strong); }
        items too — unset here or the arrows drop below the note's text. */
     .cp-cn-main .cp-cell-order { order: 0; }
     .cp-cn-row .cp-cn-mark { padding-top: 3px; }
-    .cp-cn-title { font-size: 15px; }
-    .cp-cn-details { font-size: 14px; }
+    .cp-cn-title { font-size: var(--ork-font-size-lg); }
+    .cp-cn-details { font-size: var(--ork-font-size-md); }
     .cp-cn-main .cp-cn-actions { grid-column: 1 / -1; justify-content: flex-end; gap: 8px; }
-    .cp-cn-act { width: 44px; height: 44px; font-size: 15px; }
+    .cp-cn-act { width: 44px; height: 44px; font-size: var(--ork-font-size-lg); }
     .cp-cn-main .cp-reorder-btns { gap: 8px; }
-    .cp-cn-main .cp-reorder-btn { width: 44px; height: 36px; font-size: 13px; }
+    .cp-cn-main .cp-reorder-btn { width: 44px; height: 36px; font-size: var(--ork-font-size-base); }
     /* The shared footer stacks column-reverse so a trailing primary lands on top.
        This footer is authored primary-first, so it stacks in source order. */
     .cp-cn-footer { flex-direction: column; }
@@ -1531,9 +1531,9 @@ html[data-theme="dark"] .cp-script-note-title { color: var(--ork-text-strong); }
     .cp-cell { min-width: 0; }
     .cp-cell-num       { order: 1; flex: 0 0 auto; }
     .cp-cell-order     { order: 2; flex: 0 0 auto; }
-    .cp-cell-recipient { order: 3; flex: 1 1 auto; font-size: 15px; flex-direction: row; align-items: baseline; }
+    .cp-cell-recipient { order: 3; flex: 1 1 auto; font-size: var(--ork-font-size-lg); flex-direction: row; align-items: baseline; }
     .cp-cell-chevron   { order: 4; flex: 0 0 auto; margin-left: auto; }
-    .cp-cell-award     { order: 5; flex: 1 1 100%; font-size: 14px; }
+    .cp-cell-award     { order: 5; flex: 1 1 100%; font-size: var(--ork-font-size-md); }
     .cp-cell-type      { order: 6; flex: 0 0 auto; }
     .cp-cell-type > *  { width: auto; }
     .cp-cell-flags     { order: 7; flex: 0 0 auto; }
@@ -1545,13 +1545,13 @@ html[data-theme="dark"] .cp-script-note-title { color: var(--ork-text-strong); }
     .cp-cell-status .cp-aw-badge   { align-self: flex-start; }
     .cp-cell-status .cp-grant-static { align-self: flex-start; }
     .cp-cell-status .cp-grant-actions { display: flex; width: 100%; gap: 8px; justify-content: stretch; }
-    .cp-cell-status .cp-grant-actions > button { flex: 1 1 auto; justify-content: center; min-height: 44px; font-size: 14px; padding: 10px 12px; }
+    .cp-cell-status .cp-grant-actions > button { flex: 1 1 auto; justify-content: center; min-height: 44px; font-size: var(--ork-font-size-md); padding: 10px 12px; }
     /* Reachable, roomy chips + reorder on the phone. Both were losing to the
        .cp-density-* rules, which are more specific — so drive the density TOKENS, and
        match .cp-density-cozy .cp-row-grid .cp-reorder-btn (0,3,0) for the arrows. */
     .cp-page .cp-award-list { --cp-chip-font: 12px; --cp-chip-py: 0px; }
     .cp-page .cp-row-grid .cp-reorder-btns { gap: 8px; }
-    .cp-page .cp-row-grid .cp-reorder-btn { width: 44px; height: 36px; font-size: 13px; min-height: 36px; }
+    .cp-page .cp-row-grid .cp-reorder-btn { width: 44px; height: 36px; font-size: var(--ork-font-size-base); min-height: 36px; }
     /* Side by side when both labels fit whole (max-content); on a narrower phone
        they wrap to one full-width chip per line rather than ellipsising. */
     .cp-page .cp-cell-tracking button.cp-chip {
@@ -1561,10 +1561,10 @@ html[data-theme="dark"] .cp-script-note-title { color: var(--ork-text-strong); }
     /* Compact the toolbar so it doesn't wrap awkwardly */
     .cp-list-toolbar { gap: 6px; }
     /* The print button takes its own full-width row, a real tap target. */
-    .cp-list-toolbar .cp-scrollery-btn { order: 10; flex: 1 1 100%; justify-content: center; min-height: 44px; font-size: 13px; }
+    .cp-list-toolbar .cp-scrollery-btn { order: 10; flex: 1 1 100%; justify-content: center; min-height: 44px; font-size: var(--ork-font-size-base); }
     /* Post-print bar: the two answers stack full width under the sentence. */
     .cp-print-bar-actions { flex: 1 1 100%; flex-direction: column; }
-    .cp-print-bar-actions > button { justify-content: center; min-height: 44px; font-size: 14px; }
+    .cp-print-bar-actions > button { justify-content: center; min-height: 44px; font-size: var(--ork-font-size-md); }
     .cp-print-bar-close { min-width: 44px; min-height: 44px; }
 
 
@@ -1580,7 +1580,7 @@ html[data-theme="dark"] .cp-script-note-title { color: var(--ork-text-strong); }
     /* --- Run-mode sticky bar: progress + presence + sync always on screen --- */
     #cp-mobile-runbar { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 900;
                         align-items: center; gap: 8px; height: 40px; padding: 0 12px; box-sizing: border-box;
-                        background: var(--ork-bg-navy); color: rgba(255,255,255,.85); font-size: 12px; line-height: 1;
+                        background: var(--ork-bg-navy); color: rgba(255,255,255,.85); font-size: var(--ork-font-size-sm); line-height: 1;
                         white-space: nowrap; overflow: hidden; box-shadow: 0 -2px 8px rgba(0,0,0,.25); }
     #cp-mobile-runbar .cp-mrb-name { font-weight: 700; color: var(--ork-text-on-accent); overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; }
     #cp-mobile-runbar .cp-mrb-progress { flex: 0 0 auto; margin-left: auto; }
@@ -1596,8 +1596,8 @@ html[data-theme="dark"] .cp-script-note-title { color: var(--ork-text-strong); }
        the right edge. Stack the meta instead; the bullets become noise once wrapped. --- */
     .cp-rm-head { flex-wrap: wrap; overflow: visible; white-space: normal; row-gap: 3px; align-items: center; }
     .cp-rm-sep { display: none; }
-    .cp-rm-persona { flex: 0 1 auto; max-width: 100%; white-space: normal; overflow: visible; text-overflow: clip; font-size: 14px; }
-    .cp-rm-award { flex: 1 1 100%; min-width: 0; white-space: normal; overflow: visible; text-overflow: clip; font-size: 13px; }
+    .cp-rm-persona { flex: 0 1 auto; max-width: 100%; white-space: normal; overflow: visible; text-overflow: clip; font-size: var(--ork-font-size-md); }
+    .cp-rm-award { flex: 1 1 100%; min-width: 0; white-space: normal; overflow: visible; text-overflow: clip; font-size: var(--ork-font-size-base); }
     .cp-rm-rank, .cp-rm-date, .cp-rm-age-badge { flex-shrink: 1; }
 
     /* --- Court Script: Close painted over half the Citation toggle on the same row. Put
@@ -1622,10 +1622,10 @@ html[data-theme="dark"] .cp-script-note-title { color: var(--ork-text-strong); }
        name over five lines. This is the one genuinely on-stage surface: reading scale. */
     .cp-script-compact tr { display: block; padding: 10px 0; border-bottom: 1px solid #eee; }
     .cp-script-compact td { display: block; width: auto; padding: 0; border-bottom: none; }
-    .cp-script-compact .cp-script-num   { display: inline-block; width: auto; font-size: 14px; margin-right: 8px; vertical-align: middle; }
-    .cp-script-compact .cp-script-check { display: inline-block; width: auto; font-size: 26px; line-height: 1; margin-right: 8px; vertical-align: middle; }
-    .cp-script-compact .cp-script-recip { display: inline; white-space: normal; width: auto; font-size: 18px; line-height: 1.45; }
-    .cp-script-compact .cp-script-award { font-size: 16px; line-height: 1.45; margin-top: 3px; }
+    .cp-script-compact .cp-script-num   { display: inline-block; width: auto; font-size: var(--ork-font-size-md); margin-right: 8px; vertical-align: middle; }
+    .cp-script-compact .cp-script-check { display: inline-block; width: auto; font-size: var(--ork-font-size-5xl); line-height: 1; margin-right: 8px; vertical-align: middle; }
+    .cp-script-compact .cp-script-recip { display: inline; white-space: normal; width: auto; font-size: var(--ork-font-size-2xl); line-height: 1.45; }
+    .cp-script-compact .cp-script-award { font-size: var(--ork-font-size-xl); line-height: 1.45; margin-top: 3px; }
     html[data-theme="dark"] .cp-script-compact tr { border-color: #2d3748; }
 }
 
@@ -1642,7 +1642,7 @@ button.cp-view-tab {
     display: inline-flex; align-items: center; margin: 0; min-height: 0;
     padding: 6px 12px 7px; border: none; border-radius: 6px 6px 0 0;
     background: none; box-shadow: inset 0 -2px 0 transparent;
-    color: var(--ork-text-muted); font-family: inherit; font-size: 15px; font-weight: 700;
+    color: var(--ork-text-muted); font-family: inherit; font-size: var(--ork-font-size-lg); font-weight: 700;
     line-height: 1.3; letter-spacing: 0; text-transform: none; white-space: nowrap; cursor: pointer;
     transition: color .12s, background .12s, box-shadow .12s;
 }
@@ -1678,19 +1678,19 @@ html[data-theme="dark"] button.cp-view-tab[aria-selected="false"] .cp-h2-icon { 
     --cp-rp-sel: #1a202c;
     display: flex; flex-direction: column; gap: 7px;
     background: var(--cp-panel-head); border: 1px solid var(--cp-panel-line); border-radius: 8px;
-    padding: 11px 14px 10px; margin-bottom: 10px; font-size: 13px; color: var(--ork-text-secondary);
+    padding: 11px 14px 10px; margin-bottom: 10px; font-size: var(--ork-font-size-base); color: var(--ork-text-secondary);
 }
 .cp-rp-bar-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .cp-rp-bar-label {
     flex: 0 0 auto; min-width: 96px; display: flex; align-items: baseline; gap: 5px; white-space: nowrap;
-    font-size: 11px; font-weight: 700; color: var(--ork-text-secondary); text-transform: uppercase; letter-spacing: .06em;
+    font-size: var(--ork-font-size-xs); font-weight: 700; color: var(--ork-text-secondary); text-transform: uppercase; letter-spacing: .06em;
 }
 .cp-rp-bar-label i { color: var(--ork-text-muted); width: 13px; text-align: center; }
-.cp-rp-bar-label b { font-size: 12px; color: var(--ork-text); letter-spacing: 0; font-variant-numeric: tabular-nums; }
+.cp-rp-bar-label b { font-size: var(--ork-font-size-sm); color: var(--ork-text); letter-spacing: 0; font-variant-numeric: tabular-nums; }
 .cp-rp-bar { flex: 1 1 auto; min-width: 0; display: flex; gap: 2px; height: var(--cp-rp-bar-h); }
 .cp-rp-bar-empty {
     align-items: center; justify-content: center; border-radius: 3px;
-    background: var(--cp-raised); color: var(--ork-text-muted); font-size: 11px; font-weight: 600;
+    background: var(--cp-raised); color: var(--ork-text-muted); font-size: var(--ork-font-size-xs); font-weight: 600;
 }
 button.cp-rp-blk {
     -webkit-appearance: none; appearance: none;
@@ -1715,8 +1715,8 @@ button.cp-rp-blk:focus-visible { z-index: 2; outline: 2px solid var(--ork-blue-l
 
 /* Legend: swatch + label + "scrolls · regalia" counts in text ink (identity is the
    swatch beside it), then the artisan callout, which is a filter. */
-.cp-rp-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding-top: 2px; font-size: 12px; }
-.cp-rp-leg-key { font-size: 10px; font-weight: 700; color: var(--ork-text-muted); text-transform: uppercase; letter-spacing: .06em; }
+.cp-rp-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding-top: 2px; font-size: var(--ork-font-size-sm); }
+.cp-rp-leg-key { font-size: var(--ork-font-size-2xs); font-weight: 700; color: var(--ork-text-muted); text-transform: uppercase; letter-spacing: .06em; }
 .cp-rp-leg-item { display: inline-flex; align-items: center; gap: 5px; color: var(--ork-text-secondary); white-space: nowrap; }
 .cp-rp-leg-item b { color: var(--ork-text); font-variant-numeric: tabular-nums; }
 .cp-rp-swatch { flex-shrink: 0; width: 10px; height: 10px; border-radius: 2px; background: var(--cp-trk-pending-mark); }
@@ -1725,14 +1725,14 @@ button.cp-rp-need-btn {
     display: inline-flex; align-items: center; gap: 5px; margin: 0 0 0 auto; min-height: 0;
     padding: 3px 10px; border: 1px solid #fbd38d; border-radius: 14px;
     background: #fffaf0; color: #9c4221; box-shadow: none;
-    font: inherit; font-size: 12px; font-weight: 600; line-height: 1.3; cursor: pointer; white-space: nowrap;
+    font: inherit; font-size: var(--ork-font-size-sm); font-weight: 600; line-height: 1.3; cursor: pointer; white-space: nowrap;
 }
 button.cp-rp-need-btn:hover { border-color: #c05621; }
 button.cp-rp-need-btn.active { background: #c05621; border-color: #c05621; color: #fff; }
 button.cp-rp-need-btn:focus-visible, button.cp-rp-fchip:focus-visible { outline: 2px solid #3182ce; outline-offset: 2px; }
 .cp-rp-need-ok { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; color: #4a5568; }
 .cp-rp-need-ok i { color: #2f855a; }
-.cp-rp-sum-note { font-size: 11px; color: var(--ork-text-muted); }
+.cp-rp-sum-note { font-size: var(--ork-font-size-xs); color: var(--ork-text-muted); }
 /* Windows High Contrast would flatten every fill to the system background: keep the
    bars' and swatches' own colours (the labels, legend and aria carry them too). */
 @media (forced-colors: active) {
@@ -1741,7 +1741,7 @@ button.cp-rp-need-btn:focus-visible, button.cp-rp-fchip:focus-visible { outline:
 /* Visually hidden, still read aloud (the legend's spoken counts). */
 .cp-rp-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 /* Shown while the heartbeat waits on an Order line's open expand panel. */
-.cp-rp-paused { margin: 0 0 8px; font-size: 12px; color: var(--ork-text-muted); }
+.cp-rp-paused { margin: 0 0 8px; font-size: var(--ork-font-size-sm); color: var(--ork-text-muted); }
 .cp-rp-paused[hidden] { display: none; }
 .cp-rp-paused i { margin-right: 4px; color: var(--ork-text-hint); }
 /* The grid root takes programmatic focus (tabIndex -1) when a focused line leaves the
@@ -1757,14 +1757,14 @@ button.cp-rp-filter {
     display: inline-flex; align-items: center; gap: 6px; margin: 0; min-height: 0;
     padding: 4px 6px 4px 11px; border: 1px solid var(--cp-panel-line); border-radius: 14px;
     background: var(--cp-panel); box-shadow: none; color: var(--ork-text-secondary);
-    font-family: inherit; font-size: 12px; font-weight: 600; line-height: 1.3;
+    font-family: inherit; font-size: var(--ork-font-size-sm); font-weight: 600; line-height: 1.3;
     letter-spacing: 0; text-transform: none; white-space: nowrap; cursor: pointer;
     transition: background .12s, color .12s, border-color .12s;
 }
 button.cp-rp-filter:hover { background: var(--cp-panel-head); border-color: var(--ork-border-dark); }
 button.cp-rp-filter.active,
 button.cp-rp-filter.active:hover { background: var(--ork-blue-primary); border-color: var(--ork-btn-primary-bg); color: var(--ork-text-on-accent); }
-.cp-rp-filter-n { min-width: 18px; padding: 0 6px; border-radius: 9px; background: var(--cp-raised); color: var(--ork-text-secondary); font-size: 11px; text-align: center; font-variant-numeric: tabular-nums; }
+.cp-rp-filter-n { min-width: 18px; padding: 0 6px; border-radius: 9px; background: var(--cp-raised); color: var(--ork-text-secondary); font-size: var(--ork-font-size-xs); text-align: center; font-variant-numeric: tabular-nums; }
 button.cp-rp-filter.active .cp-rp-filter-n { background: rgba(255,255,255,.22); color: var(--ork-text-on-accent); }
 /* The active bar filter, as a removable chip: "Regalia · In Progress ×". */
 button.cp-rp-fchip {
@@ -1772,9 +1772,9 @@ button.cp-rp-fchip {
     display: inline-flex; align-items: center; gap: 6px; margin: 0 0 0 4px; min-height: 0;
     padding: 4px 10px 4px 9px; border: 1px solid var(--ork-text); border-radius: 16px;
     background: var(--cp-panel); color: var(--ork-text-strong); box-shadow: none;
-    font: inherit; font-size: 12px; font-weight: 600; line-height: 1.3; cursor: pointer; white-space: nowrap;
+    font: inherit; font-size: var(--ork-font-size-sm); font-weight: 600; line-height: 1.3; cursor: pointer; white-space: nowrap;
 }
-button.cp-rp-fchip i { font-size: 11px; color: var(--ork-text-muted); }
+button.cp-rp-fchip i { font-size: var(--ork-font-size-xs); color: var(--ork-text-muted); }
 button.cp-rp-fchip:hover { background: var(--cp-raised); }
 button.cp-rp-fchip:hover i { color: var(--ork-status-danger); }
 
@@ -1801,7 +1801,7 @@ button.cp-rp-fchip:hover i { color: var(--ork-status-danger); }
     position: sticky; top: 48px; z-index: 4;
     background: var(--cp-panel-head); border-bottom: 1px solid var(--cp-panel-line); border-radius: 8px 8px 0 0;
     padding: 7px var(--cp-row-px, 12px);
-    font-size: 10px; font-weight: 700; color: var(--cp-text-dim); text-transform: uppercase; letter-spacing: .07em;
+    font-size: var(--ork-font-size-2xs); font-weight: 700; color: var(--cp-text-dim); text-transform: uppercase; letter-spacing: .07em;
 }
 .cp-rp-head > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cp-rp-head .cp-rp-num { text-align: right; padding-right: 2px; }
@@ -1819,10 +1819,10 @@ button.cp-rp-fchip:hover i { color: var(--ork-status-danger); }
 .cp-rp-row .cp-rp-num { color: var(--cp-text-dim); font-variant-numeric: tabular-nums; font-size: var(--cp-row-num, 12px); text-align: right; padding-right: 2px; font-weight: 600; }
 .cp-rp-row .cp-rp-who { display: flex; align-items: baseline; gap: 6px; overflow: hidden; }
 .cp-rp-persona { font-weight: 700; color: var(--ork-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.cp-rp-park { font-size: 11px; color: var(--cp-text-dim); flex-shrink: 0; }
+.cp-rp-park { font-size: var(--ork-font-size-xs); color: var(--cp-text-dim); flex-shrink: 0; }
 .cp-rp-row .cp-rp-award { display: flex; align-items: baseline; gap: 4px; overflow: hidden; color: var(--ork-text-secondary); }
 .cp-rp-award-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.cp-rp-award .cp-award-rank.ladder-rank { font-size: 11px; flex-shrink: 0; font-weight: 600; }
+.cp-rp-award .cp-award-rank.ladder-rank { font-size: var(--ork-font-size-xs); flex-shrink: 0; font-weight: 600; }
 .cp-rp-row .cp-rp-scroll, .cp-rp-row .cp-rp-regalia { display: flex; }
 .cp-rp-grid button.cp-chip[data-status]:hover { border-color: currentColor; }
 html[data-theme="dark"] .cp-rp-grid button.cp-chip[data-status]:hover { border-color: currentColor; }
@@ -1833,12 +1833,12 @@ button.cp-rp-maker {
     display: inline-flex; align-items: center; gap: 5px; max-width: 100%; min-width: 0; min-height: 0;
     margin: 0; padding: 2px 7px; border: 1px solid transparent; border-radius: 5px;
     background: none; box-shadow: none; color: var(--ork-text);
-    font-family: inherit; font-size: 12px; font-weight: 600; line-height: 1.35;
+    font-family: inherit; font-size: var(--ork-font-size-sm); font-weight: 600; line-height: 1.35;
     letter-spacing: 0; text-transform: none; text-align: left; cursor: pointer;
 }
 button.cp-rp-maker:not(:disabled):hover { background: var(--cp-raised); border-color: var(--ork-border-dark); }
 .cp-rp-maker-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.cp-rp-maker-icon { font-size: 10px; color: #9f7aea; flex-shrink: 0; }
+.cp-rp-maker-icon { font-size: var(--ork-font-size-2xs); color: #9f7aea; flex-shrink: 0; }
 /* Unassigned is quiet where no artisan is needed; where one is, it is the gap to fill. */
 button.cp-rp-maker[data-state="empty"] { color: var(--ork-text-hint); font-weight: 500; border-style: dashed; }
 button.cp-rp-maker.cp-rp-maker-need { color: #c05621; border-color: #f6ad55; }
@@ -1851,7 +1851,7 @@ button.cp-rp-maker-clear {
     display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
     width: 20px; height: 20px; min-height: 0; margin: 0; padding: 0;
     border: 1px solid transparent; border-radius: 50%; background: none; box-shadow: none;
-    color: var(--ork-text-hint); font-size: 10px; line-height: 1; cursor: pointer;
+    color: var(--ork-text-hint); font-size: var(--ork-font-size-2xs); line-height: 1; cursor: pointer;
 }
 button.cp-rp-maker-clear:hover, button.cp-rp-maker-clear:focus-visible { background: var(--ork-badge-red-bg); border-color: var(--ork-line-danger); color: var(--ork-status-danger); }
 /* The inline search that replaces the maker button while it is open. */
@@ -1860,7 +1860,7 @@ button.cp-rp-maker-clear:hover, button.cp-rp-maker-clear:focus-visible { backgro
     display: block; box-sizing: border-box; width: 100%; height: auto; min-height: 0; margin: 0;
     padding: 3px 7px; border: 1px solid var(--ork-input-focus); border-radius: 5px;
     background: var(--ork-card-bg); box-shadow: 0 0 0 2px rgba(66,153,225,.2); color: var(--ork-text);
-    font-family: inherit; font-size: 12px; font-weight: 500; line-height: 1.35;
+    font-family: inherit; font-size: var(--ork-font-size-sm); font-weight: 500; line-height: 1.35;
 }
 .cp-rp-grid input.cp-rp-maker-input:focus { outline: none; border-color: var(--ork-focus-ring); }
 .cp-rp-grid input.cp-rp-maker-input::placeholder { color: var(--ork-text-hint); }
@@ -1871,10 +1871,10 @@ button.cp-rp-maker-clear:hover, button.cp-rp-maker-clear:focus-visible { backgro
 /* Touch tablets keep the desktop grid; the clear needs a real target there too. The
    phone card layout below raises it to 44px. */
 @media (pointer: coarse) {
-    button.cp-rp-maker-clear { width: 28px; height: 28px; font-size: 12px; }
+    button.cp-rp-maker-clear { width: 28px; height: 28px; font-size: var(--ork-font-size-sm); }
 }
 
-.cp-rp-nomatch { text-align: center; padding: 36px 24px; color: var(--ork-text-hint); font-size: 14px; }
+.cp-rp-nomatch { text-align: center; padding: 36px 24px; color: var(--ork-text-hint); font-size: var(--ork-font-size-md); }
 
 html[data-theme="dark"] .cp-rp-bars { --cp-rp-sel: #edf2f7; background: var(--cp-panel-head); border-color: var(--cp-panel-line); color: var(--ork-text-secondary); }
 html[data-theme="dark"] .cp-rp-bar-label,
@@ -1942,7 +1942,7 @@ html[data-theme="dark"] .cp-rp-nomatch { color: var(--ork-text-lighter); }
    Regalia (chip + maker) and the artisans. The filters scroll sideways; the page never does. */
 @media (max-width: 600px) {
     .cp-view-tabs { gap: 0; }
-    button.cp-view-tab { flex: 1 1 auto; justify-content: center; min-height: 44px; padding: 6px 8px; font-size: 14px; }
+    button.cp-view-tab { flex: 1 1 auto; justify-content: center; min-height: 44px; padding: 6px 8px; font-size: var(--ork-font-size-md); }
     button.cp-view-tab .cp-h2-icon { display: none; }
     /* Taller bars to tap; the label sits above its bar, and the legend wraps. */
     .cp-rp-bars { --cp-rp-bar-h: 30px; padding: 10px 12px; }
@@ -1966,13 +1966,13 @@ html[data-theme="dark"] .cp-rp-nomatch { color: var(--ork-text-lighter); }
     .cp-rp-head { display: none; }
     .cp-rp-row { row-gap: 6px; padding: 12px 14px; }
     .cp-rp-head + .cp-rp-row { border-radius: 8px 8px 0 0; }
-    .cp-rp-persona { font-size: 15px; }
-    .cp-rp-award { font-size: 14px; }
-    .cp-rp-grid button.cp-chip { flex: 1 1 auto; justify-content: center; min-height: 44px; padding: 0 12px; border-radius: 22px; font-size: 12px; gap: 6px; }
-    button.cp-rp-maker { min-height: 44px; width: 100%; font-size: 13px; padding: 0 10px; }
+    .cp-rp-persona { font-size: var(--ork-font-size-lg); }
+    .cp-rp-award { font-size: var(--ork-font-size-md); }
+    .cp-rp-grid button.cp-chip { flex: 1 1 auto; justify-content: center; min-height: 44px; padding: 0 12px; border-radius: 22px; font-size: var(--ork-font-size-sm); gap: 6px; }
+    button.cp-rp-maker { min-height: 44px; width: 100%; font-size: var(--ork-font-size-base); padding: 0 10px; }
     button.cp-rp-maker[data-state="auto"] { padding-left: 4px; }
     .cp-rp-row .cp-rp-smaker, .cp-rp-row .cp-rp-rmaker { gap: 4px; }
-    button.cp-rp-maker-clear { width: 44px; height: 44px; font-size: 13px; }
+    button.cp-rp-maker-clear { width: 44px; height: 44px; font-size: var(--ork-font-size-base); }
     /* 16px keeps iOS from zooming the viewport on focus. */
     .cp-rp-grid input.cp-rp-maker-input { min-height: 44px; font-size: 16px; padding: 0 10px; }
 }
@@ -2402,7 +2402,7 @@ $_stat_html = function ($type) use ($_track_counts) {
 
         <?php if (empty($cpLines)): ?>
         <div class="cp-award-empty" id="cp-award-empty">
-            <i class="fas fa-award" style="font-size:28px;opacity:.3;margin-bottom:10px;display:block"></i>
+            <i class="fas fa-award" style="font-size:var(--ork-font-size-5xl);opacity:.3;margin-bottom:10px;display:block"></i>
             No awards planned yet. Add from recommendations or create an ad-hoc entry.
         </div>
         <?php else: ?>
@@ -2503,7 +2503,7 @@ $_stat_html = function ($type) use ($_track_counts) {
                     <?php if ($courtSt === 'published' && $ast === 'staged'): ?>
                     <div class="cp-grant-actions" onclick="event.stopPropagation()">
                         <?php if ($courtMode === 'run'): ?>
-                        <span class="cp-grant-static" style="font-size:12px;color:var(--ork-status-success);font-weight:700"><i class="fas fa-check-circle"></i> Given</span>
+                        <span class="cp-grant-static" style="font-size:var(--ork-font-size-sm);color:var(--ork-status-success);font-weight:700"><i class="fas fa-check-circle"></i> Given</span>
                         <button class="cp-btn-undo" onclick="cpUnstageAward(<?= (int)$aw['CourtAwardId'] ?>)" data-tip="Undo this grant"><i class="fas fa-undo"></i> Undo</button>
                         <?php else: ?>
                         <button class="cp-btn-undo" onclick="cpUnstageAward(<?= (int)$aw['CourtAwardId'] ?>)" data-tip="Un-stage — return to planned (nothing is recorded until finalize)"><i class="fas fa-undo"></i> Undo</button>
@@ -2517,7 +2517,7 @@ $_stat_html = function ($type) use ($_track_counts) {
                     <?php elseif ($courtSt === 'published' && $ast === 'cancelled'): ?>
                     <!-- QW#7: inline un-skip returns a skipped row to planned (guarded server-side). -->
                     <div class="cp-grant-actions" onclick="event.stopPropagation()">
-                        <span class="cp-grant-static" style="font-size:12px;color:var(--ork-text-muted);font-weight:700"><i class="fas fa-forward"></i> Skipped</span>
+                        <span class="cp-grant-static" style="font-size:var(--ork-font-size-sm);color:var(--ork-text-muted);font-weight:700"><i class="fas fa-forward"></i> Skipped</span>
                         <button class="cp-btn-unskip" onclick="cpUnskipAward(<?= (int)$aw['CourtAwardId'] ?>)" data-tip="Un-skip — return this award to planned" aria-label="Un-skip award, return to planned"><i class="fas fa-undo"></i> Un-skip</button>
                     </div>
                     <?php endif; ?>
@@ -2628,7 +2628,7 @@ $_stat_html = function ($type) use ($_track_counts) {
                             <label class="cp-ptl-label" style="margin-top:4px">
                                 <input type="checkbox" class="cp-ptl-check" id="cp-ptl-<?= (int)$aw['CourtAwardId'] ?>"
                                        <?= $aw['PassToLocal'] ? 'checked' : '' ?>>
-                                <span style="font-size:13px;color:var(--ork-text-secondary)">Kingdom approves — Park to give</span>
+                                <span style="font-size:var(--ork-font-size-base);color:var(--ork-text-secondary)">Kingdom approves — Park to give</span>
                             </label>
                         <?php endif; ?>
                 </div>
@@ -2928,7 +2928,7 @@ $_stat_html = function ($type) use ($_track_counts) {
                 <input type="hidden" id="cp-adhoc-award-id">
             </div>
             <div class="cp-field" id="cp-adhoc-rank-wrap" style="display:none">
-                <label>Rank <span id="cp-adhoc-rank-hint" style="color:var(--ork-text-hint);font-weight:400;font-size:11px;text-transform:none;letter-spacing:0">— select the rank being awarded</span></label>
+                <label>Rank <span id="cp-adhoc-rank-hint" style="color:var(--ork-text-hint);font-weight:400;font-size:var(--ork-font-size-xs);text-transform:none;letter-spacing:0">— select the rank being awarded</span></label>
                 <div class="cp-rank-pills" id="cp-adhoc-rank-pills"></div>
                 <input type="hidden" id="cp-adhoc-rank-val" value="">
             </div>
@@ -2946,7 +2946,7 @@ $_stat_html = function ($type) use ($_track_counts) {
                     <i class="fas fa-eye-slash cp-fieldbox-icon" aria-hidden="true"></i>
                 </div>
             </div>
-            <label class="cp-ptl-label" style="font-size:13px;color:var(--ork-text-secondary);margin-bottom:12px">
+            <label class="cp-ptl-label" style="font-size:var(--ork-font-size-base);color:var(--ork-text-secondary);margin-bottom:12px">
                 <input type="checkbox" class="cp-ptl-check" id="cp-adhoc-ptl">
                 Pass to Local (Kingdom approves, Park to give)
             </label>
@@ -3112,7 +3112,7 @@ $_stat_html = function ($type) use ($_track_counts) {
             <!-- Rank gets its own full-width row: ten pills do not fit in half the
                  modal, and the ad-hoc Add Award modal already lays it out this way. -->
             <div class="cp-field" id="cp-grant-rank-wrap">
-                <label>Rank <span id="cp-grant-rank-hint" style="color:var(--ork-text-hint);font-weight:400;font-size:11px;text-transform:none;letter-spacing:0">&mdash; select the rank being awarded</span></label>
+                <label>Rank <span id="cp-grant-rank-hint" style="color:var(--ork-text-hint);font-weight:400;font-size:var(--ork-font-size-xs);text-transform:none;letter-spacing:0">&mdash; select the rank being awarded</span></label>
                 <div class="cp-rank-pills" id="cp-grant-rank-pills"></div>
                 <!-- Informational only. Fires when the recipient holds the same ladder
                      in another kingdom (e.g. a principality's own row vs its parent's).
@@ -4857,7 +4857,7 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
         return '<div class="cp-expand-label">Pass to Local</div>' +
             '<label class="cp-ptl-label" style="margin-top:4px">' +
             '<input type="checkbox" class="cp-ptl-check" id="cp-ptl-' + caid + '"' + (passToLocal ? ' checked' : '') + '>' +
-            '<span style="font-size:13px;color:var(--ork-text-secondary)">Kingdom approves — Park to give</span></label>';
+            '<span style="font-size:var(--ork-font-size-base);color:var(--ork-text-secondary)">Kingdom approves — Park to give</span></label>';
     }
 
     function cpPtlBlockHtml(caid, recId, passToLocal) {
@@ -4874,7 +4874,7 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
         empty = document.createElement('div');
         empty.className = 'cp-award-empty';
         empty.id = 'cp-award-empty';
-        empty.innerHTML = '<i class="fas fa-award" style="font-size:28px;opacity:.3;margin-bottom:10px;display:block"></i>No awards planned yet.';
+        empty.innerHTML = '<i class="fas fa-award" style="font-size:var(--ork-font-size-5xl);opacity:.3;margin-bottom:10px;display:block"></i>No awards planned yet.';
         gid('cp-award-list').appendChild(empty);
     }
 
@@ -5048,19 +5048,19 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
         if (status === 'staged') {
             if (cpMode === 'run') {
                 return '<div class="cp-grant-actions" onclick="event.stopPropagation()">' +
-                    '<span class="cp-grant-static" style="font-size:12px;color:var(--ork-status-success);font-weight:700"><i class="fas fa-check-circle"></i> Given</span>' +
+                    '<span class="cp-grant-static" style="font-size:var(--ork-font-size-sm);color:var(--ork-status-success);font-weight:700"><i class="fas fa-check-circle"></i> Given</span>' +
                     '<button class="cp-btn-undo" onclick="cpUnstageAward(' + caid + ')" data-tip="Undo this grant"><i class="fas fa-undo"></i> Undo</button></div>';
             }
             return '<div class="cp-grant-actions" onclick="event.stopPropagation()">' +
                 '<button class="cp-btn-undo" onclick="cpUnstageAward(' + caid + ')" data-tip="Un-stage — return to planned (nothing is recorded until finalize)"><i class="fas fa-undo"></i> Undo</button></div>';
         }
         if (status === 'given') {
-            return '<span class="cp-grant-static" style="font-size:12px;color:var(--ork-status-success);font-weight:700"><i class="fas fa-check-circle"></i> Granted</span>';
+            return '<span class="cp-grant-static" style="font-size:var(--ork-font-size-sm);color:var(--ork-status-success);font-weight:700"><i class="fas fa-check-circle"></i> Granted</span>';
         }
         if (status === 'cancelled') {
             // QW#7: inline Un-skip returns the row to planned (server-guarded vs given rows).
             return '<div class="cp-grant-actions" onclick="event.stopPropagation()">' +
-                '<span class="cp-grant-static" style="font-size:12px;color:var(--ork-text-muted);font-weight:700"><i class="fas fa-forward"></i> Skipped</span>' +
+                '<span class="cp-grant-static" style="font-size:var(--ork-font-size-sm);color:var(--ork-text-muted);font-weight:700"><i class="fas fa-forward"></i> Skipped</span>' +
                 '<button class="cp-btn-unskip" onclick="cpUnskipAward(' + caid + ')" data-tip="Un-skip — return this award to planned" aria-label="Un-skip award, return to planned"><i class="fas fa-undo"></i> Un-skip</button></div>';
         }
         // planned / announced

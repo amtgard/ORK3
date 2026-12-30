@@ -371,19 +371,19 @@ function _cp_trend($cur, $prev, $fmt = 'number') {
 	display: flex; align-items: center; justify-content: space-between; flex-shrink: 0;
 }
 .cp-modal-title {
-	font-size: 16px; font-weight: 700; color: #1a202c; margin: 0;
+	font-size: var(--ork-font-size-xl); font-weight: 700; color: #1a202c; margin: 0;
 	background: transparent; border: none; padding: 0; border-radius: 0; text-shadow: none;
 }
-.cp-modal-close { background: none; border: none; font-size: 20px; cursor: pointer; color: var(--ork-text-hint); line-height: 1; padding: 2px 6px; }
+.cp-modal-close { background: none; border: none; font-size: var(--ork-font-size-3xl); cursor: pointer; color: var(--ork-text-hint); line-height: 1; padding: 2px 6px; }
 .cp-modal-close:hover { color: #2d3748; }
 .cp-modal-body { padding: 20px; overflow: visible; flex: 1; }
 .cp-modal-footer { padding: 14px 20px; border-top: 1px solid var(--ork-divider); display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-shrink: 0; background: var(--ork-bg-secondary); border-radius: 0 0 10px 10px; }
 /* Field rows */
 .cp-field { margin-bottom: 14px; }
-.cp-field label { display: block; font-size: 12px; font-weight: 600; color: var(--ork-text-body); margin-bottom: 5px; }
+.cp-field label { display: block; font-size: var(--ork-font-size-sm); font-weight: 600; color: var(--ork-text-body); margin-bottom: 5px; }
 .cp-field input[type=text], .cp-field input[type=email], .cp-field input[type=password], .cp-field input[type=date], .cp-field select, .cp-field textarea {
 	width: 100%; padding: 7px 10px; border: 1.5px solid var(--ork-input-border); border-radius: 6px;
-	font-size: 13px; color: #2d3748; background: var(--ork-input-bg); box-sizing: border-box;
+	font-size: var(--ork-font-size-base); color: #2d3748; background: var(--ork-input-bg); box-sizing: border-box;
 }
 .cp-field input:focus, .cp-field select:focus, .cp-field textarea:focus {
 	outline: none; border-color: #90cdf4; box-shadow: 0 0 0 3px rgba(66,153,225,0.15); background: var(--ork-card-bg);
@@ -392,18 +392,18 @@ function _cp_trend($cur, $prev, $fmt = 'number') {
 .cp-field-ac { position: relative; }
 .cp-field-ac .kn-ac-results { position: absolute; left: 0; right: 0; z-index: 9999; }
 .cp-mp-cascade { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:6px; }
-.cp-mp-cascade-sel { flex:1 1 140px; min-width:0; font-size:12px; padding:6px 8px; border:1px solid var(--ork-input-border); border-radius:6px; background:var(--ork-input-bg); color:#4a5568; }
+.cp-mp-cascade-sel { flex:1 1 140px; min-width:0; font-size:var(--ork-font-size-sm); padding:6px 8px; border:1px solid var(--ork-input-border); border-radius:6px; background:var(--ork-input-bg); color:#4a5568; }
 html[data-theme="dark"] .cp-mp-cascade-sel { background: var(--ork-input-bg); color: var(--ork-text); border-color: var(--ork-input-border); }
 /* Feedback */
-.cp-feedback { padding: 10px 14px; border-radius: 6px; font-size: 13px; font-weight: 500; margin-bottom: 14px; display: none; }
+.cp-feedback { padding: 10px 14px; border-radius: 6px; font-size: var(--ork-font-size-base); font-weight: 500; margin-bottom: 14px; display: none; }
 .cp-feedback-ok  { background: #c6f6d5; color: #276749; border: 1px solid #9ae6b4; }
 .cp-feedback-err { background: #fed7d7; color: #9b2c2c; border: 1px solid #feb2b2; }
 /* Warning box */
-.cp-warning { background: #fffbeb; border: 1px solid #f6e05e; border-radius: 6px; padding: 10px 14px; font-size: 13px; color: #744210; margin-bottom: 14px; display: flex; gap: 10px; align-items: flex-start; }
+.cp-warning { background: #fffbeb; border: 1px solid #f6e05e; border-radius: 6px; padding: 10px 14px; font-size: var(--ork-font-size-base); color: #744210; margin-bottom: 14px; display: flex; gap: 10px; align-items: flex-start; }
 .cp-warning i { flex-shrink: 0; margin-top: 2px; }
 /* Radio group */
 .cp-radio-group { display: flex; gap: 16px; }
-.cp-radio-group label { display: flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; }
+.cp-radio-group label { display: flex; align-items: center; gap: 6px; font-size: var(--ork-font-size-base); cursor: pointer; }
 /* inline autocomplete dropdown (kn-ac-results already in revised.css) */
 /* =====================================================
    DARK MODE — Admin award modals (.cp-*)
@@ -552,7 +552,7 @@ html[data-theme="dark"] .cp-warning { background: #744210; border-color: #975a16
 				<div class="kn-ac-results" id="cp-mgp-keep-results"></div>
 			</div>
 			<div class="cp-field cp-field-ac" style="margin-top:12px">
-				<label>Player to Remove &mdash; <span style="color:#c53030;font-size:12px"><i class="fas fa-skull-crossbones"></i> permanently deleted</span> <span style="color:#e53e3e">*</span></label>
+				<label>Player to Remove &mdash; <span style="color:#c53030;font-size:var(--ork-font-size-sm)"><i class="fas fa-skull-crossbones"></i> permanently deleted</span> <span style="color:#e53e3e">*</span></label>
 				<input type="text" id="cp-mgp-remove-name" autocomplete="off" placeholder="Search for player to remove…">
 				<input type="hidden" id="cp-mgp-remove-id">
 				<div class="kn-ac-results" id="cp-mgp-remove-results"></div>
@@ -592,8 +592,8 @@ html[data-theme="dark"] .cp-warning { background: #744210; border-color: #975a16
 			</div>
 			<!-- Step 2: Confirm -->
 			<div id="cp-tp-confirm-panel" style="display:none">
-				<p style="font-size:14px;color:#2d3748;margin:0 0 16px">Confirm the following transfer:</p>
-				<table style="width:100%;font-size:13px;border-collapse:collapse">
+				<p style="font-size:var(--ork-font-size-md);color:#2d3748;margin:0 0 16px">Confirm the following transfer:</p>
+				<table style="width:100%;font-size:var(--ork-font-size-base);border-collapse:collapse">
 					<tr>
 						<td style="padding:6px 10px 6px 0;color:#718096;white-space:nowrap">Park</td>
 						<td style="padding:6px 0;font-weight:600" id="cp-tp-confirm-park"></td>
@@ -616,10 +616,10 @@ html[data-theme="dark"] .cp-warning { background: #744210; border-color: #975a16
 					<div>The abbreviation <strong id="cp-tp-abbr-conflict-abbr"></strong> is already used by <strong id="cp-tp-abbr-conflict-name"></strong> in the destination kingdom. Enter a new abbreviation for this park.</div>
 				</div>
 				<div id="cp-tp-abbr-field" style="display:none;margin-top:12px">
-					<label style="display:block;font-size:12px;font-weight:600;color:var(--ork-text-secondary);margin-bottom:4px">New Abbreviation <span style="color:#e53e3e">*</span></label>
-					<input type="text" id="cp-tp-new-abbr" maxlength="3" autocomplete="off" style="width:80px;padding:6px 8px;border:1px solid var(--ork-input-border);background:var(--ork-input-bg);border-radius:4px;font-size:13px;text-transform:uppercase" placeholder="e.g. ABC">
+					<label style="display:block;font-size:var(--ork-font-size-sm);font-weight:600;color:var(--ork-text-secondary);margin-bottom:4px">New Abbreviation <span style="color:#e53e3e">*</span></label>
+					<input type="text" id="cp-tp-new-abbr" maxlength="3" autocomplete="off" style="width:80px;padding:6px 8px;border:1px solid var(--ork-input-border);background:var(--ork-input-bg);border-radius:4px;font-size:var(--ork-font-size-base);text-transform:uppercase" placeholder="e.g. ABC">
 				</div>
-				<p style="font-size:12px;color:#e53e3e;margin:16px 0 0">This will move all players in the park to the new kingdom.</p>
+				<p style="font-size:var(--ork-font-size-sm);color:#e53e3e;margin:16px 0 0">This will move all players in the park to the new kingdom.</p>
 			</div>
 		</div>
 		<div class="cp-modal-footer">
@@ -714,7 +714,7 @@ html[data-theme="dark"] .cp-warning { background: #744210; border-color: #975a16
 				<div class="cp-field" style="max-width:120px">
 					<label for="cp-crkn-abbr">Abbreviation <span style="color:#e53e3e">*</span></label>
 					<input type="text" id="cp-crkn-abbr" placeholder="e.g. IM" maxlength="3" autocomplete="off" style="text-transform:uppercase">
-					<div id="cp-crkn-abbr-warn" style="display:none;color:#c05621;font-size:12px;margin-top:4px"></div>
+					<div id="cp-crkn-abbr-warn" style="display:none;color:#c05621;font-size:var(--ork-font-size-sm);margin-top:4px"></div>
 				</div>
 			</div>
 			<div class="cp-field" style="margin-top:12px">
@@ -727,7 +727,7 @@ html[data-theme="dark"] .cp-warning { background: #744210; border-color: #975a16
 				<div class="kn-ac-results" id="cp-crkn-parent-results"></div>
 			</div>
 			<details style="margin-top:16px">
-				<summary style="cursor:pointer;font-weight:600;color:#4a5568;font-size:13px">Advanced Settings</summary>
+				<summary style="cursor:pointer;font-weight:600;color:#4a5568;font-size:var(--ork-font-size-base)">Advanced Settings</summary>
 				<div style="margin-top:12px">
 					<div class="cp-field-row">
 						<div class="cp-field">
@@ -811,9 +811,9 @@ html[data-theme="dark"] .cp-warning { background: #744210; border-color: #975a16
 				<input type="text" id="cp-crpk-name" placeholder="e.g. Eternal Darkness" maxlength="128" autocomplete="off">
 			</div>
 			<div class="cp-field" style="margin-top:12px">
-				<label for="cp-crpk-abbr">Abbreviation <span style="color:#e53e3e">*</span> <span style="color:#a0aec0;font-size:11px">(up to 4 alphanumeric characters)</span></label>
+				<label for="cp-crpk-abbr">Abbreviation <span style="color:#e53e3e">*</span> <span style="color:#a0aec0;font-size:var(--ork-font-size-xs)">(up to 4 alphanumeric characters)</span></label>
 				<input type="text" id="cp-crpk-abbr" placeholder="e.g. ED" maxlength="4" autocomplete="off">
-				<div id="cp-crpk-abbr-warn" style="display:none;color:#c05621;font-size:12px;margin-top:4px"></div>
+				<div id="cp-crpk-abbr-warn" style="display:none;color:#c05621;font-size:var(--ork-font-size-sm);margin-top:4px"></div>
 			</div>
 			<div class="cp-field" style="margin-top:12px">
 				<label for="cp-crpk-type">Park Type <span style="color:#e53e3e">*</span></label>
@@ -961,7 +961,7 @@ html[data-theme="dark"] .cp-warning { background: #744210; border-color: #975a16
 					label: p.name,
 					extra: p.kingdom || '',
 					html:  cpEsc(p.name)
-					     + (p.kingdom ? ' <span style="color:#a0aec0;font-size:11px">[' + cpEsc(p.kingdom) + ']</span>' : '')
+					     + (p.kingdom ? ' <span style="color:#a0aec0;font-size:var(--ork-font-size-xs)">[' + cpEsc(p.kingdom) + ']</span>' : '')
 				};
 			}));
 		}).catch(function(){cb([]);});
@@ -970,7 +970,7 @@ html[data-theme="dark"] .cp-warning { background: #744210; border-color: #975a16
 		var url = UIR + 'SearchAjax/universal&focus=kingdom&q=' + encodeURIComponent(q);
 		fetch(url).then(function(r){return r.json();}).then(function(d) {
 			cb((d.kingdoms || []).map(function(k) {
-				return { id: k.id, label: k.name, html: cpEsc(k.name) + ' <span style="color:#a0aec0;font-size:11px">(' + cpEsc(k.abbr) + ')</span>' };
+				return { id: k.id, label: k.name, html: cpEsc(k.name) + ' <span style="color:#a0aec0;font-size:var(--ork-font-size-xs)">(' + cpEsc(k.abbr) + ')</span>' };
 			}));
 		}).catch(function(){cb([]);});
 	}
@@ -978,7 +978,7 @@ html[data-theme="dark"] .cp-warning { background: #744210; border-color: #975a16
 		var url = UIR + 'SearchAjax/universal&focus=unit&q=' + encodeURIComponent(q);
 		fetch(url).then(function(r){return r.json();}).then(function(d) {
 			cb((d.units || []).map(function(u) {
-				return { id: u.id, label: u.name, html: cpEsc(u.name) + ' <span style="color:#a0aec0;font-size:11px">(' + cpEsc(u.unitType || '') + ')</span>' };
+				return { id: u.id, label: u.name, html: cpEsc(u.name) + ' <span style="color:#a0aec0;font-size:var(--ork-font-size-xs)">(' + cpEsc(u.unitType || '') + ')</span>' };
 			}));
 		}).catch(function(){cb([]);});
 	}
@@ -987,10 +987,10 @@ html[data-theme="dark"] .cp-warning { background: #744210; border-color: #975a16
 		var url = UIR + 'SearchAjax/universal&focus=player&q=' + encodeURIComponent(q) + (includeInactive ? '&inactive=1' : '') + (legendOpt ? '&include_legend=' + legendOpt : '');
 		fetch(url).then(function(r){return r.json();}).then(function(d) {
 			cb((d.players || []).map(function(p) {
-				var inactive = p.Legend ? ' <span class="legend-pill">Legend</span>' : (p.active === 0 ? ' <span style="color:#e53e3e;font-size:10px;font-weight:600">inactive</span>' : '');
+				var inactive = p.Legend ? ' <span class="legend-pill">Legend</span>' : (p.active === 0 ? ' <span style="color:#e53e3e;font-size:var(--ork-font-size-2xs);font-weight:600">inactive</span>' : '');
 				return {
 					id: p.id, label: p.name,
-					html: cpEsc(p.name) + ' <span style="color:#a0aec0;font-size:11px">(' + cpEsc(p.abbr) + ' · ' + cpEsc(p.park) + ')</span>' + inactive,
+					html: cpEsc(p.name) + ' <span style="color:#a0aec0;font-size:var(--ork-font-size-xs)">(' + cpEsc(p.abbr) + ' · ' + cpEsc(p.park) + ')</span>' + inactive,
 				};
 			}));
 		}).catch(function(){cb([]);});
@@ -1003,9 +1003,9 @@ html[data-theme="dark"] .cp-warning { background: #744210; border-color: #975a16
 			+ (parkId ? '&park_id=' + parkId : '') + '&q=' + encodeURIComponent(q);
 		fetch(url).then(function(r){return r.json();}).then(function(d) {
 			cb((d || []).map(function(p) {
-				var inactive = p.Legend ? ' <span class="legend-pill">Legend</span>' : (p.Active === 0 ? ' <span style="color:#e53e3e;font-size:10px;font-weight:600">inactive</span>' : '');
+				var inactive = p.Legend ? ' <span class="legend-pill">Legend</span>' : (p.Active === 0 ? ' <span style="color:#e53e3e;font-size:var(--ork-font-size-2xs);font-weight:600">inactive</span>' : '');
 				return { id: p.MundaneId, label: p.Persona,
-					html: cpEsc(p.Persona) + ' <span style="color:#a0aec0;font-size:11px">(' + cpEsc(p.KAbbr||'') + ' · ' + cpEsc(p.ParkName||'') + ')</span>' + inactive };
+					html: cpEsc(p.Persona) + ' <span style="color:#a0aec0;font-size:var(--ork-font-size-xs)">(' + cpEsc(p.KAbbr||'') + ' · ' + cpEsc(p.ParkName||'') + ')</span>' + inactive };
 			}));
 		}).catch(function(){cb([]);});
 	}

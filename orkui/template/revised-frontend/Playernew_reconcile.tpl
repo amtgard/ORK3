@@ -28,11 +28,11 @@
 .rc-wrap { max-width: 1200px; margin: 0 auto 80px; }
 
 /* ── Reconcile-specific table/row styles ───────────────────────── */
-.rc-group-hdr td { background: #ebf8ff; color: #2b6cb0; font-weight: 600; font-size: 12px;
+.rc-group-hdr td { background: #ebf8ff; color: #2b6cb0; font-weight: 600; font-size: var(--ork-font-size-sm);
                    padding: 7px 14px; border-top: 2px solid #bee3f8; }
 .rc-real-badge  { display: inline-flex; align-items: center; gap: 4px; background: #fff;
                   border: 1px solid #90cdf4; border-radius: 10px; padding: 1px 8px;
-                  font-size: 11px; color: #2b6cb0; margin-left: 8px; font-weight: 400; }
+                  font-size: var(--ork-font-size-xs); color: #2b6cb0; margin-left: 8px; font-weight: 400; }
 .rc-no-badge    { color: var(--ork-text-hint); border-color: var(--ork-border); background: transparent; }
 
 /* Inline inputs */
@@ -41,7 +41,7 @@
 .rc-table input[type="date"],
 .rc-table select {
 	padding: 5px 7px; border: 1.5px solid var(--ork-input-border); border-radius: 5px;
-	font-size: 12px; background: var(--ork-input-bg); color: #2d3748; width: 100%;
+	font-size: var(--ork-font-size-sm); background: var(--ork-input-bg); color: #2d3748; width: 100%;
 	box-sizing: border-box; transition: border-color .15s;
 }
 .rc-table input[type="text"]:focus,
@@ -58,18 +58,18 @@
                     background: var(--ork-card-bg); border: 1px solid var(--ork-input-border); border-top: none;
                     border-radius: 0 0 6px 6px; max-height: 180px; overflow-y: auto;
                     box-shadow: var(--ork-shadow-dropdown); display: none; }
-.rc-ac-item       { padding: 6px 10px; cursor: pointer; font-size: 12px; color: #2d3748; }
+.rc-ac-item       { padding: 6px 10px; cursor: pointer; font-size: var(--ork-font-size-sm); color: #2d3748; }
 .rc-ac-item:hover { background: #ebf8ff; }
-.rc-ac-item-sub   { font-size: 11px; color: var(--ork-text-hint); }
+.rc-ac-item-sub   { font-size: var(--ork-font-size-xs); color: var(--ork-text-hint); }
 
 /* Row states */
 .rc-row-done td        { opacity: .55; }
 .rc-row-done input,
 .rc-row-done select    { pointer-events: none; }
-.rc-status-done        { color: #38a169; font-weight: 600; font-size: 12px; white-space: nowrap; }
-.rc-status-skip        { color: var(--ork-text-hint); font-size: 12px; white-space: nowrap; }
+.rc-status-done        { color: #38a169; font-weight: 600; font-size: var(--ork-font-size-sm); white-space: nowrap; }
+.rc-status-skip        { color: var(--ork-text-hint); font-size: var(--ork-font-size-sm); white-space: nowrap; }
 .rc-row-error td       { background: #fff5f5 !important; }
-.rc-row-errmsg         { color: #c53030; font-size: 11px; margin-top: 2px; }
+.rc-row-errmsg         { color: #c53030; font-size: var(--ork-font-size-xs); margin-top: 2px; }
 
 /* Spinner */
 .rc-spinner { display: inline-block; width: 12px; height: 12px; vertical-align: middle;
@@ -121,10 +121,10 @@ html[data-theme="dark"] .rc-row-errmsg { color: #feb2b2; }
 		<!-- Read-only info banner for players viewing their own profile -->
 		<div style="background:#ebf8ff;border:1px solid #90cdf4;border-radius:8px;padding:16px 20px;margin:20px 20px 0">
 			<div style="font-weight:600;color:#2b6cb0;margin-bottom:6px"><i class="fas fa-info-circle" style="margin-right:6px"></i>About Your Historical Awards</div>
-			<p style="margin:0 0 10px;font-size:13px;color:#2d3748;line-height:1.6">These are awards that were imported from historical records before the current award system was in place. They haven't been matched to your official award history yet, which means they may not be reflected in your class levels or progress bars. If you see a progress bar with a ~ before the number, likely it is because of historical records not having a correct rank.</p>
-			<p style="margin:0 0 10px;font-size:13px;color:#2d3748;line-height:1.6">To have these reconciled, contact your park or kingdom leadership and ask them to use the <strong>Reconcile Historical Awards</strong> tool on your profile.</p>
+			<p style="margin:0 0 10px;font-size:var(--ork-font-size-base);color:#2d3748;line-height:1.6">These are awards that were imported from historical records before the current award system was in place. They haven't been matched to your official award history yet, which means they may not be reflected in your class levels or progress bars. If you see a progress bar with a ~ before the number, likely it is because of historical records not having a correct rank.</p>
+			<p style="margin:0 0 10px;font-size:var(--ork-font-size-base);color:#2d3748;line-height:1.6">To have these reconciled, contact your park or kingdom leadership and ask them to use the <strong>Reconcile Historical Awards</strong> tool on your profile.</p>
 			<?php if (!empty($PreloadOfficers)): ?>
-			<div style="font-size:13px;color:#2d3748">
+			<div style="font-size:var(--ork-font-size-base);color:#2d3748">
 				<strong>People who can help:</strong>
 				<ul style="margin:6px 0 0 18px;padding:0">
 					<?php foreach ($PreloadOfficers as $_po): ?>
@@ -279,10 +279,10 @@ html[data-theme="dark"] .rc-row-errmsg { color: #feb2b2; }
 					</td>
 
 					<td style="white-space:nowrap">
-						<button type="button" class="adm-btn adm-btn-primary rc-do-reconcile" style="padding:5px 12px;font-size:12px">
+						<button type="button" class="adm-btn adm-btn-primary rc-do-reconcile" style="padding:5px 12px;font-size:var(--ork-font-size-sm)">
 							<i class="fas fa-check"></i> Update
 						</button>
-						<button type="button" class="adm-btn adm-btn-ghost rc-do-skip" style="padding:5px 10px;font-size:12px;margin-left:3px">
+						<button type="button" class="adm-btn adm-btn-ghost rc-do-skip" style="padding:5px 10px;font-size:var(--ork-font-size-sm);margin-left:3px">
 							Skip
 						</button>
 					</td>
@@ -354,7 +354,7 @@ var RcConfig = {
 						return '<div class="rc-ac-item" data-id="' + p.id + '" data-name="' + escH(p.name) + '">'
 							+ escH(p.name)
 							+ (p.Legend ? ' <span class="legend-pill">Legend</span>' : '')
-							+ (p.active === 0 && !p.Legend ? ' <span style="color:#c53030;font-size:10px;font-weight:600">(Inactive)</span>' : '')
+							+ (p.active === 0 && !p.Legend ? ' <span style="color:#c53030;font-size:var(--ork-font-size-2xs);font-weight:600">(Inactive)</span>' : '')
 							+ (p.park ? '<div class="rc-ac-item-sub">' + escH(p.park) + '</div>' : '')
 							+ '</div>';
 					}).join('');

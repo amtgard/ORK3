@@ -46,7 +46,7 @@ if (isset($this->__session->park_id) && !empty($Guilds)) {
 .rp-guild-pills { display: flex; flex-wrap: wrap; gap: 6px; }
 .rp-guild-pill {
 	display: inline-block; padding: 4px 10px; border-radius: 999px;
-	font-size: 0.78rem; font-weight: 500; cursor: pointer;
+	font-size: var(--ork-font-size-sm); font-weight: 500; cursor: pointer;
 	border: 1.5px solid #c7d2fe; background: #fff; color: #4338ca;
 	transition: background 0.15s, color 0.15s, border-color 0.15s;
 	line-height: 1.4;
@@ -122,7 +122,7 @@ html[data-theme="dark"] .rp-guild-pill.rp-guild-pill-active { background: #4338c
 				</div>
 				<div class="rp-filter-card-body">
 <?php if (!empty($guild_names)) : ?>
-					<p style="font-size:0.8rem;color:#6b7280;margin:0 0 8px;">Filter by guild:</p>
+					<p style="font-size:var(--ork-font-size-base);color:#6b7280;margin:0 0 8px;">Filter by guild:</p>
 					<div class="rp-guild-pills">
 						<button class="rp-guild-pill rp-guild-pill-active" data-guild="">All</button>
 <?php foreach ($guild_names as $gname) : ?>
@@ -172,7 +172,7 @@ html[data-theme="dark"] .rp-guild-pill.rp-guild-pill-active { background: #4338c
 		<!-- Table area -->
 		<div class="rp-table-area">
 			<div id="rp-guilds-loading" style="text-align:center;padding:48px 32px;color:#a0aec0">
-				<i class="fas fa-spinner fa-spin" style="font-size:28px;display:block;margin-bottom:10px"></i>
+				<i class="fas fa-spinner fa-spin" style="font-size:var(--ork-font-size-5xl);display:block;margin-bottom:10px"></i>
 				Loading report&hellip;
 			</div>
 			<div id="rp-guilds-table-wrap" style="opacity:0">

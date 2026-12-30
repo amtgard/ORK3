@@ -35,72 +35,72 @@
 /* Add-permission card */
 .ap-card { background:var(--ork-card-bg); border:1px solid var(--ork-border); border-radius:8px; margin-bottom:20px; box-shadow:var(--ork-shadow-card); }
 .ap-card-header { border-radius:8px 8px 0 0; }
-.ap-card-header { background:var(--rp-bg-light); border-bottom:1px solid var(--rp-divider); padding:9px 16px; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--rp-text-muted); display:flex; align-items:center; gap:7px; }
+.ap-card-header { background:var(--rp-bg-light); border-bottom:1px solid var(--rp-divider); padding:9px 16px; font-size:var(--ork-font-size-xs); font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--rp-text-muted); display:flex; align-items:center; gap:7px; }
 .ap-card-body { padding:16px 18px; }
 .ap-row { display:flex; gap:12px; align-items:flex-end; flex-wrap:wrap; }
 .ap-field { display:flex; flex-direction:column; gap:5px; flex:1; min-width:180px; }
-.ap-field label { font-size:11px; font-weight:700; color:var(--rp-text-muted); text-transform:uppercase; letter-spacing:.05em; }
+.ap-field label { font-size:var(--ork-font-size-xs); font-weight:700; color:var(--rp-text-muted); text-transform:uppercase; letter-spacing:.05em; }
 .ap-field input,
-.ap-field select { height:34px; border:1px solid var(--ork-input-border); border-radius:5px; padding:0 10px; font-size:13px; color:var(--rp-text); background:var(--ork-input-bg); width:100%; box-sizing:border-box; font-family:inherit; }
+.ap-field select { height:34px; border:1px solid var(--ork-input-border); border-radius:5px; padding:0 10px; font-size:var(--ork-font-size-base); color:var(--rp-text); background:var(--ork-input-bg); width:100%; box-sizing:border-box; font-family:inherit; }
 .ap-field input:focus,
 .ap-field select:focus { outline:none; border-color:var(--rp-accent-mid); box-shadow:0 0 0 2px rgba(56,161,105,.15); background:var(--ork-card-bg); }
-.ap-btn { height:34px; padding:0 18px; border-radius:5px; font-size:13px; font-weight:600; cursor:pointer; border:none; display:inline-flex; align-items:center; gap:6px; white-space:nowrap; background:var(--rp-accent); color:#fff; font-family:inherit; }
+.ap-btn { height:34px; padding:0 18px; border-radius:5px; font-size:var(--ork-font-size-base); font-weight:600; cursor:pointer; border:none; display:inline-flex; align-items:center; gap:6px; white-space:nowrap; background:var(--rp-accent); color:#fff; font-family:inherit; }
 .ap-btn:hover { background:var(--rp-accent-dark); }
 .ap-btn:disabled { opacity:.5; cursor:not-allowed; }
-.ap-feedback { font-size:13px; font-weight:600; margin-top:10px; display:none; }
+.ap-feedback { font-size:var(--ork-font-size-base); font-weight:600; margin-top:10px; display:none; }
 .ap-feedback.ok  { color:var(--rp-accent); }
 .ap-feedback.err { color:#e53e3e; }
 
 /* Section headers between tables */
-.ap-section { font-size:13px; font-weight:700; color:var(--rp-text-body); margin:24px 0 10px; display:flex; align-items:center; gap:7px; padding-bottom:7px; border-bottom:1px solid var(--rp-border); }
+.ap-section { font-size:var(--ork-font-size-base); font-weight:700; color:var(--rp-text-body); margin:24px 0 10px; display:flex; align-items:center; gap:7px; padding-bottom:7px; border-bottom:1px solid var(--rp-border); }
 .ap-section i { color:var(--rp-text-muted); }
 
 /* Explainer box */
-.ap-explainer { background:#f0faf4; border:1px solid #c6e8d4; border-radius:8px; padding:14px 16px; margin-bottom:14px; font-size:13px; color:var(--rp-text-body); }
-.ap-explainer-title { font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:#276749; margin-bottom:10px; display:flex; align-items:center; gap:6px; }
+.ap-explainer { background:#f0faf4; border:1px solid #c6e8d4; border-radius:8px; padding:14px 16px; margin-bottom:14px; font-size:var(--ork-font-size-base); color:var(--rp-text-body); }
+.ap-explainer-title { font-size:var(--ork-font-size-xs); font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:#276749; margin-bottom:10px; display:flex; align-items:center; gap:6px; }
 .ap-roles { display:flex; gap:10px; flex-wrap:wrap; }
 .ap-role-block { flex:1; min-width:160px; background:var(--ork-card-bg); border:1px solid #c6e8d4; border-radius:6px; padding:10px 12px; }
 .ap-role-block-title { display:flex; align-items:center; gap:7px; margin-bottom:6px; }
-.ap-role-block ul { margin:0; padding-left:16px; font-size:12px; color:var(--rp-text-muted); line-height:1.6; }
+.ap-role-block ul { margin:0; padding-left:16px; font-size:var(--ork-font-size-sm); color:var(--rp-text-muted); line-height:1.6; }
 .ap-role-block ul li { margin-bottom:1px; }
 
 /* Park group header row inside second table */
-.ap-park-row td { background:var(--rp-bg-light); font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--rp-text-muted); padding:6px 10px; border-bottom:1px solid var(--rp-divider); }
+.ap-park-row td { background:var(--rp-bg-light); font-size:var(--ork-font-size-xs); font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--rp-text-muted); padding:6px 10px; border-bottom:1px solid var(--rp-divider); }
 
 /* Shared table styles */
-.ap-table { width:100%; border-collapse:collapse; font-size:13px; }
-.ap-table th { background:var(--rp-bg-light); border-bottom:2px solid var(--rp-divider); padding:8px 10px; text-align:left; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; color:var(--rp-text-muted); white-space:nowrap; }
+.ap-table { width:100%; border-collapse:collapse; font-size:var(--ork-font-size-base); }
+.ap-table th { background:var(--rp-bg-light); border-bottom:2px solid var(--rp-divider); padding:8px 10px; text-align:left; font-size:var(--ork-font-size-xs); font-weight:700; text-transform:uppercase; letter-spacing:.04em; color:var(--rp-text-muted); white-space:nowrap; }
 .ap-table th:last-child { text-align:right; }
 .ap-table td { padding:10px 10px; border-bottom:1px solid #f0f4f8; vertical-align:middle; color:var(--rp-text); }
 .ap-table tr:last-child td { border-bottom:none; }
 .ap-table tr:hover td { background:#fafbfc; }
 
 /* Role badges */
-.ap-role { display:inline-block; padding:2px 8px; border-radius:10px; font-size:11px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; }
+.ap-role { display:inline-block; padding:2px 8px; border-radius:10px; font-size:var(--ork-font-size-xs); font-weight:700; letter-spacing:.04em; text-transform:uppercase; }
 .ap-role-create { background:#ebf8f3; color:#276749; }
 .ap-role-edit   { background:#ebf4ff; color:#2b6cb0; }
 .ap-role-admin  { background:#fff5f5; color:#c53030; }
 
 /* Officer role pill */
-.ap-officer { display:inline-block; padding:2px 7px; border-radius:10px; font-size:10px; font-weight:600; background:#fef3c7; color:#92400e; letter-spacing:.03em; margin-left:5px; }
+.ap-officer { display:inline-block; padding:2px 7px; border-radius:10px; font-size:var(--ork-font-size-2xs); font-weight:600; background:#fef3c7; color:#92400e; letter-spacing:.03em; margin-left:5px; }
 /* Direct-grant pill: same geometry as ap-officer, muted palette */
-.ap-direct  { display:inline-block; padding:2px 7px; border-radius:10px; font-size:10px; font-weight:600; background:#edf2f7; color:#4a5568; letter-spacing:.03em; margin-left:5px; font-style:italic; }
+.ap-direct  { display:inline-block; padding:2px 7px; border-radius:10px; font-size:var(--ork-font-size-2xs); font-weight:600; background:#edf2f7; color:#4a5568; letter-spacing:.03em; margin-left:5px; font-style:italic; }
 /* Direct-grant pill when redundant (mundane also has an officer-derived grant in this scope) */
 .ap-direct.ap-direct-redundant { background:#fef5e7; color:#9a3412; }
-.ap-redundant-hint { display:block; margin-top:3px; font-size:11px; color:#9a3412; font-style:italic; }
+.ap-redundant-hint { display:block; margin-top:3px; font-size:var(--ork-font-size-xs); color:#9a3412; font-style:italic; }
 
 /* Delete button */
-.ap-del { background:none; border:1px solid #fed7d7; color:#e53e3e; border-radius:4px; padding:3px 10px; font-size:12px; cursor:pointer; font-family:inherit; }
+.ap-del { background:none; border:1px solid #fed7d7; color:#e53e3e; border-radius:4px; padding:3px 10px; font-size:var(--ork-font-size-sm); cursor:pointer; font-family:inherit; }
 .ap-del:hover { background:#fff5f5; }
 .ap-del.ap-del-confirm { background:#e53e3e; color:#fff; border-color:#e53e3e; }
 
 /* Empty states */
-.ap-empty { padding:28px; text-align:center; color:var(--rp-text-hint); font-size:13px; }
-.ap-empty i { font-size:20px; display:block; margin-bottom:8px; opacity:.4; }
+.ap-empty { padding:28px; text-align:center; color:var(--rp-text-hint); font-size:var(--ork-font-size-base); }
+.ap-empty i { font-size:var(--ork-font-size-3xl); display:block; margin-bottom:8px; opacity:.4; }
 
 .kn-ac-results { position:absolute; top:100%; left:0; right:0; z-index:9999; margin-top:4px; border:1px solid var(--ork-input-border); border-radius:6px; background:var(--ork-card-bg); box-shadow:var(--ork-shadow-dropdown); max-height:220px; overflow-y:auto; display:none; }
 .kn-ac-results.kn-ac-open { display:block; }
-.kn-ac-item { padding:8px 12px; font-size:13px; cursor:pointer; color:#2d3748; border-bottom:1px solid #f7fafc; outline:none; }
+.kn-ac-item { padding:8px 12px; font-size:var(--ork-font-size-base); cursor:pointer; color:#2d3748; border-bottom:1px solid #f7fafc; outline:none; }
 .kn-ac-item:last-child { border-bottom:none; }
 .kn-ac-item:hover, .kn-ac-item:focus, .kn-ac-item.kn-ac-focused { background:#ebf4ff; color:#2c7a7b; outline:none; }
 
@@ -237,7 +237,7 @@ html[data-theme="dark"] .ap-del.ap-del-confirm { background:#c53030; border-colo
 			</div>
 		</div>
 		<?php if ($type === 'Kingdom'): ?>
-		<p style="margin:10px 0 0;font-size:12px;color:var(--rp-text-muted)"><i class="fas fa-level-up-alt" style="margin-right:4px"></i><strong>Cascade:</strong> Kingdom Create/Edit access automatically satisfies the same check at any park within the kingdom — no separate park grant needed.</p>
+		<p style="margin:10px 0 0;font-size:var(--ork-font-size-sm);color:var(--rp-text-muted)"><i class="fas fa-level-up-alt" style="margin-right:4px"></i><strong>Cascade:</strong> Kingdom Create/Edit access automatically satisfies the same check at any park within the kingdom — no separate park grant needed.</p>
 		<?php endif; ?>
 	</div>
 
@@ -248,7 +248,7 @@ html[data-theme="dark"] .ap-del.ap-del-confirm { background:#c53030; border-colo
 	</div>
 	<div class="ap-explainer" style="margin-bottom:16px">
 		<div class="ap-explainer-title"><i class="fas fa-info-circle"></i> Who can manage this event without an explicit grant</div>
-		<p style="margin:0 0 8px;font-size:13px;color:var(--rp-text-body)">These people already have access through the event&rsquo;s parent park or kingdom. You do not need to add them here.</p>
+		<p style="margin:0 0 8px;font-size:var(--ork-font-size-base);color:var(--rp-text-body)">These people already have access through the event&rsquo;s parent park or kingdom. You do not need to add them here.</p>
 	</div>
 	<div class="rp-table-area" style="margin-bottom:24px;border-radius:8px">
 		<table class="ap-table">
@@ -266,10 +266,10 @@ html[data-theme="dark"] .ap-del.ap-del-confirm { background:#c53030; border-colo
 					<td>
 						<strong><a href="<?= UIR ?>Player/profile/<?= (int)$eventCreator['MundaneId'] ?>" style="color:inherit;text-decoration:none"><?= htmlspecialchars($eventCreator['Persona']) ?></a></strong>
 						<?php if (!empty($eventCreator['GivenName']) || !empty($eventCreator['Surname'])): ?>
-							<span style="color:var(--rp-text-muted);font-size:12px"> — <?= htmlspecialchars(trim($eventCreator['GivenName'] . ' ' . $eventCreator['Surname'])) ?></span>
+							<span style="color:var(--rp-text-muted);font-size:var(--ork-font-size-sm)"> — <?= htmlspecialchars(trim($eventCreator['GivenName'] . ' ' . $eventCreator['Surname'])) ?></span>
 						<?php endif; ?>
 					</td>
-					<td style="color:var(--rp-text-muted);font-size:12px"><i class="fas fa-star" style="color:#d4a017;margin-right:4px"></i>Event Creator</td>
+					<td style="color:var(--rp-text-muted);font-size:var(--ork-font-size-sm)"><i class="fas fa-star" style="color:#d4a017;margin-right:4px"></i>Event Creator</td>
 					<td><span class="ap-role ap-role-create">Full Access</span></td>
 					<td>—</td>
 				</tr>
@@ -280,13 +280,13 @@ html[data-theme="dark"] .ap-del.ap-del-confirm { background:#c53030; border-colo
 						<?php if ((int)$a['MundaneId'] > 0): ?>
 						<strong><a href="<?= UIR ?>Player/profile/<?= (int)$a['MundaneId'] ?>" style="color:inherit;text-decoration:none"><?= htmlspecialchars($a['Persona']) ?></a></strong>
 						<?php if (!empty($a['GivenName']) || !empty($a['Surname'])): ?>
-							<span style="color:var(--rp-text-muted);font-size:12px"> — <?= htmlspecialchars(trim($a['GivenName'] . ' ' . $a['Surname'])) ?></span>
+							<span style="color:var(--rp-text-muted);font-size:var(--ork-font-size-sm)"> — <?= htmlspecialchars(trim($a['GivenName'] . ' ' . $a['Surname'])) ?></span>
 						<?php endif; ?>
 						<?php else: ?>
 						<span style="color:var(--rp-text-hint);font-style:italic">(Vacant)</span>
 						<?php endif; ?>
 					</td>
-					<td style="color:var(--rp-text-muted);font-size:12px"><i class="fas fa-tree" style="margin-right:4px"></i><?= htmlspecialchars($inheritedParkName) ?> (Park)</td>
+					<td style="color:var(--rp-text-muted);font-size:var(--ork-font-size-sm)"><i class="fas fa-tree" style="margin-right:4px"></i><?= htmlspecialchars($inheritedParkName) ?> (Park)</td>
 					<td><span class="ap-role ap-role-<?= htmlspecialchars($a['Role']) ?>"><?= htmlspecialchars(ucfirst($a['Role'])) ?></span></td>
 					<td>
 						<?php if (!empty($a['OfficerRole'])): ?>
@@ -301,13 +301,13 @@ html[data-theme="dark"] .ap-del.ap-del-confirm { background:#c53030; border-colo
 						<?php if ((int)$a['MundaneId'] > 0): ?>
 						<strong><a href="<?= UIR ?>Player/profile/<?= (int)$a['MundaneId'] ?>" style="color:inherit;text-decoration:none"><?= htmlspecialchars($a['Persona']) ?></a></strong>
 						<?php if (!empty($a['GivenName']) || !empty($a['Surname'])): ?>
-							<span style="color:var(--rp-text-muted);font-size:12px"> — <?= htmlspecialchars(trim($a['GivenName'] . ' ' . $a['Surname'])) ?></span>
+							<span style="color:var(--rp-text-muted);font-size:var(--ork-font-size-sm)"> — <?= htmlspecialchars(trim($a['GivenName'] . ' ' . $a['Surname'])) ?></span>
 						<?php endif; ?>
 						<?php else: ?>
 						<span style="color:var(--rp-text-hint);font-style:italic">(Vacant)</span>
 						<?php endif; ?>
 					</td>
-					<td style="color:var(--rp-text-muted);font-size:12px"><i class="fas fa-chess-rook" style="margin-right:4px"></i><?= htmlspecialchars($inheritedKingdomName) ?> (Kingdom)</td>
+					<td style="color:var(--rp-text-muted);font-size:var(--ork-font-size-sm)"><i class="fas fa-chess-rook" style="margin-right:4px"></i><?= htmlspecialchars($inheritedKingdomName) ?> (Kingdom)</td>
 					<td><span class="ap-role ap-role-<?= htmlspecialchars($a['Role']) ?>"><?= htmlspecialchars(ucfirst($a['Role'])) ?></span></td>
 					<td>
 						<?php if (!empty($a['OfficerRole'])): ?>
@@ -317,7 +317,7 @@ html[data-theme="dark"] .ap-del.ap-del-confirm { background:#c53030; border-colo
 				</tr>
 				<?php endforeach; ?>
 				<?php if (!$eventCreator && !$inheritedParkAuths && !$inheritedKingdomAuths): ?>
-				<tr><td colspan="4" style="color:var(--rp-text-hint);font-size:13px;padding:14px 10px">No inherited access found.</td></tr>
+				<tr><td colspan="4" style="color:var(--rp-text-hint);font-size:var(--ork-font-size-base);padding:14px 10px">No inherited access found.</td></tr>
 				<?php endif; ?>
 			</tbody>
 		</table>
@@ -359,10 +359,10 @@ html[data-theme="dark"] .ap-del.ap-del-confirm { background:#c53030; border-colo
 						<?php if ((int)$a['MundaneId'] > 0): ?>
 						<strong><a href="<?= UIR ?>Player/profile/<?= (int)$a['MundaneId'] ?>" style="color:inherit;text-decoration:none"><?= htmlspecialchars($a['Persona']) ?></a></strong>
 						<?php if (!empty($a['GivenName']) || !empty($a['Surname'])): ?>
-							<span style="color:var(--rp-text-muted);font-size:12px"> — <?= htmlspecialchars(trim($a['GivenName'] . ' ' . $a['Surname'])) ?></span>
+							<span style="color:var(--rp-text-muted);font-size:var(--ork-font-size-sm)"> — <?= htmlspecialchars(trim($a['GivenName'] . ' ' . $a['Surname'])) ?></span>
 						<?php endif; ?>
 						<?php if (!empty($a['UserName'])): ?>
-							<div style="font-size:11px;color:var(--rp-text-hint)"><?= htmlspecialchars($a['UserName']) ?></div>
+							<div style="font-size:var(--ork-font-size-xs);color:var(--rp-text-hint)"><?= htmlspecialchars($a['UserName']) ?></div>
 						<?php endif; ?>
 						<?php else: ?>
 						<span style="color:var(--rp-text-hint);font-style:italic">(Vacant)</span>
@@ -380,14 +380,14 @@ html[data-theme="dark"] .ap-del.ap-del-confirm { background:#c53030; border-colo
 							<?php endif; ?>
 						<?php endif; ?>
 					</td>
-					<td style="color:var(--rp-text-muted);font-size:12px;white-space:nowrap">
+					<td style="color:var(--rp-text-muted);font-size:var(--ork-font-size-sm);white-space:nowrap">
 						<?= !empty($a['Modified']) ? date('M j, Y', strtotime($a['Modified'])) : '—' ?>
 					</td>
 					<td style="text-align:right">
 						<?php if (empty($a['OfficerId'])): ?>
 							<button class="ap-del" data-id="<?= (int)$a['AuthorizationId'] ?>">Remove</button>
 						<?php else: ?>
-							<span style="color:var(--rp-text-hint);font-size:11px">via officer</span>
+							<span style="color:var(--rp-text-hint);font-size:var(--ork-font-size-xs)">via officer</span>
 						<?php endif; ?>
 					</td>
 				</tr>
@@ -435,7 +435,7 @@ html[data-theme="dark"] .ap-del.ap-del-confirm { background:#c53030; border-colo
 				</ul>
 			</div>
 		</div>
-		<p style="margin:10px 0 0;font-size:12px;color:var(--rp-text-muted)"><i class="fas fa-info-circle" style="margin-right:4px"></i>Officers listed here received their access automatically when assigned their officer role — it will be revoked when the role is vacated.</p>
+		<p style="margin:10px 0 0;font-size:var(--ork-font-size-sm);color:var(--rp-text-muted)"><i class="fas fa-info-circle" style="margin-right:4px"></i>Officers listed here received their access automatically when assigned their officer role — it will be revoked when the role is vacated.</p>
 	</div>
 
 	<div class="rp-table-area" style="border-radius:8px;padding:0">
@@ -475,10 +475,10 @@ html[data-theme="dark"] .ap-del.ap-del-confirm { background:#c53030; border-colo
 						<?php if ((int)$a['MundaneId'] > 0): ?>
 						<strong><a href="<?= UIR ?>Player/profile/<?= (int)$a['MundaneId'] ?>" style="color:inherit;text-decoration:none"><?= htmlspecialchars($a['Persona']) ?></a></strong>
 						<?php if (!empty($a['GivenName']) || !empty($a['Surname'])): ?>
-							<span style="color:var(--rp-text-muted);font-size:12px"> — <?= htmlspecialchars(trim($a['GivenName'] . ' ' . $a['Surname'])) ?></span>
+							<span style="color:var(--rp-text-muted);font-size:var(--ork-font-size-sm)"> — <?= htmlspecialchars(trim($a['GivenName'] . ' ' . $a['Surname'])) ?></span>
 						<?php endif; ?>
 						<?php if (!empty($a['UserName'])): ?>
-							<div style="font-size:11px;color:var(--rp-text-hint)"><?= htmlspecialchars($a['UserName']) ?></div>
+							<div style="font-size:var(--ork-font-size-xs);color:var(--rp-text-hint)"><?= htmlspecialchars($a['UserName']) ?></div>
 						<?php endif; ?>
 						<?php else: ?>
 						<span style="color:var(--rp-text-hint);font-style:italic">(Vacant)</span>
@@ -496,14 +496,14 @@ html[data-theme="dark"] .ap-del.ap-del-confirm { background:#c53030; border-colo
 							<?php endif; ?>
 						<?php endif; ?>
 					</td>
-					<td style="color:var(--rp-text-muted);font-size:12px;white-space:nowrap">
+					<td style="color:var(--rp-text-muted);font-size:var(--ork-font-size-sm);white-space:nowrap">
 						<?= !empty($a['Modified']) ? date('M j, Y', strtotime($a['Modified'])) : '—' ?>
 					</td>
 					<td style="text-align:right">
 						<?php if (empty($a['OfficerId'])): ?>
 							<button class="ap-del" data-id="<?= (int)$a['AuthorizationId'] ?>">Remove</button>
 						<?php else: ?>
-							<span style="color:var(--rp-text-hint);font-size:11px">via officer</span>
+							<span style="color:var(--rp-text-hint);font-size:var(--ork-font-size-xs)">via officer</span>
 						<?php endif; ?>
 					</td>
 				</tr>
@@ -555,7 +555,7 @@ html[data-theme="dark"] .ap-del.ap-del-confirm { background:#c53030; border-colo
 			return '<div class="kn-ac-item" tabindex="-1" data-id="' + p.MundaneId
 				+ '" data-name="' + encodeURIComponent(p.Persona) + '">'
 				+ apEsc(p.Persona)
-				+ ' <span style="color:#a0aec0;font-size:11px">(' + apEsc((p.KAbbr||'') + ':' + (p.PAbbr||'')) + ')</span></div>';
+				+ ' <span style="color:#a0aec0;font-size:var(--ork-font-size-xs)">(' + apEsc((p.KAbbr||'') + ':' + (p.PAbbr||'')) + ')</span></div>';
 		}).join('');
 		apResults.classList.add('kn-ac-open');
 	}
@@ -652,8 +652,8 @@ html[data-theme="dark"] .ap-del.ap-del-confirm { background:#c53030; border-colo
 				var row = '<tr id="ap-row-' + r.authId + '">'
 					+ '<td><strong>' + persona + '</strong></td>'
 					+ '<td>' + badgeHtml + '</td>'
-					+ '<td><span style="color:var(--rp-text-hint);font-size:12px">—</span></td>'
-					+ '<td style="color:var(--rp-text-muted);font-size:12px;white-space:nowrap">' + today + '</td>'
+					+ '<td><span style="color:var(--rp-text-hint);font-size:var(--ork-font-size-sm)">—</span></td>'
+					+ '<td style="color:var(--rp-text-muted);font-size:var(--ork-font-size-sm);white-space:nowrap">' + today + '</td>'
 					+ '<td style="text-align:right"><button class="ap-del" data-id="' + r.authId + '">Remove</button></td>'
 					+ '</tr>';
 

@@ -55,7 +55,7 @@ $show_charts = $total > 0;
 .att-form-card-header {
 	background: var(--ork-bg-secondary);
 	padding: 10px 16px;
-	font-size: 0.82rem;
+	font-size: var(--ork-font-size-base);
 	font-weight: 600;
 	color: #374151;
 	border-bottom: 1px solid var(--ork-divider);
@@ -67,7 +67,7 @@ $show_charts = $total > 0;
 	color: var(--ork-alert-danger-text);
 	background: var(--ork-alert-danger-bg);
 	border: 1px solid var(--ork-alert-danger-border);
-	font-size: 0.82rem;
+	font-size: var(--ork-font-size-base);
 	border-radius: 6px;
 	padding: 8px 10px;
 	margin-bottom: 12px;
@@ -76,7 +76,7 @@ $show_charts = $total > 0;
 .att-form-group { margin-bottom: 10px; }
 .att-form-label {
 	display: block;
-	font-size: 0.72rem;
+	font-size: var(--ork-font-size-sm);
 	font-weight: 600;
 	color: #6b7280;
 	text-transform: uppercase;
@@ -88,7 +88,7 @@ $show_charts = $total > 0;
 	padding: 7px 10px;
 	border: 1px solid var(--ork-input-border);
 	border-radius: 6px;
-	font-size: 0.87rem;
+	font-size: var(--ork-font-size-md);
 	color: #111827;
 	background: var(--ork-input-bg);
 	box-sizing: border-box;
@@ -106,7 +106,7 @@ $show_charts = $total > 0;
 	color: #fff;
 	border: none;
 	border-radius: 6px;
-	font-size: 0.87rem;
+	font-size: var(--ork-font-size-md);
 	font-weight: 600;
 	cursor: pointer;
 	margin-top: 6px;
@@ -126,7 +126,7 @@ $show_charts = $total > 0;
 }
 .att-chart-title {
 	padding: 10px 16px;
-	font-size: 0.8rem;
+	font-size: var(--ork-font-size-base);
 	font-weight: 600;
 	color: #374151;
 	background: var(--ork-bg-secondary);
@@ -145,7 +145,7 @@ $show_charts = $total > 0;
 .att-del-link {
 	color: #ef4444;
 	text-decoration: none;
-	font-size: 1rem;
+	font-size: var(--ork-font-size-xl);
 	font-weight: 700;
 }
 .att-del-link:hover { color: #b91c1c; }
@@ -166,21 +166,21 @@ $show_charts = $total > 0;
 	padding: 14px 18px; border-radius: 10px 10px 0 0;
 	display: flex; align-items: center; justify-content: space-between;
 }
-.att-edit-modal-title { font-size: 0.9rem; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+.att-edit-modal-title { font-size: var(--ork-font-size-md); font-weight: 700; display: flex; align-items: center; gap: 8px; }
 .att-edit-modal-close {
 	background: none; border: none; color: rgba(255,255,255,0.7);
-	font-size: 1.2rem; cursor: pointer; padding: 0 2px; line-height: 1;
+	font-size: var(--ork-font-size-3xl); cursor: pointer; padding: 0 2px; line-height: 1;
 }
 .att-edit-modal-close:hover { color: #fff; }
 .att-edit-modal-body { padding: 18px 18px 10px; }
 .att-edit-field { margin-bottom: 14px; }
 .att-edit-label {
-	display: block; font-size: 0.72rem; font-weight: 600;
+	display: block; font-size: var(--ork-font-size-sm); font-weight: 600;
 	color: #6b7280; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 4px;
 }
 .att-edit-input, .att-edit-select {
 	width: 100%; padding: 7px 10px; border: 1px solid var(--ork-input-border);
-	border-radius: 6px; font-size: 0.87rem; color: #111827;
+	border-radius: 6px; font-size: var(--ork-font-size-md); color: #111827;
 	background: var(--ork-input-bg); box-sizing: border-box;
 }
 .att-edit-input:focus, .att-edit-select:focus {
@@ -192,7 +192,7 @@ $show_charts = $total > 0;
 .att-edit-row .att-edit-field.att-edit-field-sm { flex: 0 0 90px; }
 .att-edit-feedback {
 	background: #fef2f2; border: 1px solid #fca5a5; color: #991b1b;
-	border-radius: 6px; padding: 8px 12px; font-size: 0.82rem; margin-bottom: 12px; display: none;
+	border-radius: 6px; padding: 8px 12px; font-size: var(--ork-font-size-base); margin-bottom: 12px; display: none;
 }
 .att-edit-modal-footer {
 	padding: 12px 18px; border-top: 1px solid var(--ork-divider);
@@ -200,11 +200,11 @@ $show_charts = $total > 0;
 }
 .att-edit-btn-cancel {
 	padding: 7px 16px; background: #f3f4f6; color: #374151;
-	border: 1px solid #d1d5db; border-radius: 6px; font-size: 0.85rem; cursor: pointer;
+	border: 1px solid #d1d5db; border-radius: 6px; font-size: var(--ork-font-size-md); cursor: pointer;
 }
 .att-edit-btn-save {
 	padding: 7px 16px; background: #4338ca; color: #fff;
-	border: none; border-radius: 6px; font-size: 0.85rem; font-weight: 600; cursor: pointer;
+	border: none; border-radius: 6px; font-size: var(--ork-font-size-md); font-weight: 600; cursor: pointer;
 }
 .att-edit-btn-save:hover:not(:disabled) { background: #3730a3; }
 .att-edit-btn-save:disabled { opacity: 0.5; cursor: not-allowed; }
@@ -219,20 +219,20 @@ $show_charts = $total > 0;
 	border-left: 3px solid var(--ork-alert-info-border, #90cdf4);
 	border-radius: 6px;
 	color: var(--ork-alert-info-text, #2a4365);
-	font-size: 0.82rem; line-height: 1.45;
+	font-size: var(--ork-font-size-base); line-height: 1.45;
 }
-.att-event-nudge-icon { font-size: 16px; color: var(--ork-alert-info-text, #2b6cb0); flex-shrink: 0; margin-top: 1px; }
+.att-event-nudge-icon { font-size: var(--ork-font-size-xl); color: var(--ork-alert-info-text, #2b6cb0); flex-shrink: 0; margin-top: 1px; }
 .att-event-nudge-body { flex: 1; min-width: 0; }
 .att-event-nudge-text { margin: 0 0 8px 0; }
 .att-event-nudge-btn {
 	display: inline-flex; align-items: center; gap: 6px;
 	padding: 6px 12px; border-radius: 6px;
 	background: var(--ork-link, #2b6cb0); color: #fff;
-	font-size: 0.78rem; font-weight: 600; text-decoration: none;
+	font-size: var(--ork-font-size-sm); font-weight: 600; text-decoration: none;
 	transition: background 0.15s;
 }
 .att-event-nudge-btn:hover { background: var(--ork-link-bright, #3182ce); color: #fff; text-decoration: none; }
-.att-event-nudge-btn i { font-size: 0.7rem; }
+.att-event-nudge-btn i { font-size: var(--ork-font-size-xs); }
 
 /* =====================================================
    DARK MODE — Attendance form + edit modal (.att-*)
@@ -395,7 +395,7 @@ html[data-theme="dark"] .att-edit-btn-cancel { background: var(--ork-bg-secondar
 		<div class="rp-table-area">
 <?php if ($total === 0) : ?>
 			<div style="padding:40px 0;text-align:center;color:#9ca3af;">
-				<i class="fas fa-calendar-times" style="font-size:2rem;margin-bottom:8px;display:block;"></i>
+				<i class="fas fa-calendar-times" style="font-size:var(--ork-font-size-6xl);margin-bottom:8px;display:block;"></i>
 				No attendance records for this date.
 			</div>
 <?php else : ?>
@@ -439,7 +439,7 @@ html[data-theme="dark"] .att-edit-btn-cancel { background: var(--ork-bg-secondar
 					<td><?=(int)($row['Online'] ?? 0) === 1 ? 'Yes' : ''?></td>
 <?php if ($CanAddAttendance) : ?>
 					<td style="text-align:center;white-space:nowrap;">
-						<button class="att-edit-btn" title="Edit class &amp; credits" style="background:none;border:none;cursor:pointer;color:#9ca3af;font-size:0.8rem;margin-right:4px;" onclick="attOpenEdit(this)"><i class="fas fa-pencil-alt"></i></button>
+						<button class="att-edit-btn" title="Edit class &amp; credits" style="background:none;border:none;cursor:pointer;color:#9ca3af;font-size:var(--ork-font-size-base);margin-right:4px;" onclick="attOpenEdit(this)"><i class="fas fa-pencil-alt"></i></button>
 						<a class="att-del-link" href="<?=UIR?>Attendance/kingdom/<?=$Id?>/delete/<?=$row['AttendanceId']?>&AttendanceDate=<?=$AttendanceDate?>" title="Remove">&times;</a>
 					</td>
 <?php endif; ?>

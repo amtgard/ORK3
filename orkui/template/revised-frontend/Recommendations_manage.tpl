@@ -1785,9 +1785,9 @@ rmGid('rm-grant-rank-pills').addEventListener('click', function (e) {
                 results.innerHTML = data.map(function (pl) {
                     return '<div class="rm-ac-item" tabindex="-1" data-id="' + pl.MundaneId + '" data-name="' + encodeURIComponent(pl.Persona || '') + '">' +
                         rmEsc(pl.Persona || '') +
-                        ' <span style="color:var(--rm-muted);font-size:11px">(' + rmEsc(pl.KAbbr || '') + ':' + rmEsc(pl.PAbbr || '') + ')</span>' +
+                        ' <span style="color:var(--rm-muted);font-size:var(--ork-font-size-xs)">(' + rmEsc(pl.KAbbr || '') + ':' + rmEsc(pl.PAbbr || '') + ')</span>' +
                         (pl.Legend ? ' <span class="legend-pill">Legend</span>' : '') +
-                        (pl.Suspended && !pl.Legend ? ' <span style="color:var(--rm-danger);font-size:10px;font-weight:600">(Banned)</span>' : '') +
+                        (pl.Suspended && !pl.Legend ? ' <span style="color:var(--rm-danger);font-size:var(--ork-font-size-2xs);font-weight:600">(Banned)</span>' : '') +
                         '</div>';
                 }).join('');
                 results.classList.add('rm-ac-open');

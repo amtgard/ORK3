@@ -50,7 +50,7 @@
 }
 .si-header h2 {
 	margin: 0 0 4px;
-	font-size: 22px;
+	font-size: var(--ork-font-size-4xl);
 	font-weight: 700;
 	background: transparent;
 	border: none;
@@ -61,7 +61,7 @@
 }
 .si-header p {
 	margin: 0;
-	font-size: 17px;
+	font-size: var(--ork-font-size-xl);
 	font-weight: 500;
 	opacity: 0.92;
 }
@@ -75,7 +75,7 @@
 	border-radius: 6px;
 	padding: 10px 14px;
 	margin-bottom: 20px;
-	font-size: 13px;
+	font-size: var(--ork-font-size-base);
 }
 .si-meta {
 	background: #ebf8ff;
@@ -83,7 +83,7 @@
 	border-radius: 6px;
 	padding: 10px 14px;
 	margin-bottom: 24px;
-	font-size: 12px;
+	font-size: var(--ork-font-size-sm);
 	color: #2c5282;
 }
 .si-meta i { margin-right: 5px; opacity: 0.7; }
@@ -94,7 +94,7 @@
 	color: #fff;
 	border: none;
 	border-radius: 8px;
-	font-size: 16px;
+	font-size: var(--ork-font-size-xl);
 	font-weight: 600;
 	cursor: pointer;
 	transition: background 0.15s;
@@ -111,7 +111,7 @@
 	background: none;
 	border: none;
 	color: #3182ce;
-	font-size: 13px;
+	font-size: var(--ork-font-size-base);
 	cursor: pointer;
 	text-align: center;
 }
@@ -123,7 +123,7 @@
 }
 .si-class-picker label {
 	display: block;
-	font-size: 12px;
+	font-size: var(--ork-font-size-sm);
 	font-weight: 600;
 	color: #4a5568;
 	margin-bottom: 6px;
@@ -153,7 +153,7 @@
 }
 .si-online-line {
 	margin: 0 0 16px;
-	font-size: 13px;
+	font-size: var(--ork-font-size-base);
 	font-weight: 600;
 	color: #4a5568;
 }
@@ -171,8 +171,8 @@
 	.si-wrap { margin: 0; border-radius: 0; box-shadow: none; min-height: 100vh; }
 	.si-header { padding: 20px 20px 16px; }
 	.si-body { padding: 20px 20px 28px; }
-	.si-btn-primary { font-size: 17px; padding: 15px; touch-action: manipulation; }
-	.si-change-toggle { font-size: 14px; padding: 10px; touch-action: manipulation; }
+	.si-btn-primary { font-size: var(--ork-font-size-2xl); padding: 15px; touch-action: manipulation; }
+	.si-change-toggle { font-size: var(--ork-font-size-md); padding: 10px; touch-action: manipulation; }
 	.si-class-picker select { font-size: 16px; padding: 12px; }
 	.si-invalid { padding: 40px 20px; }
 }
@@ -245,7 +245,7 @@ html[data-theme="dark"] .si-invalid a { color: var(--ork-link, #63b3ed) !importa
 		<i class="fas fa-unlink"></i>
 		<h3 style="margin:0 0 8px;color:#2d3748;background:transparent;border:none;padding:0;border-radius:0;text-shadow:none">Sign-in Link Unavailable</h3>
 		<p><?= htmlspecialchars($error) ?></p>
-		<a href="<?= UIR ?>" style="display:inline-block;margin-top:16px;color:#3182ce;font-size:13px">
+		<a href="<?= UIR ?>" style="display:inline-block;margin-top:16px;color:#3182ce;font-size:var(--ork-font-size-base)">
 			<i class="fas fa-home"></i> Return to ORK
 		</a>
 	</div>

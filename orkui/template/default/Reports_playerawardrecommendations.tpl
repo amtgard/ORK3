@@ -69,15 +69,15 @@ if (is_array($AwardRecommendations) && count($AwardRecommendations) > 1) {
 .rp-rec-filter-btn {
 	display:block; width:100%; text-align:left; padding:8px 12px;
 	border:1px solid #d6dbe4; border-radius:7px; background:#f7f9fc;
-	color:#2d3748; font-size:13px; font-weight:600; cursor:pointer;
+	color:#2d3748; font-size:var(--ork-font-size-base); font-weight:600; cursor:pointer;
 	transition:background .12s, border-color .12s, color .12s;
 }
 .rp-rec-filter-btn:hover { background:#eef2f8; border-color:#b9c2d0; }
 .rp-rec-filter-btn.rp-rec-filter-active { background:#1a365d; border-color:#1a365d; color:#fff; }
 .rp-rec-filter-help { margin:14px 0 0; padding:12px 0 0; border-top:1px solid var(--ork-divider); }
-.rp-rec-filter-help dt { font-size:12px; font-weight:700; color:#2d3748; margin-top:8px; }
+.rp-rec-filter-help dt { font-size:var(--ork-font-size-sm); font-weight:700; color:#2d3748; margin-top:8px; }
 .rp-rec-filter-help dt:first-child { margin-top:0; }
-.rp-rec-filter-help dd { margin:2px 0 0; font-size:11.5px; line-height:1.45; color:#718096; }
+.rp-rec-filter-help dd { margin:2px 0 0; font-size:var(--ork-font-size-sm); line-height:1.45; color:#718096; }
 .rp-rec-filter-help-default { font-weight:400; color:#a0aec0; }
 html[data-theme="dark"] .rp-rec-filter-btn { background:#2a2f3a; border-color:#3a4150; color:#e2e8f0; }
 html[data-theme="dark"] .rp-rec-filter-btn:hover { background:#323844; border-color:#4a5262; }
@@ -228,7 +228,7 @@ html[data-theme="dark"] .rp-rec-filter-help-default { color:#718096; }
 		<!-- Table area -->
 		<div class="rp-table-area">
 			<div id="rec-loading" style="text-align:center;padding:48px 32px;color:#a0aec0">
-				<i class="fas fa-spinner fa-spin" style="font-size:28px;display:block;margin-bottom:10px"></i>
+				<i class="fas fa-spinner fa-spin" style="font-size:var(--ork-font-size-5xl);display:block;margin-bottom:10px"></i>
 				Loading report&hellip;
 			</div>
 			<div id="rec-table-wrap" style="opacity:0">
@@ -302,15 +302,15 @@ html[data-theme="dark"] .rp-rec-filter-help-default { color:#718096; }
 	padding: 16px 20px; border-bottom: 1px solid var(--ork-divider);
 }
 #del-rec-header h4 {
-	margin: 0; font-size: 16px; font-weight: 600; color: var(--ork-text);
+	margin: 0; font-size: var(--ork-font-size-xl); font-weight: 600; color: var(--ork-text);
 	background: none; border: none; padding: 0; text-shadow: none;
 }
 #del-rec-body { padding: 18px 20px 8px; }
-#del-rec-body p { margin: 0; font-size: 14px; color: var(--ork-text-secondary); text-align: left; line-height: 1.5; }
+#del-rec-body p { margin: 0; font-size: var(--ork-font-size-md); color: var(--ork-text-secondary); text-align: left; line-height: 1.5; }
 .del-rec-actions { display: flex; gap: 10px; justify-content: flex-end; padding: 12px 20px 18px; }
 .del-rec-actions button {
 	padding: 8px 18px; border-radius: 6px; border: 1px solid var(--ork-input-border);
-	font-size: 14px; cursor: pointer; background: var(--ork-bg-tertiary); color: var(--ork-text-secondary); font-weight: 500;
+	font-size: var(--ork-font-size-md); cursor: pointer; background: var(--ork-bg-tertiary); color: var(--ork-text-secondary); font-weight: 500;
 }
 .del-rec-actions button:hover { background: var(--ork-badge-gray-bg); }
 .del-rec-actions button.del-rec-ok {

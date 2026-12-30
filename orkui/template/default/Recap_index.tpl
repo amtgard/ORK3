@@ -130,7 +130,7 @@ html[data-theme="dark"] .recap-trend { color: #94a3b8; }
 	visibility: hidden; opacity: 0;
 	position: absolute; top: calc(100% + 8px); left: 0;
 	background: #1a202c; color: #e2e8f0;
-	font-size: 12px; font-weight: 400; line-height: 1.5;
+	font-size: var(--ork-font-size-sm); font-weight: 400; line-height: 1.5;
 	padding: 10px 12px; border-radius: 6px; width: 280px;
 	text-transform: none; letter-spacing: 0; text-align: left;
 	pointer-events: none; transition: opacity 0.15s; z-index: 200;

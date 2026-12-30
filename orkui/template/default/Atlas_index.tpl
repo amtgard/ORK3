@@ -58,10 +58,10 @@ $atKingdomCount = count($atKingdomIds);
 	width:42px; height:42px; border-radius:50%;
 	background:#2b6cb0; color:#fff;
 	display:flex; align-items:center; justify-content:center;
-	font-size:18px; flex-shrink:0;
+	font-size:var(--ork-font-size-2xl); flex-shrink:0;
 }
 .at-header-title {
-	font-size:22px; font-weight:700; color:#2d3748; margin:0;
+	font-size:var(--ork-font-size-4xl); font-weight:700; color:#2d3748; margin:0;
 	background:transparent; border:none; padding:0; border-radius:0;
 	text-shadow:none;
 }
@@ -69,7 +69,7 @@ html[data-theme="dark"] .at-header-title,
 html:not([data-theme="light"]):not([data-theme="dark"]) .at-header-title {
 	background:transparent; border:none; color:#e2e8f0; text-shadow:none;
 }
-.at-header-sub { font-size:13px; color:var(--ork-text-on-ground); margin-top:1px; }
+.at-header-sub { font-size:var(--ork-font-size-base); color:var(--ork-text-on-ground); margin-top:1px; }
 
 /* ── Stats bar ── */
 .at-stats-bar {
@@ -84,8 +84,8 @@ html:not([data-theme="light"]):not([data-theme="dark"]) .at-header-title {
 	border-right:1px solid var(--ork-divider);
 }
 .at-stat:last-child { border-right:none; }
-.at-stat-value { font-size:22px; font-weight:700; color:#2d3748; line-height:1; }
-.at-stat-label { font-size:11px; color:#718096; text-transform:uppercase; letter-spacing:.06em; }
+.at-stat-value { font-size:var(--ork-font-size-4xl); font-weight:700; color:#2d3748; line-height:1; }
+.at-stat-label { font-size:var(--ork-font-size-xs); color:#718096; text-transform:uppercase; letter-spacing:.06em; }
 
 /* ── Controls bar ── */
 .at-controls {
@@ -111,7 +111,7 @@ html:not([data-theme="light"]):not([data-theme="dark"]) .at-header-title {
 }
 .at-toggle-input:checked + .at-toggle-track { background:#3182ce; }
 .at-toggle-input:checked + .at-toggle-track .at-toggle-thumb { left:19px; }
-.at-toggle-label { font-size:13px; color:#4a5568; font-weight:500; }
+.at-toggle-label { font-size:var(--ork-font-size-base); color:#4a5568; font-weight:500; }
 
 /* ── Map layout ── */
 .at-map-outer {
@@ -119,7 +119,7 @@ html:not([data-theme="light"]):not([data-theme="dark"]) .at-header-title {
 }
 .at-map-loading {
 	display:flex; align-items:center; justify-content:center;
-	gap:10px; padding:60px 0; color:var(--ork-text-on-ground); font-size:14px;
+	gap:10px; padding:60px 0; color:var(--ork-text-on-ground); font-size:var(--ork-font-size-md);
 }
 .at-map-layout {
 	display:flex; gap:14px; align-items:flex-start;
@@ -151,10 +151,10 @@ html:not([data-theme="light"]):not([data-theme="dark"]) .at-header-title {
 	width:52px; height:52px; border-radius:50%;
 	background:#ebf4ff; color:#3182ce;
 	display:flex; align-items:center; justify-content:center;
-	font-size:20px;
+	font-size:var(--ork-font-size-3xl);
 }
 .at-sidebar-empty p {
-	font-size:13px; color:#a0aec0; font-style:italic; margin:0;
+	font-size:var(--ork-font-size-base); color:#a0aec0; font-style:italic; margin:0;
 }
 
 /* ── Sidebar: park hero ── */
@@ -174,22 +174,22 @@ html:not([data-theme="light"]):not([data-theme="dark"]) .at-header-title {
 	width:84px; height:84px; border-radius:8px;
 	background:rgba(255,255,255,.18); border:2px solid rgba(255,255,255,.4);
 	display:flex; align-items:center; justify-content:center;
-	font-size:28px; color:rgba(255,255,255,.7);
+	font-size:var(--ork-font-size-5xl); color:rgba(255,255,255,.7);
 }
 .at-park-hero-name {
-	font-size:16px; font-weight:700; color:#fff; margin:0;
+	font-size:var(--ork-font-size-xl); font-weight:700; color:#fff; margin:0;
 	background:transparent; border:none; padding:0; border-radius:0; text-shadow:0 1px 3px rgba(0,0,0,.3);
 	line-height:1.3;
 }
 .at-park-hero-location {
-	font-size:12px; color:rgba(255,255,255,.85);
+	font-size:var(--ork-font-size-sm); color:rgba(255,255,255,.85);
 	display:flex; align-items:center; gap:4px; margin:0;
 }
 .at-park-kingdom-badge {
 	display:inline-flex; align-items:center; gap:5px;
 	background:rgba(255,255,255,.2); color:#fff;
 	border:1px solid rgba(255,255,255,.35);
-	font-size:11px; font-weight:600; padding:3px 9px;
+	font-size:var(--ork-font-size-xs); font-weight:600; padding:3px 9px;
 	border-radius:20px; margin-top:2px;
 }
 
@@ -199,11 +199,11 @@ html:not([data-theme="light"]):not([data-theme="dark"]) .at-header-title {
 }
 .at-park-section {}
 .at-park-section-label {
-	font-size:10px; font-weight:700; text-transform:uppercase;
+	font-size:var(--ork-font-size-2xs); font-weight:700; text-transform:uppercase;
 	letter-spacing:.08em; color:#a0aec0; margin-bottom:4px;
 }
 .at-park-section-text {
-	font-size:13px; color:#4a5568; line-height:1.55; margin:0;
+	font-size:var(--ork-font-size-base); color:#4a5568; line-height:1.55; margin:0;
 }
 .at-park-section-text p { margin:0 0 8px; }
 .at-park-section-text p:last-child { margin-bottom:0; }
@@ -216,7 +216,7 @@ html:not([data-theme="light"]):not([data-theme="dark"]) .at-header-title {
 }
 .at-park-profile-btn {
 	display:block; text-align:center;
-	background:#3182ce; color:#fff; font-size:13px; font-weight:600;
+	background:#3182ce; color:#fff; font-size:var(--ork-font-size-base); font-weight:600;
 	padding:9px 16px; border-radius:6px; text-decoration:none;
 	transition:background .15s; margin-top:auto;
 }
@@ -226,7 +226,7 @@ html:not([data-theme="light"]):not([data-theme="dark"]) .at-header-title {
 /* ── Empty ── */
 .at-empty {
 	text-align:center; color:var(--ork-text-on-ground); font-style:italic;
-	padding:40px 0; font-size:14px;
+	padding:40px 0; font-size:var(--ork-font-size-md);
 }
 
 /* ── Mobile map hint ── */
@@ -237,9 +237,9 @@ html:not([data-theme="light"]):not([data-theme="dark"]) .at-header-title {
 	.at-map-hint {
 		display:flex; align-items:center; gap:8px;
 		background:#ebf4ff; border:1px solid #bee3f8; border-radius:6px;
-		padding:8px 12px; font-size:12px; color:#2b6cb0;
+		padding:8px 12px; font-size:var(--ork-font-size-sm); color:#2b6cb0;
 	}
-	.at-map-hint i { font-size:14px; flex-shrink:0; }
+	.at-map-hint i { font-size:var(--ork-font-size-md); flex-shrink:0; }
 }
 
 /* ── Responsive ── */
@@ -290,7 +290,7 @@ html:not([data-theme="light"]):not([data-theme="dark"]) .at-header-title {
 	<div class="at-map-outer">
 		<?php if ($atParkCount > 0): ?>
 		<div id="at-map-loading" class="at-map-loading">
-			<i class="fas fa-spinner fa-spin" style="font-size:20px"></i>
+			<i class="fas fa-spinner fa-spin" style="font-size:var(--ork-font-size-3xl)"></i>
 			Loading map&hellip;
 		</div>
 		<div id="at-map-container" style="display:none">
@@ -360,8 +360,8 @@ function atRenderSidebar(loc) {
 		: '<div class="at-park-heraldry-placeholder" style="color:' + placeholderColor + '"><i class="fas fa-shield-alt"></i></div>';
 	var heroHtml = heraldryHtml
 		+ '<div class="at-park-hero-name" style="color:' + textColor + ';text-shadow:' + (isLight ? 'none' : '0 1px 3px rgba(0,0,0,.3)') + '">' + loc.name + '</div>'
-		+ (locLine ? '<div class="at-park-hero-location" style="color:' + textColorMuted + '"><i class="fas fa-map-marker-alt" style="font-size:10px"></i>' + locLine + '</div>' : '')
-		+ (loc.kname ? '<div class="at-park-kingdom-badge" style="background:' + badgeBg + ';border-color:' + badgeBorder + ';color:' + textColor + '"><i class="fas fa-crown" style="font-size:9px"></i>' + loc.kname + '</div>' : '');
+		+ (locLine ? '<div class="at-park-hero-location" style="color:' + textColorMuted + '"><i class="fas fa-map-marker-alt" style="font-size:var(--ork-font-size-2xs)"></i>' + locLine + '</div>' : '')
+		+ (loc.kname ? '<div class="at-park-kingdom-badge" style="background:' + badgeBg + ';border-color:' + badgeBorder + ';color:' + textColor + '"><i class="fas fa-crown" style="font-size:var(--ork-font-size-3xs)"></i>' + loc.kname + '</div>' : '');
 
 	// Body sections
 	var bodyHtml = '';
@@ -442,8 +442,8 @@ window.atInitMap = async function() {
 		google.maps.event.addListener(marker, 'click', function() {
 			// Tooltip: name + city/state only
 			var tipHtml = '<b><a href="?Route=Park/profile/' + loc.id + '" style="color:#2b6cb0">' + loc.name + '</a></b>'
-				+ (locLine ? '<div style="font-size:12px;color:#718096;margin-top:3px">'
-					+ '<i class="fas fa-map-marker-alt" style="font-size:10px;margin-right:3px"></i>' + locLine + '</div>' : '');
+				+ (locLine ? '<div style="font-size:var(--ork-font-size-sm);color:#718096;margin-top:3px">'
+					+ '<i class="fas fa-map-marker-alt" style="font-size:var(--ork-font-size-2xs);margin-right:3px"></i>' + locLine + '</div>' : '');
 			infowindow.setContent(tipHtml);
 			infowindow.open(atMapObj, marker);
 			atRenderSidebar(loc);

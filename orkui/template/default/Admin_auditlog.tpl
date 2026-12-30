@@ -112,7 +112,7 @@ function _auditIdLink($type, $id, $nameMap) {
 		case 'event':   $url = UIR . 'Event/view/'      . $id; break;
 		default:        return $name ? htmlspecialchars($name) . ' (#' . $id . ')' : '#' . $id;
 	}
-	$label = $name ? htmlspecialchars($name) . ' <span style="color:#a0aec0;font-size:11px">#' . $id . '</span>' : '#' . $id;
+	$label = $name ? htmlspecialchars($name) . ' <span style="color:#a0aec0;font-size:var(--ork-font-size-xs)">#' . $id . '</span>' : '#' . $id;
 	return '<a href="' . $url . '" style="color:var(--rp-accent)">' . $label . '</a>';
 }
 
@@ -576,7 +576,7 @@ function _auditDetail($method, $params, $prior, $post, $parkMap, $kingdomMap, $m
 				       . '</tr>';
 			}
 			$truncatedNotice = !$hasPrior
-				? '<tr><td colspan="3" style="padding:8px;font-size:11px;color:#c05621;background:#fffaf0;border-radius:4px">'
+				? '<tr><td colspan="3" style="padding:8px;font-size:var(--ork-font-size-xs);color:#c05621;background:#fffaf0;border-radius:4px">'
 				  . '<i class="fas fa-exclamation-triangle" style="margin-right:4px"></i>'
 				  . 'Prior state unavailable — this record predates the audit schema fix (2026-04-21). '
 				  . 'New values are shown but "Before" cannot be determined.</td></tr>'
@@ -666,7 +666,7 @@ function _auditDetail($method, $params, $prior, $post, $parkMap, $kingdomMap, $m
 				$_awardName = $kawardMap[(int)$b['kingdomaward_id']] ?? null;
 			}
 			$_headRow = $_awardName ? '<tr><td class="al-diff-field">Award</td><td colspan="2">' . htmlspecialchars($_awardName) . '</td></tr>' : '';
-			$_legacyNote = $_isLegacy ? '<tr><td colspan="3"><em style="color:#a0aec0;font-size:11px">Legacy entry &mdash; post-state was not recorded; the &ldquo;After&rdquo; column shows the values the user requested (intent), not necessarily what was written.</em></td></tr>' : '';
+			$_legacyNote = $_isLegacy ? '<tr><td colspan="3"><em style="color:#a0aec0;font-size:var(--ork-font-size-xs)">Legacy entry &mdash; post-state was not recorded; the &ldquo;After&rdquo; column shows the values the user requested (intent), not necessarily what was written.</em></td></tr>' : '';
 			return '<table class="al-diff-table"><thead><tr><th>Field</th><th>Before</th><th>After</th></tr></thead><tbody>' . $_headRow . $_legacyNote . $_rows . '</tbody></table>';
 
 		case 'Player::AddAward':
@@ -942,7 +942,7 @@ function _auditDetail($method, $params, $prior, $post, $parkMap, $kingdomMap, $m
 			if (!empty($p['ParkId']))    $html .= '<tr><td class="al-diff-field">Park</td><td colspan="2">'    . _auditIdLink('park',    (int)$p['ParkId'],    $parkMap)    . '</td></tr>';
 			if (!empty($p['KingdomId'])) $html .= '<tr><td class="al-diff-field">Kingdom</td><td colspan="2">' . _auditIdLink('kingdom', (int)$p['KingdomId'], $kingdomMap) . '</td></tr>';
 			if (!empty($p['RemoteAddr'])) $html .= '<tr><td class="al-diff-field">From IP</td><td colspan="2">' . htmlspecialchars($p['RemoteAddr']) . '</td></tr>';
-			if (!empty($p['SelfRegToken'])) $html .= '<tr><td class="al-diff-field">Link Token</td><td colspan="2" style="font-family:monospace;font-size:11px">' . htmlspecialchars(substr($p['SelfRegToken'], 0, 16)) . '…</td></tr>';
+			if (!empty($p['SelfRegToken'])) $html .= '<tr><td class="al-diff-field">Link Token</td><td colspan="2" style="font-family:monospace;font-size:var(--ork-font-size-xs)">' . htmlspecialchars(substr($p['SelfRegToken'], 0, 16)) . '…</td></tr>';
 			$html .= '</tbody></table>';
 			return $html;
 
@@ -1276,7 +1276,7 @@ function _auditDetail($method, $params, $prior, $post, $parkMap, $kingdomMap, $m
 				$_size = $_bytes >= 1024 * 1024
 					? number_format($_bytes / (1024 * 1024), 1) . ' MB'
 					: ($_bytes >= 1024 ? number_format($_bytes / 1024, 0) . ' KB' : $_bytes . ' B');
-				$html .= '<tr><td class="al-diff-field">Size</td><td colspan="2">' . htmlspecialchars($_size) . ($_bytes > 0 ? ' <span style="color:#a0aec0;font-size:11px">(' . number_format($_bytes) . ' bytes)</span>' : '') . '</td></tr>';
+				$html .= '<tr><td class="al-diff-field">Size</td><td colspan="2">' . htmlspecialchars($_size) . ($_bytes > 0 ? ' <span style="color:#a0aec0;font-size:var(--ork-font-size-xs)">(' . number_format($_bytes) . ' bytes)</span>' : '') . '</td></tr>';
 				if ($_mime)
 					$html .= '<tr><td class="al-diff-field">MIME Type</td><td colspan="2">' . htmlspecialchars($_mime) . '</td></tr>';
 			}
@@ -1336,9 +1336,9 @@ function _auditDetail($method, $params, $prior, $post, $parkMap, $kingdomMap, $m
 			if (!empty($_c['Date'])) $html .= '<tr><td class="al-diff-field">Date</td><td colspan="2">' . htmlspecialchars($_c['Date']) . '</td></tr>';
 			if (!empty($_c['Note'])) $html .= '<tr><td class="al-diff-field">Note</td><td colspan="2">' . htmlspecialchars($_c['Note']) . '</td></tr>';
 			$html .= '<tr><td class="al-diff-field">Player</td><td colspan="2">' . _auditIdLink('player', (int)($_c['MundaneId'] ?? 0), $mundaneMap + [(int)($_c['MundaneId'] ?? 0) => $_c['Persona'] ?? '']) . '</td></tr>';
-			if (!empty($_c['GrantedBy'])) $html .= '<tr><td class="al-diff-field">Granted By</td><td colspan="2">' . _auditIdLink('player', (int)$_c['GrantedBy'], $mundaneMap + [(int)$_c['GrantedBy'] => $_c['GrantedByPersona'] ?? '']) . ($_c['GrantedAt'] ?? '' ? ' <span style="color:#a0aec0;font-size:11px">' . htmlspecialchars($_c['GrantedAt']) . '</span>' : '') . '</td></tr>';
+			if (!empty($_c['GrantedBy'])) $html .= '<tr><td class="al-diff-field">Granted By</td><td colspan="2">' . _auditIdLink('player', (int)$_c['GrantedBy'], $mundaneMap + [(int)$_c['GrantedBy'] => $_c['GrantedByPersona'] ?? '']) . ($_c['GrantedAt'] ?? '' ? ' <span style="color:#a0aec0;font-size:var(--ork-font-size-xs)">' . htmlspecialchars($_c['GrantedAt']) . '</span>' : '') . '</td></tr>';
 			if ($method === 'BonusCredit::revoke') {
-				$html .= '<tr class="al-diff-changed"><td class="al-diff-field">Removed By</td><td colspan="2">' . _auditIdLink('player', (int)($_c['RevokedBy'] ?? 0), $mundaneMap + [(int)($_c['RevokedBy'] ?? 0) => $_c['RevokedByPersona'] ?? '']) . ($_c['RevokedAt'] ?? '' ? ' <span style="color:#a0aec0;font-size:11px">' . htmlspecialchars($_c['RevokedAt']) . '</span>' : '') . '</td></tr>';
+				$html .= '<tr class="al-diff-changed"><td class="al-diff-field">Removed By</td><td colspan="2">' . _auditIdLink('player', (int)($_c['RevokedBy'] ?? 0), $mundaneMap + [(int)($_c['RevokedBy'] ?? 0) => $_c['RevokedByPersona'] ?? '']) . ($_c['RevokedAt'] ?? '' ? ' <span style="color:#a0aec0;font-size:var(--ork-font-size-xs)">' . htmlspecialchars($_c['RevokedAt']) . '</span>' : '') . '</td></tr>';
 				if (!empty($_c['RevokeNote'])) $html .= '<tr><td class="al-diff-field">Why Removed</td><td colspan="2">' . htmlspecialchars($_c['RevokeNote']) . '</td></tr>';
 			}
 			if (!empty($_c['BonusCreditId'])) $html .= '<tr><td class="al-diff-field">Credit ID</td><td colspan="2">' . (int)$_c['BonusCreditId'] . '</td></tr>';
@@ -1368,7 +1368,7 @@ function _auditDetail($method, $params, $prior, $post, $parkMap, $kingdomMap, $m
 			$_n = (string)($a['CategoryName'] ?? $b['CategoryName'] ?? '');
 			if ($_n === '') return '<em style="color:#a0aec0">No detail available.</em>';
 			$html = '<table class="al-diff-table"><tbody>';
-			$html .= '<tr><td class="al-diff-field">Category</td><td colspan="2">' . htmlspecialchars($_n) . ' <span style="color:#a0aec0;font-size:11px">Amtgard-wide</span></td></tr>';
+			$html .= '<tr><td class="al-diff-field">Category</td><td colspan="2">' . htmlspecialchars($_n) . ' <span style="color:#a0aec0;font-size:var(--ork-font-size-xs)">Amtgard-wide</span></td></tr>';
 			if (!empty($p['KingdomId'])) $html .= '<tr><td class="al-diff-field">Kingdom</td><td colspan="2">' . _auditIdLink('kingdom', (int)$p['KingdomId'], $kingdomMap) . '</td></tr>';
 			$html .= '<tr class="al-diff-changed"><td class="al-diff-field">Status</td><td colspan="2">' . ($method === 'BonusCredit::adopt' ? 'Adopted — may now be granted to this kingdom\'s players' : 'Withdrawn — no longer offered here; credits already granted stay') . '</td></tr>';
 			$html .= '<tr><td class="al-diff-field">Acting As</td><td colspan="2">' . (!empty($p['as_ork_admin']) ? 'ORK admin, on the kingdom\'s behalf' : 'Kingdom officer') . '</td></tr>';
@@ -1468,7 +1468,7 @@ function _auditDetail($method, $params, $prior, $post, $parkMap, $kingdomMap, $m
 			$html .= '<table class="al-diff-table"><thead><tr><th>Field</th><th>Before</th><th>After</th></tr></thead><tbody>' . $_rows . '</tbody></table>';
 			if (isset($a['ClearedCount'])) {
 				$_n = (int)$a['ClearedCount'];
-				$html .= '<div style="margin-top:6px;color:#718096;font-size:12px">' . ($_n > 0 ? $_n . ($_n === 1 ? ' future role or seat was' : ' future roles or seats were') . ' cleared at conversion.' : 'Nothing needed to be cleared at conversion.') . '</div>';
+				$html .= '<div style="margin-top:6px;color:#718096;font-size:var(--ork-font-size-sm)">' . ($_n > 0 ? $_n . ($_n === 1 ? ' future role or seat was' : ' future roles or seats were') . ' cleared at conversion.' : 'Nothing needed to be cleared at conversion.') . '</div>';
 			}
 			return $html;
 		case 'Legend::removeMemory':
@@ -1519,31 +1519,31 @@ function _auditPageUrl($page, $start, $end, $method, $bywhom, $entity, $entityTy
 .al-sidebar       { width:220px; flex-shrink:0; }
 .al-main          { flex:1; min-width:0; }
 .al-filter-card   { background:var(--ork-card-bg); border:1px solid var(--ork-border); border-radius:8px; padding:16px; }
-.al-filter-card h3 { font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.05em;
+.al-filter-card h3 { font-size:var(--ork-font-size-sm); font-weight:700; text-transform:uppercase; letter-spacing:.05em;
                      color:var(--rp-text-muted); margin:0 0 12px; background:transparent; border:none; text-shadow:none; padding:0; }
 .al-form-group    { display:flex; flex-direction:column; gap:3px; margin-bottom:10px; }
-.al-form-group label { font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; color:var(--rp-text-muted); }
-.al-form-input    { border:1px solid var(--ork-input-border); border-radius:5px; padding:6px 8px; font-size:13px;
+.al-form-group label { font-size:var(--ork-font-size-xs); font-weight:700; text-transform:uppercase; letter-spacing:.04em; color:var(--rp-text-muted); }
+.al-form-input    { border:1px solid var(--ork-input-border); border-radius:5px; padding:6px 8px; font-size:var(--ork-font-size-base);
                     color:var(--rp-text); background:var(--ork-input-bg); box-sizing:border-box; width:100%; }
 .al-form-input:focus { outline:none; border-color:#6366f1; background:var(--ork-card-bg); }
 .al-btn-run       { width:100%; padding:8px 0; background:#4338ca; color:#fff; border:none; border-radius:6px;
-                    font-size:13px; font-weight:700; cursor:pointer; margin-top:4px; }
+                    font-size:var(--ork-font-size-base); font-weight:700; cursor:pointer; margin-top:4px; }
 .al-btn-run:hover { background:#3730a3; }
 .al-btn-clear     { width:100%; padding:6px 0; background:transparent; color:var(--rp-text-muted);
-                    border:1px solid var(--rp-border); border-radius:6px; font-size:12px; cursor:pointer; margin-top:6px; }
+                    border:1px solid var(--rp-border); border-radius:6px; font-size:var(--ork-font-size-sm); cursor:pointer; margin-top:6px; }
 .al-table-wrap    { overflow-x:auto; }
 /* Light only: the results table sits in .al-main with no card, so give its wrap
    the L1 card treatment (row dividers would vanish on the gray ground otherwise).
    Dark keeps its existing transparent look. */
 html:not([data-theme="dark"]) .al-table-wrap { background:var(--ork-card-bg); border:1px solid var(--ork-border); border-radius:8px; box-shadow:var(--ork-shadow-card); }
-.al-table         { width:100%; border-collapse:collapse; font-size:13px; }
+.al-table         { width:100%; border-collapse:collapse; font-size:var(--ork-font-size-base); }
 .al-table th      { background:var(--ork-bg-secondary); border-bottom:2px solid var(--rp-divider); padding:8px 10px;
-                    text-align:left; font-size:11px; font-weight:700; text-transform:uppercase;
+                    text-align:left; font-size:var(--ork-font-size-xs); font-weight:700; text-transform:uppercase;
                     letter-spacing:.04em; color:var(--rp-text-muted); white-space:nowrap; }
 .al-table td      { padding:8px 10px; border-bottom:1px solid var(--rp-divider); vertical-align:top; }
 .al-table tbody tr:hover { background:#fafafa; }
 .al-action-badge  { display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:12px;
-                    font-size:11px; font-weight:600; white-space:nowrap; }
+                    font-size:var(--ork-font-size-xs); font-weight:600; white-space:nowrap; }
 .al-badge-update  { background:#ebf8ff; color:#2b6cb0; }
 .al-badge-award   { background:#f0fff4; color:#276749; }
 .al-badge-remove  { background:#fff5f5; color:#c53030; }
@@ -1560,11 +1560,11 @@ html[data-theme="dark"] .al-badge-merge   { background:#2d1f47; color:#b794f4; }
 html[data-theme="dark"] .al-badge-suspend { background:#3b1a1a; color:#fc8181; }
 html[data-theme="dark"] .al-badge-attend  { background:#1a2f4a; color:#76c7f0; }
 html[data-theme="dark"] .al-badge-default { background:#2d3748; color:#a0aec0; }
-.al-expand-btn    { background:none; border:none; cursor:pointer; color:var(--rp-accent); font-size:14px;
+.al-expand-btn    { background:none; border:none; cursor:pointer; color:var(--rp-accent); font-size:var(--ork-font-size-md);
                     padding:2px 6px; border-radius:4px; }
 .al-expand-btn:hover { background:#eef2ff; }
 .al-detail-row td { background:#f7fafc; border-bottom:1px solid var(--rp-border); padding:12px 16px; }
-.al-diff-table    { width:100%; border-collapse:collapse; font-size:12px; }
+.al-diff-table    { width:100%; border-collapse:collapse; font-size:var(--ork-font-size-sm); }
 .al-diff-table th { background:#edf2f7; padding:5px 8px; text-align:left; font-weight:700; color:#4a5568; }
 .al-diff-table td { padding:5px 8px; border-top:1px solid var(--ork-divider); }
 .al-diff-field    { font-weight:600; color:#4a5568; width:130px; }
@@ -1572,20 +1572,20 @@ html[data-theme="dark"] .al-badge-default { background:#2d3748; color:#a0aec0; }
 .al-diff-new      { color:#276749; max-width:220px; word-break:break-all; }
 .al-diff-val      { color:#4a5568; max-width:220px; word-break:break-all; }
 .al-diff-changed  { background:#fffbeb; }
-.al-raw-json      { font-size:11px; background:#2d3748; color:#e2e8f0; padding:8px; border-radius:4px;
+.al-raw-json      { font-size:var(--ork-font-size-xs); background:#2d3748; color:#e2e8f0; padding:8px; border-radius:4px;
                     overflow-x:auto; max-height:200px; white-space:pre-wrap; word-break:break-all; }
-.al-note-text     { font-size:13px; line-height:1.6; color:var(--rp-text-body); padding:4px 0; }
-.al-pagination    { display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-top:16px; font-size:13px; }
+.al-note-text     { font-size:var(--ork-font-size-base); line-height:1.6; color:var(--rp-text-body); padding:4px 0; }
+.al-pagination    { display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-top:16px; font-size:var(--ork-font-size-base); }
 .al-page-link     { display:inline-flex; align-items:center; justify-content:center; min-width:32px; height:32px;
                     padding:0 8px; border:1px solid var(--rp-border); border-radius:5px; color:var(--rp-accent);
-                    text-decoration:none; font-size:13px; }
+                    text-decoration:none; font-size:var(--ork-font-size-base); }
 .al-page-link:hover { background:#eef2ff; }
 .al-page-link.al-page-active { background:var(--rp-accent); color:#fff; border-color:var(--rp-accent); font-weight:700; }
 .al-page-link.al-page-disabled { color:var(--rp-text-muted); pointer-events:none; }
-.al-page-info     { color:var(--ork-text-on-ground); font-size:12px; margin-left:auto; }
-.al-empty         { padding:40px 20px; text-align:center; color:var(--ork-text-on-ground); font-size:14px; }
-.al-empty i       { font-size:32px; display:block; margin-bottom:10px; opacity:.4; }
-.al-entity-note   { font-size:10px; color:var(--rp-text-hint); display:block; }
+.al-page-info     { color:var(--ork-text-on-ground); font-size:var(--ork-font-size-sm); margin-left:auto; }
+.al-empty         { padding:40px 20px; text-align:center; color:var(--ork-text-on-ground); font-size:var(--ork-font-size-md); }
+.al-empty i       { font-size:var(--ork-font-size-6xl); display:block; margin-bottom:10px; opacity:.4; }
+.al-entity-note   { font-size:var(--ork-font-size-2xs); color:var(--rp-text-hint); display:block; }
 
 /* dark mode */
 html[data-theme="dark"] .al-filter-card  { background:#2d3748; border-color:#4a5568; }
@@ -1640,7 +1640,7 @@ html[data-theme="dark"] .al-table         { color:#e2e8f0; }
 		</div>
 		<div class="rp-stat-card">
 			<div class="rp-stat-icon"><i class="fas fa-calendar-alt"></i></div>
-			<div class="rp-stat-number" style="font-size:14px"><?=htmlspecialchars($StartDate)?> – <?=htmlspecialchars($EndDate)?></div>
+			<div class="rp-stat-number" style="font-size:var(--ork-font-size-md)"><?=htmlspecialchars($StartDate)?> – <?=htmlspecialchars($EndDate)?></div>
 			<div class="rp-stat-label">Date Range</div>
 		</div>
 		<div class="rp-stat-card">
@@ -1699,7 +1699,7 @@ html[data-theme="dark"] .al-table         { color:#e2e8f0; }
 						<input type="hidden" name="EntityId" id="alEntityId" value="<?=(int)$EntityFilter ?: ''?>">
 					</div>
 					<button type="submit" class="al-btn-run">Run</button>
-					<a href="<?=UIR?>Admin/auditlog" class="al-btn-clear" style="display:block;text-align:center;text-decoration:none;margin-top:6px;padding:6px 0;border:1px solid var(--rp-border);border-radius:6px;font-size:12px;color:var(--rp-text-muted);box-sizing:border-box">Clear Filters</a>
+					<a href="<?=UIR?>Admin/auditlog" class="al-btn-clear" style="display:block;text-align:center;text-decoration:none;margin-top:6px;padding:6px 0;border:1px solid var(--rp-border);border-radius:6px;font-size:var(--ork-font-size-sm);color:var(--rp-text-muted);box-sizing:border-box">Clear Filters</a>
 				</form>
 			</div>
 		</div>
@@ -1745,7 +1745,7 @@ html[data-theme="dark"] .al-table         { color:#e2e8f0; }
 						$_detailId = 'al-detail-' . $_i;
 					?>
 					<tr>
-						<td style="white-space:nowrap;color:var(--rp-text-muted);font-size:12px">
+						<td style="white-space:nowrap;color:var(--rp-text-muted);font-size:var(--ork-font-size-sm)">
 							<?=htmlspecialchars(substr($_r['ModifiedAt'], 0, 16))?>
 						</td>
 						<td style="white-space:nowrap">
@@ -1786,7 +1786,7 @@ html[data-theme="dark"] .al-table         { color:#e2e8f0; }
 							<span style="color:var(--rp-text-muted)">—</span>
 							<?php endif; ?>
 						</td>
-						<td style="font-size:12px;color:var(--rp-text-body)">
+						<td style="font-size:var(--ork-font-size-sm);color:var(--rp-text-body)">
 							<?=$_summary?>
 						</td>
 						<td>
@@ -1798,7 +1798,7 @@ html[data-theme="dark"] .al-table         { color:#e2e8f0; }
 					<tr id="<?=$_detailId?>" style="display:none">
 						<td colspan="6">
 							<?=_auditDetail($_mc, $_r['Parameters'], $_r['PriorState'], $_r['PostState'], $_parkMap, $_kingdomMap, $_mundaneMap, $_eventMap, $_kawardMap, $_classMap, $_unitMap)?>
-							<div style="margin-top:8px;font-size:11px;color:var(--rp-text-hint)">
+							<div style="margin-top:8px;font-size:var(--ork-font-size-xs);color:var(--rp-text-hint)">
 								audit id: <?=(int)$_r['Id']?>
 							</div>
 						</td>

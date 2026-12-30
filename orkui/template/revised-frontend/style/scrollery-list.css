@@ -10,8 +10,8 @@
  * reports.css's dark block.
  */
 
-.sc-table    { width: 100%; border-collapse: collapse; font-size: 13px; }
-.sc-table th { text-align: left; font-size: 11px; letter-spacing: .05em; text-transform: uppercase;
+.sc-table    { width: 100%; border-collapse: collapse; font-size: var(--ork-font-size-base); }
+.sc-table th { text-align: left; font-size: var(--ork-font-size-xs); letter-spacing: .05em; text-transform: uppercase;
                color: var(--rp-text-muted); padding: 8px 10px; border-bottom: 2px solid var(--rp-border); }
 .sc-table td { padding: 8px 10px; border-bottom: 1px solid var(--rp-border); vertical-align: top; }
 .sc-table tr:last-child td { border-bottom: 0; }
@@ -25,19 +25,19 @@ label.sc-opt-check,
 
 .sc-bar      { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 14px;
                padding-top: 12px; border-top: 1px solid var(--rp-border); }
-.sc-count    { color: var(--rp-text-muted); font-size: 12px; }
+.sc-count    { color: var(--rp-text-muted); font-size: var(--ork-font-size-sm); }
 /* The batch links only exist once a run needs more than one tab; an empty bar would
    otherwise draw its own top rule across the page. */
 .sc-batches:empty { display: none; }
 .sc-empty    { padding: 30px 16px; text-align: center; color: var(--rp-text-muted); }
 .sc-warn     { color: #c05621; font-weight: 600; }
-.sc-hint     { font-size: 11px; line-height: 1.5; color: var(--rp-text-muted);
+.sc-hint     { font-size: var(--ork-font-size-xs); line-height: 1.5; color: var(--rp-text-muted);
                margin: 12px 0 0; text-align: left; }
 
 /* reports.css carries no alert primitive; these are the two tones the module needs. */
 .sc-alert    { border: 1px solid var(--rp-border); border-left: 4px solid var(--rp-accent);
                background: var(--rp-bg-light); border-radius: 6px; padding: 10px 14px;
-               font-size: 12.5px; line-height: 1.55; color: var(--rp-text-body);
+               font-size: var(--ork-font-size-sm); line-height: 1.55; color: var(--rp-text-body);
                margin-bottom: 12px; text-align: left; }
 .sc-alert-error { border-left-color: #c53030; }
 

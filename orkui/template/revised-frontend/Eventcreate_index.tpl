@@ -100,7 +100,7 @@
 					<i class="fas fa-ticket-alt"></i> Admission &amp; Fees
 				</h4>
 				<div id="ec-fees-list" style="margin-bottom:8px"></div>
-				<button type="button" onclick="evFeesAdd()" style="background:#ebf8ff;border:1px solid #90cdf4;color:#2b6cb0;border-radius:4px;padding:5px 12px;font-size:13px;cursor:pointer">
+				<button type="button" onclick="evFeesAdd()" style="background:#ebf8ff;border:1px solid #90cdf4;color:#2b6cb0;border-radius:4px;padding:5px 12px;font-size:var(--ork-font-size-base);cursor:pointer">
 					<i class="fas fa-plus"></i> Add Fee
 				</button>
 				<span class="ec-field-hint" style="display:block;margin-top:6px">Leave empty for a free event.</span>
@@ -235,7 +235,7 @@
 					<i class="fas fa-link"></i> External Links
 				</h4>
 				<div id="ec-links-list" style="margin-bottom:8px"></div>
-				<button type="button" onclick="evLinksAdd()" style="background:#ebf8ff;border:1px solid #90cdf4;color:#2b6cb0;border-radius:4px;padding:5px 12px;font-size:13px;cursor:pointer">
+				<button type="button" onclick="evLinksAdd()" style="background:#ebf8ff;border:1px solid #90cdf4;color:#2b6cb0;border-radius:4px;padding:5px 12px;font-size:var(--ork-font-size-base);cursor:pointer">
 					<i class="fas fa-plus"></i> Add Link
 				</button>
 				<span class="ec-field-hint" style="display:block;margin-top:6px">Add links to registration, social media, or other resources.</span>
@@ -265,7 +265,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
 <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
 <style>
-.ev-fp-title { background: #2b6cb0; color: #fff; font-size: 12px; font-weight: 700; padding: 6px 12px; text-align: center; letter-spacing: .04em; }
+.ev-fp-title { background: #2b6cb0; color: #fff; font-size: var(--ork-font-size-sm); font-weight: 700; padding: 6px 12px; text-align: center; letter-spacing: .04em; }
 html[data-theme="dark"] .ev-fp-title { background: #1a365d; color: #90cdf4; }
 </style>
 <script>
@@ -369,7 +369,7 @@ function ecCancelAndReturn(ev, eventId) {
 }
 .ec-add-image-link {
 	display: inline-flex; align-items: center;
-	font-size: 11px; font-weight: 600; color: rgba(255,255,255,0.8);
+	font-size: var(--ork-font-size-xs); font-weight: 600; color: rgba(255,255,255,0.8);
 	text-decoration: none; cursor: pointer; white-space: nowrap;
 	transition: color .15s;
 }
@@ -390,22 +390,22 @@ function ecCancelAndReturn(ev, eventId) {
 	display: flex; align-items: center; justify-content: space-between;
 	padding: 14px 18px; border-bottom: 1px solid var(--ork-divider); background: var(--ork-bg-secondary);
 }
-.ev-img-modal-title { font-size: 15px; font-weight: 700; color: #2d3748; margin: 0; }
-.ev-img-close-btn { background: none; border: none; font-size: 20px; color: #718096; cursor: pointer; padding: 0 4px; }
+.ev-img-modal-title { font-size: var(--ork-font-size-lg); font-weight: 700; color: #2d3748; margin: 0; }
+.ev-img-close-btn { background: none; border: none; font-size: var(--ork-font-size-3xl); color: #718096; cursor: pointer; padding: 0 4px; }
 .ev-img-modal-body { padding: 20px 22px; }
 .ev-upload-area {
 	display: flex; flex-direction: column; align-items: center; gap: 8px;
 	border: 2px dashed var(--ork-input-border); border-radius: 8px; padding: 28px 20px;
-	cursor: pointer; color: #4a5568; font-size: 14px; text-align: center;
+	cursor: pointer; color: #4a5568; font-size: var(--ork-font-size-md); text-align: center;
 	transition: border-color .15s, background .15s;
 }
 .ev-upload-area:hover { border-color: #4299e1; background: #ebf8ff; }
-.ev-upload-icon { font-size: 32px; color: #a0aec0; }
-.ev-upload-area small { font-size: 12px; color: #a0aec0; }
+.ev-upload-icon { font-size: var(--ork-font-size-6xl); color: #a0aec0; }
+.ev-upload-area small { font-size: var(--ork-font-size-sm); color: #a0aec0; }
 .ev-img-step-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px; }
 .ev-crop-wrap { overflow: auto; max-height: 360px; display: flex; justify-content: center; }
-.ev-img-form-error { background: #fff5f5; border: 1px solid #feb2b2; color: #c53030; padding: 8px 12px; border-radius: 5px; font-size: 13px; margin-top: 8px; }
-.ev-btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer; border: 1px solid transparent; }
+.ev-img-form-error { background: #fff5f5; border: 1px solid #feb2b2; color: #c53030; padding: 8px 12px; border-radius: 5px; font-size: var(--ork-font-size-base); margin-top: 8px; }
+.ev-btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 6px; font-size: var(--ork-font-size-base); font-weight: 600; cursor: pointer; border: 1px solid transparent; }
 .ev-btn-outline { background: #fff; border-color: #cbd5e0; color: #4a5568; }
 .ev-btn-outline:hover { background: #f7fafc; }
 .ev-btn-white { background: #4299e1; color: #fff; }
@@ -455,14 +455,14 @@ var EvConfig = {
 				<small>JPG, PNG &middot; Max 340&nbsp;KB (larger images auto-resized)</small>
 			</label>
 			<input type="file" id="ev-img-file-input" accept=".jpg,.jpeg,.png,image/jpeg,image/png" style="display:none;" />
-			<div id="ev-img-resize-notice" style="font-size:12px;color:#888;min-height:16px;margin-top:6px;"></div>
+			<div id="ev-img-resize-notice" style="font-size:var(--ork-font-size-sm);color:#888;min-height:16px;margin-top:6px;"></div>
 			<div class="ev-img-form-error" id="ev-img-error" style="display:none;"></div>
 			<div style="text-align:center;margin-top:10px">
-				<button class="ev-btn ev-btn-outline" id="ev-img-remove-btn" type="button" style="font-size:12px;padding:4px 14px;border-color:#feb2b2;color:#e53e3e;"><i class="fas fa-trash"></i> Remove Logo</button>
+				<button class="ev-btn ev-btn-outline" id="ev-img-remove-btn" type="button" style="font-size:var(--ork-font-size-sm);padding:4px 14px;border-color:#feb2b2;color:#e53e3e;"><i class="fas fa-trash"></i> Remove Logo</button>
 			</div>
 		</div>
 		<div class="ev-img-modal-body" id="ev-img-step-crop" style="display:none;">
-			<p style="margin:0 0 10px;font-size:13px;color:#718096;">Drag inside the crop box to reposition it, or drag the corner handles to resize.</p>
+			<p style="margin:0 0 10px;font-size:var(--ork-font-size-base);color:#718096;">Drag inside the crop box to reposition it, or drag the corner handles to resize.</p>
 			<div class="ev-crop-wrap"><canvas id="ev-img-canvas"></canvas></div>
 			<div class="ev-img-step-actions">
 				<button class="ev-btn ev-btn-outline" id="ev-img-back-btn"><i class="fas fa-arrow-left"></i> Choose Different</button>
@@ -470,11 +470,11 @@ var EvConfig = {
 			</div>
 		</div>
 		<div class="ev-img-modal-body" id="ev-img-step-uploading" style="display:none;text-align:center;padding:40px 20px;">
-			<i class="fas fa-spinner fa-spin" style="font-size:32px;color:#4299e1;"></i>
+			<i class="fas fa-spinner fa-spin" style="font-size:var(--ork-font-size-6xl);color:#4299e1;"></i>
 			<p style="margin-top:12px;color:#718096;">Uploading&hellip;</p>
 		</div>
 		<div class="ev-img-modal-body" id="ev-img-step-success" style="display:none;text-align:center;padding:40px 20px;">
-			<i class="fas fa-check-circle" style="font-size:32px;color:#48bb78;"></i>
+			<i class="fas fa-check-circle" style="font-size:var(--ork-font-size-6xl);color:#48bb78;"></i>
 			<p style="margin-top:12px;color:#48bb78;font-weight:600;">Updated! Refreshing&hellip;</p>
 		</div>
 	</div>
@@ -487,7 +487,7 @@ var EvConfig = {
 }
 .ec-add-image-link {
 	display: inline-flex; align-items: center;
-	font-size: 11px; font-weight: 600; color: rgba(255,255,255,0.4);
+	font-size: var(--ork-font-size-xs); font-weight: 600; color: rgba(255,255,255,0.4);
 	cursor: not-allowed; white-space: nowrap;
 }
 </style>
