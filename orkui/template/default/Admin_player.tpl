@@ -406,19 +406,18 @@
 <script type='text/javascript'>
 	function calculateDuesUntil(pdate) {
 		$('#showDateUntil').html('');
-		var exdate = new Date(pdate.toString());
-		if (exdate != "Invalid Date") {
-			var terms = ($('#Terms').val()) ? $('#Terms').val() : 1
-			<?php if ($KingdomConfig['DuesPeriod']['Value']->Type == 'month'): ?>
-				var newDate = new Date(exdate.setMonth(exdate.getMonth() + (parseInt(terms) * parseInt(<?= $KingdomConfig['DuesPeriod']['Value']->Period ?>))));
-			<?php endif; ?>
-			<?php if ($KingdomConfig['DuesPeriod']['Value']->Type == 'week'): ?>
-				var newDate = new Date(exdate.setDate(exdate.getDate() + (parseInt(terms) * parseInt(<?= $KingdomConfig['DuesPeriod']['Value']->Period ?>)))); 
-			<?php endif; ?>
-			if (parseInt(terms) > 0) {
-				$('#showDateUntil').html('through ' + newDate.getFullYear() + '-' + ('0' + newDate.getMonth()).slice(-2) + '-' + ('0' + newDate.getDate()).slice(-2)) ;
-			}
-		} 
+		// Read the parts: new Date('YYYY-MM-DD') is midnight UTC, the day before west of Greenwich.
+		var parts = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(pdate.toString().trim());
+		var terms = ($('#Terms').val()) ? parseInt($('#Terms').val(), 10) : 1;
+		if (!parts || !(terms > 0)) return;
+		var until = new Date(parts[1], parts[2] - 1, parts[3]);
+		var periods = terms * parseInt(<?= $KingdomConfig['DuesPeriod']['Value']->Period ?>, 10);
+		<?php if ($KingdomConfig['DuesPeriod']['Value']->Type == 'week'): ?>
+			until.setDate(until.getDate() + periods * 7);
+		<?php else: ?>
+			until.setMonth(until.getMonth() + periods);
+		<?php endif; ?>
+		$('#showDateUntil').html('through ' + until.getFullYear() + '-' + ('0' + (until.getMonth() + 1)).slice(-2) + '-' + ('0' + until.getDate()).slice(-2));
 	}
 
 	$(document).ready(function() {
