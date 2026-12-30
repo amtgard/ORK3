@@ -5028,8 +5028,8 @@ html[data-theme="dark"] .sor-awards-peerage-master {
      Award Grants — render function (called by sorFetch('awards'))
   ---------------------------------------------------------------- */
   // Overall split — matches trend chart palette so Knight/Paragon/Master
-  // hold the same color across charts.
-  var SOR_AWARDS_OVERALL_COLORS = ['#c0392b', '#2980b9', '#7d3c98'];
+  // hold the same color across charts. Order: Knights, Paragons, Masters.
+  var SOR_AWARDS_OVERALL_COLORS = ['#c0392b', '#7d3c98', '#2980b9'];
 
   var SOR_AWARDS_KNIGHT_COLORS = [
     '#c0392b', '#d4a017', '#27ae60', '#2980b9', '#7d3c98'
@@ -5117,11 +5117,14 @@ html[data-theme="dark"] .sor-awards-peerage-master {
       .filter(function (r) { return parseInt(r.count, 10) > 0; })
       .map(function (r) {
         var full = String(r.name || '');
-        return {
+        var point = {
           name:     sorAwardsShortName(full),
           fullName: full,
           y:        parseInt(r.count, 10) || 0
         };
+        // A fixed color stays with its row even when an empty row is dropped.
+        if (r.color) point.color = r.color;
+        return point;
       });
 
     var container = document.getElementById(containerId);
@@ -5335,8 +5338,8 @@ html[data-theme="dark"] .sor-awards-peerage-master {
 
       series: [
         { name: 'Knights',  data: knights,  color: '#c0392b' },
-        { name: 'Masters',  data: masters,  color: '#7d3c98' },
-        { name: 'Paragons', data: paragons, color: '#2980b9' }
+        { name: 'Masters',  data: masters,  color: '#2980b9' },
+        { name: 'Paragons', data: paragons, color: '#7d3c98' }
       ]
     });
   }
@@ -5401,9 +5404,9 @@ html[data-theme="dark"] .sor-awards-peerage-master {
       /* Synthesize an overall-split "pie rows" payload from the totals. */
       var t = a.totals || {};
       var overallRows = [
-        { name: 'Knights',  count: parseInt(t.knights,  10) || 0 },
-        { name: 'Paragons', count: parseInt(t.paragons, 10) || 0 },
-        { name: 'Masters',  count: parseInt(t.masters,  10) || 0 }
+        { name: 'Knights',  count: parseInt(t.knights,  10) || 0, color: SOR_AWARDS_OVERALL_COLORS[0] },
+        { name: 'Paragons', count: parseInt(t.paragons, 10) || 0, color: SOR_AWARDS_OVERALL_COLORS[1] },
+        { name: 'Masters',  count: parseInt(t.masters,  10) || 0, color: SOR_AWARDS_OVERALL_COLORS[2] }
       ];
       var overallTotal = overallRows.reduce(function (s, r) { return s + r.count; }, 0);
       var overallSub = document.getElementById('sor-awards-overall-sub');
