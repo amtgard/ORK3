@@ -52,8 +52,8 @@ if ($ScopeType === 'kingdom') {
    Scoped to this page's pills so the shared .rp-filter-pill rule (used by
    seven other report pages) is left untouched. */
 html[data-theme="dark"] .rp-filter-pill[data-sv-filter].active {
-	background: #3a6ea8;
-	border-color: #3a6ea8;
+	background: var(--ork-btn-primary-bg);
+	border-color: var(--ork-btn-primary-bg);
 }
 .sv-status-pill {
 	display: inline-block; padding: 3px 10px; border-radius: var(--ork-radius-pill);
@@ -65,11 +65,11 @@ html[data-theme="dark"] .rp-filter-pill[data-sv-filter].active {
    which is not WCAG "large text", so the 3:1 allowance does not apply.
    (#b7791f on #fef3c7 was 3.27:1; #718096 on #e2e8f0 was 3.26:1.) */
 .sv-status-pill-closed   { background: #fef3c7; color: #8a5a12; }
-.sv-status-pill-archived { background: #e2e8f0; color: #4a5568; }
+.sv-status-pill-archived { background: var(--ork-badge-gray-bg); color: var(--ork-text-secondary); }
 html[data-theme="dark"] .sv-status-pill-draft    { background: #4a5568; color: #e2e8f0; }
 html[data-theme="dark"] .sv-status-pill-open     { background: #22543d; color: #9ae6b4; }
 html[data-theme="dark"] .sv-status-pill-closed   { background: #744210; color: #fbd38d; }
-html[data-theme="dark"] .sv-status-pill-archived { background: #2d3748; color: #a0aec0; }
+html[data-theme="dark"] .sv-status-pill-archived { background: var(--ork-card-bg); color: var(--ork-text-muted); }
 
 /* Both the <a> and the <button> variants land on the same box so the row reads
    as one control strip. 28px on a desktop (spec §7 Density); the touch block
@@ -137,7 +137,7 @@ html[data-theme="dark"] #theme_container a.sv-row-btn:hover { color: var(--rp-te
 html[data-theme="dark"] .sv-survey-meta { color: var(--ork-text-muted); }
 /* #theme_container-qualified for the same reason as a.sv-row-btn above: without
    it these lost to default.theme's dark link blue. */
-html[data-theme="dark"] #theme_container .rp-table-area table.dataTable tbody .sv-survey-title a { color: #e2e8f0; }
+html[data-theme="dark"] #theme_container .rp-table-area table.dataTable tbody .sv-survey-title a { color: var(--ork-text-strong); }
 html[data-theme="dark"] #theme_container .rp-table-area table.dataTable tbody .sv-survey-title a:hover { color: var(--rp-accent); }
 
 /* ---- New Survey modal fields ----
@@ -150,12 +150,11 @@ html[data-theme="dark"] #theme_container .rp-table-area table.dataTable tbody .s
    alert block, and a single-class collision would be settled by load order. */
 .sv-toast {
 	position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
-	background: #2d3748; color: #fff; padding: 9px 18px; border-radius: var(--ork-radius-pill);
+	background: var(--ork-tip-bg); color: var(--ork-tip-text); padding: 9px 18px; border-radius: var(--ork-radius-pill);
 	font-size: var(--ork-font-size-sm); font-weight: 600; z-index: var(--z-modal-top, 10200); opacity: 0; pointer-events: none;
 	transition: opacity 0.2s;
 }
 .sv-toast.sv-toast-show { opacity: 1; }
-html[data-theme="dark"] .sv-toast { background: #1a202c; border: 1px solid #4a5568; }
 
 /* Header actions: the .rp-btn-ghost sizing every survey .rp-* page needs is
    declared once in survey.css, which this page loads above. */

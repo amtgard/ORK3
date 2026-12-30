@@ -92,7 +92,7 @@ Plain success and error messages are not listed. They should use the alert and s
 | Park day purpose | Park day green, fighter practice red, arts purple, other gold. | `revised.css` |  |
 | Company, household and event units | Company, household, event, inactive or retired. | `Search_unit.tpl`, `Unit_unitlist.tpl` | The same badges are defined on two pages. |
 | Park and kingdom events | Tells park events from kingdom events. | `revised.css` |  |
-| Feast tags | Dietary green, allergen red. | `Eventnew_index.tpl` |  |
+| Meal cards and tags | Feast orange; dietary green, allergen red. | `Eventnew_index.tpl` |  |
 
 ### Workflow and status
 
@@ -109,8 +109,8 @@ Plain success and error messages are not listed. They should use the alert and s
 | Court record outcomes | Given, skipped, walk-on. | `Court_record.tpl` |  |
 | Public and internal notes | Green for text read aloud or shown, yellow for internal notes. | `Court_detail.tpl`, `court-planner.css` |  |
 | Qualification test status | Passed, expired, none, blocked. | `QualTest_take.tpl`, `Playernew_index.tpl` |  |
-| Quiz answers and results | Correct green, wrong red; passed and failed results. | `QualTest_take.tpl`, `QualTest_questions.tpl`, `Playernew_index.tpl` | Written once for the test page and again for the profile. |
-| Question set versions | Live green, draft purple, needs attention orange. | `QualTest_questions.tpl` |  |
+| Quiz answers and results | Correct green, wrong red; passed and failed results. | `QualTest_take.tpl`, `QualTest_questions.tpl`, `Playernew_index.tpl`, `Reports_test_results.tpl` | Written once for the test page and again for the profile. |
+| Question set versions | Live green, draft purple, needs attention orange. | `QualTest_questions.tpl`, `QualTest_question.tpl` |  |
 | Survey status | Draft, open, closed. | `Survey_index.tpl` |  |
 | RSVP | Going green, interested gold. | `revised.css`, `Search_event.tpl` |  |
 | Draft events | Orange for an event that is not published yet. | `revised.css` |  |
@@ -121,7 +121,7 @@ Plain success and error messages are not listed. They should use the alert and s
 | Dues status | Current and dues for life. | `revised.css` |  |
 | Audit log actions | Colour per kind of action, and old, new and changed values. | `Admin_auditlog.tpl` |  |
 | Permission roles | Create green, edit blue, admin red. | `Admin_permissions.tpl`, `Admin_permissions_global.tpl` |  |
-| Schedule board save state | Saved, saving, offline. | `event-board.css` |  |
+| Schedule board save state | Saved, saving, offline. | `event-board.css`, `survey-build.css` |  |
 
 ### Ratings, levels and trends
 

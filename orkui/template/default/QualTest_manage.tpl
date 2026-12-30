@@ -8,8 +8,8 @@
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>default/style/reports.css">
 
 <style>
-.qt-nav-link { display: flex; align-items: center; gap: 8px; padding: 7px 10px; background: #f7fafc; border: 1px solid #e2e8f0; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-base); font-weight: 600; color: #2b6cb0; text-decoration: none; transition: background 0.15s; }
-.qt-nav-link:hover { background: #ebf4ff; border-color: #bee3f8; color: #2c5282; }
+.qt-nav-link { display: flex; align-items: center; gap: 8px; padding: 7px 10px; background: var(--ork-bg-secondary); border: 1px solid var(--ork-divider); border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-base); font-weight: 600; color: var(--ork-link); text-decoration: none; transition: background 0.15s; }
+.qt-nav-link:hover { background: var(--ork-alert-info-bg); border-color: var(--ork-line-info); color: var(--ork-blue-primary); }
 </style>
 
 <style>
@@ -18,26 +18,26 @@
 .qt-unsaved-warning {
 	display:flex; align-items:flex-start; gap:10px;
 	margin:0 0 14px; padding:11px 14px;
-	background:#fffbeb; border:1px solid #fcd34d; border-left:4px solid #f59e0b;
-	border-radius:var(--ork-radius-md); font-size:var(--ork-font-size-md); color:#78350f; line-height:1.5;
+	background:var(--ork-alert-warning-bg); border:1px solid var(--ork-alert-warning-border); border-left:4px solid var(--ork-star);
+	border-radius:var(--ork-radius-md); font-size:var(--ork-font-size-md); color:var(--ork-alert-warning-text); line-height:1.5;
 }
-.qt-unsaved-warning i { color:#f59e0b; margin-top:2px; flex-shrink:0; }
+.qt-unsaved-warning i { color:var(--ork-text-warn); margin-top:2px; flex-shrink:0; }
 /* A value shown but NOT owned here — it belongs to the published version. Deliberately not an
    input: it must not look editable, because editing it here is exactly the bug we removed. */
-.qt-derived-value { padding:8px 0; font-size:var(--ork-font-size-lg); font-weight:600; color:#2d3748; }
-.qt-derived-empty { font-weight:400; font-style:italic; color:#a0aec0; }
-html[data-theme="dark"] .qt-derived-value { color:#e2e8f0; }
-html[data-theme="dark"] .qt-derived-empty { color:#718096; }
-html[data-theme="dark"] .qt-unsaved-warning { background:#3b2f14; border-color:#a16207; color:#fde68a; }
+.qt-derived-value { padding:8px 0; font-size:var(--ork-font-size-lg); font-weight:600; color:var(--ork-text); }
+.qt-derived-empty { font-weight:400; font-style:italic; color:var(--ork-text-hint); }
+html[data-theme="dark"] .qt-derived-value { color:var(--ork-text-strong); }
+html[data-theme="dark"] .qt-derived-empty { color:var(--ork-text-lighter); }
+html[data-theme="dark"] .qt-unsaved-warning { color:var(--ork-alert-warning-text); }
 .qt-config-card { background: var(--ork-bg-inset); border: 1px solid var(--ork-border); border-radius: var(--ork-radius-lg); padding: 20px 22px; margin-bottom: 20px; display: flex; flex-direction: column; }
 /* Was an inline style on the wrapper div — inline, no media query could reach it, so the two
    cards stayed on fixed min-content tracks and the second one sat off a phone screen. */
 .qt-config-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: stretch; }
-.qt-config-card h3 { margin: 0 0 6px; font-size: var(--ork-font-size-xl); color: #2d3748; }
-.qt-config-card h3 i { margin-right: 6px; color: #2b6cb0; }
+.qt-config-card h3 { margin: 0 0 6px; font-size: var(--ork-font-size-xl); color: var(--ork-text); }
+.qt-config-card h3 i { margin-right: 6px; color: var(--ork-link); }
 .qt-stat-row { display: flex; gap: 18px; margin-bottom: 14px; flex-wrap: wrap; }
 .qt-mini-stat { font-size: var(--ork-font-size-base); color: var(--rp-text-muted); }
-.qt-mini-stat strong { color: #2b6cb0; font-size: var(--ork-font-size-xl); }
+.qt-mini-stat strong { color: var(--ork-link); font-size: var(--ork-font-size-xl); }
 
 /* ── Form & sections ───────────────────────────────────── */
 .qt-config-form { display: flex; flex-direction: column; flex: 1; }
@@ -57,7 +57,7 @@ html[data-theme="dark"] .qt-unsaved-warning { background:#3b2f14; border-color:#
 .qt-text-input { width: 100%; padding: 5px 8px; border: 1px solid var(--ork-input-border); background: var(--ork-card-bg); border-radius: var(--ork-radius-sm); font-size: var(--ork-font-size-md); }
 .qt-textarea { width: 100%; padding: 5px 8px; border: 1px solid var(--ork-input-border); background: var(--ork-card-bg); border-radius: var(--ork-radius-sm); font-size: var(--ork-font-size-md); font-family: inherit; resize: vertical; box-sizing: border-box; }
 .qt-help-text { font-size: var(--ork-font-size-sm); color: var(--rp-text-muted); margin-top: 3px; }
-.qt-required { color: #e53e3e; margin-left: 2px; }
+.qt-required { color: var(--ork-red-danger); margin-left: 2px; }
 
 /* ── Validity segmented toggle ─────────────────────────── */
 .qt-validity-row { flex-direction: column; align-items: stretch; gap: 8px; }
@@ -67,20 +67,20 @@ html[data-theme="dark"] .qt-unsaved-warning { background:#3b2f14; border-color:#
 .qt-segmented label.qt-radio-opt { position: relative; cursor: pointer; padding: 5px 12px; font-size: var(--ork-font-size-base); font-weight: 600; color: var(--rp-text-muted); text-transform: none; letter-spacing: 0; min-width: 0; margin: 0; border-right: 1px solid var(--rp-border); transition: background 0.12s, color 0.12s; }
 .qt-segmented label.qt-radio-opt:last-child { border-right: none; }
 .qt-segmented input[type=radio] { position: absolute; opacity: 0; pointer-events: none; }
-.qt-segmented label.qt-radio-opt.qt-active { background: #2b6cb0; color: #fff; }
+.qt-segmented label.qt-radio-opt.qt-active { background: var(--ork-btn-bright-hover-bg); color: var(--ork-text-on-accent); }
 .qt-validity-days, .qt-validity-until { padding: 5px 8px; border: 1px solid var(--ork-input-border); background: var(--ork-card-bg); border-radius: var(--ork-radius-sm); font-size: var(--ork-font-size-md); box-sizing: border-box; }
 .qt-validity-days { width: 100px; }
 .qt-validity-until { width: 170px; }
-.qt-validity-warn { display: none; align-items: flex-start; gap: 8px; background: #fff8e1; border: 1px solid #ffc107; border-left: 4px solid #f59e0b; border-radius: var(--ork-radius-sm); padding: 9px 12px; font-size: var(--ork-font-size-base); line-height: 1.4; color: #78350f; }
-.qt-validity-warn i { color: #f59e0b; margin-top: 1px; flex-shrink: 0; }
+.qt-validity-warn { display: none; align-items: flex-start; gap: 8px; background: var(--ork-alert-warning-bg); border: 1px solid var(--ork-alert-warning-border); border-left: 4px solid var(--ork-star); border-radius: var(--ork-radius-sm); padding: 9px 12px; font-size: var(--ork-font-size-base); line-height: 1.4; color: var(--ork-alert-warning-text); }
+.qt-validity-warn i { color: var(--ork-text-warn); margin-top: 1px; flex-shrink: 0; }
 
 /* ── Toggle switch (label .... [switch]) ───────────────── */
 .qt-switch-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
 .qt-switch-row:last-child { margin-bottom: 0; }
-.qt-switch-row .qt-switch-label { flex: 0 1 auto; font-size: var(--ork-font-size-md); font-weight: 600; color: #4a5568; cursor: pointer; }
-.qt-switch { appearance: none; -webkit-appearance: none; position: relative; width: 38px; height: 22px; flex-shrink: 0; background: #cbd5e0; border-radius: var(--ork-radius-pill); cursor: pointer; transition: background 0.18s; border: none; outline: none; margin: 0; padding: 0; }
-.qt-switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; background: #fff; border-radius: 50%; transition: transform 0.18s; box-shadow: var(--ork-shadow-knob); }
-.qt-switch:checked { background: #2b6cb0; }
+.qt-switch-row .qt-switch-label { flex: 0 1 auto; font-size: var(--ork-font-size-md); font-weight: 600; color: var(--ork-text-secondary); cursor: pointer; }
+.qt-switch { appearance: none; -webkit-appearance: none; position: relative; width: 38px; height: 22px; flex-shrink: 0; background: var(--ork-toggle-off); border-radius: var(--ork-radius-pill); cursor: pointer; transition: background 0.18s; border: none; outline: none; margin: 0; padding: 0; }
+.qt-switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; background: var(--ork-toggle-knob); border-radius: 50%; transition: transform 0.18s; box-shadow: var(--ork-shadow-knob); }
+.qt-switch:checked { background: var(--ork-btn-bright-hover-bg); }
 .qt-switch:checked::after { transform: translateX(16px); }
 .qt-switch:focus-visible { box-shadow: 0 0 0 3px rgba(43,108,176,0.25); }
 .qt-switch-help { margin-left: 6px; }
@@ -91,20 +91,20 @@ html[data-theme="dark"] .qt-unsaved-warning { background:#3b2f14; border-color:#
 
 /* ── Save / actions ────────────────────────────────────── */
 .qt-save-row { display: flex; align-items: center; gap: 10px; margin-top: auto; padding-top: 16px; border-top: 1px solid var(--rp-divider); }
-.qt-save-btn { padding: 7px 20px; background: #2b6cb0; color: #fff; border: none; border-radius: var(--ork-radius-sm); font-size: var(--ork-font-size-md); font-weight: 600; cursor: pointer; }
-.qt-save-btn:hover { background: #2c5282; }
-.qt-saved-msg { font-size: var(--ork-font-size-base); color: #276749; display: none; }
+.qt-save-btn { padding: 7px 20px; background: var(--ork-btn-bright-hover-bg); color: var(--ork-text-on-accent); border: none; border-radius: var(--ork-radius-sm); font-size: var(--ork-font-size-md); font-weight: 600; cursor: pointer; }
+.qt-save-btn:hover { background: var(--ork-btn-primary-bg); }
+.qt-saved-msg { font-size: var(--ork-font-size-base); color: var(--ork-status-success); display: none; }
 .qt-link-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--rp-divider); }
 .qt-link-btn { display: inline-block; padding: 6px 14px; border-radius: var(--ork-radius-sm); font-size: var(--ork-font-size-base); font-weight: 600; text-decoration: none; }
-.qt-link-btn-primary { background: #2b6cb0; color: #fff; }
-.qt-link-btn-primary:hover { background: #2c5282; }
-.qt-link-btn-ghost { background: transparent; color: #2b6cb0; border: 1px solid #2b6cb0; }
-.qt-link-btn-ghost:hover { background: #ebf4ff; }
+.qt-link-btn-primary { background: var(--ork-btn-bright-hover-bg); color: var(--ork-text-on-accent); }
+.qt-link-btn-primary:hover { background: var(--ork-btn-primary-bg); }
+.qt-link-btn-ghost { background: transparent; color: var(--ork-link); border: 1px solid var(--ork-accent); }
+.qt-link-btn-ghost:hover { background: var(--ork-alert-info-bg); }
 
 /* ── Tooltips (existing pattern) ───────────────────────── */
 .qt-tooltip-wrap { position:relative; display:inline-block; flex-shrink:0; }
-.qt-tooltip-icon { display:inline-flex; align-items:center; justify-content:center; background:none; border:none; padding:0; cursor:pointer; color:#718096; font-size:var(--ork-font-size-base); margin-left:4px; }
-.qt-tooltip-box { display:none; position:absolute; left:50%; transform:translateX(-50%); bottom:calc(100% + 6px); width:max-content; max-width:min(280px, calc(100vw - 24px)); background:#2d3748; color:#fff; font-size:var(--ork-font-size-sm); line-height:1.45; padding:8px 10px; border-radius:var(--ork-radius-md); z-index:100; pointer-events:none; }
+.qt-tooltip-icon { display:inline-flex; align-items:center; justify-content:center; background:none; border:none; padding:0; cursor:pointer; color:var(--ork-text-muted); font-size:var(--ork-font-size-base); margin-left:4px; }
+.qt-tooltip-box { display:none; position:absolute; left:50%; transform:translateX(-50%); bottom:calc(100% + 6px); width:max-content; max-width:min(280px, calc(100vw - 24px)); background:var(--ork-tip-bg); color:var(--ork-tip-text); font-size:var(--ork-font-size-sm); line-height:1.45; padding:8px 10px; border-radius:var(--ork-radius-md); z-index:100; pointer-events:none; }
 .qt-tooltip-wrap:hover .qt-tooltip-box, .qt-tooltip-wrap:focus-within .qt-tooltip-box { display:block; }
 /* Touch has no :hover and the icon is not focusable by tap, so the help text was unreadable on a
    phone. Click-toggled class; pointer-events restored so tapping the box cannot fall through. */
@@ -114,19 +114,19 @@ html[data-theme="dark"] .qt-unsaved-warning { background:#3b2f14; border-color:#
 html[data-theme="dark"] .qt-nav-link {
 	background: var(--ork-bg-secondary, #2d3748);
 	border-color: var(--ork-border, #4a5568);
-	color: #63b3ed;
+	color: var(--ork-link);
 }
 html[data-theme="dark"] .qt-nav-link:hover {
-	background: #4a5568;
-	border-color: #718096;
-	color: #90cdf4;
+	background: var(--ork-surface-hover);
+	border-color: var(--ork-border-strong);
+	color: var(--ork-link-bright);
 }
 html[data-theme="dark"] .qt-config-card {
 	background: var(--ork-card-bg, #2d3748);
 	border-color: var(--ork-border, #4a5568);
 }
 [data-tip] { position: relative; }
-[data-tip]::after { content: attr(data-tip); position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); background: #2d3748; color: #fff; font-size: var(--ork-font-size-sm); font-weight: 600; padding: 3px 8px; border-radius: var(--ork-radius-sm); white-space: normal; width: max-content; max-width: 240px; pointer-events: none; opacity: 0; transition: opacity 0.1s; z-index: 100; }
+[data-tip]::after { content: attr(data-tip); position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); background: var(--ork-tip-bg); color: var(--ork-tip-text); font-size: var(--ork-font-size-sm); font-weight: 600; padding: 3px 8px; border-radius: var(--ork-radius-sm); white-space: normal; width: max-content; max-width: 240px; pointer-events: none; opacity: 0; transition: opacity 0.1s; z-index: 100; }
 [data-tip]:hover::after { opacity: 1; }
 /* fight orkui.css h1-h6 dark pill */
 html[data-theme="dark"] .qt-config-card h3 {
@@ -137,8 +137,8 @@ html[data-theme="dark"] .qt-config-card h3 {
 	text-shadow: none !important;
 	color: var(--ork-text, #e2e8f0) !important;
 }
-html[data-theme="dark"] .qt-config-card h3 i { color: #63b3ed; }
-html[data-theme="dark"] .qt-mini-stat strong { color: #63b3ed; }
+html[data-theme="dark"] .qt-config-card h3 i { color: var(--ork-link); }
+html[data-theme="dark"] .qt-mini-stat strong { color: var(--ork-link); }
 html[data-theme="dark"] .qt-section-header { color: var(--ork-text-muted, #a0aec0); }
 html[data-theme="dark"] .qt-form-row label,
 html[data-theme="dark"] .qt-switch-row .qt-switch-label,
@@ -147,7 +147,7 @@ html[data-theme="dark"] .qt-segmented label.qt-radio-opt {
 }
 html[data-theme="dark"] .qt-segmented { background: var(--ork-input-bg, #374151); border-color: var(--ork-border, #4a5568); }
 html[data-theme="dark"] .qt-segmented label.qt-radio-opt { border-right-color: var(--ork-border, #4a5568); }
-html[data-theme="dark"] .qt-segmented label.qt-radio-opt.qt-active { background: #2b6cb0; color: #fff; }
+html[data-theme="dark"] .qt-segmented label.qt-radio-opt.qt-active { background: var(--ork-btn-bright-hover-bg); color: var(--ork-text-on-accent); }
 html[data-theme="dark"] .qt-form-row input,
 html[data-theme="dark"] .qt-text-input,
 html[data-theme="dark"] .qt-textarea,
@@ -162,22 +162,18 @@ html[data-theme="dark"] .qt-text-input::placeholder,
 html[data-theme="dark"] .qt-textarea::placeholder { color: var(--ork-text-muted, #a0aec0); }
 html[data-theme="dark"] .qt-hint-inline,
 html[data-theme="dark"] .qt-help-text { color: var(--ork-text-muted, #a0aec0); }
-html[data-theme="dark"] .qt-validity-warn { background: rgba(245, 158, 11, 0.12); border-color: rgba(245, 158, 11, 0.5); border-left-color: #f59e0b; color: #fcd9a0; }
-html[data-theme="dark"] .qt-validity-warn i { color: #fbbf24; }
+html[data-theme="dark"] .qt-validity-warn { color: var(--ork-alert-warning-text); }
 html[data-theme="dark"] .qt-section { border-top-color: var(--ork-border, #4a5568); }
 html[data-theme="dark"] .qt-save-row,
 html[data-theme="dark"] .qt-link-row { border-top-color: var(--ork-border, #4a5568); }
-html[data-theme="dark"] .qt-switch { background: #4a5568; }
-html[data-theme="dark"] .qt-switch:checked { background: #63b3ed; }
-html[data-theme="dark"] .qt-switch::after { background: #e2e8f0; }
 html[data-theme="dark"] .qt-link-btn-ghost {
-	color: #63b3ed;
-	border-color: #63b3ed;
+	color: var(--ork-link);
+	border-color: var(--ork-input-focus);
 }
-html[data-theme="dark"] .qt-link-btn-ghost:hover { background: #2a4365; color: #90cdf4; }
-html[data-theme="dark"] .qt-saved-msg { color: #9ae6b4; }
+html[data-theme="dark"] .qt-link-btn-ghost:hover { background: var(--ork-alert-info-bg); color: var(--ork-link-bright); }
+html[data-theme="dark"] .qt-saved-msg { color: var(--ork-status-success); }
 html[data-theme="dark"] .qt-tooltip-icon { color: var(--ork-text-muted, #a0aec0); }
-html[data-theme="dark"] .qt-required { color: #fc8181; }
+html[data-theme="dark"] .qt-required { color: var(--ork-status-danger); }
 /* Test Managers card — autocomplete + manager rows + reset retakes */
 html[data-theme="dark"] #qt-manager-search {
 	background: var(--ork-input-bg, #374151) !important;
@@ -191,24 +187,22 @@ html[data-theme="dark"] #qt-manager-ac-results {
 	color: var(--ork-text, #e2e8f0);
 }
 html[data-theme="dark"] .qt-ac-item { border-bottom-color: var(--ork-border, #4a5568) !important; color: var(--ork-text, #e2e8f0); }
-html[data-theme="dark"] .qt-ac-item:hover { background: #4a5568; }
+html[data-theme="dark"] .qt-ac-item:hover { background: var(--ork-surface-hover); }
 /* Keyboard/pointer highlight is a class, not an inline background — an inline hex cannot be
    reached by the dark rule and measured 1.11:1 against the dark text. */
-.qt-ac-item.qt-ac-active { background: #ebf4ff; }
-html[data-theme="dark"] .qt-ac-item.qt-ac-active { background: #4a5568; color: var(--ork-text, #e2e8f0); }
+.qt-ac-item.qt-ac-active { background: var(--ork-alert-info-bg); }
+html[data-theme="dark"] .qt-ac-item.qt-ac-active { background: var(--ork-badge-gray-bg); color: var(--ork-text, #e2e8f0); }
 html[data-theme="dark"] .qt-manager-row { border-bottom-color: var(--ork-border, #4a5568) !important; }
 html[data-theme="dark"] .qt-reset-retakes-btn {
-	background: #44337a !important;
-	color: #d6bcfa !important;
+	background: var(--ork-badge-purple-bg) !important;
+	color: var(--ork-badge-purple-text) !important;
 }
-/* legacy inline-asterisk fallback for any leftover markup */
-html[data-theme="dark"] .qt-config-form span[style*="color:#e53e3e"] { color: #fc8181 !important; }
-html[data-theme="dark"] #qt-manager-error { color: #fc8181 !important; }
+html[data-theme="dark"] #qt-manager-error { color: var(--ork-status-danger) !important; }
 /* ── In-product confirm/alert modal (replaces native confirm/alert) ── */
 .qt-confirm-overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.45); z-index:9500; align-items:center; justify-content:center; }
 .qt-confirm-overlay.qt-open { display:flex; }
 .qt-confirm-modal { background:var(--ork-card-bg); border-radius:var(--ork-radius-lg); padding:22px 24px; box-sizing:border-box; min-width:0; max-width:420px; width:100%; box-shadow:var(--ork-shadow-dialog); }
-.qt-confirm-title { margin:0 0 10px; font-size:var(--ork-font-size-xl); font-weight:700; color:#2d3748; }
+.qt-confirm-title { margin:0 0 10px; font-size:var(--ork-font-size-xl); font-weight:700; color:var(--ork-text); }
 /* orkui.css paints every h1..h6 as a grey "chip" (background + border + white text-shadow).
    On a modal title that reads as a pale box — a glaring white box in dark mode. The config-card
    h3 headers were already stripped for dark above; the confirm dialog title was not. Strip it,
@@ -216,30 +210,30 @@ html[data-theme="dark"] #qt-manager-error { color: #fc8181 !important; }
 .qt-confirm-title, html[data-theme="dark"] .qt-confirm-title {
 	background:none; border:none; box-shadow:none; text-shadow:none; padding:0; border-radius:0;
 }
-.qt-confirm-body { font-size:var(--ork-font-size-md); color:#4a5568; line-height:1.5; margin-bottom:18px; }
+.qt-confirm-body { font-size:var(--ork-font-size-md); color:var(--ork-text-secondary); line-height:1.5; margin-bottom:18px; }
 .qt-confirm-footer { display:flex; gap:10px; justify-content:flex-end; }
 .qt-confirm-btn { padding:7px 16px; border-radius:var(--ork-radius-md); font-size:var(--ork-font-size-md); font-weight:600; cursor:pointer; border:none; }
-.qt-confirm-cancel { background:#e2e8f0; color:#2d3748; }
-.qt-confirm-cancel:hover { background:#cbd5e0; }
-.qt-confirm-ok { background:#2b6cb0; color:#fff; }
-.qt-confirm-ok:hover { background:#2c5282; }
-.qt-confirm-ok.qt-confirm-danger { background:#e53e3e; }
-.qt-confirm-ok.qt-confirm-danger:hover { background:#c53030; }
+.qt-confirm-cancel { background:var(--ork-btn-neutral-bg); color:var(--ork-text); }
+.qt-confirm-cancel:hover { background:var(--ork-btn-neutral-hover-bg); }
+.qt-confirm-ok { background:var(--ork-btn-bright-hover-bg); color:var(--ork-text-on-accent); }
+.qt-confirm-ok:hover { background:var(--ork-btn-primary-bg); }
+.qt-confirm-ok.qt-confirm-danger { background:var(--ork-btn-danger-bg); }
+.qt-confirm-ok.qt-confirm-danger:hover { background:var(--ork-btn-danger-hover-bg); }
 html[data-theme="dark"] .qt-confirm-modal { background: var(--ork-bg-secondary, #2d3748); }
 html[data-theme="dark"] .qt-confirm-title { color: var(--ork-text, #e2e8f0); }
 html[data-theme="dark"] .qt-confirm-body { color: var(--ork-text-secondary, #cbd5e0); }
-html[data-theme="dark"] .qt-confirm-cancel { background: #4a5568; color: #e2e8f0; }
-html[data-theme="dark"] .qt-confirm-cancel:hover { background: #718096; }
+html[data-theme="dark"] .qt-confirm-cancel { background: var(--ork-btn-neutral-bg); color: var(--ork-text-strong); }
+html[data-theme="dark"] .qt-confirm-cancel:hover { background: var(--ork-btn-neutral-hover-bg); }
 
 /* ── Press / keyboard feedback ─────────────────────────── */
 /* Paired with the :hover rules above, not a replacement — on touch a tap otherwise gets no
    acknowledgement at all until the AJAX round-trip lands. */
 .qt-save-btn:active, .qt-link-btn:active, .qt-confirm-btn:active, .qt-nav-link:active, .qt-rm-manager-btn:active { filter: brightness(0.88); transform: scale(0.97); }
-.qt-save-btn:focus-visible, .qt-link-btn:focus-visible, .qt-confirm-btn:focus-visible, .qt-tooltip-icon:focus-visible { outline: 2px solid #2b6cb0; outline-offset: 2px; }
+.qt-save-btn:focus-visible, .qt-link-btn:focus-visible, .qt-confirm-btn:focus-visible, .qt-tooltip-icon:focus-visible { outline: 2px solid var(--ork-accent); outline-offset: 2px; }
 html[data-theme="dark"] .qt-save-btn:focus-visible,
 html[data-theme="dark"] .qt-link-btn:focus-visible,
 html[data-theme="dark"] .qt-confirm-btn:focus-visible,
-html[data-theme="dark"] .qt-tooltip-icon:focus-visible { outline-color: #63b3ed; }
+html[data-theme="dark"] .qt-tooltip-icon:focus-visible { outline-color: var(--ork-input-focus); }
 /* WebKit synthesises a hover on tap and leaves it applied, latching data-tip boxes open. */
 @media (hover: none) {
 	[data-tip]:hover::after { opacity: 0; }
@@ -515,7 +509,7 @@ html[data-theme="dark"] .qt-tooltip-icon:focus-visible { outline-color: #63b3ed;
 					<a class="qt-link-btn qt-link-btn-ghost" href="<?= UIR ?>QualTest/question/create/<?= $KingdomId ?>/<?= $type ?>">
 						<i class="fas fa-plus"></i> Add Question
 					</a>
-					<button class="qt-link-btn qt-reset-retakes-btn" style="background:#e9d8fd;color:#553c9a;border:none;cursor:pointer;"
+					<button class="qt-link-btn qt-reset-retakes-btn" style="background:var(--ork-badge-purple-bg);color:var(--ork-badge-purple-text);border:none;cursor:pointer;"
 					        data-kingdom="<?= $KingdomId ?>" data-type="<?= $type ?>">
 						<i class="fas fa-undo-alt"></i> Reset Retakes
 					</button>
@@ -536,12 +530,12 @@ html[data-theme="dark"] .qt-tooltip-icon:focus-visible { outline-color: #63b3ed;
 				<li id="qt-no-managers" style="font-size:var(--ork-font-size-md);color:var(--rp-text-muted);">No managers added yet.</li>
 				<?php else: ?>
 				<?php foreach ($Managers as $mgr): ?>
-				<li class="qt-manager-row" data-id="<?= (int)$mgr['MundaneId'] ?>" style="display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid #f0f0f0;">
+				<li class="qt-manager-row" data-id="<?= (int)$mgr['MundaneId'] ?>" style="display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--ork-divider);">
 					<span style="flex:1;font-size:var(--ork-font-size-md);">
 						<a href="<?= UIR ?>Player/index/<?= (int)$mgr['MundaneId'] ?>" target="_blank"><?= htmlspecialchars($mgr['Name']) ?></a>
 						<span style="color:var(--rp-text-muted);font-size:var(--ork-font-size-sm);">&nbsp;<?= !empty($mgr['Park']) ? htmlspecialchars($mgr['Park']) : '&mdash;' ?></span>
 					</span>
-					<button class="qt-rm-manager-btn" data-id="<?= (int)$mgr['MundaneId'] ?>" data-tip="Remove" style="background:none;border:none;cursor:pointer;color:#e53e3e;font-size:var(--ork-font-size-xl);padding:0 4px;">
+					<button class="qt-rm-manager-btn" data-id="<?= (int)$mgr['MundaneId'] ?>" data-tip="Remove" style="background:none;border:none;cursor:pointer;color:var(--ork-red-danger);font-size:var(--ork-font-size-xl);padding:0 4px;">
 						<i class="fas fa-times-circle"></i>
 					</button>
 				</li>
@@ -557,7 +551,7 @@ html[data-theme="dark"] .qt-tooltip-icon:focus-visible { outline-color: #63b3ed;
 					<div id="qt-manager-ac-results" style="display:none;position:absolute;bottom:100%;left:0;right:0;background:var(--ork-card-bg);border:1px solid var(--ork-input-border);border-radius:var(--ork-radius-sm);box-shadow:var(--ork-shadow-dropdown);z-index:200;max-height:200px;overflow-y:auto;"></div>
 				</div>
 				<button id="qt-add-manager-btn" class="qt-save-btn" style="white-space:nowrap;"><i class="fas fa-user-plus"></i> Add Manager</button>
-				<span id="qt-manager-error" style="font-size:var(--ork-font-size-base);color:#e53e3e;display:none;"></span>
+				<span id="qt-manager-error" style="font-size:var(--ork-font-size-base);color:var(--ork-red-danger);display:none;"></span>
 			</div>
 		</div>
 
@@ -773,9 +767,9 @@ function qtAlert(msg) { qtConfirm({ title: 'Error', body: msg, okOnly: true }); 
 					if (!items.length) { acClose(); return; }
 					acDrop.innerHTML = items.map(function(pl) {
 						return '<div class="qt-ac-item" data-id="' + pl.id + '" data-name="' + escHtml(pl.name) + '"'
-							+ ' style="padding:6px 10px;cursor:pointer;font-size:var(--ork-font-size-md);border-bottom:1px solid #f0f4f8;">'
+							+ ' style="padding:6px 10px;cursor:pointer;font-size:var(--ork-font-size-md);border-bottom:1px solid var(--ork-divider);">'
 							+ escHtml(pl.name)
-							+ (pl.park ? '<div style="font-size:var(--ork-font-size-sm);color:#718096;">' + escHtml(pl.park) + '</div>' : '')
+							+ (pl.park ? '<div style="font-size:var(--ork-font-size-sm);color:var(--ork-text-muted);">' + escHtml(pl.park) + '</div>' : '')
 							+ '</div>';
 					}).join('');
 					acDrop.style.display = 'block';
@@ -817,13 +811,13 @@ function qtAlert(msg) { qtConfirm({ title: 'Error', body: msg, okOnly: true }); 
 		var li = document.createElement('li');
 		li.className = 'qt-manager-row';
 		li.dataset.id = id;
-		li.style.cssText = 'display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid #f0f0f0;';
+		li.style.cssText = 'display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--ork-divider);';
 		li.innerHTML =
 			'<span style="flex:1;font-size:var(--ork-font-size-md);">' +
 				'<a href="<?= UIR ?>Player/index/' + id + '" target="_blank">' + escHtml(name) + '</a>' +
 				'<span style="color:var(--rp-text-muted);font-size:var(--ork-font-size-sm);">&nbsp;' + (park ? escHtml(park) : '—') + '</span>' +
 			'</span>' +
-			'<button class="qt-rm-manager-btn" data-id="' + id + '" data-tip="Remove" style="background:none;border:none;cursor:pointer;color:#e53e3e;font-size:var(--ork-font-size-xl);padding:0 4px;">' +
+			'<button class="qt-rm-manager-btn" data-id="' + id + '" data-tip="Remove" style="background:none;border:none;cursor:pointer;color:var(--ork-red-danger);font-size:var(--ork-font-size-xl);padding:0 4px;">' +
 				'<i class="fas fa-times-circle"></i>' +
 			'</button>';
 		return li;

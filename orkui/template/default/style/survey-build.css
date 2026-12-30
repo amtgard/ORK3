@@ -271,7 +271,7 @@
     font-size: var(--ork-font-size-sm);
     font-weight: var(--ork-font-weight-semibold);
     line-height: 1.4;
-    color: #c53030;   /* 5.9:1 on white; --sv-danger (#e53e3e) is 4.0:1, under AA at 12px */
+    color: var(--ork-status-danger);   /* 5.9:1 on white; --sv-danger (#e53e3e) is 4.0:1, under AA at 12px */
 }
 
 .svb-field-err::before {
@@ -302,19 +302,19 @@
 .svb-page-head > .svb-field-err { flex: 1 1 100%; margin-top: 0; }
 
 /* The survey title's hint sits on the navy .rp-header. */
-.rp-header .svb-field-err { color: #feb2b2; margin-top: 4px; }
+.rp-header .svb-field-err { color: #feb2b2; margin-top: 4px; } /* color-ok: on the dark page header */
 
 .svb-prompt[aria-invalid="true"],
 .svb-optrow .svb-optlabel[aria-invalid="true"],
-.svb-page-title[aria-invalid="true"] { border-bottom-color: #c53030; }
+.svb-page-title[aria-invalid="true"] { border-bottom-color: var(--ork-status-danger); }
 
-.svb-title-input[aria-invalid="true"] { border-color: #feb2b2; }
+.svb-title-input[aria-invalid="true"] { border-color: var(--ork-line-danger); }
 
 .svb-settings .sv-input[aria-invalid="true"],
 .svb-settings .sv-select[aria-invalid="true"],
 .svb-settings .sv-textarea[aria-invalid="true"],
 .svb-more .sv-input[aria-invalid="true"],
-.svb-more .sv-select[aria-invalid="true"] { border-color: #c53030; }
+.svb-more .sv-select[aria-invalid="true"] { border-color: var(--ork-status-danger); }
 
 /* ── Narrow-width chrome (#13) ────────────────────────────────────────── */
 
@@ -945,7 +945,7 @@ body:has(#svb-toc) { overflow-x: clip; }
     border: 1px solid var(--sv-danger);
     border-radius: var(--ork-radius-sm);
     background: var(--ork-btn-danger-bg);
-    color: #fff;
+    color: var(--ork-text-on-accent);
     font: inherit;
     font-size: var(--ork-font-size-sm);
     font-weight: var(--ork-font-weight-semibold);
@@ -1405,7 +1405,7 @@ body:has(#svb-toc) { overflow-x: clip; }
     width: 14px;
     height: 14px;
     border-radius: 50%;
-    background: #fff;
+    background: var(--ork-card-bg);
     box-shadow: var(--ork-shadow-card);
     transition: transform 0.15s;
 }
@@ -2050,7 +2050,7 @@ body:has(#svb-toc) { overflow-x: clip; }
     .svb-viewseg-btn[aria-pressed="true"],
     .svb-viewseg-btn[aria-pressed="true"]:hover {
         background: var(--rp-accent-dark);
-        color: #fff;
+        color: var(--ork-text-on-accent);
     }
 
     .svb-root[data-svb-view="questions"] .svb-settings,
@@ -2136,20 +2136,20 @@ html[data-theme="dark"] #theme_container .svb-notice-link { color: inherit; }
 
 /* A transparent PNG drawn in dark ink disappears against the dark card, so the
    thumbnails carry their own white backdrop the way a print proof would. */
-html[data-theme="dark"] :where(.svb-cardimg-thumb, .svb-imgpick-thumb) { background: #fff; }
+html[data-theme="dark"] :where(.svb-cardimg-thumb, .svb-imgpick-thumb) { background: #fff; } /* color-ok: white backing for clear images */
 
-html[data-theme="dark"] .svb-field-err { color: #feb2b2; }
+html[data-theme="dark"] .svb-field-err { color: var(--ork-badge-red-text); }
 html[data-theme="dark"] .svb-field-note { color: var(--ork-text-muted); }
 
 html[data-theme="dark"] .svb-prompt[aria-invalid="true"],
 html[data-theme="dark"] .svb-optrow .svb-optlabel[aria-invalid="true"],
-html[data-theme="dark"] .svb-page-title[aria-invalid="true"] { border-bottom-color: #fc8181; }
+html[data-theme="dark"] .svb-page-title[aria-invalid="true"] { border-bottom-color: var(--ork-alert-danger-border); }
 
 html[data-theme="dark"] .svb-settings .sv-input[aria-invalid="true"],
 html[data-theme="dark"] .svb-settings .sv-select[aria-invalid="true"],
 html[data-theme="dark"] .svb-settings .sv-textarea[aria-invalid="true"],
 html[data-theme="dark"] .svb-more .sv-input[aria-invalid="true"],
-html[data-theme="dark"] .svb-more .sv-select[aria-invalid="true"] { border-color: #fc8181; }
+html[data-theme="dark"] .svb-more .sv-select[aria-invalid="true"] { border-color: var(--ork-alert-danger-border); }
 
 html[data-theme="dark"] .svb-overflow-menu {
     background: var(--ork-card-bg);
@@ -2172,7 +2172,7 @@ html[data-theme="dark"] .svb-viewseg-btn:hover { background: var(--ork-surface-h
 html[data-theme="dark"] .svb-viewseg-btn[aria-pressed="true"],
 html[data-theme="dark"] .svb-viewseg-btn[aria-pressed="true"]:hover {
     background: var(--rp-accent-dark);
-    color: #fff;
+    color: var(--ork-text-on-accent);
 }
 
 /* .svb-page, .svb-item and .svb-page-head used to be re-stated here; they now
@@ -2227,7 +2227,7 @@ html[data-theme="dark"] .svb-typepick::after { border-color: var(--ork-text-mute
 html[data-theme="dark"] .svb-switch-track { background: var(--ork-text-muted); }
 html[data-theme="dark"] .svb-switch-track::after { background: var(--ork-card-bg); }
 html[data-theme="dark"] .svb-switch input:checked + .svb-switch-track { background: var(--sv-accent); }
-html[data-theme="dark"] .svb-switch input:checked + .svb-switch-track::after { background: #fff; }
+html[data-theme="dark"] .svb-switch input:checked + .svb-switch-track::after { background: var(--ork-toggle-knob); }
 html[data-theme="dark"] .svb-foot-div { background: var(--ork-border); }
 
 /* orkui.css gives every global h1–h6 a grey pill box, and its dark-mode rule

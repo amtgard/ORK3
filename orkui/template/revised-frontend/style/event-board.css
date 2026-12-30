@@ -30,7 +30,7 @@ html[data-theme="dark"] { --evb-ring: #63b3ed; }
    pressed chip takes a lighter fill; a thin light ring keeps dark swatches
    (Court's brown) visible on the dark chip. */
 html[data-theme="dark"] .evb-legend-chip[aria-pressed="true"] {
-    background: #4a5568; border-color: #e2e8f0; box-shadow: inset 0 0 0 1px #e2e8f0;
+    background: var(--ork-surface-hover); border-color: var(--ork-text); box-shadow: inset 0 0 0 1px var(--ork-text);
 }
 html[data-theme="dark"] .evb-legend-swatch { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.55); }
 
@@ -70,19 +70,19 @@ html[data-theme="dark"] .evb-legend-swatch { box-shadow: 0 0 0 1px rgba(255, 255
 .evb-block {
     position: absolute; box-sizing: border-box; overflow: hidden;
     padding: 3px 6px; border-radius: var(--ork-radius-md);
-    background: var(--evb-fill); color: #fff;
+    background: var(--evb-fill); color: var(--ork-text-on-accent);
     font-size: var(--ork-font-size-2xs); line-height: 13px; cursor: pointer;
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
 }
 .evb-block:hover { z-index: 1; box-shadow: 0 3px 8px rgba(0, 0, 0, 0.28); }
 .evb-block:focus-visible { outline: 2px solid var(--ork-text); outline-offset: 2px; z-index: 1; }
 .evb-block-title {
-    font-size: var(--ork-font-size-sm); font-weight: 650; line-height: 15px; color: #fff;
+    font-size: var(--ork-font-size-sm); font-weight: 650; line-height: 15px; color: var(--ork-text-on-accent);
     display: -webkit-box; -webkit-box-orient: vertical;
     -webkit-line-clamp: var(--evb-lines, 1); line-clamp: var(--evb-lines, 1);
     overflow: hidden; overflow-wrap: anywhere;
 }
-.evb-block-meta { font-size: var(--ork-font-size-2xs); color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.evb-block-meta { font-size: var(--ork-font-size-2xs); color: var(--ork-text-on-accent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .evb-block-loc i { font-size: var(--ork-font-size-3xs); }
 .evb-block-menu { font-size: var(--ork-font-size-3xs); margin-left: 2px; }
 /* A secondary category is a stripe on the right edge. */
@@ -143,8 +143,6 @@ html[data-theme="dark"] .evb-block-rail.evb-block-striped { box-shadow: inset -3
     content: ""; position: absolute; left: -4px; top: -5px;
     width: 8px; height: 8px; border-radius: 50%; background: var(--ork-red-danger);
 }
-html[data-theme="dark"] .evb-now { border-top-color: #fc8181; }
-html[data-theme="dark"] .evb-now::before { background: #fc8181; }
 
 /* ---- "Now and next" (div.evb-nownext, built by evb-view.js above both views) ----
    Two labelled groups of buttons; each opens the item's popover. Hidden in Edit mode. */
@@ -165,7 +163,6 @@ html[data-theme="dark"] .evb-now::before { background: #fc8181; }
     content: ""; display: inline-block; width: 6px; height: 6px; margin: 0 5px 1px 0; border-radius: 50%;
     background: var(--ork-red-danger); vertical-align: middle;
 }
-html[data-theme="dark"] .evb-nownext-now .evb-nownext-label::before { background: #fc8181; }
 .evb-nownext-list { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; margin: 0; padding: 0; list-style: none; }
 .evb-nownext-list > li { min-width: 0; max-width: 100%; margin: 0; }
 .evb-nownext .evb-nownext-item {
@@ -186,9 +183,9 @@ html[data-theme="dark"] .evb-nownext .evb-nownext-item,
 html[data-theme="dark"] .evb-nownext .evb-nownext-item:hover,
 html[data-theme="dark"] .evb-popover .evb-popover-edit,
 html[data-theme="dark"] .evb-popover .evb-popover-edit:hover,
-html[data-theme="dark"] .evb-empty-actions .evb-past-btn:hover:not(:disabled) { background: #4a5568; }
+html[data-theme="dark"] .evb-empty-actions .evb-past-btn:hover:not(:disabled) { background: var(--ork-btn-secondary-hover-bg); }
 html[data-theme="dark"] .evb-nownext .evb-nownext-when,
-html[data-theme="dark"] .evb-nownext .evb-nownext-loc { color: #e2e8f0; }
+html[data-theme="dark"] .evb-nownext .evb-nownext-loc { color: var(--ork-text-strong); }
 
 /* ---- Details popover (appended to <body>, positioned by evb-view.js) ---- */
 .evb-popover {
@@ -263,7 +260,7 @@ html[data-theme="dark"] .evb-nownext .evb-nownext-loc { color: #e2e8f0; }
 .evb-share-menu .evb-share-days button[aria-checked="true"] { font-weight: 700; background: var(--ork-bg-secondary); }
 .evb-share-menu .evb-share-days button[aria-checked="true"] i { color: var(--ork-link); }
 .evb-share-menu .evb-share-days button:focus-visible { outline: 2px solid var(--ork-link); outline-offset: -2px; }
-html[data-theme="dark"] .evb-share-menu .evb-share-days button[aria-checked="true"] { background: #4a5568; }
+html[data-theme="dark"] .evb-share-menu .evb-share-days button[aria-checked="true"] { background: var(--ork-badge-gray-bg); }
 
 /* In Board view the legend is the only category filter: hide the list's pills. */
 #ev-tab-schedule.evb-board-mode #ev-sched-filters { display: none !important; }
@@ -391,7 +388,7 @@ html[data-theme="dark"] .evb-save[data-state="offline"] .evb-save-state { color:
 .evb-help-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 6px; }
 .evb-help-arrow { color: var(--ork-text-muted); font-size: var(--ork-font-size-xs); margin-right: 2px; }
 .evb-help-chips .evb-chip-label { white-space: normal; overflow: visible; }
-html[data-theme="dark"] .evb-help-body code, html[data-theme="dark"] .evb-help-body kbd { background: #4a5568; }
+html[data-theme="dark"] .evb-help-body code, html[data-theme="dark"] .evb-help-body kbd { background: var(--ork-badge-gray-bg); }
 @media (max-width: 700px) {
     .evb-help-grid { grid-template-columns: minmax(0, 1fr); }
     .evb-help-grid .evb-help-sec:first-child { grid-row: auto; }
@@ -420,7 +417,7 @@ html[data-theme="dark"] .evb-help-body code, html[data-theme="dark"] .evb-help-b
 @keyframes evb-shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
 /* The site's dark input/textarea rule carries an id, so the board entry states need it too; the paste dialog sits outside #theme_container, so its rule does not. */
 html[data-theme="dark"] #theme_container .evb-entry .evb-entry-input:focus { border-color: var(--evb-ring); background-color: var(--ork-card-bg); }
-html[data-theme="dark"] #theme_container .evb-entry-invalid .evb-entry-input, html[data-theme="dark"] #theme_container .evb-entry-invalid .evb-entry-input:focus { border-color: #fc8181; }
+html[data-theme="dark"] #theme_container .evb-entry-invalid .evb-entry-input, html[data-theme="dark"] #theme_container .evb-entry-invalid .evb-entry-input:focus { border-color: var(--ork-alert-danger-border); }
 @media (prefers-reduced-motion: reduce) {
     .evb-entry-invalid .evb-entry-input, .evb-save[data-state="saving"] .evb-save-dot { animation: none; }
 }
@@ -442,7 +439,7 @@ html[data-theme="dark"] #theme_container .evb-entry-invalid .evb-entry-input, ht
 /* The quick line's refusal note (Enter on a line with no title). */
 .evb-chip-note { border-color: var(--ork-red-danger); color: var(--ork-red-danger); background: transparent; }
 .evb-chip-note > i { color: var(--ork-red-danger); }
-html[data-theme="dark"] #theme_container .evb-chip-note, html[data-theme="dark"] #theme_container .evb-chip-note > i { color: #fc8181; border-color: #fc8181; }
+html[data-theme="dark"] #theme_container .evb-chip-note, html[data-theme="dark"] #theme_container .evb-chip-note > i { color: var(--ork-status-danger); border-color: var(--ork-alert-danger-border); }
 .evb-chip-category.evb-chip-guess { border-color: var(--ork-text); }
 .evb-chip .evb-chip-x {
     min-height: 0; margin: 0 -5px 0 1px; padding: 0 3px; border: none; background: none; box-shadow: none;
@@ -467,7 +464,7 @@ html[data-theme="dark"] #theme_container .evb-chip-note, html[data-theme="dark"]
     font-size: var(--ork-font-size-base); color: var(--ork-text); cursor: pointer;
 }
 .evb-entry-option:hover, .evb-entry-option-active { background: var(--ork-bg-secondary); }
-html[data-theme="dark"] .evb-entry-option:hover, html[data-theme="dark"] .evb-entry-option-active { background: #4a5568; }
+html[data-theme="dark"] .evb-entry-option:hover, html[data-theme="dark"] .evb-entry-option-active { background: var(--ork-surface-hover); }
 .evb-entry-option-tag { margin-left: auto; font: 600 var(--ork-font-size-xs) ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--ork-text-muted); }
 
 /* Leads: '@' suggestions (fixed, so the board's scrolling frame cannot clip them) and chips. */
@@ -508,9 +505,9 @@ html[data-theme="dark"] .evb-entry-option:hover, html[data-theme="dark"] .evb-en
     background: var(--ork-alert-info-bg, #ebf8ff); color: var(--ork-alert-info-text, #2c5282);
     border-color: var(--ork-alert-info-border, #bee3f8);
 }
-html[data-theme="dark"] .evb-notice.evb-notice-info { background: rgba(66, 153, 225, 0.14); color: #bee3f8; border-color: rgba(144, 205, 244, 0.4); }
-.evb-help-warn { color: #b7791f; }
-html[data-theme="dark"] .evb-help-warn { color: #f6e05e; }
+html[data-theme="dark"] .evb-notice.evb-notice-info { background: rgba(66, 153, 225, 0.14); color: var(--ork-text-info); border-color: rgba(144, 205, 244, 0.4); }
+.evb-help-warn { color: var(--ork-status-warning); }
+html[data-theme="dark"] .evb-help-warn { color: var(--ork-status-warning); }
 
 /* ---- Bulk preview, More menu and the past-event dialog (evb-bulk.js) ---- */
 .evb-more-wrap { position: relative; display: inline-flex; }
@@ -538,8 +535,8 @@ html[data-theme="dark"] .evb-bulkbar { background: rgba(99, 179, 237, 0.1); }
 .evb-bulk-label { font-weight: 700; color: var(--ork-text-muted); }
 .evb-bulk-unread ul { margin: 2px 0 0; padding: 0 0 0 18px; }
 .evb-bulk-unread li { margin: 1px 0; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: var(--ork-font-size-xs); }
-.evb-bulk-leads, .evb-bulk-outside { color: #975a16; }
-html[data-theme="dark"] .evb-bulk-leads, html[data-theme="dark"] .evb-bulk-outside { color: #f6e05e; }
+.evb-bulk-leads, .evb-bulk-outside { color: var(--ork-status-warning); }
+html[data-theme="dark"] .evb-bulk-leads, html[data-theme="dark"] .evb-bulk-outside { color: var(--ork-status-warning); }
 .evb-bulkbar .evb-bulk-more {
     min-height: 0; padding: 0; border: none; background: none; box-shadow: none;
     font-size: var(--ork-font-size-sm); font-weight: 700; color: var(--ork-link); text-decoration: underline; cursor: pointer;
@@ -592,7 +589,7 @@ html[data-theme="dark"] .evb-bulk-leads, html[data-theme="dark"] .evb-bulk-outsi
 #evb-root .evb-block > .evb-conflict {
     position: absolute; top: 6px; right: 3px; z-index: 1;
     display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px;
-    border-radius: var(--ork-radius-sm); background: #f6c343; color: #1a202c; font-size: var(--ork-font-size-3xs); line-height: 1;
+    border-radius: var(--ork-radius-sm); background: #f6c343; color: #1a202c; font-size: var(--ork-font-size-3xs); line-height: 1; /* color-ok: conflict warning yellow */
     box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35); cursor: inherit;
 }
 #evb-root .evb-block-striped > .evb-conflict { right: 8px; }
@@ -602,11 +599,10 @@ html[data-theme="dark"] .evb-bulk-leads, html[data-theme="dark"] .evb-bulk-outsi
 .evb-has-conflict .evb-block-title { padding-right: 16px; }
 .evb-conflict-tip {
     position: fixed; z-index: var(--z-dropdown, 300); max-width: 260px; padding: 6px 10px; border-radius: var(--ork-radius-sm);
-    background: #1a202c; color: #fff; font-size: var(--ork-font-size-xs); line-height: 1.4; pointer-events: none;
+    background: var(--ork-tip-bg); color: var(--ork-tip-text); font-size: var(--ork-font-size-xs); line-height: 1.4; pointer-events: none;
     box-shadow: var(--ork-shadow-tooltip); overflow-wrap: anywhere;
 }
 .evb-conflict-tip[hidden] { display: none; }
-html[data-theme="dark"] .evb-conflict-tip { background: #f7fafc; color: #1a202c; }
 
 /* ---- The board in Edit mode ---- */
 /* A block can be picked up (evb-drag.js); its text is not for selecting. */
@@ -625,10 +621,10 @@ html[data-theme="dark"] .evb-conflict-tip { background: #f7fafc; color: #1a202c;
     position: absolute; left: 2px; right: 2px; box-sizing: border-box; pointer-events: none;
     padding: 2px 6px; border-radius: var(--ork-radius-md);
     background: rgba(66, 153, 225, 0.12); border: 1px dashed rgba(43, 108, 176, 0.7);
-    font-size: var(--ork-font-size-2xs); font-weight: 700; line-height: 13px; color: #2b6cb0;
+    font-size: var(--ork-font-size-2xs); font-weight: 700; line-height: 13px; color: var(--ork-link);
 }
 .evb-slot-hover-drag { background: rgba(66, 153, 225, 0.22); border-style: solid; }
-html[data-theme="dark"] .evb-slot-hover { background: rgba(99, 179, 237, 0.14); border-color: rgba(144, 205, 244, 0.75); color: #90cdf4; }
+html[data-theme="dark"] .evb-slot-hover { background: rgba(99, 179, 237, 0.14); border-color: rgba(144, 205, 244, 0.75); color: var(--ork-link-bright); }
 html[data-theme="dark"] .evb-slot-hover-drag { background: rgba(99, 179, 237, 0.26); }
 /* The board lays the block being typed out as an invisible placeholder ... */
 .evb-block.evb-placeholder { visibility: hidden; }
@@ -645,12 +641,12 @@ html[data-theme="dark"] .evb-type-layer .evb-block.evb-block-editing { box-shado
 .evb-block-editing .evb-entry .evb-entry-input,
 .evb-block-editing .evb-entry .evb-entry-input:focus {
     height: 15px; padding: 0; border: none; border-radius: 0; box-shadow: none;
-    background: transparent; color: #fff; caret-color: #fff;
+    background: transparent; color: var(--ork-text-on-accent); caret-color: var(--ork-text-on-accent);
     font-size: var(--ork-font-size-sm); font-weight: 650; line-height: 15px;
 }
 /* The site's dark input rule (html[data-theme="dark"] #theme_container input[type="text"]) carries an id. */
 html[data-theme="dark"] #theme_container .evb-block-editing .evb-entry .evb-entry-input {
-    background-color: transparent; color: #fff; border: none;
+    background-color: transparent; color: var(--ork-text-on-accent); border: none;
 }
 .evb-block-editing .evb-entry .evb-entry-input::placeholder { color: rgba(255, 255, 255, 0.8); }
 .evb-block-editing .evb-entry-invalid .evb-entry-input { border: none; }
@@ -709,8 +705,8 @@ html[data-theme="dark"] .evb-editing .evb-block.evb-selected.evb-block-striped {
 :is(.evb-block-toolbar, .evb-sel-badge) .evb-block-tool:focus-visible { outline: 2px solid var(--evb-ring); outline-offset: 0; }
 .evb-tool-swatch { width: 14px; height: 14px; border-radius: var(--ork-radius-sm); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.15); }
 html[data-theme="dark"] :is(.evb-block-toolbar, .evb-sel-badge) .evb-block-tool:hover,
-html[data-theme="dark"] :is(.evb-block-toolbar, .evb-sel-badge) .evb-block-tool[aria-expanded="true"] { background: #4a5568; }
-html[data-theme="dark"] :is(.evb-block-toolbar, .evb-sel-badge) .evb-block-tool-danger:hover { color: #fc8181; }
+html[data-theme="dark"] :is(.evb-block-toolbar, .evb-sel-badge) .evb-block-tool[aria-expanded="true"] { background: var(--ork-badge-gray-bg); }
+html[data-theme="dark"] :is(.evb-block-toolbar, .evb-sel-badge) .evb-block-tool-danger:hover { color: var(--ork-status-danger); }
 html[data-theme="dark"] .evb-tool-swatch { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.55); }
 
 /* The category menu: ten swatches, five by two, each showing its number key. */
@@ -771,7 +767,7 @@ html[data-theme="dark"] .evb-block.evb-drag-ghost.evb-block-striped { box-shadow
    block; dragged down it repeats the item (evb-drag.js). Above the bottom grip. */
 .evb-fill-handle {
     position: absolute; right: -1px; bottom: -1px; z-index: 2; width: 10px; height: 10px; box-sizing: border-box;
-    border: 2px solid #fff; border-radius: var(--ork-radius-xs); background: var(--evb-ring); cursor: nwse-resize;
+    border: 2px solid #fff; border-radius: var(--ork-radius-xs); background: var(--evb-ring); cursor: nwse-resize; /* color-ok: white edge around the block colour */
     box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.3);
 }
 html[data-theme="dark"] .evb-fill-handle { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6); }
@@ -782,9 +778,9 @@ html[data-theme="dark"] .evb-fill-handle { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0
 .evb-block.evb-fill-ghost,
 .evb-block.evb-fill-ghost:hover {
     z-index: 2; pointer-events: none; opacity: 0.6;
-    outline: 2px dashed #2b6cb0; outline-offset: -2px; box-shadow: none;
+    outline: 2px dashed var(--ork-link); outline-offset: -2px; box-shadow: none;
 }
-html[data-theme="dark"] .evb-block.evb-fill-ghost { outline-color: #90cdf4; }
+html[data-theme="dark"] .evb-block.evb-fill-ghost { outline-color: var(--ork-link-bright); }
 @media (hover: none) {
     .evb-fill-handle { display: none; }
 }
@@ -793,10 +789,10 @@ html[data-theme="dark"] .evb-block.evb-fill-ghost { outline-color: #90cdf4; }
    under the blocks. */
 .evb-slot-cursor {
     position: absolute; left: 2px; right: 2px; box-sizing: border-box; pointer-events: none;
-    padding: 0 6px; border: 2px solid #3182ce; border-radius: var(--ork-radius-sm); background: rgba(66, 153, 225, 0.1);
-    font-size: var(--ork-font-size-2xs); font-weight: 700; line-height: 14px; color: #2b6cb0; overflow: hidden;
+    padding: 0 6px; border: 2px solid var(--ork-blue-link); border-radius: var(--ork-radius-sm); background: rgba(66, 153, 225, 0.1);
+    font-size: var(--ork-font-size-2xs); font-weight: 700; line-height: 14px; color: var(--ork-link); overflow: hidden;
 }
-html[data-theme="dark"] .evb-slot-cursor { border-color: #90cdf4; background: rgba(99, 179, 237, 0.14); color: #90cdf4; }
+html[data-theme="dark"] .evb-slot-cursor { border-color: var(--ork-link-bright); background: rgba(99, 179, 237, 0.14); color: var(--ork-link-bright); }
 /* Touch screens have no keyboard cursor to show. */
 @media (hover: none) {
     .evb-slot-cursor { display: none; }
@@ -809,11 +805,11 @@ html[data-theme="dark"] .evb-slot-cursor { border-color: #90cdf4; background: rg
     background: var(--ork-bg-secondary); color: var(--ork-text-muted);
     font: 700 var(--ork-font-size-2xs)/14px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; text-align: center;
 }
-html[data-theme="dark"] .evb-editing .evb-legend-key { background: #4a5568; color: #e2e8f0; }
+html[data-theme="dark"] .evb-editing .evb-legend-key { background: var(--ork-badge-gray-bg); color: var(--ork-text-strong); }
 
 /* A list row's remove that failed (revised.js evRemoveSchedule). */
-.evb-row-error { margin-top: 4px; font-size: var(--ork-font-size-xs); line-height: 1.3; color: #c53030; white-space: normal; }
-html[data-theme="dark"] .evb-row-error { color: #fc8181; }
+.evb-row-error { margin-top: 4px; font-size: var(--ork-font-size-xs); line-height: 1.3; color: var(--ork-status-danger); white-space: normal; }
+html[data-theme="dark"] .evb-row-error { color: var(--ork-status-danger); }
 
 /* ---- Phones: one day at a time, the board scrolls inside its own frame ---- */
 @media (max-width: 700px) {

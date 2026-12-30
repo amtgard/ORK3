@@ -363,7 +363,7 @@
 
 .svr-xt-btn + .svr-xt-btn { border-left: 1px solid var(--sv-line-1); }
 .svr-xt-btn:hover { background: var(--ork-surface-hover, #edf2f7); }
-.svr-xt-btn[aria-pressed="true"] { background: var(--svr-accent); color: #fff; }
+.svr-xt-btn[aria-pressed="true"] { background: var(--svr-accent); color: var(--ork-text-on-accent); }
 .svr-xt-btn:focus-visible { outline: 2px solid var(--svr-accent); outline-offset: -2px; }
 
 .svr-card-note {
@@ -418,27 +418,27 @@
 /* Pressed state of the header's Summary toggle (on the indigo header band). */
 .svr-root .rp-header-actions .rp-btn-ghost[aria-pressed="true"] {
     background  : rgba(255,255,255,0.92);
-    border-color: #fff;
-    color       : #312e81;
+    border-color: #fff; /* color-ok: on the dark page header */
+    color       : #312e81; /* color-ok: on the dark page header */
 }
 
 /* Clear Results: a destructive ghost on the indigo header band (red-tinted
    text and edge; the solid red lives on the modal's confirm button). */
 .svr-root .rp-header-actions .rp-btn-ghost.svr-btn-danger {
-    color       : #fecaca;
+    color       : #fecaca; /* color-ok: on the dark page header */
     border-color: rgba(248, 113, 113, 0.6);
 }
 .svr-root .rp-header-actions .rp-btn-ghost.svr-btn-danger:hover,
 .svr-root .rp-header-actions .rp-btn-ghost.svr-btn-danger:focus-visible {
     background  : rgba(220, 38, 38, 0.35);
-    border-color: #f87171;
-    color       : #fff;
+    border-color: #f87171; /* color-ok: on the dark page header */
+    color       : #fff; /* color-ok: on the dark page header */
 }
 /* The countdown confirm: grayed out (not a faded red) while disabled, with
    text that still reads, and a fixed width so the ticking number does not
    shift the footer. */
 #svr-clear-ok { min-width: 148px; font-variant-numeric: tabular-nums; }
-#svr-clear-ok[disabled] { background: #cbd5e0; color: #4a5568; opacity: 1; }
+#svr-clear-ok[disabled] { background: var(--ork-btn-neutral-bg); color: var(--ork-text-secondary); opacity: 1; }
 #svr-clear-body p { margin: 0 0 10px; }
 .svr-cleared-notice { display: flex; align-items: flex-start; gap: 8px; }
 
@@ -700,8 +700,8 @@
     color          : rgba(255, 255, 255, 0.88);
     text-decoration: none;
 }
-.svr-hdr-link:hover { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
-.svr-hdr-link:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+.svr-hdr-link:hover { color: var(--ork-text-on-accent); text-decoration: underline; text-underline-offset: 3px; }
+.svr-hdr-link:focus-visible { outline: 2px solid #fff; outline-offset: 1px; } /* color-ok: on the dark page header */
 
 /* Clear Results sits apart, behind a divider. */
 .svr-actions-danger {
@@ -770,7 +770,7 @@
 /* default.theme's `html[data-theme="dark"] #theme_container a` (1,1,2)
    repaints every anchor link-blue; these are a link row and menu items. */
 html[data-theme="dark"] #theme_container .svr-actions a.svr-hdr-link { color: rgba(255, 255, 255, 0.88); }
-html[data-theme="dark"] #theme_container .svr-actions a.svr-hdr-link:hover { color: #fff; }
+html[data-theme="dark"] #theme_container .svr-actions a.svr-hdr-link:hover { color: var(--ork-text-on-accent); }
 html[data-theme="dark"] #theme_container .svr-actions a.svr-export-item { color: var(--svr-text); }
 
 
@@ -1085,7 +1085,7 @@ html[data-theme="dark"] .svr-consent-part b { color: var(--rp-accent-mid, #a5b4f
    dark card the global token is already well past AA, so hand it back. */
 html[data-theme="dark"] .svr-root { --svr-text-muted: var(--ork-text-muted, #a0aec0); }
 
-html[data-theme="dark"] .svr-status-pill { color: #fff; }
+html[data-theme="dark"] .svr-status-pill { color: var(--ork-text-on-accent); }
 html[data-theme="dark"] .svr-empty-held { background: rgba(255,255,255,0.04); border-color: rgba(255,255,255,0.14); border-left-color: var(--svr-accent); }
 
 /* reports.css's `html[data-theme="dark"] .rp-context { border-color }` (0,2,1)
@@ -1096,17 +1096,16 @@ html[data-theme="dark"] .rp-context.svr-lens {
     background       : rgba(129, 140, 248, 0.10);
 }
 
-html[data-theme="dark"] .svr-xt-btn[aria-pressed="true"] { background: var(--svr-accent); color: #1a202c; }
+html[data-theme="dark"] .svr-xt-btn[aria-pressed="true"] { background: var(--svr-accent); color: #1a202c; } /* color-ok: dark text on the survey accent */
 html[data-theme="dark"] .svr-root .rp-header-actions .rp-btn-ghost[aria-pressed="true"] {
-    background  : #e2e8f0;
-    border-color: #e2e8f0;
-    color       : #1e1b4b;
+    background  : #e2e8f0; /* color-ok: on the dark page header */
+    border-color: #e2e8f0; /* color-ok: on the dark page header */
+    color       : #1e1b4b; /* color-ok: on the dark page header */
 }
 html[data-theme="dark"] .svr-panel { box-shadow: -8px 0 24px rgba(0,0,0,0.5); }
-html[data-theme="dark"] .svr-root .rp-header-actions .rp-btn-ghost.svr-btn-danger { color: #fca5a5; border-color: rgba(248, 113, 113, 0.5); }
+html[data-theme="dark"] .svr-root .rp-header-actions .rp-btn-ghost.svr-btn-danger { color: var(--ork-badge-red-text); border-color: rgba(248, 113, 113, 0.5); }
 html[data-theme="dark"] .svr-root .rp-header-actions .rp-btn-ghost.svr-btn-danger:hover,
-html[data-theme="dark"] .svr-root .rp-header-actions .rp-btn-ghost.svr-btn-danger:focus-visible { background: rgba(220, 38, 38, 0.3); color: #fff; }
-html[data-theme="dark"] #svr-clear-ok[disabled] { background: #4a5568; color: #e2e8f0; }
+html[data-theme="dark"] .svr-root .rp-header-actions .rp-btn-ghost.svr-btn-danger:focus-visible { background: rgba(220, 38, 38, 0.3); color: var(--ork-text-on-accent); }
 @media (prefers-reduced-motion: reduce) {
     .svr-root .rp-header-actions .rp-btn-ghost.svr-btn-danger { transition: none; }
 }
@@ -1144,7 +1143,7 @@ html[data-theme="dark"] .svr-card .highcharts-data-label.svr-dl-ink-dark tspan {
 
 html[data-theme="dark"] .svr-card .highcharts-data-label.svr-dl-ink-light text,
 html[data-theme="dark"] .svr-card .highcharts-data-label.svr-dl-ink-light tspan {
-    fill: #ffffff !important;
+    fill: var(--ork-text-on-accent) !important;
 }
 
 

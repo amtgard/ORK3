@@ -8907,18 +8907,10 @@ html[data-theme="dark"] #ev-tab-admin a[style] {
   color: var(--ork-status-success) !important;
 }
 
-/* Inline "Free" / "TBD" color overrides in stat cards */
-html[data-theme="dark"] .ev-stat-value span[style*="color:#276749"] { color: var(--ork-status-success) !important; }
-html[data-theme="dark"] .ev-stat-value span[style*="color:#a0aec0"] { color: var(--ork-text-muted) !important; }
-html[data-theme="dark"] .ev-stat-value[style*="color:#4a90d9"] { color: var(--ork-link) !important; }
-/* RSVP summary inline text */
-html[data-theme="dark"] #ev-tab-rsvp p[style*="color:#4a5568"],
 html[data-theme="dark"] .pk-recs-table-wrap .dataTables_wrapper .dataTables_length,
 html[data-theme="dark"] .pk-recs-table-wrap .dataTables_wrapper .dataTables_filter,
 html[data-theme="dark"] .pk-recs-table-wrap .dataTables_wrapper .dataTables_info,
 html[data-theme="dark"] .pk-recs-table-wrap .dataTables_wrapper .dataTables_paginate { color: var(--ork-text-secondary) !important; }
-html[data-theme="dark"] #ev-tab-rsvp p i[style*="color:#276749"] { color: #9ae6b4 !important; }
-html[data-theme="dark"] #ev-tab-rsvp p i[style*="color:#b7791f"] { color: #fbd38d !important; }
 
 /* =====================================================
    DARK MODE — Event Create (ec-*) comprehensive overrides
@@ -9188,9 +9180,6 @@ html[data-theme="dark"] .en-table td[style*="background:#fafafa"] {
   color: var(--ork-text-muted) !important;
 }
 
-/* Inline "Free" label and map link colors */
-html[data-theme="dark"] .en-price-col span[style*="color:#276749"] { color: var(--ork-status-success) !important; }
-html[data-theme="dark"] .en-table a[style*="color:#2b6cb0"] { color: var(--ork-link-bright) !important; }
 
 /* =====================================================
    DARK MODE — @media prefers-color-scheme fallbacks

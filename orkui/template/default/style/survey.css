@@ -46,17 +46,17 @@
    exception: L2 used to equal the page card (#2d3748 on #2d3748), so it now
    steps one shade darker and the nesting reads in both themes. */
 :root {
-    --sv-l0: #eef2f7;   /* ground   — behind the page cards               */
-    --sv-l1: #ffffff;   /* page     — page card, sidebar cards, rail      */
-    --sv-l2: #f5f8fb;   /* question — one question card                   */
-    --sv-l3: #ffffff;   /* control  — choice row, scale face, rank row    */
+    --sv-l0: var(--ork-bg);            /* ground   — behind the page cards               */
+    --sv-l1: var(--ork-card-bg);       /* page     — page card, sidebar cards, rail      */
+    --sv-l2: var(--ork-bg-secondary);  /* question — one question card                   */
+    --sv-l3: var(--ork-card-bg);       /* control  — choice row, scale face, rank row    */
 
-    --sv-line-1: #d5dde8;
-    --sv-line-2: #e2e8f0;
-    --sv-line-3: #cbd5e0;
+    --sv-line-1: var(--ork-border);
+    --sv-line-2: var(--ork-divider);
+    --sv-line-3: var(--ork-border-dark);
 
     /* The selected builder card lifts off L2 rather than tinting further. */
-    --sv-l2-lift:   #ffffff;
+    --sv-l2-lift:   var(--ork-card-bg);
     --sv-l3-hover:  var(--ork-surface-hover);
 
     /* The runner's accent header is a translucent wash, so whatever sits
@@ -73,17 +73,11 @@
 }
 
 html[data-theme="dark"] {
-    --sv-l0: var(--ork-bg);                 /* #1a202c — unchanged */
-    --sv-l1: var(--ork-card-bg);            /* #2d3748 — unchanged */
-    --sv-l2: #26303f;                       /* one step under the page card */
-    --sv-l3: var(--ork-card-bg);            /* #2d3748 — unchanged */
+    /* Between the ground and the page card, so the nesting reads. */
+    --sv-l2: color-mix(in srgb, var(--ork-card-bg) 65%, var(--ork-bg));
 
-    --sv-line-1: var(--ork-border);         /* #4a5568 — unchanged */
-    --sv-line-2: var(--ork-border);
     --sv-line-3: var(--ork-border);
 
-    --sv-l2-lift:  var(--ork-card-bg);      /* #2d3748 + the accent edge */
-    --sv-l3-hover: var(--ork-surface-hover);/* #374151 — unchanged */
 
     --sv-header-base: transparent;          /* the ground — unchanged */
 }
@@ -91,7 +85,7 @@ html[data-theme="dark"] {
 .sv-root,
 .sv-scope {
     --sv-accent:          var(--ork-blue-primary);
-    --sv-accent-contrast: #fff;
+    --sv-accent-contrast: var(--ork-text-on-accent);
     --sv-accent-soft:     rgba(44, 82, 130, 0.10);
     --sv-header-wash:     rgba(44, 82, 130, 0.05);   /* lighter than accent-soft: a 10% wash on white reads as a disabled panel */
 
@@ -105,13 +99,13 @@ html[data-theme="dark"] {
        #f7fafc builder rail — under AA for the 11-13px meta text this module
        uses. Surveys carry their own darker muted so every caption passes; the
        dark-mode value below hands the job back to the global token. */
-    --sv-text-muted:      #5f6b7a;
+    --sv-text-muted:      var(--ork-text-on-ground);
     --sv-danger:          var(--ork-red-danger);
     --sv-danger-bg:       var(--ork-alert-danger-bg);
     --sv-input-bg:        var(--ork-input-bg);
-    --sv-star-off:        #7b8ba0;               /* 3.3:1 on the L2 tint, 3.5:1 on white (non-text 3:1 floor) */
-    --sv-star-on:         #d69e2e;
-    --sv-warn-text:       #975a16;               /* >5:1 on the header wash — "Couldn't save" */
+    --sv-star-off:        var(--ork-text-muted); /* 3.7:1 on the L2 tint, 4:1 on white (non-text 3:1 floor) */
+    --sv-star-on:         var(--ork-star);
+    --sv-warn-text:       var(--ork-status-warning);               /* >5:1 on the header wash — "Couldn't save" */
     /* Pairwise progress (pairwise spec §6): red → yellow → yellow-green → green → dark green. */
     --sv-pw-0:            #e53e3e;
     --sv-pw-1:            #ecc94b;
@@ -151,7 +145,7 @@ html[data-theme="dark"] .sv-scope {
     --sv-pw-2:        #b5e48c;
     --sv-pw-3:        #68d391;
     --sv-pw-4:        #38a169;
-    --sv-pw-track:    #1f2733;
+    --sv-pw-track:    var(--ork-bg);
     /* Dark lightens every fill, so the tick goes darker still to hold ~6:1
        across it. Ahead of the fill it reads as part of the track. */
     --sv-pw-tick:     rgba(26, 32, 44, 0.7);
@@ -1118,21 +1112,21 @@ html[data-theme="dark"] #theme_container :is(.sv-input, .sv-textarea, .sv-select
 
 html[data-theme="dark"] .sv-notice {
     background: rgba(66, 153, 225, 0.12);
-    border-color: #2c5282;
-    color: #bee3f8;
+    border-color: var(--ork-line-info);
+    color: var(--ork-text-info);
 }
 
 html[data-theme="dark"] .sv-notice-warn {
     background: rgba(214, 158, 46, 0.14);
-    border-color: #975a16;
-    color: #fbd38d;
+    border-color: var(--ork-alert-warning-border);
+    color: var(--ork-badge-orange-text);
 }
 
 html[data-theme="dark"] .sv-notice-error,
 html[data-theme="dark"] .sv-q-error {
     background: rgba(229, 62, 62, 0.14);
-    border-color: #9b2c2c;
-    color: #feb2b2;
+    border-color: var(--ork-line-danger);
+    color: var(--ork-badge-red-text);
 }
 
 html[data-theme="dark"] .sv-progress { background: var(--ork-bg-tertiary); }
@@ -1142,7 +1136,7 @@ html[data-theme="dark"] .sv-progress { background: var(--ork-bg-tertiary); }
    white sheet to sit on, with enough padding that the art is not flush to the
    edge of its own backdrop. */
 html[data-theme="dark"] .sv-figure-img {
-    background: #fff;
+    background: #fff; /* color-ok: white backing for clear images */
     padding: 6px;
     box-sizing: border-box;   /* the padding must come out of the 100%, not add to it */
 }
@@ -1550,8 +1544,8 @@ html[data-theme="dark"] .sv-md h5, html[data-theme="dark"] .sv-md h6 {
 
 html[data-theme="dark"] .sv-preview-strip {
     background: rgba(214, 158, 46, 0.14);
-    border-color: #975a16;
-    color: #fbd38d;
+    border-color: var(--ork-alert-warning-border);
+    color: var(--ork-badge-orange-text);
 }
 /* default.theme's `html[data-theme="dark"] #theme_container a` (1,1,2) and its
    :hover (1,2,2) outrank the plain `.sv-preview-link { color: inherit }`, so
@@ -1617,7 +1611,7 @@ html[data-theme="dark"] #theme_container .rp-header-actions a.rp-btn-ghost {
     color: rgba(255,255,255,0.7);
 }
 html[data-theme="dark"] #theme_container .rp-header-actions a.rp-btn-ghost:hover {
-    color: #fff;
+    color: var(--ork-text-on-accent);
 }
 
 /* ---- Modal (shared: list page, builder credit panel) ----
@@ -1637,18 +1631,18 @@ html[data-theme="dark"] #theme_container .rp-header-actions a.rp-btn-ghost:hover
 .sv-modal-btn { padding: 6px 16px; min-height: 32px; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-base); font-weight: 600; cursor: pointer; border: none; }
 .sv-modal-btn[disabled], .sv-modal-btn.sv-is-busy { opacity: 0.55; cursor: not-allowed; }
 .sv-modal-btn:focus-visible { outline: 2px solid var(--sv-accent); outline-offset: 2px; }
-.sv-modal-cancel { background: var(--ork-border); color: var(--sv-text); }
-.sv-modal-cancel:hover { background: #cbd5e0; }
-.sv-modal-ok { background: #2b6cb0; color: #fff; }
-.sv-modal-ok:hover { background: #2c5282; }
+.sv-modal-cancel { background: var(--ork-btn-neutral-bg); color: var(--sv-text); }
+.sv-modal-cancel:hover { background: var(--ork-btn-neutral-hover-bg); }
+.sv-modal-ok { background: var(--ork-btn-bright-hover-bg); color: var(--ork-text-on-accent); }
+.sv-modal-ok:hover { background: var(--ork-btn-primary-bg); }
 /* White 13px/600 text on #e53e3e is ~4.1:1, under AA; #c53030 is 5.9:1. */
-.sv-modal-ok.sv-modal-danger { background: #c53030; }
-.sv-modal-ok.sv-modal-danger:hover { background: #9b2c2c; }
-.sv-modal-error { color: #c53030; font-size: var(--ork-font-size-sm); margin-top: 4px; display: none; }
+.sv-modal-ok.sv-modal-danger { background: var(--ork-btn-danger-hover-bg); }
+.sv-modal-ok.sv-modal-danger:hover { background: var(--ork-btn-danger-strong-hover-bg); }
+.sv-modal-error { color: var(--ork-status-danger); font-size: var(--ork-font-size-sm); margin-top: 4px; display: none; }
 /* #c53030 is 2.19:1 on the dark panel — the same swap this file makes for
    .sv-notice-error / .sv-q-error. */
-html[data-theme="dark"] .sv-modal-error { color: #feb2b2; }
-html[data-theme="dark"] .sv-modal-cancel:hover { background: #718096; }
+html[data-theme="dark"] .sv-modal-error { color: var(--ork-badge-red-text); }
+html[data-theme="dark"] .sv-modal-cancel:hover { background: var(--ork-btn-neutral-hover-bg); }
 /* Touch and phone width: the modal buttons go back to a 44px tap target
    (same breakpoint as the list page's other touch rules). */
 @media (pointer: coarse), (max-width: 640px) {
@@ -1722,11 +1716,10 @@ html[data-theme="dark"] .sv-credit-warning { background: rgba(214, 158, 46, 0.12
 .sv-tip {
     position: fixed; z-index: var(--z-modal-top, 10200);
     width: max-content; max-width: 260px; padding: 6px 9px; border-radius: var(--ork-radius-md);
-    background: #1a202c; color: #fff; font-size: var(--ork-font-size-sm); font-weight: 500;
+    background: var(--ork-tip-bg); color: var(--ork-tip-text); font-size: var(--ork-font-size-sm); font-weight: 500;
     line-height: 1.35; text-align: left; white-space: normal;
     pointer-events: none; box-shadow: var(--ork-shadow-tooltip);
 }
-html[data-theme="dark"] .sv-tip { background: #0f1420; color: #e2e8f0; border: 1px solid #4a5568; }
 @media print { .sv-tip { display: none !important; } }
 
 /* ── Flatpickr dark palette (builder, results and runner pages) ─────────
@@ -1779,19 +1772,19 @@ html[data-theme="dark"] .flatpickr-day:hover {
     border-color: var(--ork-bg-tertiary);
 }
 
-html[data-theme="dark"] .flatpickr-day.today { border-color: #63b3ed; }
+html[data-theme="dark"] .flatpickr-day.today { border-color: var(--ork-input-focus); }
 
 html[data-theme="dark"] .flatpickr-day.today:hover {
     background: rgba(99, 179, 237, 0.15);
-    border-color: #63b3ed;
-    color: #63b3ed;
+    border-color: var(--ork-input-focus);
+    color: var(--ork-link);
 }
 
 html[data-theme="dark"] .flatpickr-day.selected,
 html[data-theme="dark"] .flatpickr-day.selected:hover {
-    background: #2b6cb0;
-    border-color: #2b6cb0;
-    color: #fff;
+    background: var(--ork-btn-primary-bg);
+    border-color: var(--ork-btn-primary-bg);
+    color: var(--ork-text-on-accent);
 }
 
 html[data-theme="dark"] .flatpickr-day.prevMonthDay,

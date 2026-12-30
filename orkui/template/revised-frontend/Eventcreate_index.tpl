@@ -100,7 +100,7 @@
 					<i class="fas fa-ticket-alt"></i> Admission &amp; Fees
 				</h4>
 				<div id="ec-fees-list" style="margin-bottom:8px"></div>
-				<button type="button" onclick="evFeesAdd()" style="background:#ebf8ff;border:1px solid #90cdf4;color:#2b6cb0;border-radius:var(--ork-radius-sm);padding:5px 12px;font-size:var(--ork-font-size-base);cursor:pointer">
+				<button type="button" onclick="evFeesAdd()" style="background:var(--ork-alert-info-bg);border:1px solid var(--ork-input-focus);color:var(--ork-text-info);border-radius:var(--ork-radius-sm);padding:5px 12px;font-size:var(--ork-font-size-base);cursor:pointer">
 					<i class="fas fa-plus"></i> Add Fee
 				</button>
 				<span class="ec-field-hint" style="display:block;margin-top:6px">Leave empty for a free event.</span>
@@ -235,7 +235,7 @@
 					<i class="fas fa-link"></i> External Links
 				</h4>
 				<div id="ec-links-list" style="margin-bottom:8px"></div>
-				<button type="button" onclick="evLinksAdd()" style="background:#ebf8ff;border:1px solid #90cdf4;color:#2b6cb0;border-radius:var(--ork-radius-sm);padding:5px 12px;font-size:var(--ork-font-size-base);cursor:pointer">
+				<button type="button" onclick="evLinksAdd()" style="background:var(--ork-alert-info-bg);border:1px solid var(--ork-input-focus);color:var(--ork-text-info);border-radius:var(--ork-radius-sm);padding:5px 12px;font-size:var(--ork-font-size-base);cursor:pointer">
 					<i class="fas fa-plus"></i> Add Link
 				</button>
 				<span class="ec-field-hint" style="display:block;margin-top:6px">Add links to registration, social media, or other resources.</span>
@@ -265,8 +265,8 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
 <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
 <style>
-.ev-fp-title { background: #2b6cb0; color: #fff; font-size: var(--ork-font-size-sm); font-weight: 700; padding: 6px 12px; text-align: center; letter-spacing: .04em; }
-html[data-theme="dark"] .ev-fp-title { background: #1a365d; color: #90cdf4; }
+.ev-fp-title { background: var(--ork-accent); color: var(--ork-text-on-accent); font-size: var(--ork-font-size-sm); font-weight: 700; padding: 6px 12px; text-align: center; letter-spacing: .04em; }
+html[data-theme="dark"] .ev-fp-title { background: var(--ork-bg-navy); color: var(--ork-link-bright); }
 </style>
 <script>
 function ecFpAddTitle(label, calEl) {
@@ -335,7 +335,7 @@ function ecCancelAndReturn(ev, eventId) {
 <div id="ec-md-help-overlay" onclick="if(event.target===this)this.classList.remove('kn-open')">
 	<div class="kn-modal-box" style="width:420px;max-width:calc(100vw - 40px)">
 		<div class="kn-modal-header">
-			<h3 class="kn-modal-title"><i class="fas fa-hashtag" style="margin-right:8px;color:#2b6cb0"></i>Markdown Reference</h3>
+			<h3 class="kn-modal-title"><i class="fas fa-hashtag" style="margin-right:8px;color:var(--ork-link)"></i>Markdown Reference</h3>
 			<button class="kn-modal-close-btn" onclick="document.getElementById('ec-md-help-overlay').classList.remove('kn-open')">&times;</button>
 		</div>
 		<div class="kn-modal-body" style="padding:16px 20px">
@@ -373,7 +373,7 @@ function ecCancelAndReturn(ev, eventId) {
 	text-decoration: none; cursor: pointer; white-space: nowrap;
 	transition: color .15s;
 }
-.ec-add-image-link:hover { color: #fff; text-decoration: underline; }
+.ec-add-image-link:hover { color: var(--ork-text-on-accent); text-decoration: underline; }
 .ec-add-image-link-disabled { color: rgba(255,255,255,0.4); cursor: not-allowed; }
 .ec-add-image-link-disabled:hover { color: rgba(255,255,255,0.4); text-decoration: none; }
 
@@ -390,31 +390,31 @@ function ecCancelAndReturn(ev, eventId) {
 	display: flex; align-items: center; justify-content: space-between;
 	padding: 14px 18px; border-bottom: 1px solid var(--ork-divider); background: var(--ork-bg-secondary);
 }
-.ev-img-modal-title { font-size: var(--ork-font-size-lg); font-weight: 700; color: #2d3748; margin: 0; }
-.ev-img-close-btn { background: none; border: none; font-size: var(--ork-font-size-3xl); color: #718096; cursor: pointer; padding: 0 4px; }
+.ev-img-modal-title { font-size: var(--ork-font-size-lg); font-weight: 700; color: var(--ork-text); margin: 0; }
+.ev-img-close-btn { background: none; border: none; font-size: var(--ork-font-size-3xl); color: var(--ork-text-muted); cursor: pointer; padding: 0 4px; }
 .ev-img-modal-body { padding: 20px 22px; }
 .ev-upload-area {
 	display: flex; flex-direction: column; align-items: center; gap: 8px;
 	border: 2px dashed var(--ork-input-border); border-radius: var(--ork-radius-lg); padding: 28px 20px;
-	cursor: pointer; color: #4a5568; font-size: var(--ork-font-size-md); text-align: center;
+	cursor: pointer; color: var(--ork-text-secondary); font-size: var(--ork-font-size-md); text-align: center;
 	transition: border-color .15s, background .15s;
 }
-.ev-upload-area:hover { border-color: #4299e1; background: #ebf8ff; }
-.ev-upload-icon { font-size: var(--ork-font-size-6xl); color: #a0aec0; }
-.ev-upload-area small { font-size: var(--ork-font-size-sm); color: #a0aec0; }
+.ev-upload-area:hover { border-color: var(--ork-link-bright); background: var(--ork-alert-info-bg); }
+.ev-upload-icon { font-size: var(--ork-font-size-6xl); color: var(--ork-text-hint); }
+.ev-upload-area small { font-size: var(--ork-font-size-sm); color: var(--ork-text-hint); }
 .ev-img-step-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px; }
 .ev-crop-wrap { overflow: auto; max-height: 360px; display: flex; justify-content: center; }
-.ev-img-form-error { background: #fff5f5; border: 1px solid #feb2b2; color: #c53030; padding: 8px 12px; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-base); margin-top: 8px; }
+.ev-img-form-error { background: var(--ork-alert-danger-bg); border: 1px solid var(--ork-line-danger); color: var(--ork-status-danger); padding: 8px 12px; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-base); margin-top: 8px; }
 .ev-btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-base); font-weight: 600; cursor: pointer; border: 1px solid transparent; }
-.ev-btn-outline { background: #fff; border-color: #cbd5e0; color: #4a5568; }
-.ev-btn-outline:hover { background: #f7fafc; }
-.ev-btn-white { background: #4299e1; color: #fff; }
-.ev-btn-white:hover { background: #2c5282; }
+.ev-btn-outline { background: var(--ork-card-bg); border-color: var(--ork-border-dark); color: var(--ork-text-secondary); }
+.ev-btn-outline:hover { background: var(--ork-bg-secondary); }
+.ev-btn-white { background: var(--ork-btn-bright-bg); color: var(--ork-text-on-accent); }
+.ev-btn-white:hover { background: var(--ork-btn-primary-hover-bg); }
 /* revised.css dark .ev-btn-white / .ev-btn-outline are hero-bar styles: Upload lost its fill on the dark modal */
 html[data-theme="dark"] .ev-img-modal .ev-btn-outline { background: var(--ork-bg-secondary); color: var(--ork-text); border-color: var(--ork-border); }
 html[data-theme="dark"] .ev-img-modal .ev-btn-outline:hover { background: var(--ork-bg-tertiary); }
-html[data-theme="dark"] .ev-img-modal .ev-btn-white { background: #2b6cb0; color: #fff; }
-html[data-theme="dark"] .ev-img-modal .ev-btn-white:hover { background: #2c5282; }
+html[data-theme="dark"] .ev-img-modal .ev-btn-white { background: var(--ork-btn-primary-bg); color: var(--ork-text-on-accent); }
+html[data-theme="dark"] .ev-img-modal .ev-btn-white:hover { background: var(--ork-btn-primary-hover-bg); }
 </style>
 
 <!-- EvConfig stub for revised.js (image modal needs uir + eventId + canManage) -->
@@ -445,7 +445,7 @@ var EvConfig = {
 <div class="ev-img-overlay" id="ev-img-overlay">
 	<div class="ev-img-modal">
 		<div class="ev-img-modal-header">
-			<span class="ev-img-modal-title"><i class="fas fa-image" style="margin-right:8px;color:#2c5282"></i>Update Event Logo</span>
+			<span class="ev-img-modal-title"><i class="fas fa-image" style="margin-right:8px;color:var(--ork-blue-primary)"></i>Update Event Logo</span>
 			<button class="ev-img-close-btn" id="ev-img-close-btn" aria-label="Close">&times;</button>
 		</div>
 		<div class="ev-img-modal-body" id="ev-img-step-select">
@@ -455,14 +455,14 @@ var EvConfig = {
 				<small>JPG, PNG &middot; Max 340&nbsp;KB (larger images auto-resized)</small>
 			</label>
 			<input type="file" id="ev-img-file-input" accept=".jpg,.jpeg,.png,image/jpeg,image/png" style="display:none;" />
-			<div id="ev-img-resize-notice" style="font-size:var(--ork-font-size-sm);color:#888;min-height:16px;margin-top:6px;"></div>
+			<div id="ev-img-resize-notice" style="font-size:var(--ork-font-size-sm);color:var(--ork-text-muted);min-height:16px;margin-top:6px;"></div>
 			<div class="ev-img-form-error" id="ev-img-error" style="display:none;"></div>
 			<div style="text-align:center;margin-top:10px">
-				<button class="ev-btn ev-btn-outline" id="ev-img-remove-btn" type="button" style="font-size:var(--ork-font-size-sm);padding:4px 14px;border-color:#feb2b2;color:#e53e3e;"><i class="fas fa-trash"></i> Remove Logo</button>
+				<button class="ev-btn ev-btn-outline" id="ev-img-remove-btn" type="button" style="font-size:var(--ork-font-size-sm);padding:4px 14px;border-color:var(--ork-line-danger);color:var(--ork-red-danger);"><i class="fas fa-trash"></i> Remove Logo</button>
 			</div>
 		</div>
 		<div class="ev-img-modal-body" id="ev-img-step-crop" style="display:none;">
-			<p style="margin:0 0 10px;font-size:var(--ork-font-size-base);color:#718096;">Drag inside the crop box to reposition it, or drag the corner handles to resize.</p>
+			<p style="margin:0 0 10px;font-size:var(--ork-font-size-base);color:var(--ork-text-muted);">Drag inside the crop box to reposition it, or drag the corner handles to resize.</p>
 			<div class="ev-crop-wrap"><canvas id="ev-img-canvas"></canvas></div>
 			<div class="ev-img-step-actions">
 				<button class="ev-btn ev-btn-outline" id="ev-img-back-btn"><i class="fas fa-arrow-left"></i> Choose Different</button>
@@ -470,12 +470,12 @@ var EvConfig = {
 			</div>
 		</div>
 		<div class="ev-img-modal-body" id="ev-img-step-uploading" style="display:none;text-align:center;padding:40px 20px;">
-			<i class="fas fa-spinner fa-spin" style="font-size:var(--ork-font-size-6xl);color:#4299e1;"></i>
-			<p style="margin-top:12px;color:#718096;">Uploading&hellip;</p>
+			<i class="fas fa-spinner fa-spin" style="font-size:var(--ork-font-size-6xl);color:var(--ork-link-bright);"></i>
+			<p style="margin-top:12px;color:var(--ork-text-muted);">Uploading&hellip;</p>
 		</div>
 		<div class="ev-img-modal-body" id="ev-img-step-success" style="display:none;text-align:center;padding:40px 20px;">
-			<i class="fas fa-check-circle" style="font-size:var(--ork-font-size-6xl);color:#48bb78;"></i>
-			<p style="margin-top:12px;color:#48bb78;font-weight:600;">Updated! Refreshing&hellip;</p>
+			<i class="fas fa-check-circle" style="font-size:var(--ork-font-size-6xl);color:var(--ork-success-bright);"></i>
+			<p style="margin-top:12px;color:var(--ork-success-bright);font-weight:600;">Updated! Refreshing&hellip;</p>
 		</div>
 	</div>
 </div>

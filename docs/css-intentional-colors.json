@@ -311,13 +311,17 @@
     {
       "id": "meal-tags",
       "group": "Categories and types",
-      "name": "Feast tags",
-      "meaning": "Dietary green, allergen red.",
+      "name": "Meal cards and tags",
+      "meaning": "Feast orange; dietary green, allergen red.",
       "files": [
         "revised-frontend/Eventnew_index.tpl"
       ],
       "selectors": [
-        "\\.ev-meal-tag-(dietary|allergen)\\b"
+        "\\.ev-meal-tag-(dietary|allergen)\\b",
+        "\\.ev-meal-(card|card-header|footer)(?![\\w-])",
+        "#ev-sched-meal-panel",
+        "\\.fa-utensils\\b",
+        "\\.fas\\.fa-utensils"
       ]
     },
     {
@@ -493,12 +497,15 @@
       "files": [
         "default/QualTest_take.tpl",
         "default/QualTest_questions.tpl",
-        "revised-frontend/Playernew_index.tpl"
+        "revised-frontend/Playernew_index.tpl",
+        "default/Reports_test_results.tpl"
       ],
       "selectors": [
         "\\.(qt|pn-quiz)-(ans-|fb-|review-opt-|review-q-|result-heading-|result-|preview-|vq-|lib-)?(correct|wrong|wrongpick|pass|fail)\\b",
         "\\.(qt|pn-quiz)-progress-seg-(done|current)\\b",
-        "\\.pn-qt-rev-(q|opt)\\.(ok|bad|correct|wrong)\\b"
+        "\\.pn-qt-rev-(q|opt)\\.(ok|bad|correct|wrong)\\b",
+        "\\.rp-rev-opt\\.(correct|wrong)\\b",
+        "\\.rp-history-row\\.(pass|fail)$"
       ],
       "later": "Written once for the test page and again for the profile."
     },
@@ -508,11 +515,16 @@
       "name": "Question set versions",
       "meaning": "Live green, draft purple, needs attention orange.",
       "files": [
-        "default/QualTest_questions.tpl"
+        "default/QualTest_questions.tpl",
+        "default/QualTest_question.tpl"
       ],
       "selectors": [
         "\\.qt-(ver|mem|preview-setchip|preview-btn)-(live|draft|warn|short|unused)\\b",
-        "\\.qt-success-(green|yellow|red)\\b"
+        "\\.qt-success-(green|yellow|red)\\b",
+        "\\.qt-ver-note\\b",
+        "\\.qt-draft-target-note\\b",
+        "\\.qt-mem-in\\b",
+        "\\.qt-multi-badge\\b"
       ]
     },
     {
@@ -651,10 +663,12 @@
       "name": "Schedule board save state",
       "meaning": "Saved, saving, offline.",
       "files": [
-        "revised-frontend/style/event-board.css"
+        "revised-frontend/style/event-board.css",
+        "default/style/survey-build.css"
       ],
       "selectors": [
-        "\\.evb-save-(dot|state)\\b"
+        "\\.evb-save-(dot|state)\\b",
+        "\\.svb-savestate-(saved|error)\\b"
       ]
     },
     {

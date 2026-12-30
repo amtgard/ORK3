@@ -214,11 +214,11 @@
 		float: right;
 	}
 	.past-calendar-event td {
-		background-color: #ddd;
-		color: #888;
+		background-color: var(--ork-border);
+		color: var(--ork-text-muted);
 	}
 	.past-calendar-event td a {
-		color: #666;
+		color: var(--ork-text-secondary);
 	}
 </style>
 

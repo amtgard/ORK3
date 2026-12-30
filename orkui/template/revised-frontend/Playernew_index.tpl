@@ -543,7 +543,7 @@ html[data-theme="dark"] .pna-card .pna-survey-credit { background: var(--ork-car
 html[data-theme="dark"] .pna-spark-legend { color: var(--ork-text-muted); }
 html[data-theme="dark"] .pna-congrats-banner { background: linear-gradient(90deg,#3d3300,#4a3c00); border-color: #975a16; color: #fbd38d; }
 html[data-theme="dark"] .pna-anni-banner { color: #fbd38d; }
-html[data-theme="dark"] .pna-tenure-info-btn { background: var(--ork-bg-navy); color: var(--ork-link-bright); border-color: #2a4365; }
+html[data-theme="dark"] .pna-tenure-info-btn { background: var(--ork-bg-navy); color: var(--ork-link-bright); border-color: var(--ork-line-info); }
 html[data-theme="dark"] .pn-ladder-item { background: var(--ork-bg-secondary); border-color: var(--ork-border); }
 html[data-theme="dark"] .pn-ladder-name { color: var(--ork-text); }
 html[data-theme="dark"] .pn-ladder-rank { color: var(--ork-text-muted); }
@@ -556,16 +556,15 @@ html[data-theme="dark"] .pn-empty { color: var(--ork-text-muted); }
 html[data-theme="dark"] .pn-unit-link { color: var(--ork-link); }
 html[data-theme="dark"] .pn-unit-type { color: var(--ork-text-muted); }
 html[data-theme="dark"] .pn-unit-row { border-color: var(--ork-border); }
-html[data-theme="dark"] .pn-suspended-detail { background: var(--ork-alert-danger-bg); color: var(--ork-badge-red-text); border-color: #9b2c2c; }
-html[data-theme="dark"] .pn-revoke-all-warning { background: var(--ork-alert-danger-bg); border-color: #9b2c2c; color: var(--ork-badge-red-text); }
-html[data-theme="dark"] .pn-move-warning { background: var(--ork-badge-gold-bg); border-color: #975a16; color: var(--ork-badge-orange-text); }
+html[data-theme="dark"] .pn-suspended-detail { background: var(--ork-alert-danger-bg); color: var(--ork-badge-red-text); border-color: var(--ork-line-danger); }
+html[data-theme="dark"] .pn-revoke-all-warning { background: var(--ork-alert-danger-bg); border-color: var(--ork-line-danger); color: var(--ork-badge-red-text); }
+html[data-theme="dark"] .pn-move-warning { background: var(--ork-badge-gold-bg); border-color: var(--ork-alert-warning-border); color: var(--ork-badge-orange-text); }
 html[data-theme="dark"] .pn-mp-player-locked { background: var(--ork-bg-secondary); border-color: var(--ork-border); color: var(--ork-text-secondary); }
 html[data-theme="dark"] .pn-mp-toggle-btn { background: var(--ork-bg-secondary); color: var(--ork-text-secondary); border-color: var(--ork-border); }
 html[data-theme="dark"] .pn-mp-toggle-btn:hover { border-color: var(--ork-text-muted); }
 html[data-theme="dark"] .pn-mp-toggle-btn.pn-mp-active { background: var(--ork-link); color: var(--ork-text-on-accent); border-color: var(--ork-link); }
 html[data-theme="dark"] .pn-mp-cascade-sel { background: var(--ork-input-bg); color: var(--ork-text); border-color: var(--ork-input-border); }
 html[data-theme="dark"] .pn-mp-cascade-sel:disabled { background: var(--ork-bg-tertiary); color: var(--ork-text-muted); }
-html[data-theme="dark"] .btn-danger-confirm { background: #fc8181; color: #1a202c; }
 html[data-theme="dark"] .pn-char-count { color: var(--ork-text-muted); }
 html[data-theme="dark"] .pn-revoke-award-name { color: var(--ork-text); }
 html[data-theme="dark"] .pn-form-error { background: var(--ork-alert-danger-bg, #742a2a); color: var(--ork-alert-danger-text, #feb2b2); }
@@ -716,7 +715,7 @@ html[data-theme="dark"] .pn-about-edit-btn:hover,html[data-theme="dark"] .pn-abo
 .pn-ms-error{color:var(--ork-red-danger);font-size:var(--ork-font-size-sm);margin-top:6px;display:none}
 .pn-ms-icon-grid{display:flex;flex-wrap:wrap;gap:4px}
 .pn-ms-icon-opt{width:32px;height:32px;display:flex;align-items:center;justify-content:center;border:2px solid var(--ork-input-border);border-radius:var(--ork-radius-md);cursor:pointer;font-size:var(--ork-font-size-md);color:var(--ork-text-muted);background:var(--ork-card-bg);transition:all .15s}
-.pn-ms-icon-opt:hover{border-color:#a0aec0;color:var(--ork-text-secondary);background:var(--ork-bg-secondary)}
+.pn-ms-icon-opt:hover{border-color:var(--ork-border-strong);color:var(--ork-text-secondary);background:var(--ork-bg-secondary)}
 .pn-ms-icon-opt.pn-ms-icon-active{border-color:var(--pn-accent,#4299e1);color:var(--pn-accent,#4299e1);background:var(--ork-alert-info-bg)}
 /* ===== Compact Milestones Sidebar ===== */
 .pn-cms-card{background:var(--ork-bg-inset);border:1px solid var(--ork-border);border-radius:var(--ork-radius-lg);padding:12px 14px;margin-top:12px}
@@ -789,10 +788,10 @@ html[data-theme="dark"] .pn-hero-pride .pn-persona{text-shadow:0 0 2px rgba(0,0,
 .pn-preview-vignette .pn-preview-bg-sharp{opacity:0.30;-webkit-mask-image:radial-gradient(ellipse at center,rgba(0,0,0,1) 20%,rgba(0,0,0,0) 60%);mask-image:radial-gradient(ellipse at center,rgba(0,0,0,1) 20%,rgba(0,0,0,0) 60%)}
 .pn-hero-preview-content{position:relative;z-index:1}
 .pn-overlay-btn{padding:8px 20px;border:2px solid var(--ork-input-border);border-radius:var(--ork-radius-md);background:var(--ork-card-bg);font-size:var(--ork-font-size-sm);font-weight:600;color:var(--ork-text-secondary);cursor:pointer;transition:all .15s}
-.pn-overlay-btn:hover{border-color:#a0aec0}
+.pn-overlay-btn:hover{border-color:var(--ork-border-strong)}
 .pn-overlay-btn.pn-active{border-color:var(--pn-accent,#4299e1);background:var(--pn-accent,#4299e1);color:var(--ork-text-on-accent)}
 .pn-comma-toggle{width:32px;height:32px;border:2px solid var(--ork-border-dark);border-radius:var(--ork-radius-md);background:var(--ork-bg-secondary);font-size:var(--ork-font-size-xl);font-weight:700;color:var(--ork-text-hint);cursor:pointer;transition:all .15s;font-family:inherit;line-height:1;display:flex;align-items:center;justify-content:center;padding:0}
-.pn-comma-toggle:hover{border-color:#a0aec0;background:var(--ork-bg-tertiary)}
+.pn-comma-toggle:hover{border-color:var(--ork-border-strong);background:var(--ork-bg-tertiary)}
 .pn-comma-toggle.pn-active{border-color:var(--pn-accent,#4299e1);background:var(--pn-accent,#4299e1);color:var(--ork-text-on-accent)}
 .pn-name-parts{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}
 .pn-name-part{flex:1;min-width:120px}
@@ -858,7 +857,7 @@ html[data-theme="dark"] .pn-hero-pride .pn-persona{text-shadow:0 0 2px rgba(0,0,
 .pn-tab-nav li.pn-tab-active{color:var(--pn-accent,#4299e1);border-bottom-color:var(--pn-accent,#4299e1)}
 .pn-font-picker{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin-top:4px}
 .pn-font-card{border:2px solid var(--ork-border);border-radius:var(--ork-radius-lg);padding:10px 8px;cursor:pointer;text-align:center;transition:border-color .15s,box-shadow .15s;background:var(--ork-bg-inset);user-select:none}
-.pn-font-card:hover{border-color:#a0aec0;background:var(--ork-card-bg)}
+.pn-font-card:hover{border-color:var(--ork-border-strong);background:var(--ork-card-bg)}
 .pn-font-card.pn-active{border-color:var(--pn-accent,#4299e1);box-shadow:0 0 0 2px rgba(66,153,225,0.2);background:var(--ork-alert-info-bg)}
 .pn-font-card-sample{font-size:var(--ork-font-size-xl);line-height:1.3;margin-bottom:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 4px}
 .pn-font-card-label{font-size:var(--ork-font-size-2xs);font-weight:600;color:var(--ork-text-muted);text-transform:uppercase;letter-spacing:.04em}
@@ -884,9 +883,9 @@ html[data-theme="dark"] .pn-bonus-badge{background:#4a3f12;color:#fbd38d}
 .pn-about-visibility-warn,
 .pn-warn-banner{margin-bottom:16px;padding:10px 12px;background:var(--ork-alert-warning-bg);border:1px solid var(--ork-alert-warning-border);border-radius:var(--ork-radius-md);font-size:var(--ork-font-size-sm);color:var(--ork-alert-warning-text);line-height:1.5}
 .pn-about-visibility-warn i,
-.pn-warn-banner i{color:#d69e2e;margin-right:8px}
+.pn-warn-banner i{color:var(--ork-star);margin-right:8px}
 .pn-name-custom-warn{margin-top:6px;padding:8px 10px;background:var(--ork-alert-warning-bg);border:1px solid var(--ork-alert-warning-border);border-radius:var(--ork-radius-md);font-size:var(--ork-font-size-sm);color:var(--ork-alert-warning-text);line-height:1.4}
-.pn-name-custom-warn i{color:#d69e2e;margin-right:6px}
+.pn-name-custom-warn i{color:var(--ork-star);margin-right:6px}
 .pn-reconcile-banner{margin-bottom:16px;padding:12px 14px;background:var(--ork-alert-warning-bg);border:1px solid var(--ork-alert-warning-border);border-radius:var(--ork-radius-md)}
 .pn-reconcile-banner > label{display:flex;align-items:flex-start;gap:10px;cursor:pointer;margin:0;font-weight:600;color:var(--ork-alert-warning-text)}
 .pn-reconcile-banner > label input[type="checkbox"]{margin-top:3px;flex-shrink:0}
@@ -1070,7 +1069,7 @@ html[data-theme="dark"] .pn-name-custom-warn,
 html[data-theme="dark"] .pn-reconcile-banner { background: var(--ork-alert-warning-bg, #3d3300); border-color: var(--ork-alert-warning-border, #975a16); color: var(--ork-alert-warning-text, #fbd38d); }
 html[data-theme="dark"] .pn-about-visibility-warn i,
 html[data-theme="dark"] .pn-warn-banner i,
-html[data-theme="dark"] .pn-name-custom-warn i { color: #f6ad55; }
+html[data-theme="dark"] .pn-name-custom-warn i { color: var(--ork-text-warn); }
 html[data-theme="dark"] .pn-reconcile-banner > label { color: var(--ork-alert-warning-text, #fbd38d); }
 html[data-theme="dark"] .pn-reconcile-fields { border-top-color: var(--ork-alert-warning-border, #975a16); }
 
@@ -1125,7 +1124,7 @@ html[data-theme="dark"] .pn-cms-line strong { color: var(--ork-text-muted); }
 .dp-sl-mild{background:#fef3c7;color:#92400e}
 .dp-sl-severe{background:#fee2e2;color:#9b1c1c}
 html[data-theme="dark"] .dp-info-btn{background:var(--ork-toggle-off);color:var(--ork-text-muted)}
-html[data-theme="dark"] .dp-info-btn:hover{background:#718096;color:var(--ork-text-strong)}
+html[data-theme="dark"] .dp-info-btn:hover{background:var(--ork-btn-neutral-hover-bg);color:var(--ork-text-strong)}
 html[data-theme="dark"] #dp-info-pop{background:var(--ork-card-bg);border-color:var(--ork-border);color:var(--ork-text-strong)}
 html[data-theme="dark"] #dp-info-pop .dp-pop-title{color:var(--ork-text-strong)}
 html[data-theme="dark"] #dp-info-pop a{color:var(--ork-link)}
@@ -1174,7 +1173,7 @@ html[data-theme="dark"] .dp-no-restrict-row:hover{background:var(--ork-border)}
 .pna-notif-card { padding: 0; overflow: hidden; }
 .pna-notif-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; border-bottom: 1px solid var(--ork-divider); }
 .pna-notif-title { font-weight: 700; font-size: var(--ork-font-size-md); color: var(--ork-text); }
-.pna-notif-title i { color: #b7791f; margin-right: 5px; }
+.pna-notif-title i { color: var(--ork-status-warning); margin-right: 5px; }
 .pna-notif-count { display: inline-block; min-width: 18px; height: 18px; line-height: 18px; text-align: center; background: var(--ork-btn-danger-hover-bg); color: var(--ork-text-on-accent); border-radius: var(--ork-radius-pill); font-size: var(--ork-font-size-xs); font-weight: 700; padding: 0 5px; margin-left: 4px; }
 .pna-notif-clearall { background: none; border: none; color: var(--ork-text-muted); font-size: var(--ork-font-size-sm); cursor: pointer; padding: 2px 4px; }
 .pna-notif-clearall:hover { color: var(--ork-link); text-decoration: underline; }
@@ -1182,7 +1181,7 @@ html[data-theme="dark"] .dp-no-restrict-row:hover{background:var(--ork-border)}
 .pna-notif-item { display: flex; align-items: center; gap: 9px; padding: 10px 14px; border-bottom: 1px solid var(--ork-divider); font-size: var(--ork-font-size-base); }
 .pna-notif-item:last-child { border-bottom: none; }
 .pna-notif-unread { background: var(--ork-alert-info-bg); box-shadow: inset 3px 0 0 #2b6cb0; }
-.pna-notif-icon { color: #b7791f; flex-shrink: 0; }
+.pna-notif-icon { color: var(--ork-status-warning); flex-shrink: 0; }
 .pna-notif-msg { flex: 1; color: var(--ork-text); text-decoration: none; }
 a.pna-notif-msg:hover { text-decoration: underline; }
 .pna-notif-time { color: var(--ork-text-hint); font-size: var(--ork-font-size-xs); white-space: nowrap; }
@@ -1191,10 +1190,10 @@ a.pna-notif-msg:hover { text-decoration: underline; }
 /* dark mode */
 html[data-theme="dark"] .pna-notif-head { border-color: var(--ork-border-dark); }
 html[data-theme="dark"] .pna-notif-title { color: var(--ork-text-strong); }
-html[data-theme="dark"] .pna-notif-item { border-color: #1f2733; }
-html[data-theme="dark"] .pna-notif-unread { background: #1a2740; box-shadow: inset 3px 0 0 #2b6cb0; }
+html[data-theme="dark"] .pna-notif-item { border-color: var(--ork-divider); }
+html[data-theme="dark"] .pna-notif-unread { background: var(--ork-alert-info-bg); box-shadow: inset 3px 0 0 var(--ork-link); }
 html[data-theme="dark"] .pna-notif-msg { color: var(--ork-text-strong); }
-html[data-theme="dark"] .pna-notif-clearall { color: var(--ork-text-lighter); }
+html[data-theme="dark"] .pna-notif-clearall { color: var(--ork-text-muted); }
 </style>
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>revised-frontend/style/revised.css?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/style/revised.css') ?>">
 <link rel="stylesheet" href="https://cdn.datatables.net/1.13.8/css/jquery.dataTables.min.css">
@@ -2226,7 +2225,7 @@ html[data-theme="dark"] .pna-notif-clearall { color: var(--ork-text-lighter); }
 							<?php endif; ?>
 							<?php if (!$_hasAboutPersona && !$_hasAboutStory && $isOwnProfile && !$_hasBeltline && !$_hasMilestones): ?>
 							<div class="pn-about-empty">
-								<i class="fas fa-scroll" style="font-size:var(--ork-font-size-5xl);color:#cbd5e0;margin-bottom:10px"></i>
+								<i class="fas fa-scroll" style="font-size:var(--ork-font-size-5xl);color:var(--ork-text-hint);margin-bottom:10px"></i>
 								<p>Your About section is empty. Click <strong>Design My Profile</strong> above to add a bio and tell your story!</p>
 							</div>
 							<?php endif; ?>
@@ -2262,7 +2261,7 @@ html[data-theme="dark"] .pna-notif-clearall { color: var(--ork-text-lighter); }
 								<?php else: ?>
 								<div class="pn-timeline" id="pn-timeline-empty-target"></div>
 								<div class="pn-tl-empty" id="pn-timeline-empty-state">
-									<i class="fas fa-stream" style="font-size:var(--ork-font-size-4xl);color:#cbd5e0;margin-bottom:8px;display:block"></i>
+									<i class="fas fa-stream" style="font-size:var(--ork-font-size-4xl);color:var(--ork-text-hint);margin-bottom:8px;display:block"></i>
 									<?= $isOwnProfile ? 'No milestones to display yet. As you play, milestones will appear here automatically!' : 'No milestones to display yet.' ?>
 								</div>
 								<?php endif; ?>
@@ -2469,7 +2468,7 @@ html[data-theme="dark"] .pna-notif-clearall { color: var(--ork-text-lighter); }
 											<?php if ($lp['HasMaster']): ?>
 												<span class="pn-ladder-master" title="Master title earned"><i class="fas fa-star"></i> M</span>
 											<?php endif; ?>
-											<span class="pn-ladder-rank"><?php if ($lp['Approx']): ?><span style="color:#b7791f">~</span><?php endif; ?><strong><?= $lp['Rank'] ?></strong> / <?= $maxRank ?></span>
+											<span class="pn-ladder-rank"><?php if ($lp['Approx']): ?><span style="color:var(--ork-status-warning)">~</span><?php endif; ?><strong><?= $lp['Rank'] ?></strong> / <?= $maxRank ?></span>
 										</span>
 									</div>
 									<div class="pn-ladder-bar-track">
@@ -3075,8 +3074,8 @@ html[data-theme="dark"] .pna-notif-clearall { color: var(--ork-text-lighter); }
 
 		<!-- Step: success -->
 		<div class="pn-modal-body" id="pn-img-step-success" style="display:none;text-align:center;padding:40px 20px;">
-			<i class="fas fa-check-circle" style="font-size:var(--ork-font-size-6xl);color:#48bb78;"></i>
-			<p style="margin-top:12px;color:#48bb78;font-weight:600;">Image updated! Refreshing&hellip;</p>
+			<i class="fas fa-check-circle" style="font-size:var(--ork-font-size-6xl);color:var(--ork-success-bright);"></i>
+			<p style="margin-top:12px;color:var(--ork-success-bright);font-weight:600;">Image updated! Refreshing&hellip;</p>
 		</div>
 	</div>
 </div>
@@ -4111,7 +4110,7 @@ html[data-theme="dark"] #pn-qual-overlay input[type="date"] { accent-color: #63b
 				<div style="margin-top:18px;padding-top:16px;border-top:1px solid var(--ork-divider)">
 					<div class="pn-section-heading">Persona Display Controls</div>
 					<?php if ($_isRestricted): ?>
-					<div class="pn-design-hint" style="margin-bottom:10px;padding:8px 10px;background:var(--ork-alert-warning-bg);border:1px solid #f6ad55;border-radius:var(--ork-radius-md);color:var(--ork-alert-warning-text)">
+					<div class="pn-design-hint" style="margin-bottom:10px;padding:8px 10px;background:var(--ork-alert-warning-bg);border:1px solid var(--ork-alert-warning-border);border-radius:var(--ork-radius-md);color:var(--ork-alert-warning-text)">
 						<i class="fas fa-lock" style="margin-right:4px"></i>
 						<strong>Restrict Mundane Name Visibility</strong> is on, so these toggles are disabled. While restricted, only kingdom officers and ORK admins can see your mundane name and email — even if these are checked.
 					</div>
@@ -4153,7 +4152,7 @@ html[data-theme="dark"] #pn-qual-overlay input[type="date"] { accent-color: #63b
 				<input type="hidden" id="pn-focus-size" value="<?= (int)($Player['PhotoFocusSize'] ?? 100) ?>" />
 				<?php else: ?>
 				<div class="pn-about-empty">
-					<i class="fas fa-camera" style="font-size:var(--ork-font-size-5xl);color:#cbd5e0;margin-bottom:10px"></i>
+					<i class="fas fa-camera" style="font-size:var(--ork-font-size-5xl);color:var(--ork-text-hint);margin-bottom:10px"></i>
 					<p>Upload a player photo first, then come back here to set the focus area.</p>
 				</div>
 				<?php endif; ?>
@@ -4849,8 +4848,8 @@ var PnBannerConfig = {
 			<p style="margin-top:12px;">Uploading…</p>
 		</div>
 		<div class="pn-img-modal-body" id="pn-banner-step-success" style="display:none;text-align:center;padding:40px 20px;">
-			<i class="fas fa-check-circle" style="font-size:var(--ork-font-size-6xl);color:#48bb78;"></i>
-			<p style="margin-top:12px;color:#48bb78;font-weight:600;">Updated! Refreshing&hellip;</p>
+			<i class="fas fa-check-circle" style="font-size:var(--ork-font-size-6xl);color:var(--ork-success-bright);"></i>
+			<p style="margin-top:12px;color:var(--ork-success-bright);font-weight:600;">Updated! Refreshing&hellip;</p>
 		</div>
 	</div>
 </div>
@@ -6344,7 +6343,7 @@ html[data-theme="dark"] .pn-qt-retake-warning {
 }
 html[data-theme="dark"] .pn-qt-reset-retakes-btn {
 	background: var(--ork-badge-purple-bg) !important;
-	border-color: #553c9a !important;
+	border-color: var(--ork-badge-purple-text) !important;
 	color: var(--ork-badge-purple-text) !important;
 }
 html[data-theme="dark"] .pn-qt-chooser-prompt { color: var(--ork-text-secondary, #cbd5e0); }
@@ -6458,7 +6457,7 @@ html[data-theme="dark"] .pn-quiz-answer-label {
 	border-color: var(--ork-border, #4a5568);
 	color: var(--ork-text, #e2e8f0);
 }
-html[data-theme="dark"] .pn-quiz-answer-radio { border-color: #718096; }
+html[data-theme="dark"] .pn-quiz-answer-radio { border-color: var(--ork-border-strong); }
 html[data-theme="dark"] .pn-quiz-answer-label:hover:not(.pn-quiz-disabled):not(.pn-quiz-correct):not(.pn-quiz-wrong) {
 	background: #4a5568;
 	border-color: #63b3ed;
@@ -6501,7 +6500,7 @@ html[data-theme="dark"] .pn-quiz-error-msg {
 html[data-theme="dark"] .pn-quiz-instructions-icon { color: var(--ork-link); }
 html[data-theme="dark"] .pn-quiz-instructions-body {
 	background: var(--ork-alert-info-bg);
-	border-color: #4299e1;
+	border-color: var(--ork-input-focus);
 	border-left-color: var(--ork-input-focus);
 	color: var(--ork-alert-info-text);
 }
@@ -6676,7 +6675,7 @@ html[data-theme="dark"] #pn-quiz-report-thanks { color: var(--ork-success-bright
 					        data-type="<?= $_qtType ?>"
 					        data-kingdom="<?= $_qualKingdomId ?>"
 					        data-player="<?= $QualPlayerId ?? 0 ?>"
-					        style="color:var(--ork-badge-purple-text);border-color:#d6bcfa;font-size:var(--ork-font-size-sm);">
+					        style="color:var(--ork-badge-purple-text);border-color:var(--ork-badge-purple-bg);font-size:var(--ork-font-size-sm);">
 						<i class="fas fa-undo-alt"></i> Reset Retakes
 					</button>
 					<?php endif; ?>
@@ -7677,7 +7676,7 @@ function pnOpenTestChooser() {
 <div class="pn-overlay" id="pn-award-revoke-overlay">
 	<div class="pn-modal-box" style="width:420px;max-width:calc(100vw - 40px);">
 		<div class="pn-modal-header">
-			<h3 class="pn-modal-title"><i class="fas fa-ban" style="margin-right:8px;color:#b7791f"></i>Revoke Award</h3>
+			<h3 class="pn-modal-title"><i class="fas fa-ban" style="margin-right:8px;color:var(--ork-status-warning)"></i>Revoke Award</h3>
 			<button class="pn-modal-close-btn" id="pn-revoke-award-close-btn" aria-label="Close">&times;</button>
 		</div>
 		<div class="pn-modal-body">
@@ -7742,7 +7741,7 @@ function pnOpenTestChooser() {
 <div class="pn-overlay" id="pn-clearnotes-overlay">
 	<div class="pn-modal-box" style="width:440px;max-width:calc(100vw - 40px);">
 		<div class="pn-modal-header">
-			<h3 class="pn-modal-title"><i class="fas fa-exclamation-triangle" style="margin-right:8px;color:#c05621"></i>Close Out Notes Tab</h3>
+			<h3 class="pn-modal-title"><i class="fas fa-exclamation-triangle" style="margin-right:8px;color:var(--ork-text-warn)"></i>Close Out Notes Tab</h3>
 			<button class="pn-modal-close-btn" id="pn-clearnotes-close-btn" aria-label="Close">&times;</button>
 		</div>
 		<div class="pn-modal-body">
@@ -7752,7 +7751,7 @@ function pnOpenTestChooser() {
 		</div>
 		<div class="pn-modal-footer">
 			<button class="pn-btn pn-btn-secondary" id="pn-clearnotes-cancel">Cancel</button>
-			<button class="pn-btn" id="pn-clearnotes-confirm" style="background:#c05621;color:var(--ork-text-on-accent)"><i class="fas fa-trash"></i> Delete All Notes</button>
+			<button class="pn-btn" id="pn-clearnotes-confirm" style="background:var(--ork-btn-warning-bg);color:var(--ork-text-on-accent)"><i class="fas fa-trash"></i> Delete All Notes</button>
 		</div>
 	</div>
 </div>
@@ -7784,7 +7783,7 @@ function pnOpenTestChooser() {
 				<div class="pn-acct-field" style="flex:1">
 					<label>Date</label>
 					<input type="date" id="pn-player-att-date" style="width:100%">
-				<div id="pn-player-att-date-warn" style="display:none;color:#c05621;font-size:var(--ork-font-size-sm);margin-top:4px"><i class="fas fa-exclamation-triangle"></i> Player already has attendance record on this date.</div>
+				<div id="pn-player-att-date-warn" style="display:none;color:var(--ork-text-warn);font-size:var(--ork-font-size-sm);margin-top:4px"><i class="fas fa-exclamation-triangle"></i> Player already has attendance record on this date.</div>
 				</div>
 				<div class="pn-acct-field" style="flex:0 0 90px">
 					<label>Credits</label>
@@ -7881,7 +7880,7 @@ function pnOpenTestChooser() {
 <style>
 .pn-mp-toggle { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:14px; }
 .pn-mp-toggle-btn { flex:1 1 auto; min-width:130px; padding:7px 10px; border:1px solid var(--ork-border-dark); border-radius:var(--ork-radius-md); font-size:var(--ork-font-size-sm); font-weight:var(--ork-font-weight-semibold); cursor:pointer; background:var(--ork-card-bg); color:var(--ork-text-body); white-space:nowrap; }
-.pn-mp-toggle-btn:hover { border-color:#a0aec0; }
+.pn-mp-toggle-btn:hover { border-color:var(--ork-border-strong); }
 .pn-mp-toggle-btn.pn-mp-active { background:var(--ork-btn-bright-hover-bg); color:var(--ork-text-on-accent); border-color:var(--ork-accent); box-shadow:var(--ork-shadow-raised); }
 .pn-mp-cascade { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:6px; }
 .pn-mp-cascade-sel { flex:1 1 140px; min-width:0; font-size:var(--ork-font-size-sm); padding:6px 8px; border:1px solid var(--ork-input-border); border-radius:var(--ork-radius-md); background:var(--ork-input-bg); color:var(--ork-text-body); }
@@ -8361,7 +8360,7 @@ $(function() {
 					maHtml += '<div class="pna-class-row">'
 						+ '<div class="pna-class-header">'
 						+ '<span class="pna-class-name">' + $('<div>').text(mc.ClassName||'').html() + (hasPar ? ' <span class="pna-paragon-dot" title="Paragon"><i class="fas fa-crown"></i></span>' : '') + '</span>'
-						+ '<span class="pna-class-level">L' + lvl + (isMax ? ' <i class="fas fa-star" style="color:#dd6b20" title="Max level"></i>' : '') + '</span>'
+						+ '<span class="pna-class-level">L' + lvl + (isMax ? ' <i class="fas fa-star" style="color:var(--ork-star)" title="Max level"></i>' : '') + '</span>'
 						+ '</div>'
 						+ '<div class="pna-bar-wrap"><div class="pna-bar' + (isMax?' pna-bar-max':'') + '" style="width:' + pct + '%"></div></div>'
 						+ '<div class="pna-class-credits">' + total + ' cr' + (!isMax ? ' &middot; ' + next + ' for L' + (lvl+1) : '') + '</div>'
@@ -8571,7 +8570,7 @@ $(function() {
 							actionButtons += '<button class="rs-second-withdraw" data-sid="' + parseInt(s.RecommendationSecondsId) + '" data-supporter="' + attr(s.SupporterName) + '" data-rstip="' + withdrawTip + '"><i class="fas fa-times"></i></button>';
 						}
 						var secondButtons = actionButtons ? ' <span class="rs-second-actions">' + actionButtons + '</span>' : '';
-						reasonCell += '<div class="rs-second"><i class="fas fa-thumbs-up" style="color:#48bb78;font-size:var(--ork-font-size-2xs)"></i>' + supLink + notesPart + secondButtons + '</div>';
+						reasonCell += '<div class="rs-second"><i class="fas fa-thumbs-up" style="color:var(--ork-success-bright);font-size:var(--ork-font-size-2xs)"></i>' + supLink + notesPart + secondButtons + '</div>';
 					});
 					reasonCell += '</div>';
 				}

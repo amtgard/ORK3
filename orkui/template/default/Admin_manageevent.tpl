@@ -341,9 +341,9 @@
 
 <style type='text/css'>
     .error-message h3 {
-        border-color: #855;
-        color: #855;
-        background-color: #fed;
+        border-color: var(--ork-status-danger);
+        color: var(--ork-status-danger);
+        background-color: var(--ork-bg-danger-soft);
     }
 </style>
 
