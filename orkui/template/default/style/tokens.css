@@ -87,6 +87,16 @@
     --ork-report-tint:       #eef2ff;  /* Selected, hovered or info panel */
     --ork-report-line:       #c7d2fe;  /* Edge of a tinted panel or pill */
     --ork-report-text:       #312e81;  /* Text on the tint */
+
+    /* State of Amtgard report: its red identity, and the dark end of its header */
+    --ork-soa-header:        #1b202a;
+    --ork-soa-accent:        #c53030;  /* Titles, lines, selected edge */
+    --ork-soa-fill:          #c53030;  /* Behind white text */
+    --ork-soa-fill-hover:    #9b2c2c;
+
+    /* Loading placeholders */
+    --ork-skeleton-base:     #e2e8f0;
+    --ork-skeleton-shine:    #edf2f7;
     --ork-btn-neutral-bg:       #e2e8f0;  /* Grey button: Cancel, Edit */
     --ork-btn-neutral-hover-bg: #cbd5e0;
     /* Soft coloured buttons rest on the matching --ork-badge-*-bg. */
@@ -218,6 +228,12 @@ html[data-theme="dark"] {
     --ork-report-tint:       #2a2b5e;
     --ork-report-line:       #4c51bf;
     --ork-report-text:       #c7d2fe;
+    --ork-soa-header:        #1b202a;
+    --ork-soa-accent:        #fc8181;
+    --ork-soa-fill:          #c53030;
+    --ork-soa-fill-hover:    #9b2c2c;
+    --ork-skeleton-base:     #2d3748;
+    --ork-skeleton-shine:    #374151;
     --ork-btn-neutral-bg:       #4a5568;
     --ork-btn-neutral-hover-bg: #5a6578;
     --ork-btn-soft-red-hover-bg:    #9b2c2c;
