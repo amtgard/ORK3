@@ -38,7 +38,7 @@ html:not([data-theme="dark"]) .rp-table-area {
 .qt-field textarea:focus, .qt-field input[type=text]:focus { outline: none; border-color: var(--ork-input-focus); box-shadow: var(--ork-shadow-focus-wide); background: var(--ork-card-bg); }
 .qt-answers-list { list-style: none; padding: 0; margin: 0; }
 .qt-answer-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
-.qt-answer-row input[type=radio] { width: 16px; height: 16px; accent-color: #2b6cb0; flex-shrink: 0; }
+.qt-answer-row input[type=radio] { width: 16px; height: 16px; accent-color: var(--ork-link); flex-shrink: 0; }
 .qt-answer-row input[type=text] { flex: 1; padding: 7px 10px; border: 1px solid var(--ork-input-border); background: var(--ork-input-bg);
                                    border-radius: var(--ork-radius-sm); font-size: var(--ork-font-size-md); }
 .qt-remove-btn { background: none; border: none; color: var(--ork-text-warn); cursor: pointer; font-size: var(--ork-font-size-xl); padding: 2px 4px; }
@@ -126,7 +126,7 @@ html[data-theme="dark"] .qt-quick-pill:hover { background: var(--ork-alert-info-
 /* Native radios/checkboxes otherwise render as light widgets on the dark card. */
 html[data-theme="dark"] .qt-form-card { color-scheme: dark; }
 html[data-theme="dark"] .qt-form-card input[type=radio],
-html[data-theme="dark"] .qt-form-card input[type=checkbox] { accent-color: #63b3ed; }
+html[data-theme="dark"] .qt-form-card input[type=checkbox] { accent-color: var(--ork-link); }
 /* #2b6cb0 is only 2.17:1 on the dark card (and invisible on the blue Save button). */
 html[data-theme="dark"] .qt-submit-btn:focus-visible,
 html[data-theme="dark"] .qt-cancel-btn:focus-visible,

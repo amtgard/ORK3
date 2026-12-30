@@ -189,11 +189,10 @@ $_show_claim    = !$_is_retired && $_logged_in && $_mgr_count === 0;
 	border-radius: 0;
 }
 /* Override dark-mode h1 rule which has higher specificity (html[data-theme] h1 > .class) */
-html[data-theme="dark"] .un-hero-name,
-html:not([data-theme="light"]):not([data-theme="dark"]) .un-hero-name {
+html[data-theme="dark"] .un-hero-name {
 	background: transparent;
 	border: none;
-	color: #fff;
+	color: var(--ork-text-on-accent);
 	text-shadow: 0 1px 3px rgba(0,0,0,0.35);
 }
 .un-hero-actions {

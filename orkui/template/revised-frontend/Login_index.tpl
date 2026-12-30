@@ -43,7 +43,7 @@
 .lg-logo-text {
 	font-size: var(--ork-font-size-3xl);
 	font-weight: 700;
-	color: #1a202c;
+	color: var(--ork-text-strong);
 	letter-spacing: 0.3px;
 }
 .lg-logo-text span {
@@ -52,7 +52,7 @@
 .lg-heading {
 	font-size: var(--ork-font-size-4xl);
 	font-weight: 700;
-	color: #1a202c;
+	color: var(--ork-text-strong);
 	margin: 0 0 4px 0;
 	background: transparent !important;
 	border: none !important;
@@ -83,22 +83,22 @@
 	border: 1px solid var(--ork-input-border);
 	border-radius: var(--ork-radius-md);
 	font-size: var(--ork-font-size-md);
-	color: #2d3748;
+	color: var(--ork-text);
 	background: var(--ork-input-bg);
 	transition: border-color 0.15s, box-shadow 0.15s;
 	box-sizing: border-box;
 }
 .lg-input:focus {
 	outline: none;
-	border-color: #4299e1;
+	border-color: var(--ork-focus-ring);
 	box-shadow: var(--ork-shadow-focus-wide);
 	background: var(--ork-card-bg);
 }
 .lg-btn-primary {
 	width: 100%;
 	padding: 11px;
-	background: var(--ork-blue-primary);
-	color: #fff;
+	background: var(--ork-btn-primary-bg);
+	color: var(--ork-text-on-accent);
 	border: none;
 	border-radius: var(--ork-radius-md);
 	font-size: var(--ork-font-size-lg);
@@ -108,7 +108,7 @@
 	margin-top: 4px;
 }
 .lg-btn-primary:hover {
-	background: #2a4a7f;
+	background: var(--ork-btn-primary-hover-bg);
 }
 .lg-btn-primary:active {
 	transform: scale(0.98);
@@ -131,12 +131,12 @@
 .lg-btn-oauth {
 	width: 100%;
 	padding: 10px 12px;
-	background: #fff;
-	border: 1px solid #cbd5e0;
+	background: var(--ork-card-bg);
+	border: 1px solid var(--ork-border-dark);
 	border-radius: var(--ork-radius-md);
 	font-size: var(--ork-font-size-md);
 	font-weight: 500;
-	color: #2d3748;
+	color: var(--ork-text);
 	cursor: pointer;
 	display: flex;
 	align-items: center;
@@ -170,11 +170,11 @@
 .lg-no-account {
 	margin-top: 20px;
 	padding: 12px 14px;
-	background: #ebf8ff;
-	border: 1px solid #bee3f8;
+	background: var(--ork-alert-info-bg);
+	border: 1px solid var(--ork-line-info);
 	border-radius: var(--ork-radius-lg);
 	font-size: var(--ork-font-size-base);
-	color: #2b6cb0;
+	color: var(--ork-text-info);
 	line-height: 1.5;
 }
 .lg-no-account i {
@@ -184,11 +184,11 @@
 .lg-error {
 	margin-top: 14px;
 	padding: 10px 12px;
-	background: #fff5f5;
-	border: 1px solid #fed7d7;
+	background: var(--ork-bg-danger-soft);
+	border: 1px solid var(--ork-line-danger-soft);
 	border-radius: var(--ork-radius-md);
 	font-size: var(--ork-font-size-base);
-	color: #c53030;
+	color: var(--ork-status-danger);
 }
 .lg-error-detail {
 	font-weight: 600;
@@ -198,11 +198,11 @@
 	margin-top: 0;
 	margin-bottom: 16px;
 	padding: 10px 14px;
-	background: #ebf8ff;
-	border: 1px solid #90cdf4;
+	background: var(--ork-alert-info-bg);
+	border: 1px solid var(--ork-line-info);
 	border-radius: var(--ork-radius-md);
 	font-size: var(--ork-font-size-base);
-	color: #2b6cb0;
+	color: var(--ork-text-info);
 	display: flex;
 	align-items: center;
 	gap: 8px;
@@ -211,11 +211,11 @@
 /* Right panel — features */
 .lg-features-panel {
 	flex: 1;
-	background: linear-gradient(145deg, #1e3a5f 0%, #2c5282 60%, #2b4c7e 100%);
+	background: linear-gradient(145deg, var(--ork-bg-navy) 0%, color-mix(in srgb, var(--ork-bg-navy) 45%, var(--ork-btn-primary-bg)) 60%);
 	padding: 44px 40px;
 	display: flex;
 	flex-direction: column;
-	color: #fff;
+	color: var(--ork-text-on-accent);
 	position: relative;
 	overflow: hidden;
 }
@@ -239,7 +239,7 @@
 	font-size: var(--ork-font-size-3xl);
 	font-weight: 700;
 	margin: 0 0 6px 0;
-	color: #fff;
+	color: var(--ork-text-on-accent);
 	background: transparent !important;
 	border: none !important;
 	padding: 0 !important;
@@ -280,13 +280,13 @@
 	align-items: center;
 	justify-content: center;
 	font-size: var(--ork-font-size-xl);
-	color: #90cdf4;
+	color: color-mix(in srgb, var(--ork-focus-ring) 50%, var(--ork-text-on-accent));
 }
 .lg-feature-text strong {
 	display: block;
 	font-size: var(--ork-font-size-md);
 	font-weight: 600;
-	color: #fff;
+	color: var(--ork-text-on-accent);
 	margin-bottom: 2px;
 }
 .lg-feature-text span {
@@ -347,9 +347,9 @@
    Left panel (form) goes dark; right panel already dark.
    ===================================================== */
 html[data-theme="dark"] .lg-form-panel { background: var(--ork-card-bg); }
-html[data-theme="dark"] .lg-logo-sword { color: #90cdf4; }
+html[data-theme="dark"] .lg-logo-sword { color: var(--ork-link-bright); }
 html[data-theme="dark"] .lg-logo-text { color: var(--ork-text); }
-html[data-theme="dark"] .lg-logo-text span { color: #90cdf4; }
+html[data-theme="dark"] .lg-logo-text span { color: var(--ork-link-bright); }
 html[data-theme="dark"] .lg-heading { color: var(--ork-text) !important; }
 html[data-theme="dark"] .lg-subheading { color: var(--ork-text-muted); }
 html[data-theme="dark"] .lg-label { color: var(--ork-text-secondary); }
@@ -362,9 +362,6 @@ html[data-theme="dark"] .lg-btn-oauth { background: var(--ork-bg-secondary); bor
 html[data-theme="dark"] .lg-btn-oauth:hover { background: var(--ork-bg-tertiary); border-color: var(--ork-border); }
 html[data-theme="dark"] .lg-links { color: var(--ork-text-muted); }
 html[data-theme="dark"] .lg-links a { color: var(--ork-link); }
-html[data-theme="dark"] .lg-no-account { background: #1a365d; border-color: #2a4365; color: #90cdf4; }
-html[data-theme="dark"] .lg-error { background: #742a2a; border-color: #9b2c2c; color: #feb2b2; }
-html[data-theme="dark"] .lg-session-notice { background: #1a365d; border-color: #2a4365; color: #90cdf4; }
 </style>
 
 <div class="lg-wrap">

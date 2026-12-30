@@ -489,7 +489,7 @@ button.cp-btn-primary.cp-row-save.is-saved { background: #2f855a; border-color: 
     transition: background .15s, color .15s;
 }
 .cp-script-x:hover { background: var(--ork-surface-hover); color: var(--ork-text-strong); }
-.cp-script-x:focus-visible { outline: 2px solid #2c5282; outline-offset: 2px; }
+.cp-script-x:focus-visible { outline: 2px solid var(--ork-focus-ring); outline-offset: 2px; }
 .cp-script-h1 { font-size: var(--ork-font-size-4xl); font-weight: 700; margin: 0; background: transparent; border: none; padding: 0; border-radius: 0; text-shadow: none; color: var(--ork-text-strong); }
 .cp-script-date { color: #718096; margin: 4px 0 0; font-size: var(--ork-font-size-base); }
 .cp-script-controls { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
@@ -631,7 +631,7 @@ html[data-theme="dark"] .cp-prep-status { color: var(--ork-text-on-ground); }
 .cp-card-artisans { font-size: 8.5pt; margin-top: 4px; color: #2d3748; }
 .cp-card-label { font: 700 7pt -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; text-transform: uppercase; letter-spacing: .06em; color: #4a5568; margin-right: 3px; }
 .cp-card-legend { font: 700 7pt -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; text-transform: uppercase; letter-spacing: .05em; border: 1px solid #4a5568; border-radius: 3px; padding: 0 3px; vertical-align: middle; }
-.cp-card-next { border-top: 1px solid #cbd5e0; padding-top: 3px; margin-top: 4px; font-size: 8.5pt; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cp-card-next { border-top: 1px solid var(--ork-input-border); padding-top: 3px; margin-top: 4px; font-size: 8.5pt; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cp-card-dim { color: #4a5568; }
 .cp-card-business .cp-card-head { border-bottom-style: double; border-bottom-width: 3px; }
 html[data-theme="dark"] .cp-cards-hint { color: var(--ork-text-muted); }
@@ -1614,8 +1614,8 @@ html[data-theme="dark"] .cp-script-note-title { color: var(--ork-text-strong); }
     .cp-script-sheetpick .cp-script-density { display: grid; grid-template-columns: 1fr 1fr; }
     .cp-script-sheetpick .cp-script-density button { min-height: 44px; }
     .cp-script-sheetpick .cp-script-density button + button { border-left: 0; }
-    .cp-script-sheetpick .cp-script-density button:nth-child(even) { border-left: 1px solid #cbd5e0; }
-    .cp-script-sheetpick .cp-script-density button:nth-child(n+3) { border-top: 1px solid #cbd5e0; }
+    .cp-script-sheetpick .cp-script-density button:nth-child(even) { border-left: 1px solid var(--ork-input-border); }
+    .cp-script-sheetpick .cp-script-density button:nth-child(n+3) { border-top: 1px solid var(--ork-input-border); }
     html[data-theme="dark"] .cp-script-sheetpick .cp-script-density button { border-color: var(--ork-divider); }
     .cp-script-actions { flex: 1 1 100%; justify-content: center; gap: 20px; }
     /* Stack each entry — the 4-column table squeezed the award to ~54px and broke the

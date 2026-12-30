@@ -55,8 +55,8 @@
 .bc-sm { flex:0 0 96px; }
 .bc-md { flex:0 0 170px; }
 .bc-btn { font:inherit; font-size:var(--ork-font-size-base); font-weight:600; padding:8px 14px; border-radius:var(--ork-radius-md); border:1px solid transparent; cursor:pointer; min-height:36px; }
-.bc-btn-primary { background:#2b6cb0; color:#fff; }
-.bc-btn-primary:hover { background:#2c5282; }
+.bc-btn-primary { background:var(--ork-btn-primary-bg); color:var(--ork-text-on-accent); }
+.bc-btn-primary:hover { background:var(--ork-btn-primary-hover-bg); }
 .bc-btn-primary:disabled { opacity:.5; cursor:default; }
 .bc-btn-ghost { background:transparent; border-color:var(--ork-input-border,#cbd5e0); color:inherit; }
 .bc-btn-ghost:hover { background:var(--ork-bg-secondary,#f7fafc); }
@@ -66,8 +66,8 @@
 .bc-info { font-size:var(--ork-font-size-sm); color:var(--ork-text-muted,#718096); margin:-6px 0 12px; }
 .bc-info[hidden] { display:none; }
 .bc-feedback { display:none; padding:8px 12px; border-radius:var(--ork-radius-md); font-size:var(--ork-font-size-base); margin-bottom:12px; }
-.bc-feedback.bc-ok { display:block; background:#f0fff4; border:1px solid #c6f6d5; color:#276749; }
-.bc-feedback.bc-err { display:block; background:#fff5f5; border:1px solid #fed7d7; color:#c53030; }
+.bc-feedback.bc-ok { display:block; background:var(--ork-alert-success-bg); border:1px solid var(--ork-line-success); color:var(--ork-status-success); }
+.bc-feedback.bc-err { display:block; background:var(--ork-bg-danger-soft); border:1px solid var(--ork-line-danger); color:var(--ork-status-danger); }
 .bc-list-label { font-size:var(--ork-font-size-xs); font-weight:600; color:var(--ork-text-muted,#718096); text-transform:uppercase; letter-spacing:.03em; margin:8px 0 6px; display:flex; justify-content:space-between; align-items:center; }
 .bc-table { width:100%; border-collapse:collapse; font-size:var(--ork-font-size-base); }
 .bc-table th { text-align:left; font-size:var(--ork-font-size-xs); font-weight:600; color:var(--ork-text-muted,#718096); text-transform:uppercase; padding:6px 8px; border-bottom:1px solid var(--ork-divider,#e2e8f0); }
@@ -75,11 +75,11 @@
 .bc-table tr:last-child td { border-bottom:0; }
 .bc-table .bc-num { text-align:right; white-space:nowrap; }
 .bc-table .bc-muted { color:var(--ork-text-muted,#718096); font-size:var(--ork-font-size-sm); }
-.bc-table tr.bc-just-added td { background:#f0fff4; }
+.bc-table tr.bc-just-added td { background:var(--ork-alert-success-bg); }
 .bc-table tr.bc-archived td { opacity:.6; }
-.bc-link { background:none; border:0; padding:0; color:#2b6cb0; cursor:pointer; font:inherit; font-size:var(--ork-font-size-sm); }
+.bc-link { background:none; border:0; padding:0; color:var(--ork-link); cursor:pointer; font:inherit; font-size:var(--ork-font-size-sm); }
 .bc-link:hover { text-decoration:underline; }
-.bc-link-danger { color:#c53030; }
+.bc-link-danger { color:var(--ork-status-danger); }
 .bc-inline { font:inherit; font-size:var(--ork-font-size-sm); padding:2px 4px; max-width:9em; }
 .bc-inline-num { width:4.5em; text-align:right; }
 .bc-empty { font-size:var(--ork-font-size-base); color:var(--ork-text-muted,#a0aec0); padding:10px 0; }
@@ -89,7 +89,7 @@
 .bc-granter-list li { display:flex; align-items:center; gap:8px; padding:5px 0; border-bottom:1px solid var(--ork-divider,#f0f4f8); }
 .bc-granter-list li:last-child { border-bottom:0; }
 .bc-granter-list .bc-muted { flex:1; color:var(--ork-text-muted,#718096); font-size:var(--ork-font-size-sm); }
-.bc-archived-tag { font-size:var(--ork-font-size-xs); font-weight:600; color:#c53030; margin-left:6px; }
+.bc-archived-tag { font-size:var(--ork-font-size-xs); font-weight:600; color:var(--ork-status-danger); margin-left:6px; }
 .bc-away-tag { display:inline-block; font-size:var(--ork-font-size-xs); font-weight:600; color:var(--ork-text-muted,#718096); border:1px solid var(--ork-divider,#e2e8f0); border-radius:var(--ork-radius-xl); padding:0 6px; margin-left:6px; vertical-align:middle; }
 .bc-setting { display:flex; align-items:flex-start; gap:10px; padding:12px 14px; border:1px solid var(--ork-divider,#e2e8f0); border-radius:var(--ork-radius-lg); background:var(--ork-bg-secondary,#f7fafc); margin:0 0 12px; cursor:pointer; }
 .bc-setting input { margin-top:3px; }
@@ -97,9 +97,6 @@
 .bc-setting .bc-muted { display:block; margin-top:2px; }
 .bc-setting-text p { font-size:var(--ork-font-size-base); margin:0 0 8px; }
 .bc-setting-text p:last-child { margin-bottom:0; }
-html[data-theme="dark"] .bc-table tr.bc-just-added td { background:#1c2f24; }
-html[data-theme="dark"] .bc-feedback.bc-ok { background:#1c2f24; border-color:#276749; color:#9ae6b4; }
-html[data-theme="dark"] .bc-feedback.bc-err { background:#3b1d1d; border-color:#9b2c2c; color:#feb2b2; }
 .ui-autocomplete.bc-ac { z-index:10200 !important; }
 @media (max-width: 600px) {
     #bc-overlay { padding:12px 8px; }
@@ -111,7 +108,7 @@ html[data-theme="dark"] .bc-feedback.bc-err { background:#3b1d1d; border-color:#
     <div class="bc-box">
         <div class="bc-head">
             <div>
-                <h3 class="bc-title" id="bc-title"><i class="fas fa-star" style="margin-right:8px;color:#d69e2e"></i>Bonus Credits</h3>
+                <h3 class="bc-title" id="bc-title"><i class="fas fa-star" style="margin-right:8px;color:var(--ork-star)"></i>Bonus Credits</h3>
                 <p class="bc-sub" id="bc-sub"></p>
             </div>
             <button type="button" class="bc-close" id="bc-close" aria-label="Close">&times;</button>

@@ -2,17 +2,15 @@
 <style>
 .mo-badge { display:inline-flex; align-items:center; gap:4px; margin-left:6px; font-size:var(--ork-font-size-xs); font-weight:600; color:#6b46c1; background:rgba(107,70,193,.08); border:1px solid rgba(107,70,193,.45); border-radius:var(--ork-radius-xs); padding:0 5px; white-space:nowrap; position:relative; vertical-align:1px; }
 html[data-theme="dark"] .mo-badge { color:#c4b5fd; background:rgba(196,181,253,.10); border-color:rgba(196,181,253,.45); }
-.mo-check-hint { font-size:var(--ork-font-size-xs); color:#718096; margin-top:3px; padding-left:24px; }
-html[data-theme="dark"] .mo-check-hint { color:#a0aec0; }
+.mo-check-hint { font-size:var(--ork-font-size-xs); color:var(--ork-text-muted); margin-top:3px; padding-left:24px; }
 .mo-note-hint { margin-top:6px; font-size:var(--ork-font-size-sm); line-height:1.4; color:#553c9a; background:#faf5ff; border:1px solid #d6bcfa; border-radius:var(--ork-radius-md); padding:6px 8px; }
 .mo-note-hint[hidden] { display:none; }
 .mo-note-hint i { margin-right:4px; color:#6b46c1; }
 html[data-theme="dark"] .mo-note-hint { color:#d6bcfa; background:rgba(196,181,253,.10); border-color:rgba(196,181,253,.4); }
 html[data-theme="dark"] .mo-note-hint i { color:#c4b5fd; }
-.mo-check-ineligible { margin-top:4px; padding-left:24px; font-size:var(--ork-font-size-xs); line-height:1.4; color:#9c4221; }
+.mo-check-ineligible { margin-top:4px; padding-left:24px; font-size:var(--ork-font-size-xs); line-height:1.4; color:var(--ork-badge-orange-text); }
 .mo-check-ineligible[hidden] { display:none; }
 .mo-check-ineligible i { margin-right:4px; }
-html[data-theme="dark"] .mo-check-ineligible { color:#fbd38d; }
 label.mo-check-off { cursor:not-allowed !important; opacity:.6; }
 label.mo-check-off input { cursor:not-allowed !important; }
 .mo-toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); z-index:100000; max-width:min(92vw,520px); padding:10px 14px; border-radius:var(--ork-radius-md); font-size:var(--ork-font-size-base); line-height:1.4; color:#553c9a; background:#faf5ff; border:1px solid #d6bcfa; box-shadow:var(--ork-shadow-float); cursor:pointer; }

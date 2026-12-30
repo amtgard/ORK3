@@ -1137,7 +1137,7 @@ html[data-theme="dark"] .svr-card .highcharts-data-label tspan {
 }
 
 html[data-theme="dark"] .svr-card .highcharts-data-label.svr-dl-ink-dark text,
-html[data-theme="dark"] .svr-card .highcharts-data-label.svr-dl-ink-dark tspan {
+html[data-theme="dark"] .svr-card .highcharts-data-label.svr-dl-ink-dark tspan { /* color-ok: dark ink on a pale chart slice */
     fill: #1a202c !important;
 }
 

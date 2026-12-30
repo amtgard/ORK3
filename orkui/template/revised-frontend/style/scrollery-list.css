@@ -30,7 +30,7 @@ label.sc-opt-check,
    otherwise draw its own top rule across the page. */
 .sc-batches:empty { display: none; }
 .sc-empty    { padding: 30px 16px; text-align: center; color: var(--rp-text-muted); }
-.sc-warn     { color: #c05621; font-weight: 600; }
+.sc-warn     { color: var(--ork-text-warn); font-weight: 600; }
 .sc-hint     { font-size: var(--ork-font-size-xs); line-height: 1.5; color: var(--rp-text-muted);
                margin: 12px 0 0; text-align: left; }
 
@@ -39,14 +39,11 @@ label.sc-opt-check,
                background: var(--rp-bg-light); border-radius: var(--ork-radius-md); padding: 10px 14px;
                font-size: var(--ork-font-size-sm); line-height: 1.55; color: var(--rp-text-body);
                margin-bottom: 12px; text-align: left; }
-.sc-alert-error { border-left-color: #c53030; }
+.sc-alert-error { border-left-color: var(--ork-status-danger); }
 
 /* Surface and border follow the dark --rp-* tokens on their own. Only the text and
    the error edge need lifting — and the edge is a longhand, so nothing here resets
    the left accent the way a dark `border-color` shorthand would. */
-html[data-theme="dark"] .sc-alert       { color: #e2e8f0; }
-html[data-theme="dark"] .sc-alert-error { border-left-color: #fc8181; }
-html[data-theme="dark"] .sc-warn        { color: #f6ad55; }
 
 /* Stacked-card mode on a phone — the shell has no opinion about these tables. */
 @media (max-width: 600px) {

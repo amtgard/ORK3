@@ -225,8 +225,8 @@ $awardOption = static function (array $c) use ($awardLumAttr, $prefillKaId): str
 .sc-sigfile-btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
 
 /* Preview — the sticky stage in the main column. */
-.sc-preview     { background: #4a4a4a; padding: 14px; border-radius: var(--ork-radius-md); position: sticky; top: 12px; }
-.sc-stage       { background: #fff; aspect-ratio: 8.5/11; overflow: hidden; }
+.sc-preview     { background: #4a4a4a; padding: 14px; border-radius: var(--ork-radius-md); position: sticky; top: 12px; } /* color-ok: neutral mat, so the paper reads true */
+.sc-stage       { background: #fff; aspect-ratio: 8.5/11; overflow: hidden; } /* color-ok: the paper */
 .sc-stage.is-busy { opacity: .45; transition: opacity .12s; }
 .sc-err         { color: var(--ork-red-danger); font-size: var(--ork-font-size-sm); margin-top: 8px; }
 .sc-err:empty   { display: none; }
@@ -234,17 +234,17 @@ $awardOption = static function (array $c) use ($awardLumAttr, $prefillKaId): str
 .sc-stage.is-stale { opacity: .35; filter: grayscale(.6); }
 .sc-stale       { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%);
                   width: min(320px, calc(100% - 40px)); box-sizing: border-box; padding: 14px 16px;
-                  background: #fff; color: #2d3748; border: 1px solid #c53030; border-radius: var(--ork-radius-md);
+                  background: var(--ork-card-bg); color: var(--ork-text); border: 1px solid var(--ork-status-danger); border-radius: var(--ork-radius-md);
                   box-shadow: var(--ork-shadow-float); text-align: center; }
 .sc-stale[hidden] { display: none; }
-.sc-stale-title { margin: 0 0 4px; font-weight: 700; font-size: var(--ork-font-size-md); color: #c53030; }
+.sc-stale-title { margin: 0 0 4px; font-weight: 700; font-size: var(--ork-font-size-md); color: var(--ork-status-danger); }
 .sc-stale-why   { margin: 0 0 10px; font-size: var(--ork-font-size-sm); line-height: 1.45; }
 .sc-stale-why:empty { display: none; }
-.sc-stale-retry { padding: 6px 16px; border: 1px solid #2b6cb0; border-radius: var(--ork-radius-sm); background: #2b6cb0;
-                  color: #fff; font: inherit; font-size: var(--ork-font-size-base); font-weight: 600; cursor: pointer; }
-.sc-stale-retry:hover, .sc-stale-retry:focus-visible { background: #2c5282; }
+.sc-stale-retry { padding: 6px 16px; border: 1px solid var(--ork-report-fill); border-radius: var(--ork-radius-sm); background: var(--ork-report-fill);
+                  color: var(--ork-text-on-accent); font: inherit; font-size: var(--ork-font-size-base); font-weight: 600; cursor: pointer; }
+.sc-stale-retry:hover, .sc-stale-retry:focus-visible { background: var(--ork-report-fill-hover); }
 /* The autocomplete's empty / unavailable row: not a choice, so not a .kn-ac-item. */
-.sc-ac-empty    { padding: 8px 12px; font-size: var(--ork-font-size-sm); color: #718096; cursor: default; }
+.sc-ac-empty    { padding: 8px 12px; font-size: var(--ork-font-size-sm); color: var(--ork-text-muted); cursor: default; }
 
 /* Rank pills. The pill itself is the shared .sc-rank-pill scheme in revised.css —
    identical to the grant and recommend surfaces. Only the legend is local. */
@@ -295,7 +295,7 @@ $awardOption = static function (array $c) use ($awardLumAttr, $prefillKaId): str
 .sc-seg-btn:hover:not([aria-pressed="true"]):not([aria-disabled="true"]) {
                   background: var(--rp-bg-light); border-color: var(--rp-border-strong); }
 .sc-seg-btn:focus-visible { outline: 2px solid var(--rp-accent); outline-offset: 1px; }
-.sc-seg-btn[aria-pressed="true"] { background: var(--rp-accent); border-color: var(--rp-accent); color: #fff; }
+.sc-seg-btn[aria-pressed="true"] { background: var(--rp-accent); border-color: var(--rp-accent); color: var(--ork-text-on-accent); }
 /* aria-disabled, not [disabled] — see the template note: the tip must still hover.
    Muted by colour, NOT opacity: opacity would fade the ::after tip bubble with it.
    Pressed-and-disabled is the scope default with no arms on file (nothing draws,
@@ -336,10 +336,8 @@ $awardOption = static function (array $c) use ($awardLumAttr, $prefillKaId): str
                   width: auto; max-width: none !important; min-width: 0 !important;
                   white-space: normal !important; text-align: left;
                   font: 400 var(--ork-font-size-xs)/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
-                  padding: 6px 10px; border-radius: var(--ork-radius-sm); background: #1a202c; color: #fff;
+                  padding: 6px 10px; border-radius: var(--ork-radius-sm); background: var(--ork-tip-bg); color: var(--ork-tip-text);
                   pointer-events: none; z-index: var(--z-tooltip); box-shadow: var(--ork-shadow-tooltip); }
-html[data-theme="dark"] #sc-design .sc-opt-info[data-tip]:hover::after,
-html[data-theme="dark"] #sc-design .sc-opt-info[data-tip]:focus-visible::after { background: #f7fafc; color: #1a202c; }
 #sc-design .sc-opt-info:focus-visible { outline: 2px solid var(--rp-accent); outline-offset: 2px; border-radius: 50%; }
 /* A checkbox with its choice beside it on the same line (Draw In: Heater | Circle). */
 #sc-design .sc-inline-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; }
@@ -379,17 +377,8 @@ html[data-theme="dark"] #sc-design .sc-opt-info[data-tip]:focus-visible::after {
 .sc-color-pair .sc-hex { flex: 1 1 auto; min-width: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
                   text-transform: uppercase; }
 .sc-hex[aria-invalid="true"] { border-color: var(--ork-red-danger); }
-.sc-hex-err     { color: #c53030; }
-html[data-theme="dark"] .sc-seg-btn[aria-pressed="true"] { background: #4c51bf; border-color: #818cf8; color: #fff; }
-html[data-theme="dark"] .sc-hex-err { color: #feb2b2; }
-html[data-theme="dark"] .sc-hex[aria-invalid="true"] { border-color: #fc8181; }
-html[data-theme="dark"] .sc-err { color: #fc8181; }
-html[data-theme="dark"] .sc-stale { background: #1a202c; color: #e2e8f0; border-color: #fc8181; box-shadow: var(--ork-shadow-float); }
-html[data-theme="dark"] .sc-stale-title { color: #fc8181; }
-html[data-theme="dark"] .sc-stale-retry { background: #4c51bf; border-color: #818cf8; }
-html[data-theme="dark"] .sc-stale-retry:hover,
-html[data-theme="dark"] .sc-stale-retry:focus-visible { background: #434190; }
-html[data-theme="dark"] .sc-ac-empty { color: #a0aec0; }
+.sc-hex-err     { color: var(--ork-status-danger); }
+html[data-theme="dark"] .sc-seg-btn[aria-pressed="true"] { background: var(--ork-report-fill); border-color: var(--ork-report-accent); color: var(--ork-text-on-accent); }
 
 html[data-theme="dark"] .sc-key-held  { background: linear-gradient(135deg, #2f6b4f, #1d4733); color: #c6f6d5; }
 html[data-theme="dark"] .sc-key-fwd   { background: linear-gradient(135deg, #345083, #23375a); color: #bee3f8; }

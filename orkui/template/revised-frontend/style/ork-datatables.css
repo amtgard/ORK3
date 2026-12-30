@@ -8,22 +8,20 @@
 .ork-dt-top .dataTables_length select { padding:.3rem 1.4rem .3rem .5rem; border:1px solid var(--ork-input-border); border-radius:var(--ork-radius-md); background-color:var(--ork-input-bg); }
 .ork-dt-bot { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:.5rem; margin-top:.5rem; }
 button.ork-dt-csv { display:inline-flex; align-items:center; gap:.4rem; padding:.4rem .75rem;
-    background:#1f2d4d; color:#fff; border:1px solid #1f2d4d; border-radius:var(--ork-radius-md); cursor:pointer;
+    background:var(--ork-btn-primary-bg); color:var(--ork-text-on-accent); border:1px solid var(--ork-btn-primary-bg); border-radius:var(--ork-radius-md); cursor:pointer;
     font-size:var(--ork-font-size-md); line-height:1; }
-button.ork-dt-csv:hover { background:#2a3d68; }
-button.ork-dt-csv:focus-visible { outline:2px solid #c9a23a; outline-offset:2px; }
+button.ork-dt-csv:hover { background:var(--ork-btn-primary-hover-bg); }
+button.ork-dt-csv:focus-visible { outline:2px solid var(--ork-focus-ring); outline-offset:2px; }
 
 /* Dark mode */
 html[data-theme="dark"] .ork-dt-top .dataTables_filter input,
 html[data-theme="dark"] .ork-dt-top .dataTables_length select {
-    background:#1c2432; color:#e6e9ef; border-color:#3a4557; }
-html[data-theme="dark"] .ork-dt-top .dataTables_filter input::placeholder { color:#8b95a7; }
+    background:var(--ork-input-bg); color:var(--ork-text); border-color:var(--ork-input-border); }
+html[data-theme="dark"] .ork-dt-top .dataTables_filter input::placeholder { color:var(--ork-text-muted); }
 html[data-theme="dark"] .dataTables_wrapper .dataTables_info,
 html[data-theme="dark"] .dataTables_wrapper .dataTables_length,
-html[data-theme="dark"] .dataTables_wrapper label { color:#c3cad6; }
-html[data-theme="dark"] .dataTables_wrapper .dataTables_paginate .paginate_button { color:#c3cad6 !important; }
+html[data-theme="dark"] .dataTables_wrapper label { color:var(--ork-text-secondary); }
+html[data-theme="dark"] .dataTables_wrapper .dataTables_paginate .paginate_button { color:var(--ork-text-secondary) !important; }
 html[data-theme="dark"] .dataTables_wrapper .dataTables_paginate .paginate_button.current,
 html[data-theme="dark"] .dataTables_wrapper .dataTables_paginate .paginate_button:hover {
-    color:#fff !important; background:#2a3d68; border-color:#3a4557; }
-html[data-theme="dark"] button.ork-dt-csv { background:#c9a23a; color:#1a1f29; border-color:#c9a23a; }
-html[data-theme="dark"] button.ork-dt-csv:hover { background:#d8b24a; }
+    color:var(--ork-text-on-accent) !important; background:var(--ork-btn-primary-bg); border-color:var(--ork-btn-primary-bg); }

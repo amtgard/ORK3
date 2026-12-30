@@ -52,7 +52,7 @@ $doorPath = static function (string $route, array $scope): string {
 #theme_container .sc-admin a.adm-btn:hover { text-decoration: none; }
 /* The theme's dark link tint is an id selector and would turn the label blue. */
 html[data-theme="dark"] #theme_container .sc-door a.adm-btn-primary,
-html[data-theme="dark"] #theme_container .sc-door a.adm-btn-primary:hover { color: #fff; }
+html[data-theme="dark"] #theme_container .sc-door a.adm-btn-primary:hover { color: var(--ork-text-on-accent); }
 .sc-door h2   { font-size: var(--ork-font-size-lg); margin: 0 0 6px; background: none; border: 0; padding: 0;
                 color: var(--rp-text); }
 .sc-door p    { font-size: var(--ork-font-size-sm); color: var(--rp-text-muted); line-height: 1.5; margin: 0 0 16px;
@@ -72,9 +72,9 @@ html[data-theme="dark"] #theme_container .sc-door a.adm-btn-primary:hover { colo
 /* The ORK Admin panel. Set apart from the doors above it on purpose (its own row, a
    dashed amber edge, a badge): an admin has to be able to tell at a glance that this
    is theirs by role, and that an officer looking at the same page does not have it. */
-.sc-admin        { margin-top: 16px; padding: 20px; border: 1.5px dashed #b7791f; }
+.sc-admin        { margin-top: 16px; padding: 20px; border: 1.5px dashed var(--ork-text-warn); }
 .sc-admin-badge  { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: var(--ork-radius-pill);
-                   background: #b7791f; color: #fff; font-size: var(--ork-font-size-xs); font-weight: 700;
+                   background: var(--ork-btn-warning-bg); color: var(--ork-text-on-accent); font-size: var(--ork-font-size-xs); font-weight: 700;
                    letter-spacing: .05em; text-transform: uppercase; }
 .sc-admin h2     { font-size: var(--ork-font-size-lg); margin: 10px 0 6px; background: none; border: 0; padding: 0;
                    color: var(--rp-text); }
@@ -91,12 +91,10 @@ html[data-theme="dark"] #theme_container .sc-door a.adm-btn-primary:hover { colo
 .sc-admin-none   { color: var(--rp-text-muted); font-size: var(--ork-font-size-sm); margin: 10px 0 0; }
 html[data-theme="dark"] .sc-admin h2 { color: var(--ork-text); background: none;
                                        border: 0; padding: 0; border-radius: 0; }
-html[data-theme="dark"] .sc-admin        { border-color: #d69e2e; }
-html[data-theme="dark"] .sc-admin-badge  { background: #d69e2e; color: #1a202c; }
 html[data-theme="dark"] .sc-admin-search { background: var(--ork-input-bg, #1f2733); color: var(--ork-text); border-color: var(--ork-border, #3a4557); }
 /* The theme's dark link tint is an id selector and would turn these labels blue. */
 html[data-theme="dark"] #theme_container .sc-admin-results a.adm-btn-primary,
-html[data-theme="dark"] #theme_container .sc-admin-results a.adm-btn-primary:hover { color: #fff; }
+html[data-theme="dark"] #theme_container .sc-admin-results a.adm-btn-primary:hover { color: var(--ork-text-on-accent); }
 html[data-theme="dark"] .sc-door h2 { color: var(--ork-text); background: none;
                                       border: 0; padding: 0; border-radius: 0; }
 </style>

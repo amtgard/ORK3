@@ -635,9 +635,9 @@ html[data-theme="dark"] .evb-slot-hover-drag { background: rgba(99, 179, 237, 0.
 .evb-type-layer .evb-block.evb-block-editing,
 .evb-type-layer .evb-block.evb-block-editing:hover {
     cursor: text; padding: 3px 6px;
-    box-shadow: inset 0 0 0 2px #fff, 0 3px 10px rgba(0, 0, 0, 0.3);
+    box-shadow: inset 0 0 0 2px var(--ork-text-on-accent), 0 3px 10px rgba(0, 0, 0, 0.3);
 }
-html[data-theme="dark"] .evb-type-layer .evb-block.evb-block-editing { box-shadow: inset 0 0 0 2px #fff, 0 3px 10px rgba(0, 0, 0, 0.6); }
+html[data-theme="dark"] .evb-type-layer .evb-block.evb-block-editing { box-shadow: inset 0 0 0 2px var(--ork-text-on-accent), 0 3px 10px rgba(0, 0, 0, 0.6); }
 .evb-block-editing .evb-entry .evb-entry-input,
 .evb-block-editing .evb-entry .evb-entry-input:focus {
     height: 15px; padding: 0; border: none; border-radius: 0; box-shadow: none;
@@ -669,17 +669,17 @@ html[data-theme="dark"] .evb-type-pop .evb-chip { box-shadow: 0 2px 6px rgba(0, 
 .evb-editing .evb-block.evb-selected,
 .evb-editing .evb-block.evb-selected:hover {
     z-index: 2;
-    box-shadow: inset 0 0 0 2px #fff, 0 0 0 2px var(--evb-ring), 0 3px 8px rgba(0, 0, 0, 0.28);
+    box-shadow: inset 0 0 0 2px var(--ork-text-on-accent), 0 0 0 2px var(--evb-ring), 0 3px 8px rgba(0, 0, 0, 0.28);
 }
 .evb-editing .evb-block.evb-selected.evb-block-striped {
-    box-shadow: inset -4px 0 0 var(--evb-stripe), inset 0 0 0 2px #fff, 0 0 0 2px var(--evb-ring), 0 3px 8px rgba(0, 0, 0, 0.28);
+    box-shadow: inset -4px 0 0 var(--evb-stripe), inset 0 0 0 2px var(--ork-text-on-accent), 0 0 0 2px var(--evb-ring), 0 3px 8px rgba(0, 0, 0, 0.28);
 }
 html[data-theme="dark"] .evb-editing .evb-block.evb-selected,
 html[data-theme="dark"] .evb-editing .evb-block.evb-selected:hover {
-    box-shadow: inset 0 0 0 2px #fff, 0 0 0 2px var(--evb-ring), 0 3px 8px rgba(0, 0, 0, 0.6);
+    box-shadow: inset 0 0 0 2px var(--ork-text-on-accent), 0 0 0 2px var(--evb-ring), 0 3px 8px rgba(0, 0, 0, 0.6);
 }
 html[data-theme="dark"] .evb-editing .evb-block.evb-selected.evb-block-striped {
-    box-shadow: inset -4px 0 0 var(--evb-stripe), inset 0 0 0 2px #fff, 0 0 0 2px var(--evb-ring), 0 3px 8px rgba(0, 0, 0, 0.6);
+    box-shadow: inset -4px 0 0 var(--evb-stripe), inset 0 0 0 2px var(--ork-text-on-accent), 0 0 0 2px var(--evb-ring), 0 3px 8px rgba(0, 0, 0, 0.6);
 }
 .evb-editing .evb-block.evb-selected:focus-visible { outline: none; }
 
@@ -724,7 +724,7 @@ html[data-theme="dark"] .evb-tool-swatch { box-shadow: 0 0 0 1px rgba(255, 255, 
     color: #fff; font-size: var(--ork-font-size-sm); font-weight: 700; line-height: 28px; text-align: center; cursor: pointer;
 }
 .evb-cat-menu button:hover { background: var(--evb-fill); color: #fff; filter: brightness(1.12); }
-.evb-cat-menu button[aria-pressed="true"] { box-shadow: inset 0 0 0 2px #fff, 0 0 0 2px var(--evb-ring); }
+.evb-cat-menu button[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--ork-text-on-accent), 0 0 0 2px var(--evb-ring); }
 .evb-cat-menu button:focus-visible { outline: 2px solid var(--evb-ring); outline-offset: 1px; }
 
 /* ---- Moving and resizing blocks (evb-drag.js) ---- */

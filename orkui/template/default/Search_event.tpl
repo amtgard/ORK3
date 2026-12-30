@@ -18,9 +18,8 @@
 	font-size:var(--ork-font-size-4xl); font-weight:700; color:var(--ork-text); margin:0;
 	background:transparent; border:none; padding:0; border-radius:0; text-shadow:none;
 }
-html[data-theme="dark"] .se-header-title,
-html:not([data-theme="light"]):not([data-theme="dark"]) .se-header-title {
-	background:transparent; border:none; color:#e2e8f0; text-shadow:none;
+html[data-theme="dark"] .se-header-title {
+	background:transparent; border:none; color:var(--ork-text); text-shadow:none;
 }
 .se-header-sub { font-size:var(--ork-font-size-base); color:var(--ork-text-on-ground); margin-top:1px; }
 

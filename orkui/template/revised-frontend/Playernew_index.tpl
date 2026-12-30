@@ -347,7 +347,7 @@ if (!in_array($_pnNameFont, $_pnFontAllowed)) $_pnNameFont = '';
 .pna-tenure-since{font-size:var(--ork-font-size-xs);color:var(--ork-text-hint);margin-top:6px}
 .pna-tenure-info-btn{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:var(--ork-alert-info-bg);color:var(--ork-link);font-size:var(--ork-font-size-2xs);cursor:help;border:1px solid var(--ork-line-info);position:relative;z-index:10;flex-shrink:0;margin-top:8px;vertical-align:middle}
 .pna-tenure-info-btn .pna-tenure-info-text{display:none;position:fixed;width:260px;background:var(--ork-bg-dark);color:var(--ork-text-on-accent);font-size:var(--ork-font-size-sm);font-weight:400;line-height:1.5;padding:8px 10px;border-radius:var(--ork-radius-md);pointer-events:none;z-index:9999;white-space:normal;box-shadow:var(--ork-shadow-tooltip)}
-@keyframes pna-card-glow{0%,100%{box-shadow:0 0 10px 3px #f687b360,0 1px 3px rgba(0,0,0,.07)}25%{box-shadow:0 0 10px 3px #63b3ed60,0 1px 3px rgba(0,0,0,.07)}50%{box-shadow:0 0 10px 3px #68d39160,0 1px 3px rgba(0,0,0,.07)}75%{box-shadow:0 0 10px 3px #f6ad5560,0 1px 3px rgba(0,0,0,.07)}}
+@keyframes pna-card-glow{0%,100%{box-shadow:0 0 10px 3px #f687b360,0 1px 3px rgba(0,0,0,.07)}25%{box-shadow:0 0 10px 3px #63b3ed60,0 1px 3px rgba(0,0,0,.07)}50%{box-shadow:0 0 10px 3px #68d39160,0 1px 3px rgba(0,0,0,.07)}75%{box-shadow:0 0 10px 3px #f6ad5560,0 1px 3px rgba(0,0,0,.07)}} /* color-ok: rainbow glow */
 .pna-card-anni{animation:pna-card-glow 3s ease infinite}
 /* Survey alert link → the Available Surveys card pulses twice to say "here". */
 @keyframes pna-survey-pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--ork-link) 75%,transparent)}45%{box-shadow:0 0 0 7px color-mix(in srgb,var(--ork-link) 40%,transparent)}100%{box-shadow:0 0 0 14px color-mix(in srgb,var(--ork-link) 0%,transparent)}}
@@ -562,7 +562,7 @@ html[data-theme="dark"] .pn-move-warning { background: var(--ork-badge-gold-bg);
 html[data-theme="dark"] .pn-mp-player-locked { background: var(--ork-bg-secondary); border-color: var(--ork-border); color: var(--ork-text-secondary); }
 html[data-theme="dark"] .pn-mp-toggle-btn { background: var(--ork-bg-secondary); color: var(--ork-text-secondary); border-color: var(--ork-border); }
 html[data-theme="dark"] .pn-mp-toggle-btn:hover { border-color: var(--ork-text-muted); }
-html[data-theme="dark"] .pn-mp-toggle-btn.pn-mp-active { background: var(--ork-link); color: var(--ork-text-on-accent); border-color: var(--ork-link); }
+html[data-theme="dark"] .pn-mp-toggle-btn.pn-mp-active { background: var(--ork-btn-primary-bg); color: var(--ork-text-on-accent); border-color: var(--ork-btn-primary-bg); }
 html[data-theme="dark"] .pn-mp-cascade-sel { background: var(--ork-input-bg); color: var(--ork-text); border-color: var(--ork-input-border); }
 html[data-theme="dark"] .pn-mp-cascade-sel:disabled { background: var(--ork-bg-tertiary); color: var(--ork-text-muted); }
 html[data-theme="dark"] .pn-char-count { color: var(--ork-text-muted); }
@@ -1180,7 +1180,7 @@ html[data-theme="dark"] .dp-no-restrict-row:hover{background:var(--ork-border)}
 .pna-notif-list { list-style: none; margin: 0; padding: 0; }
 .pna-notif-item { display: flex; align-items: center; gap: 9px; padding: 10px 14px; border-bottom: 1px solid var(--ork-divider); font-size: var(--ork-font-size-base); }
 .pna-notif-item:last-child { border-bottom: none; }
-.pna-notif-unread { background: var(--ork-alert-info-bg); box-shadow: inset 3px 0 0 #2b6cb0; }
+.pna-notif-unread { background: var(--ork-alert-info-bg); box-shadow: inset 3px 0 0 var(--ork-link); }
 .pna-notif-icon { color: var(--ork-status-warning); flex-shrink: 0; }
 .pna-notif-msg { flex: 1; color: var(--ork-text); text-decoration: none; }
 a.pna-notif-msg:hover { text-decoration: underline; }
@@ -3341,7 +3341,7 @@ html[data-theme="dark"] .pna-notif-clearall { color: var(--ork-text-muted); }
    the navy form; color-scheme is scoped to this modal rather than set globally. */
 html[data-theme="dark"] #pn-qual-overlay { color-scheme: dark; }
 html[data-theme="dark"] #pn-qual-overlay input[type="radio"],
-html[data-theme="dark"] #pn-qual-overlay input[type="date"] { accent-color: #63b3ed; }
+html[data-theme="dark"] #pn-qual-overlay input[type="date"] { accent-color: var(--ork-link); }
 @media (max-width: 600px) {
 	/* Yes/No were 19px tall and 15px apart — the control that grants or revokes
 	   a qualification. Box them so each is a 44px target. */

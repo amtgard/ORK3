@@ -80,7 +80,7 @@ $displayTitle = static function (array $a): string {
 .rp-table-area table.dataTable tbody .sc-actions a.adm-btn-primary,
 .rp-table-area table.dataTable tbody .sc-actions a.adm-btn-primary:hover,
 html[data-theme="dark"] #theme_container .sc-actions a.adm-btn-primary,
-html[data-theme="dark"] #theme_container .sc-actions a.adm-btn-primary:hover { color: #fff; }
+html[data-theme="dark"] #theme_container .sc-actions a.adm-btn-primary:hover { color: var(--ork-text-on-accent); }
 .rp-table-area table.dataTable tbody .sc-actions a.adm-btn:hover { text-decoration: none; }
 .sc-credit      { margin-top: 22px; font-size: var(--ork-font-size-xs); color: var(--rp-text-muted); line-height: 1.6;
                   text-align: left; }

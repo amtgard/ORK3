@@ -30,13 +30,13 @@
 .fp-logo-text {
 	font-size: var(--ork-font-size-2xl);
 	font-weight: 700;
-	color: #1a202c;
+	color: var(--ork-text-strong);
 }
 .fp-logo-text span { color: var(--ork-blue-primary); }
 .fp-heading {
 	font-size: var(--ork-font-size-4xl);
 	font-weight: 700;
-	color: #1a202c;
+	color: var(--ork-text-strong);
 	margin: 0 0 6px 0;
 	background: transparent !important;
 	border: none !important;
@@ -68,14 +68,14 @@
 	border: 1px solid var(--ork-input-border);
 	border-radius: var(--ork-radius-md);
 	font-size: var(--ork-font-size-md);
-	color: #2d3748;
+	color: var(--ork-text);
 	background: var(--ork-input-bg);
 	transition: border-color 0.15s, box-shadow 0.15s;
 	box-sizing: border-box;
 }
 .fp-input:focus {
 	outline: none;
-	border-color: #4299e1;
+	border-color: var(--ork-focus-ring);
 	box-shadow: var(--ork-shadow-focus-wide);
 	background: var(--ork-card-bg);
 }
@@ -97,8 +97,8 @@
 .fp-btn {
 	width: 100%;
 	padding: 11px;
-	background: var(--ork-blue-primary);
-	color: #fff;
+	background: var(--ork-btn-primary-bg);
+	color: var(--ork-text-on-accent);
 	border: none;
 	border-radius: var(--ork-radius-md);
 	font-size: var(--ork-font-size-lg);
@@ -107,7 +107,7 @@
 	transition: background 0.15s;
 	margin-top: 20px;
 }
-.fp-btn:hover { background: #2a4a7f; }
+.fp-btn:hover { background: var(--ork-btn-primary-hover-bg); }
 .fp-back {
 	display: block;
 	margin-top: 16px;
@@ -125,14 +125,14 @@
 	line-height: 1.5;
 }
 .fp-message-success {
-	background: #f0fff4;
-	border: 1px solid #9ae6b4;
-	color: #276749;
+	background: var(--ork-alert-success-bg);
+	border: 1px solid var(--ork-alert-success-border);
+	color: var(--ork-status-success);
 }
 .fp-message-error {
-	background: #fff5f5;
-	border: 1px solid #fed7d7;
-	color: #c53030;
+	background: var(--ork-bg-danger-soft);
+	border: 1px solid var(--ork-line-danger-soft);
+	color: var(--ork-status-danger);
 }
 .fp-message-detail {
 	font-weight: 600;
@@ -147,13 +147,13 @@ html[data-theme="dark"] .fp-wrap {
 	box-shadow: var(--ork-shadow-panel);
 }
 html[data-theme="dark"] .fp-logo-icon {
-	color: #90cdf4;
+	color: var(--ork-link-bright);
 }
 html[data-theme="dark"] .fp-logo-text {
 	color: var(--ork-text);
 }
 html[data-theme="dark"] .fp-logo-text span {
-	color: #90cdf4;
+	color: var(--ork-link-bright);
 }
 html[data-theme="dark"] .fp-heading {
 	color: var(--ork-text);
@@ -171,7 +171,7 @@ html[data-theme="dark"] .fp-input {
 }
 html[data-theme="dark"] .fp-input:focus {
 	background: var(--ork-bg-tertiary);
-	border-color: #63b3ed;
+	border-color: var(--ork-input-focus);
 	box-shadow: var(--ork-shadow-focus-wide);
 }
 html[data-theme="dark"] .fp-divider {
@@ -181,24 +181,8 @@ html[data-theme="dark"] .fp-divider::before,
 html[data-theme="dark"] .fp-divider::after {
 	background: var(--ork-border);
 }
-html[data-theme="dark"] .fp-btn {
-	background: #2b4c7e;
-}
-html[data-theme="dark"] .fp-btn:hover {
-	background: #3a5f96;
-}
 html[data-theme="dark"] .fp-back {
-	color: #90cdf4;
-}
-html[data-theme="dark"] .fp-message-success {
-	background: #1c4532;
-	border-color: #276749;
-	color: #9ae6b4;
-}
-html[data-theme="dark"] .fp-message-error {
-	background: #742a2a;
-	border-color: #c53030;
-	color: #fed7d7;
+	color: var(--ork-link-bright);
 }
 </style>
 

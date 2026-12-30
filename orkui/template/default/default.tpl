@@ -75,12 +75,12 @@
 	display: flex;
 	align-items: flex-start;
 	gap: 10px;
-	background: #e8f4fd;
-	border: 1px solid #90cdf4;
+	background: var(--ork-alert-info-bg);
+	border: 1px solid var(--ork-line-info);
 	border-radius: var(--ork-radius-lg);
 	padding: 11px 16px;
 	margin: 0 0 14px;
-	color: #1a4f72;
+	color: var(--ork-text-info);
 	font-size: var(--ork-font-size-md);
 	line-height: 1.5;
 }
@@ -490,35 +490,35 @@ html[data-theme="dark"] .hm-logo-cell .hm-logo-dark {
   display: block;
 }
 html[data-theme="dark"] .hm-stat-value {
-  color: #fff;
+  color: var(--ork-text-on-accent);
   text-shadow: 0 1px 3px rgba(0,0,0,0.3);
 }
 html[data-theme="dark"] .hm-stat-label {
   color: rgba(255,255,255,0.6);
 }
 html[data-theme="dark"] .hm-card-name {
-  color: #fff;
+  color: var(--ork-text-on-accent);
   text-shadow: 0 1px 3px rgba(0,0,0,0.3);
 }
 html[data-theme="dark"] .hm-card-stat {
   color: rgba(255,255,255,0.6);
 }
 html[data-theme="dark"] .hm-prinz-name {
-  color: #fff;
+  color: var(--ork-text-on-accent);
   text-shadow: 0 1px 2px rgba(0,0,0,0.3);
 }
 html[data-theme="dark"] .hm-prinz-stat {
   color: rgba(255,255,255,0.55);
 }
 html[data-theme="dark"] .hm-section-title {
-  color: #fff;
+  color: var(--ork-text-on-accent);
   text-shadow: 0 1px 2px rgba(0,0,0,0.2);
 }
 html[data-theme="dark"] .hm-section-title i {
   color: rgba(255,255,255,0.7);
 }
 html[data-theme="dark"] .hm-card-heraldry-wrap::after {
-  background: linear-gradient(to bottom, rgba(45,55,72,0) 0%, rgba(45,55,72,0.6) 40%, #2d3748 100%);
+  background: linear-gradient(to bottom, rgba(45,55,72,0) 0%, rgba(45,55,72,0.6) 40%, var(--ork-card-bg) 100%);
 }
 html[data-theme="dark"] .hm-kingdom-card:hover {
   border-color: var(--ork-border-dark);

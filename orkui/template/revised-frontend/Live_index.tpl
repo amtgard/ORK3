@@ -29,12 +29,12 @@
 	border-bottom: 1px solid var(--ork-border);
 }
 .lv-header h1 { margin: 0; font-size: var(--ork-font-size-2xl); font-weight: 700; letter-spacing: .02em; background: none; border: none; padding: 0; border-radius: 0; color: inherit; text-shadow: none; box-shadow: none; }
-.lv-status-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #48bb78; margin-right: 4px; animation: lv-pulse 2s ease-in-out infinite; }
+.lv-status-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--ork-success-bright); margin-right: 4px; animation: lv-pulse 2s ease-in-out infinite; }
 @keyframes lv-pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.35; } }
 .lv-subhead { display: flex; gap: 16px; font-size: var(--ork-font-size-sm); color: var(--ork-text-muted); }
 .lv-subhead b { color: var(--ork-text); font-weight: 600; }
 .lv-headline { display: flex; align-items: center; gap: 10px; margin-left: auto; }
-.lv-headline .lv-big { font-size: var(--ork-font-size-7xl); font-weight: 800; color: #48bb78; line-height: 1; }
+.lv-headline .lv-big { font-size: var(--ork-font-size-7xl); font-weight: 800; color: var(--ork-success-bright); line-height: 1; }
 .lv-headline .lv-label { font-size: var(--ork-font-size-xs); color: var(--ork-text-muted); text-transform: uppercase; letter-spacing: .1em; line-height: 1.3; }
 .lv-help-btn { background: var(--ork-bg-secondary); border: 1px solid var(--ork-border); color: var(--ork-text-muted); width: 26px; height: 26px; border-radius: 50%; cursor: pointer; font-size: var(--ork-font-size-base); line-height: 1; padding: 0; }
 .lv-help-btn:hover { color: var(--ork-text); }
@@ -51,7 +51,7 @@
 .lv-help-pop dd { margin: 0; align-self: center; color: var(--ork-text); }
 
 #lv-map { background: var(--ork-bg-tertiary); }
-.lv-fit-btn { display: flex; align-items: center; justify-content: center; color: #333; }
+.lv-fit-btn { display: flex; align-items: center; justify-content: center; color: #333; } /* color-ok: the map's own white button */
 .lv-fit-bar { margin-top: 8px; }
 .lv-aside {
 	background: var(--ork-card-bg); border-left: 1px solid var(--ork-border);
@@ -85,11 +85,13 @@
 .lv-pi-btn:hover { background: var(--ork-bg-tertiary); color: var(--ork-text); }
 .lv-pi-key { background: var(--ork-card-bg); border: 1px solid var(--ork-border); color: var(--ork-text-muted); padding: 1px 5px; border-radius: var(--ork-radius-xs); font-size: var(--ork-font-size-2xs); font-family: 'SF Mono', Menlo, monospace; line-height: 1.2; }
 /* Key caps: raised white in light; dark keeps its original recessed --ork-bg fill (card-bg would vanish on the #2d3748 box). */
+/* The site gives dark headings a grey box; these sit on their own background. */
+html[data-theme="dark"] .lv-header h1 { background: none; }
 html[data-theme="dark"] .lv-search-box kbd, html[data-theme="dark"] .lv-pi-key { background: var(--ork-bg); }
 .lv-pi-loc { font-size: var(--ork-font-size-xs); color: var(--ork-text-muted); margin-bottom: 10px; }
 .lv-pi-stats { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
 .lv-pi-stat { text-align: center; padding: 6px 4px; background: var(--ork-bg-secondary); border-radius: var(--ork-radius-sm); }
-.lv-pi-stat .lv-num { font-size: var(--ork-font-size-3xl); font-weight: 700; color: #48bb78; line-height: 1; }
+.lv-pi-stat .lv-num { font-size: var(--ork-font-size-3xl); font-weight: 700; color: var(--ork-success-bright); line-height: 1; }
 .lv-pi-stat .lv-lbl { font-size: var(--ork-font-size-3xs); color: var(--ork-text-muted); text-transform: uppercase; letter-spacing: .06em; margin-top: 4px; }
 .lv-pi-weather { margin-top: 10px; padding: 8px 10px; background: var(--ork-bg-secondary); border-radius: var(--ork-radius-sm); display: flex; align-items: center; gap: 8px; font-size: var(--ork-font-size-sm); color: var(--ork-text); }
 .lv-pi-weather .lv-wx-now { font-weight: 600; }
@@ -105,8 +107,8 @@ html[data-theme="dark"] .lv-search-box kbd, html[data-theme="dark"] .lv-pi-key {
 .lv-t-row .lv-t-msg { flex: 1; color: var(--ork-text); }
 .lv-t-row .lv-t-park { color: var(--ork-link-bright); font-weight: 600; cursor: pointer; }
 .lv-t-row .lv-t-park:hover { text-decoration: underline; }
-.lv-t-row .lv-t-celebrate { color: #d69e2e; font-weight: 700; }
-.lv-t-row .lv-t-self { color: #48bb78; font-size: 0.85em; font-weight: 600; cursor: help; }
+.lv-t-row .lv-t-celebrate { color: var(--ork-star); font-weight: 700; }
+.lv-t-row .lv-t-self { color: var(--ork-success-bright); font-size: 0.85em; font-weight: 600; cursor: help; }
 .lv-t-row.enter { animation: lv-enter .35s ease; }
 @keyframes lv-enter { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
 
@@ -115,10 +117,10 @@ html[data-theme="dark"] .lv-search-box kbd, html[data-theme="dark"] .lv-pi-key {
 .lv-legend .lv-sw.s1 { background: rgba(72,187,120,0.85); }
 .lv-legend .lv-sw.s2 { background: rgba(72,187,120,0.45); }
 .lv-legend .lv-sw.s3 { background: rgba(72,187,120,0.18); }
-.lv-legend .lv-sw.ev { background: #ed8936; }
+.lv-legend .lv-sw.ev { background: #ed8936; } /* color-ok: matches the map marker */
 
 .lv-toast-wrap { position: fixed; top: 110px; left: 50%; transform: translateX(-50%); z-index: 10000; display: flex; flex-direction: column; gap: 8px; align-items: center; pointer-events: none; }
-.lv-toast { background: linear-gradient(135deg, #d69e2e, #f6e05e); color: #1a202c; font-weight: 700; padding: 10px 18px; border-radius: var(--ork-radius-pill); box-shadow: 0 4px 24px rgba(246,224,94,0.4); animation: lv-pop 4s forwards; }
+.lv-toast { background: linear-gradient(135deg, #d69e2e, #f6e05e); color: #1a202c; font-weight: 700; padding: 10px 18px; border-radius: var(--ork-radius-pill); box-shadow: 0 4px 24px rgba(246,224,94,0.4); animation: lv-pop 4s forwards; } /* color-ok: gold, a first ever sign-in */
 @keyframes lv-pop { 0% { opacity: 0; transform: scale(0.7); } 10% { opacity: 1; transform: scale(1.05); } 20% { transform: scale(1); } 80% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(0.95) translateY(-8px); } }
 
 @media (max-width: 768px) {
@@ -134,8 +136,8 @@ html[data-theme="dark"] .lv-search-box kbd, html[data-theme="dark"] .lv-pi-key {
 	.lv-aside { border-left: 0; border-top: 1px solid var(--ork-border); max-height: none; min-width: 0; overflow-x: hidden; }
 }
 /* The map credit (OpenStreetMap / CARTO) in dark mode */
-html[data-theme="dark"] #lv-map .leaflet-control-attribution { background: rgba(26,32,44,0.8); color: #a0aec0; }
-html[data-theme="dark"] #lv-map .leaflet-control-attribution a { color: #63b3ed; }
+html[data-theme="dark"] #lv-map .leaflet-control-attribution { background: rgba(26,32,44,0.8); color: var(--ork-text-muted); }
+html[data-theme="dark"] #lv-map .leaflet-control-attribution a { color: var(--ork-link); }
 </style>
 
 <div class="lv-layout">

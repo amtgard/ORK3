@@ -252,7 +252,9 @@
 .wx-event-wx .wx-event-empty { font-size: var(--ork-font-size-xs); color: var(--ork-text-muted, #a0aec0); font-style: italic; }
 .wx-event-badge { display: inline-block; padding: 1px 6px; border-radius: var(--ork-radius-xl); font-size: var(--ork-font-size-2xs); font-weight: 600; margin-left: 4px; vertical-align: middle; }
 .wx-event-badge-warning { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
-.wx-event-badge-caution { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
+.wx-event-badge-caution { background: var(--ork-alert-warning-bg); color: var(--ork-alert-warning-text); border: 1px solid var(--ork-alert-warning-border); }
+/* The site gives dark headings a grey box; these sit on their own background. */
+html[data-theme="dark"] .wx-rundown h2, html[data-theme="dark"] .wx-map-header h2, html[data-theme="dark"] .wx-play-header h2, html[data-theme="dark"] .wx-events-header h2 { background: none; }
 html[data-theme="dark"] .wx-event-badge-warning { background: #450a0a; color: #fca5a5; border-color: #7f1d1d; }
 html[data-theme="dark"] .wx-event-badge-caution { background: #422006; color: #fcd34d; border-color: #78350f; }
 
@@ -269,8 +271,8 @@ html[data-theme="dark"] .wx-event-badge-caution { background: #422006; color: #f
 .wx-pill:focus-visible { box-shadow: 0 0 0 2px var(--ork-link-bright, #2b6cb0); }
 html[data-theme="dark"] .wx-pill { color: var(--ork-text, #e2e8f0); }
 html[data-theme="dark"] .wx-pill:hover { background: rgba(255,255,255,0.04); }
-html[data-theme="dark"] .wx-pill.active { background: rgba(99, 179, 237, 0.10); border-color: #63b3ed; }
-html[data-theme="dark"] .wx-pill:focus-visible { box-shadow: 0 0 0 2px #63b3ed; }
+html[data-theme="dark"] .wx-pill.active { background: rgba(99, 179, 237, 0.10); border-color: var(--ork-input-focus); }
+html[data-theme="dark"] .wx-pill:focus-visible { box-shadow: 0 0 0 2px var(--ork-link); }
 .wx-pill-day { font-size: var(--ork-font-size-xs); font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
 .wx-pill-date { font-size: var(--ork-font-size-xs); color: var(--ork-text-muted, #718096); margin-top: 2px; }
 .wx-pill-dot { display: block; width: 7px; height: 7px; border-radius: 50%; margin: 5px auto 0; }
@@ -288,7 +290,7 @@ html[data-theme="dark"] .wx-pill:focus-visible { box-shadow: 0 0 0 2px #63b3ed; 
 html[data-theme="dark"] .wx-play-toggle:hover { background: rgba(255,255,255,0.05); }
 /* Mode is conveyed by label text + the banner — no loud active-fill needed. */
 .wx-play-toggle.active { background: rgba(43, 108, 176, 0.10); border-color: var(--ork-link-bright, #2b6cb0); }
-html[data-theme="dark"] .wx-play-toggle.active { background: rgba(99, 179, 237, 0.12); border-color: #63b3ed; color: #63b3ed; }
+html[data-theme="dark"] .wx-play-toggle.active { background: rgba(99, 179, 237, 0.12); border-color: var(--ork-input-focus); color: var(--ork-link); }
 .wx-play-search { background: var(--ork-input-bg); border: 1px solid var(--ork-input-border); border-radius: var(--ork-radius-md); padding: 3px 8px; font-size: var(--ork-font-size-sm); color: var(--ork-text, #2d3748); width: 130px; outline: none; }
 .wx-play-search:focus { border-color: var(--ork-link-bright, #2b6cb0); background: var(--ork-card-bg); }
 html[data-theme="dark"] .wx-play-search { background: var(--ork-bg-secondary, #1a202c); color: var(--ork-text, #e2e8f0); }
@@ -296,12 +298,10 @@ html[data-theme="dark"] .wx-play-search { background: var(--ork-bg-secondary, #1
 
 /* Filter-state banner — appears between the header and the list when the
    "flagged" mode is active so users understand they're seeing a curated subset. */
-.wx-play-mode { display: none; align-items: center; gap: 8px; padding: 6px 10px; margin: 0 0 8px; border-radius: var(--ork-radius-md); background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; font-size: var(--ork-font-size-sm); }
+.wx-play-mode { display: none; align-items: center; gap: 8px; padding: 6px 10px; margin: 0 0 8px; border-radius: var(--ork-radius-md); background: var(--ork-alert-warning-bg); color: var(--ork-alert-warning-text); border: 1px solid var(--ork-alert-warning-border); font-size: var(--ork-font-size-sm); }
 .wx-play-mode .wx-play-mode-icon { font-size: var(--ork-font-size-md); }
-.wx-play-mode .wx-play-mode-clear { margin-left: auto; background: transparent; border: 0; color: #92400e; text-decoration: underline; font-size: var(--ork-font-size-xs); cursor: pointer; padding: 0; }
+.wx-play-mode .wx-play-mode-clear { margin-left: auto; background: transparent; border: 0; color: var(--ork-alert-warning-text); text-decoration: underline; font-size: var(--ork-font-size-xs); cursor: pointer; padding: 0; }
 .wx-play.is-flagged-mode .wx-play-mode { display: flex; }
-html[data-theme="dark"] .wx-play-mode { background: #422006; color: #fcd34d; border-color: #78350f; }
-html[data-theme="dark"] .wx-play-mode .wx-play-mode-clear { color: #fcd34d; }
 .wx-play-row { display: grid; grid-template-columns: 1fr auto; gap: 14px; padding: 9px 0; border-bottom: 1px solid var(--ork-divider, #e2e8f0); align-items: center; }
 .wx-play-row[data-park-id]:hover { background: var(--ork-bg-secondary, #f7fafc); cursor: pointer; }
 .wx-play-row:last-child { border-bottom: 0; }
@@ -328,27 +328,27 @@ html[data-theme="dark"] #wx-zoom-out:hover { background: rgba(255,255,255,0.05);
 .wx-map-legend span { display: inline-flex; align-items: center; gap: 4px; }
 .wx-map-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; border: 1px solid rgba(0,0,0,0.2); }
 .wx-map { width: 100%; height: 360px; border-radius: var(--ork-radius-md); overflow: hidden; }
-html[data-theme="dark"] .wx-map { background: #1a202c; }
+html[data-theme="dark"] .wx-map { background: var(--ork-bg); }
 /* Tone down Leaflet's default white zoom controls in dark mode */
 html[data-theme="dark"] .wx-map .leaflet-bar a,
-html[data-theme="dark"] .wx-map .leaflet-bar a:hover { background: #2d3748; color: #e2e8f0; border-bottom-color: #4a5568; }
-html[data-theme="dark"] .wx-map .leaflet-bar a:hover { background: #4a5568; }
-html[data-theme="dark"] .wx-map .leaflet-bar { border-color: #4a5568; box-shadow: var(--ork-shadow-raised); }
-html[data-theme="dark"] .wx-map .leaflet-bar a.leaflet-disabled { background: #1a202c; color: #4a5568; }
+html[data-theme="dark"] .wx-map .leaflet-bar a:hover { background: var(--ork-card-bg); color: var(--ork-text-strong); border-bottom-color: var(--ork-border); }
+html[data-theme="dark"] .wx-map .leaflet-bar a:hover { background: var(--ork-btn-neutral-bg); }
+html[data-theme="dark"] .wx-map .leaflet-bar { border-color: var(--ork-border); box-shadow: var(--ork-shadow-raised); }
+html[data-theme="dark"] .wx-map .leaflet-bar a.leaflet-disabled { background: var(--ork-bg); color: var(--ork-text-lighter); }
 /* Leaflet popups in dark mode */
-html[data-theme="dark"] .wx-map .leaflet-popup-content-wrapper { background: #2d3748; color: #e2e8f0; box-shadow: var(--ork-shadow-float); }
-html[data-theme="dark"] .wx-map .leaflet-popup-tip { background: #2d3748; }
-html[data-theme="dark"] .wx-map .leaflet-popup-close-button { color: #a0aec0; }
-html[data-theme="dark"] .wx-map .leaflet-popup-close-button:hover { color: #e2e8f0; }
-html[data-theme="dark"] .wx-map-popup .wx-pp-meta { color: #a0aec0; }
+html[data-theme="dark"] .wx-map .leaflet-popup-content-wrapper { background: var(--ork-card-bg); color: var(--ork-text-strong); box-shadow: var(--ork-shadow-float); }
+html[data-theme="dark"] .wx-map .leaflet-popup-tip { background: var(--ork-card-bg); }
+html[data-theme="dark"] .wx-map .leaflet-popup-close-button { color: var(--ork-text-muted); }
+html[data-theme="dark"] .wx-map .leaflet-popup-close-button:hover { color: var(--ork-text-strong); }
+html[data-theme="dark"] .wx-map-popup .wx-pp-meta { color: var(--ork-text-muted); }
 /* The map credit (OpenStreetMap / CARTO) in dark mode */
-html[data-theme="dark"] .wx-map .leaflet-control-attribution { background: rgba(26,32,44,0.8); color: #a0aec0; }
-html[data-theme="dark"] .wx-map .leaflet-control-attribution a { color: #63b3ed; }
-html[data-theme="dark"] .wx-map .leaflet-tooltip { background: #2d3748; color: #e2e8f0; border-color: #4a5568; box-shadow: var(--ork-shadow-raised); }
-html[data-theme="dark"] .wx-map .leaflet-tooltip-top:before { border-top-color: #2d3748; }
-html[data-theme="dark"] .wx-map .leaflet-tooltip-bottom:before { border-bottom-color: #2d3748; }
-html[data-theme="dark"] .wx-map .leaflet-tooltip-left:before { border-left-color: #2d3748; }
-html[data-theme="dark"] .wx-map .leaflet-tooltip-right:before { border-right-color: #2d3748; }
+html[data-theme="dark"] .wx-map .leaflet-control-attribution { background: rgba(26,32,44,0.8); color: var(--ork-text-muted); }
+html[data-theme="dark"] .wx-map .leaflet-control-attribution a { color: var(--ork-link); }
+html[data-theme="dark"] .wx-map .leaflet-tooltip { background: var(--ork-card-bg); color: var(--ork-text-strong); border-color: var(--ork-border); box-shadow: var(--ork-shadow-raised); }
+html[data-theme="dark"] .wx-map .leaflet-tooltip-top:before { border-top-color: var(--ork-border-dark); }
+html[data-theme="dark"] .wx-map .leaflet-tooltip-bottom:before { border-bottom-color: var(--ork-border-dark); }
+html[data-theme="dark"] .wx-map .leaflet-tooltip-left:before { border-left-color: var(--ork-border-dark); }
+html[data-theme="dark"] .wx-map .leaflet-tooltip-right:before { border-right-color: var(--ork-border-dark); }
 .wx-map-popup { font-size: var(--ork-font-size-sm); line-height: 1.4; }
 .wx-map-popup .wx-pp-name { font-weight: 700; font-size: var(--ork-font-size-base); }
 .wx-map-popup .wx-pp-name a { color: var(--ork-link-bright, #2b6cb0); text-decoration: none; }
@@ -362,7 +362,7 @@ html[data-theme="dark"] .wx-map .leaflet-tooltip-right:before { border-right-col
 /* "(feels 107/41°)" tail — muted so it reads as a modifier on the primary temp,
    not a second competing number. Slightly lighter weight for the same reason. */
 .wx-feels { color: var(--ork-text-muted, #718096); font-weight: 500; font-size: 0.9em; margin-left: 2px; }
-html[data-theme="dark"] .wx-feels { color: #a0aec0; }
+html[data-theme="dark"] .wx-feels { color: var(--ork-text-muted); }
 </style>
 
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
@@ -412,10 +412,10 @@ html[data-theme="dark"] .wx-feels { color: #a0aec0; }
 			<h2 id="wx-map-title">🗺️ Conditions Map — Today</h2>
 			<button id="wx-zoom-out">Esc — Reset Zoom</button>
 			<div class="wx-map-legend">
-				<span><i style="background:#e53e3e;"></i>Warning</span>
-				<span><i style="background:#dd6b20;"></i>Caution</span>
-				<span><i style="background:#48bb78;"></i>Favorable</span>
-				<span><i style="background:#a0aec0;"></i>No forecast</span>
+				<span><i style="background:#e53e3e;"></i>Warning</span><?php /* color-ok: matches the map pins */ ?>
+				<span><i style="background:#dd6b20;"></i>Caution</span><?php /* color-ok: matches the map pins */ ?>
+				<span><i style="background:#48bb78;"></i>Favorable</span><?php /* color-ok: matches the map pins */ ?>
+				<span><i style="background:#a0aec0;"></i>No forecast</span><?php /* color-ok: matches the map pins */ ?>
 			</div>
 		</div>
 		<div class="wx-map" id="wx-map"></div>

@@ -227,11 +227,11 @@ $show_charts = $total > 0;
 .att-event-nudge-btn {
 	display: inline-flex; align-items: center; gap: 6px;
 	padding: 6px 12px; border-radius: var(--ork-radius-md);
-	background: var(--ork-link, #2b6cb0); color: var(--ork-text-on-accent);
+	background: var(--ork-btn-bright-hover-bg); color: var(--ork-text-on-accent);
 	font-size: var(--ork-font-size-sm); font-weight: 600; text-decoration: none;
 	transition: background 0.15s;
 }
-.att-event-nudge-btn:hover { background: var(--ork-link-bright, #3182ce); color: var(--ork-text-on-accent); text-decoration: none; }
+.att-event-nudge-btn:hover { background: var(--ork-btn-bright-bg); color: var(--ork-text-on-accent); text-decoration: none; }
 .att-event-nudge-btn i { font-size: var(--ork-font-size-xs); }
 
 /* =====================================================

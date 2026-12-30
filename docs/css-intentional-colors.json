@@ -182,9 +182,11 @@
       "name": "Legend status and Memories",
       "meaning": "Gold treatment reserved for Legends.",
       "files": [
+        "default/Legend_index.tpl",
         "revised-frontend/style/revised.css"
       ],
       "selectors": [
+        "\\.lgr-",
         "\\.pn-legend-(card|rule)\\b",
         "\\.pn-lg-(btn|login|form|memory|by|removed)\\b",
         "data-tab=\"memories\"",
@@ -754,6 +756,18 @@
         "\\.dp-sl-none\\b"
       ],
       "later": "The same scale is defined on two pages."
+    },
+    {
+      "id": "monarchy-only",
+      "group": "Workflow and status",
+      "name": "Monarchy only",
+      "meaning": "Purple marks a recommendation or note that only the monarchy can see.",
+      "files": [
+        "revised-frontend/_monarchy_only_assets.tpl"
+      ],
+      "selectors": [
+        "\\.mo-(badge|note-hint|toast)\\b"
+      ]
     },
     {
       "id": "weather-warnings",

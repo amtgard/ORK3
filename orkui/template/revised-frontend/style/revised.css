@@ -7750,8 +7750,8 @@ html[data-theme="dark"] .fc-button-primary {
   color: var(--ork-text) !important;
 }
 html[data-theme="dark"] .fc-button-primary.fc-button-active {
-  background: var(--ork-link) !important;
-  border-color: var(--ork-link) !important;
+  background: var(--ork-btn-primary-bg) !important;
+  border-color: var(--ork-btn-primary-bg) !important;
   color: var(--ork-text-on-accent) !important;
 }
 
@@ -7779,8 +7779,8 @@ html[data-theme="dark"] .pk-closed-filter-btn:hover {
 }
 html[data-theme="dark"] .kn-rec-filter-btn.kn-rec-filter-active,
 html[data-theme="dark"] .pk-closed-filter-btn.pk-closed-filter-on {
-  background: var(--ork-link);
-  border-color: var(--ork-link);
+  background: var(--ork-btn-primary-bg);
+  border-color: var(--ork-btn-primary-bg);
   color: var(--ork-text-on-accent);
 }
 html[data-theme="dark"] .kn-rec-filter-info-btn { color: var(--ork-text-muted); }

@@ -77,7 +77,7 @@ Plain success and error messages are not listed. They should use the alert and s
 | State of Amtgard peerages | Knight red, paragon purple, master teal. | `StateOfAmtgard_index.tpl` | See Court award types. |
 | Beltline roles | Squire, man-at-arms, woman-at-arms, page, lord's page. | `Reports_beltlineexplorer.tpl`, `reports.css` |  |
 | Top placings | Gold, silver and bronze for first to third. | `Admin_topparks.tpl`, `reports.css`, `StateOfAmtgard_index.tpl` | Two different sets of gold, silver and bronze. |
-| Legend status and Memories | Gold treatment reserved for Legends. | `revised.css` |  |
+| Legend status and Memories | Gold treatment reserved for Legends. | `Legend_index.tpl`, `revised.css` |  |
 | In Memoriam pill | Parchment tan beside a deceased player's name, so it never reads as a status or a warning. | `orkui.css` |  |
 
 ### Artwork
@@ -139,6 +139,7 @@ Plain success and error messages are not listed. They should use the alert and s
 | Permissions pages | Green instead of the report indigo, so these pages stand apart from ordinary reports. | `Admin_permissions.tpl`, `Admin_permissions_global.tpl` | One small set of variables, like the report indigo, would cover both pages. |
 | Server health | Busy workers indigo, idle workers and live status green. | `Admin_serverhealth.tpl` |  |
 | Schedule board save state | Saved, saving, offline. | `event-board.css`, `survey-build.css` |  |
+| Monarchy only | Purple marks a recommendation or note that only the monarchy can see. | `_monarchy_only_assets.tpl` |  |
 
 ### Ratings, levels and trends
 

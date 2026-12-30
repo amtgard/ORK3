@@ -56,18 +56,17 @@ $atKingdomCount = count($atKingdomIds);
 }
 .at-header-icon {
 	width:42px; height:42px; border-radius:50%;
-	background:#2b6cb0; color:#fff;
+	background:var(--ork-btn-primary-bg); color:var(--ork-text-on-accent);
 	display:flex; align-items:center; justify-content:center;
 	font-size:var(--ork-font-size-2xl); flex-shrink:0;
 }
 .at-header-title {
-	font-size:var(--ork-font-size-4xl); font-weight:700; color:#2d3748; margin:0;
+	font-size:var(--ork-font-size-4xl); font-weight:700; color:var(--ork-text); margin:0;
 	background:transparent; border:none; padding:0; border-radius:0;
 	text-shadow:none;
 }
-html[data-theme="dark"] .at-header-title,
-html:not([data-theme="light"]):not([data-theme="dark"]) .at-header-title {
-	background:transparent; border:none; color:#e2e8f0; text-shadow:none;
+html[data-theme="dark"] .at-header-title {
+	background:transparent; border:none; color:var(--ork-text-strong); text-shadow:none;
 }
 .at-header-sub { font-size:var(--ork-font-size-base); color:var(--ork-text-on-ground); margin-top:1px; }
 
@@ -84,8 +83,8 @@ html:not([data-theme="light"]):not([data-theme="dark"]) .at-header-title {
 	border-right:1px solid var(--ork-divider);
 }
 .at-stat:last-child { border-right:none; }
-.at-stat-value { font-size:var(--ork-font-size-4xl); font-weight:700; color:#2d3748; line-height:1; }
-.at-stat-label { font-size:var(--ork-font-size-xs); color:#718096; text-transform:uppercase; letter-spacing:.06em; }
+.at-stat-value { font-size:var(--ork-font-size-4xl); font-weight:700; color:var(--ork-text); line-height:1; }
+.at-stat-label { font-size:var(--ork-font-size-xs); color:var(--ork-text-muted); text-transform:uppercase; letter-spacing:.06em; }
 
 /* ── Controls bar ── */
 .at-controls {
@@ -100,18 +99,18 @@ html:not([data-theme="light"]):not([data-theme="dark"]) .at-header-title {
 .at-toggle-input { display:none; }
 .at-toggle-track {
 	width:36px; height:20px; border-radius:var(--ork-radius-xl);
-	background:#cbd5e0; position:relative;
+	background:var(--ork-toggle-off); position:relative;
 	transition:background .2s; flex-shrink:0;
 }
 .at-toggle-thumb {
 	position:absolute; top:3px; left:3px;
 	width:14px; height:14px; border-radius:50%;
-	background:#fff; transition:left .2s;
+	background:var(--ork-toggle-knob); transition:left .2s;
 	box-shadow:var(--ork-shadow-knob);
 }
-.at-toggle-input:checked + .at-toggle-track { background:#3182ce; }
+.at-toggle-input:checked + .at-toggle-track { background:var(--ork-btn-bright-bg); }
 .at-toggle-input:checked + .at-toggle-track .at-toggle-thumb { left:19px; }
-.at-toggle-label { font-size:var(--ork-font-size-base); color:#4a5568; font-weight:500; }
+.at-toggle-label { font-size:var(--ork-font-size-base); color:var(--ork-text-secondary); font-weight:500; }
 
 /* ── Map layout ── */
 .at-map-outer {
@@ -149,12 +148,12 @@ html:not([data-theme="light"]):not([data-theme="dark"]) .at-header-title {
 }
 .at-sidebar-empty-icon {
 	width:52px; height:52px; border-radius:50%;
-	background:#ebf4ff; color:#3182ce;
+	background:var(--ork-alert-info-bg); color:var(--ork-blue-link);
 	display:flex; align-items:center; justify-content:center;
 	font-size:var(--ork-font-size-3xl);
 }
 .at-sidebar-empty p {
-	font-size:var(--ork-font-size-base); color:#a0aec0; font-style:italic; margin:0;
+	font-size:var(--ork-font-size-base); color:var(--ork-text-hint); font-style:italic; margin:0;
 }
 
 /* ── Sidebar: park hero ── */
@@ -177,7 +176,7 @@ html:not([data-theme="light"]):not([data-theme="dark"]) .at-header-title {
 	font-size:var(--ork-font-size-5xl); color:rgba(255,255,255,.7);
 }
 .at-park-hero-name {
-	font-size:var(--ork-font-size-xl); font-weight:700; color:#fff; margin:0;
+	font-size:var(--ork-font-size-xl); font-weight:700; color:var(--ork-text-on-accent); margin:0;
 	background:transparent; border:none; padding:0; border-radius:0; text-shadow:0 1px 3px rgba(0,0,0,.3);
 	line-height:1.3;
 }
@@ -187,7 +186,7 @@ html:not([data-theme="light"]):not([data-theme="dark"]) .at-header-title {
 }
 .at-park-kingdom-badge {
 	display:inline-flex; align-items:center; gap:5px;
-	background:rgba(255,255,255,.2); color:#fff;
+	background:rgba(255,255,255,.2); color:var(--ork-text-on-accent);
 	border:1px solid rgba(255,255,255,.35);
 	font-size:var(--ork-font-size-xs); font-weight:600; padding:3px 9px;
 	border-radius:var(--ork-radius-pill); margin-top:2px;
@@ -200,27 +199,27 @@ html:not([data-theme="light"]):not([data-theme="dark"]) .at-header-title {
 .at-park-section {}
 .at-park-section-label {
 	font-size:var(--ork-font-size-2xs); font-weight:700; text-transform:uppercase;
-	letter-spacing:.08em; color:#a0aec0; margin-bottom:4px;
+	letter-spacing:.08em; color:var(--ork-text-hint); margin-bottom:4px;
 }
 .at-park-section-text {
-	font-size:var(--ork-font-size-base); color:#4a5568; line-height:1.55; margin:0;
+	font-size:var(--ork-font-size-base); color:var(--ork-text-secondary); line-height:1.55; margin:0;
 }
 .at-park-section-text p { margin:0 0 8px; }
 .at-park-section-text p:last-child { margin-bottom:0; }
 .at-park-section-text ul, .at-park-section-text ol { margin:0 0 8px; padding-left:18px; }
 .at-park-section-text strong { font-weight:700; }
 .at-park-section-text em { font-style:italic; }
-.at-park-section-text a { color:#2b6cb0; }
+.at-park-section-text a { color:var(--ork-link); }
 .at-park-divider {
 	border:none; border-top:1px solid var(--ork-divider); margin:0;
 }
 .at-park-profile-btn {
 	display:block; text-align:center;
-	background:#3182ce; color:#fff; font-size:var(--ork-font-size-base); font-weight:600;
+	background:var(--ork-btn-bright-bg); color:var(--ork-text-on-accent); font-size:var(--ork-font-size-base); font-weight:600;
 	padding:9px 16px; border-radius:var(--ork-radius-md); text-decoration:none;
 	transition:background .15s; margin-top:auto;
 }
-.at-park-profile-btn:hover { background:#2b6cb0; color:#fff; text-decoration:none; }
+.at-park-profile-btn:hover { background:var(--ork-btn-bright-hover-bg); color:var(--ork-text-on-accent); text-decoration:none; }
 .at-park-profile-btn i { margin-right:6px; }
 
 /* ── Empty ── */
@@ -236,8 +235,8 @@ html:not([data-theme="light"]):not([data-theme="dark"]) .at-header-title {
 @media (max-width:768px) {
 	.at-map-hint {
 		display:flex; align-items:center; gap:8px;
-		background:#ebf4ff; border:1px solid #bee3f8; border-radius:var(--ork-radius-md);
-		padding:8px 12px; font-size:var(--ork-font-size-sm); color:#2b6cb0;
+		background:var(--ork-alert-info-bg); border:1px solid var(--ork-line-info); border-radius:var(--ork-radius-md);
+		padding:8px 12px; font-size:var(--ork-font-size-sm); color:var(--ork-text-info);
 	}
 	.at-map-hint i { font-size:var(--ork-font-size-md); flex-shrink:0; }
 }
@@ -282,7 +281,7 @@ html:not([data-theme="light"]):not([data-theme="dark"]) .at-header-title {
 		<label class="at-toggle-wrap" for="at-radius-toggle">
 			<input type="checkbox" id="at-radius-toggle" class="at-toggle-input">
 			<span class="at-toggle-track"><span class="at-toggle-thumb"></span></span>
-			<span class="at-toggle-label"><i class="fas fa-circle-notch" style="margin-right:4px;color:#3182ce"></i>Show 25-Mile Park Radius</span>
+			<span class="at-toggle-label"><i class="fas fa-circle-notch" style="margin-right:4px;color:var(--ork-blue-link)"></i>Show 25-Mile Park Radius</span>
 		</label>
 	</div>
 
@@ -441,8 +440,8 @@ window.atInitMap = async function() {
 
 		google.maps.event.addListener(marker, 'click', function() {
 			// Tooltip: name + city/state only
-			var tipHtml = '<b><a href="?Route=Park/profile/' + loc.id + '" style="color:#2b6cb0">' + loc.name + '</a></b>'
-				+ (locLine ? '<div style="font-size:var(--ork-font-size-sm);color:#718096;margin-top:3px">'
+			var tipHtml = '<b><a href="?Route=Park/profile/' + loc.id + '" style="color:#2b6cb0">' + loc.name + '</a></b>' /* color-ok: Google's map bubble is always white */
+				+ (locLine ? '<div style="font-size:var(--ork-font-size-sm);color:#718096;margin-top:3px">' /* color-ok: as above */
 					+ '<i class="fas fa-map-marker-alt" style="font-size:var(--ork-font-size-2xs);margin-right:3px"></i>' + locLine + '</div>' : '');
 			infowindow.setContent(tipHtml);
 			infowindow.open(atMapObj, marker);

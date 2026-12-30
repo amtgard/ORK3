@@ -102,23 +102,20 @@ $pageQuery = static function (string $cursor) use ($base, $EventId, $From, $To):
    this class exists to avoid; the fix belongs to the shared chip (revised.js's kn-ac
    renderer and its twin in scrollery.js), and is reported rather than made in one
    table. */
-.sc-chip-suspended { margin-left: 6px; background: #c53030; color: #fff; font-size: var(--ork-font-size-2xs);
+.sc-chip-suspended { margin-left: 6px; background: var(--ork-btn-danger-hover-bg); color: var(--ork-text-on-accent); font-size: var(--ork-font-size-2xs);
                      font-weight: 600; padding: 1px 5px; border-radius: var(--ork-radius-xs); }
-.sc-chip-inactive  { margin-left: 6px; color: #e53e3e; font-size: var(--ork-font-size-2xs); font-weight: 600; }
+.sc-chip-inactive  { margin-left: 6px; color: var(--ork-red-danger); font-size: var(--ork-font-size-2xs); font-weight: 600; }
 
-html[data-theme="dark"] .sc-chip-inactive { color: #fc8181; }
 
 /* "Can't find the event?" — the raw event-id fallback, folded away. */
 .sc-event-more > summary { cursor: pointer; font-size: var(--ork-font-size-sm); color: var(--rp-text-muted); margin-bottom: 6px; }
 .sc-event-more > summary:hover,
-.sc-event-more > summary:focus-visible { color: #2b6cb0; }
+.sc-event-more > summary:focus-visible { color: var(--ork-link); }
 .sc-event-more[open] > summary { margin-bottom: 8px; }
 
 /* The per-row Version picker, sized as on `mine`. */
 .sc-variant  { font-size: var(--ork-font-size-sm); padding: 3px 24px 3px 6px; min-width: 132px; }
 .sc-th-hint  { border-bottom: 1px dotted currentColor; cursor: help; }
-html[data-theme="dark"] .sc-event-more > summary:hover,
-html[data-theme="dark"] .sc-event-more > summary:focus-visible { color: #90cdf4; }
 
 </style>
 

@@ -12,23 +12,18 @@
    outside .rm-wrap, where it would otherwise inherit nothing. */
 .rm-wrap,
 .rm-modal-overlay {
-    --rm-line: #d8d8d8;
-    --rm-bg: #fff;
-    --rm-bg2: #f6f6f6;
-    --rm-fg: #222;
-    --rm-muted: #777;
-    --rm-accent: #2c5f8b;
-    --rm-danger: #b03030;
+    --rm-line: var(--ork-border);
+    --rm-bg: var(--ork-card-bg);
+    --rm-bg2: var(--ork-bg-secondary);
+    --rm-fg: var(--ork-text);
+    --rm-muted: var(--ork-text-on-ground);
+    --rm-accent: var(--ork-link);
+    --rm-fill: var(--ork-btn-primary-bg);  /* Behind white text */
+    --rm-danger: var(--ork-status-danger);
 }
 html[data-theme="dark"] .rm-wrap,
 html[data-theme="dark"] .rm-modal-overlay {
-    --rm-line: #3a3f47;
-    --rm-bg: #1e2127;
-    --rm-bg2: #23262d;
-    --rm-fg: #e6e6e6;
-    --rm-muted: #9aa0a8;
-    --rm-accent: #6fb0e6;
-    --rm-danger: #e07070;
+    --rm-bg2: var(--ork-bg-tertiary);  /* bg-secondary equals the card in dark */
 }
 .rm-wrap {
     max-width: 100%;
@@ -197,38 +192,36 @@ a.rm-park:hover { color: var(--rm-accent); border-color: var(--rm-accent); }
    Court Planner already shows the same fact. */
 .rm-badge-master { color: #276749; background: rgba(72, 187, 120, 0.14); border-color: rgba(72, 187, 120, 0.45); }
 html[data-theme="dark"] .rm-badge-master { color: #9ae6b4; border-color: rgba(72,187,120,.4); }
-.rm-badge-below { color: var(--rm-danger); background: rgba(176, 48, 48, 0.10); border-color: rgba(176, 48, 48, 0.35); }
+.rm-badge-below { color: var(--ork-badge-red-text); background: rgba(176, 48, 48, 0.10); border-color: rgba(176, 48, 48, 0.35); }
 html[data-theme="dark"] .rm-badge-has { color: #e0c860; }
 /* The dark block re-tuned every other badge but left this one on the light-mode
    --rm-danger: measured rgb(224,112,112) on rgb(30,33,39) = 2.03:1 at 11px.
    This is the badge that says the recipient has not reached the prerequisite
    rank, so it is the one that must not fade — lifted to the same treatment its
    siblings get. */
-html[data-theme="dark"] .rm-badge-below { color: #f0a0a0; background: rgba(224, 112, 112, 0.14); border-color: rgba(224, 112, 112, 0.35); }
+html[data-theme="dark"] .rm-badge-below { color: var(--ork-badge-red-text); background: rgba(224, 112, 112, 0.14); border-color: rgba(224, 112, 112, 0.35); }
 /* Retired/deceased recipient. Distinct hue from "already has" (amber) and
    "dismissed" (grey) so three badges on one row stay tellable apart. */
 .rm-badge-retired { color: #6b4a9a; background: rgba(107, 74, 154, 0.12); border-color: rgba(107, 74, 154, 0.4); }
 html[data-theme="dark"] .rm-badge-retired { color: #c9b0f0; background: rgba(201, 176, 240, 0.14); border-color: rgba(201, 176, 240, 0.35); }
 .rm-badge-passlocal { color: #2c5f8b; background: rgba(44, 95, 139, 0.12); border-color: rgba(44, 95, 139, 0.4); }
 html[data-theme="dark"] .rm-badge-passlocal { color: #6fb0e6; }
-.rm-act-passlocal.rm-act-active, .rm-act-monarchy.rm-act-active { background: var(--rm-accent); color: #fff; border-color: var(--rm-accent); }
+.rm-act-passlocal.rm-act-active, .rm-act-monarchy.rm-act-active { background: var(--rm-fill); color: var(--ork-text-on-accent); border-color: var(--rm-fill); }
 .rm-row[data-passlocal="1"] { box-shadow: inset 3px 0 0 var(--rm-accent); }
 /* A dismissed cluster is history, not a candidate: muted, with a neutral grey
    rule that cannot be confused with the blue pass-to-local one above. */
-.rm-row[data-dismissed="1"] { box-shadow: inset 3px 0 0 #9aa0a8; opacity: 0.72; }
+.rm-row[data-dismissed="1"] { box-shadow: inset 3px 0 0 var(--ork-border-strong); opacity: 0.72; }
 .rm-row[data-dismissed="1"]:hover { opacity: 1; }
-.rm-badge-dismissed { color: #5a6472; background: rgba(90, 100, 114, 0.12); border-color: rgba(90, 100, 114, 0.4); }
-html[data-theme="dark"] .rm-badge-dismissed { color: #b7bec9; background: rgba(183, 190, 201, 0.14); border-color: rgba(183, 190, 201, 0.35); }
+.rm-badge-dismissed { color: var(--ork-badge-gray-text); background: rgba(90, 100, 114, 0.12); border-color: rgba(90, 100, 114, 0.4); }
+html[data-theme="dark"] .rm-badge-dismissed { color: var(--ork-badge-gray-text); background: rgba(183, 190, 201, 0.14); border-color: rgba(183, 190, 201, 0.35); }
 /* A granted cluster is closed too, but because the award was given — green, so a
    grant never reads as a dismissal. Same muted row, green rule instead of grey. */
-.rm-row[data-granted="1"] { box-shadow: inset 3px 0 0 #2f855a; }
+.rm-row[data-granted="1"] { box-shadow: inset 3px 0 0 var(--ork-success-bright); }
 .rm-badge-granted { color: #276749; background: rgba(47, 133, 90, 0.12); border-color: rgba(47, 133, 90, 0.4); }
-html[data-theme="dark"] .rm-row[data-granted="1"] { box-shadow: inset 3px 0 0 #68d391; }
 html[data-theme="dark"] .rm-badge-granted { color: #9ae6b4; background: rgba(154, 230, 180, 0.14); border-color: rgba(154, 230, 180, 0.35); }
 /* Two classes, not one: the base .rm-act rule below also sets color at (0,1,0)
    and comes later in source order, so a bare .rm-act-undelete silently loses. */
-.rm-act.rm-act-undelete { color: #2f855a; }
-html[data-theme="dark"] .rm-act.rm-act-undelete { color: #68d391; }
+.rm-act.rm-act-undelete { color: var(--ork-status-success); }
 /* Pass-down tooltip: rich (bold title line + body) — data-tip can't bold/format,
    so this button uses a child tooltip span shown on hover. Right-anchored so it
    never clips off the right edge. */
@@ -243,8 +236,8 @@ html[data-theme="dark"] .rm-act.rm-act-undelete { color: #68d391; }
     bottom: calc(100% + 4px);
     width: max-content;
     max-width: 240px;
-    background: #222;
-    color: #fff;
+    background: var(--ork-tip-bg);
+    color: var(--ork-tip-text);
     font-size: var(--ork-font-size-xs);
     font-weight: 400;
     line-height: 1.35;
@@ -257,7 +250,6 @@ html[data-theme="dark"] .rm-act.rm-act-undelete { color: #68d391; }
 }
 .rm-act-passlocal:hover .rm-passlocal-tip { display: block; }
 .rm-passlocal-tip strong, .rm-snooze-tip strong { display: block; font-weight: 700; margin-bottom: 3px; }
-html[data-theme="dark"] .rm-passlocal-tip, html[data-theme="dark"] .rm-snooze-tip { background: #000; }
 
 /* Recommended cell */
 .rm-by { display: block; }
@@ -292,8 +284,8 @@ html[data-theme="dark"] .rm-passlocal-tip, html[data-theme="dark"] .rm-snooze-ti
     font-size: var(--ork-font-size-sm);
     /* !important + fixed steel-blue bg: the app's global `a` link color
        otherwise wins over this class, rendering light-blue-on-light-blue. */
-    color: #fff !important;
-    background: #2c5f8b;
+    color: var(--ork-text-on-accent) !important;
+    background: var(--ork-btn-primary-bg);
     border-radius: var(--ork-radius-xs);
     padding: 1px 6px;
     text-decoration: none;
@@ -384,8 +376,8 @@ html[data-theme="dark"] .rm-trk-done    { background: #48bb78; }
     max-width: 240px;
     line-height: 1.3;
     text-align: left;
-    background: #222;
-    color: #fff;
+    background: var(--ork-tip-bg);
+    color: var(--ork-tip-text);
     font-size: var(--ork-font-size-xs);
     padding: 4px 7px;
     border-radius: var(--ork-radius-sm);
@@ -399,7 +391,6 @@ html[data-theme="dark"] .rm-trk-done    { background: #48bb78; }
     right: 0;
     transform: none;
 }
-html[data-theme="dark"] [data-tip]:hover::after { background: #000; }
 /* Snooze button uses a rich tooltip (bold title + description) rather than the
    plain data-tip; mirrors .rm-passlocal-tip and right-anchors so it never clips. */
 .rm-act-snooze { position: relative; }
@@ -419,14 +410,13 @@ html[data-theme="dark"] [data-tip]:hover::after { background: #000; }
     padding: 8px 10px;
     margin-top: 6px;
     /* Brand header blue so the bar clearly stands out once rows are selected. */
-    background: #2c5f8b;
-    border: 1px solid #234d73;
+    background: var(--ork-bg-navy);
+    border: 1px solid var(--ork-bg-navy);
     border-radius: var(--ork-radius-md);
     box-shadow: var(--ork-shadow-bar-strong);
 }
-html[data-theme="dark"] .rm-bulkbar { background: #23557f; border-color: #16344d; }
 .rm-bulkbar[hidden] { display: none; }
-#rm-bulklabel { font-size: var(--ork-font-size-base); font-weight: 700; color: #fff; margin-right: 4px; }
+#rm-bulklabel { font-size: var(--ork-font-size-base); font-weight: 700; color: var(--ork-text-on-accent); margin-right: 4px; }
 .rm-bulk {
     cursor: pointer;
     font-size: var(--ork-font-size-base);
@@ -434,14 +424,14 @@ html[data-theme="dark"] .rm-bulkbar { background: #23557f; border-color: #16344d
     border: 1px solid rgba(255, 255, 255, 0.55);
     border-radius: var(--ork-radius-sm);
     background: rgba(255, 255, 255, 0.12);
-    color: #fff;
+    color: var(--ork-text-on-accent);
 }
-.rm-bulk:hover { border-color: #fff; background: rgba(255, 255, 255, 0.24); }
-.rm-bulk-dismiss:hover { border-color: #ffd4d4; background: rgba(176, 48, 48, 0.55); color: #fff; }
+.rm-bulk:hover { border-color: var(--ork-text-on-accent); background: rgba(255, 255, 255, 0.24); }
+.rm-bulk-dismiss:hover { border-color: var(--ork-line-danger); background: rgba(176, 48, 48, 0.55); color: var(--ork-text-on-accent); }
 /* Disabled while a bulk batch is in flight (same in light and dark: the bar is navy). */
 .rm-bulk:disabled, .rm-bulk:disabled:hover { opacity: 0.5; cursor: default; border-color: rgba(255, 255, 255, 0.55); background: rgba(255, 255, 255, 0.12); }
 /* Locked by rights (see .rm-act-locked): hoverable for the tip, refused on click. */
-.rm-bulk.rm-bulk-locked, .rm-bulk.rm-bulk-locked:hover { opacity: 0.5; cursor: not-allowed; border-color: rgba(255, 255, 255, 0.55); background: rgba(255, 255, 255, 0.12); color: #fff; }
+.rm-bulk.rm-bulk-locked, .rm-bulk.rm-bulk-locked:hover { opacity: 0.5; cursor: not-allowed; border-color: rgba(255, 255, 255, 0.55); background: rgba(255, 255, 255, 0.12); color: var(--ork-text-on-accent); }
 
 /* Empty / error state row (a blank tbody is indistinguishable from a failed load) */
 .rm-staterow td {
@@ -473,22 +463,20 @@ html[data-theme="dark"] .rm-bulkbar { background: #23557f; border-color: #16344d
     max-width: 320px;
     padding: 10px 14px;
     font-size: var(--ork-font-size-base);
-    color: #fff;
-    background: #2c3a4a;
+    color: var(--ork-text-on-accent);
+    background: var(--ork-bg-dark);
     border: 1px solid rgba(255, 255, 255, 0.12);
-    border-left: 4px solid var(--rm-accent, #2c5f8b);
+    border-left: 4px solid var(--rm-accent);
     border-radius: var(--ork-radius-md);
     box-shadow: var(--ork-shadow-float);
     opacity: 1;
     transition: opacity 0.4s ease;
 }
 .rm-toast-err {
-    background: #4a2c2c;
-    border-left-color: var(--rm-danger, #b03030);
+    background: var(--ork-btn-danger-strong-hover-bg);
+    border-left-color: var(--rm-danger);
 }
 .rm-toast-out { opacity: 0; }
-html[data-theme="dark"] .rm-toast { background: #2a2f37; }
-html[data-theme="dark"] .rm-toast-err { background: #3a2424; }
 /* A toast's action link (Print scroll after a grant). The region is click-through
    (pointer-events:none), so the link opts back in. The toast is dark in both themes,
    hence one light colour; !important beats the global dark `a` tint. */
@@ -496,20 +484,20 @@ html[data-theme="dark"] .rm-toast-err { background: #3a2424; }
 .rm-toast-link:link,
 .rm-toast-link:visited {
     pointer-events: auto;
-    color: #bee3f8 !important;
+    color: var(--ork-text-light) !important;
     font-weight: 600;
     text-decoration: underline;
     white-space: nowrap;
 }
-.rm-toast-link:hover { color: #fff !important; }
+.rm-toast-link:hover { color: var(--ork-text-on-accent) !important; }
 
 .rm-error {
     padding: 16px;
     margin: 24px auto;
     max-width: 480px;
-    border: 1px solid var(--rm-danger, #b03030);
+    border: 1px solid var(--rm-danger);
     border-radius: var(--ork-radius-md);
-    color: #b03030;
+    color: var(--rm-danger);
     background: rgba(176, 48, 48, 0.08);
     text-align: center;
 }
@@ -536,12 +524,6 @@ html[data-theme="dark"] .rm-toast-err { background: #3a2424; }
     box-shadow: var(--ork-shadow-modal);
     padding: 18px 20px 16px;
     box-sizing: border-box;
-}
-/* The modal is a raised surface: swap just these two tokens so it reads lighter
-   than the page behind it. (The rest come from the single dark block above.) */
-html[data-theme="dark"] .rm-modal {
-    --rm-bg: #23262d;
-    --rm-bg2: #1e2127;
 }
 .rm-modal-title {
     background: transparent;
@@ -615,9 +597,9 @@ html[data-theme="dark"] .rm-modal-title {
 }
 .rm-btn-ghost:hover { background: var(--rm-bg2); border-color: var(--rm-accent); }
 .rm-btn-primary {
-    background: var(--rm-accent);
-    border-color: var(--rm-accent);
-    color: #fff;
+    background: var(--rm-fill);
+    border-color: var(--rm-fill);
+    color: var(--ork-text-on-accent);
 }
 .rm-btn-primary:hover { opacity: 0.92; }
 .rm-btn-primary:disabled { opacity: 0.55; cursor: default; }
@@ -634,7 +616,7 @@ html[data-theme="dark"] .rm-modal-title {
    (default.theme tints links in dark mode). */
 .rm-ai-overlay a.rm-btn { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
 .rm-ai-overlay a.rm-btn-ghost, .rm-ai-overlay a.rm-btn-ghost:hover { color: var(--rm-fg) !important; }
-.rm-ai-overlay a.rm-btn-primary, .rm-ai-overlay a.rm-btn-primary:hover { color: #fff !important; }
+.rm-ai-overlay a.rm-btn-primary, .rm-ai-overlay a.rm-btn-primary:hover { color: var(--ork-text-on-accent) !important; }
 /* Grant Award modal fields */
 .rm-field { margin-bottom: 12px; }
 .rm-field > label { display: block; font-size: var(--ork-font-size-sm); font-weight: 600; color: var(--rm-fg); margin-bottom: 4px; }
@@ -657,7 +639,7 @@ html[data-theme="dark"] .rm-modal-title {
 .rm-officer-chip { font-size: var(--ork-font-size-sm); padding: 4px 9px; border: 1px solid var(--rm-line); border-radius: var(--ork-radius-pill); background: var(--rm-bg2); color: var(--rm-fg); cursor: pointer; }
 .rm-officer-chip span { color: var(--rm-muted); }
 .rm-officer-chip:hover { border-color: var(--rm-accent); }
-.rm-officer-chip.rm-selected { background: var(--rm-accent); border-color: var(--rm-accent); color: #fff; }
+.rm-officer-chip.rm-selected { background: var(--rm-fill); border-color: var(--rm-fill); color: var(--ork-text-on-accent); }
 .rm-officer-chip.rm-selected span { color: rgba(255, 255, 255, 0.85); }
 /* Inline field hints */
 .rm-field-hint-inline { color: var(--rm-muted); font-weight: 400; font-size: var(--ork-font-size-xs); }
@@ -665,7 +647,7 @@ html[data-theme="dark"] .rm-modal-title {
 .rm-rank-pills { display: flex; flex-wrap: wrap; gap: 5px; }
 .rm-rank-pill { width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; font-size: var(--ork-font-size-base); font-weight: 600; border: 1px solid var(--rm-line); border-radius: var(--ork-radius-md); background: var(--rm-bg); color: var(--rm-fg); cursor: pointer; user-select: none; }
 .rm-rank-pill:hover { border-color: var(--rm-accent); }
-.rm-rank-pill.rm-rank-held { background: #2f855a; border-color: #2f855a; color: #fff; }
+.rm-rank-pill.rm-rank-held { background: #2f855a; border-color: #2f855a; color: var(--ork-text-on-accent); }
 .rm-rank-pill.rm-rank-forward { background: rgba(44, 95, 139, 0.14); border-color: var(--rm-accent); }
 .rm-rank-pill.rm-rank-selected { outline: 2px solid var(--rm-accent); outline-offset: 1px; }
 html[data-theme="dark"] .rm-rank-pill.rm-rank-held { background: #38a169; border-color: #38a169; }
@@ -793,7 +775,7 @@ html[data-theme="dark"] .rm-rank-pill.rm-rank-held { background: #38a169; border
 }
 .rm-rankf-btn:hover { color: var(--rm-accent); border-color: var(--rm-line); }
 .rm-rankf-btn.is-active,
-.rm-rankf-mbtn.is-active { color: #fff; background: var(--rm-accent); border-color: var(--rm-accent); }
+.rm-rankf-mbtn.is-active { color: var(--ork-text-on-accent); background: var(--rm-fill); border-color: var(--rm-fill); }
 .rm-rankf-btn:focus-visible,
 .rm-rankf-mbtn:focus-visible { outline: 2px solid var(--rm-accent); outline-offset: 2px; }
 .rm-rankf-sum {
@@ -829,7 +811,7 @@ html[data-theme="dark"] .rm-rank-pill.rm-rank-held { background: #38a169; border
 }
 .rm-rankf-pill {
     position: absolute; top: 50%; height: 30px; margin-top: -15px;
-    border-radius: var(--ork-radius-pill); background: var(--rm-accent);
+    border-radius: var(--ork-radius-pill); background: var(--rm-fill);
     transition: left .12s ease, width .12s ease;
 }
 .rm-rankf-pill[hidden] { display: none; }
@@ -847,7 +829,7 @@ html[data-theme="dark"] .rm-rank-pill.rm-rank-held { background: #38a169; border
 .rm-rankf-stop:hover .rm-rankf-num { box-shadow: inset 0 0 0 1px currentColor; }
 /* One uniform fill: every stop inside the capsule gets the same on-accent text;
    the two ends are marked only by a faint inner ring, never a different fill. */
-.rm-rankf-stop.is-in .rm-rankf-num { color: #fff; }
+.rm-rankf-stop.is-in .rm-rankf-num { color: var(--ork-text-on-accent); }
 .rm-rankf-stop.is-end .rm-rankf-num,
 .rm-rankf-stop.is-anchor .rm-rankf-num { box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.55); }
 .rm-rankf-stop:focus-visible { outline: none; }
@@ -856,11 +838,6 @@ html[data-theme="dark"] .rm-rank-pill.rm-rank-held { background: #38a169; border
 .rm-rankf-nl { display: flex; flex-wrap: wrap; }
 .rm-rankf-sub { color: var(--rm-muted); font-size: var(--ork-font-size-sm); }
 .rm-rankf-foot { display: flex; justify-content: space-between; gap: 8px; margin-top: 12px; }
-html[data-theme="dark"] .rm-rankf-btn.is-active,
-html[data-theme="dark"] .rm-rankf-mbtn.is-active,
-html[data-theme="dark"] .rm-rankf-stop.is-in .rm-rankf-num { color: #10161d; }
-html[data-theme="dark"] .rm-rankf-stop.is-end .rm-rankf-num,
-html[data-theme="dark"] .rm-rankf-stop.is-anchor .rm-rankf-num { box-shadow: inset 0 0 0 1.5px rgba(16, 22, 29, 0.45); }
 @media (max-width: 1250px) {
   .rm-rankf-mbtn { display: inline-flex; }
   .rm-rankf-stop { min-height: 44px; }

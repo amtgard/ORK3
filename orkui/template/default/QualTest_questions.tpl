@@ -243,7 +243,7 @@ html[data-theme="dark"] .qt-confirm-title {
 .qt-report-reporter-meta { color:var(--ork-text-muted); font-size:var(--ork-font-size-base); white-space:nowrap; }
 .qt-report-footer { display:flex; gap:8px; margin-top:16px; flex-wrap:wrap; }
 /* Bulk checkbox + bar */
-.qt-bulk-cb { accent-color:#2b6cb0; width:15px; height:15px; cursor:pointer; }
+.qt-bulk-cb { accent-color:var(--ork-link); width:15px; height:15px; cursor:pointer; }
 .qt-bulk-cb-th { width:36px; text-align:center; }
 .qt-bulk-bar { display:none; position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:var(--ork-bg-dark); color:var(--ork-text-light); padding:10px 20px; border-radius:var(--ork-radius-lg); z-index:9000; gap:14px; align-items:center; box-shadow:var(--ork-shadow-float); font-size:var(--ork-font-size-md); }
 .qt-bulk-bar.qt-bulk-bar-visible { display:flex; }

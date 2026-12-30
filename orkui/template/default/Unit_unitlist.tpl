@@ -96,9 +96,8 @@ html[data-theme="dark"] .ul-default-note i { color: var(--ork-link, #63b3ed); }
 	background: transparent !important; border: none !important; padding: 0 !important;
 	border-radius: 0 !important; text-shadow: none !important;
 }
-html[data-theme="dark"] .uc-modal-title,
-html:not([data-theme="light"]):not([data-theme="dark"]) .uc-modal-title {
-	background: transparent !important; border: none !important; color: #e2e8f0; text-shadow: none !important;
+html[data-theme="dark"] .uc-modal-title {
+	background: transparent !important; border: none !important; color: var(--ork-text-strong); text-shadow: none !important;
 }
 html[data-theme="dark"] .uc-modal { background: var(--ork-card-bg); }
 html[data-theme="dark"] .uc-modal-header { border-bottom-color: var(--ork-border); }

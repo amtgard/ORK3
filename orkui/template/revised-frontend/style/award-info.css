@@ -39,14 +39,14 @@
 /* Officer Only: the court line's internal note, for court managers. Faint yellow,
    matching the Court Planner's Internal Notes boxes. */
 .pn-ai-internal-note {
-    padding:8px 10px; border:1px solid rgba(214,158,46,.45); border-left:3px solid #d69e2e; border-radius:var(--ork-radius-lg);
+    padding:8px 10px; border:1px solid rgba(214,158,46,.45); border-left:3px solid var(--ork-star); border-radius:var(--ork-radius-lg);
     background:rgba(250,204,21,.10); font-size:var(--ork-font-size-base); line-height:1.45; color:var(--ork-text);
 }
 .pn-ai-internal-h { margin:0 0 6px; font-size:var(--ork-font-size-base); font-weight:700; color:var(--ork-text); }
 .pn-ai-internal-source { margin-bottom:4px; }
 .pn-ai-internal-court { font-weight:700; }
 .pn-ai-internal-text { white-space:pre-line; }
-html[data-theme="dark"] .pn-ai-internal-note { background:rgba(250,204,21,.07); border-color:rgba(246,173,85,.35); border-left-color:#d69e2e; }
+html[data-theme="dark"] .pn-ai-internal-note { background:rgba(250,204,21,.07); border-color:rgba(246,173,85,.35); border-left-color:var(--ork-star); }
 @media (max-width: 600px) {
     .pn-ai-rows { grid-template-columns:1fr; gap:0; }
     .pn-ai-label { margin-top:8px; font-size:var(--ork-font-size-xs); text-transform:uppercase; letter-spacing:.03em; }

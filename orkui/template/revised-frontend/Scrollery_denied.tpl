@@ -37,7 +37,7 @@ if ($error === '') {
 /* The theme's dark link tint (`html[data-theme="dark"] #theme_container a`) is an id
    selector and would turn this button's white label blue; answered at its own weight. */
 html[data-theme="dark"] #theme_container .sc-next a.adm-btn-primary,
-html[data-theme="dark"] #theme_container .sc-next a.adm-btn-primary:hover { color: #fff; }
+html[data-theme="dark"] #theme_container .sc-next a.adm-btn-primary:hover { color: var(--ork-text-on-accent); }
 </style>
 
 <div class="rp-root sc-wrap">

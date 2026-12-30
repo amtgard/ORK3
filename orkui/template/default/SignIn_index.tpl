@@ -44,9 +44,9 @@
 	overflow: hidden;
 }
 .si-header {
-	background: linear-gradient(135deg, #2b6cb0 0%, #1a4a80 100%);
+	background: linear-gradient(135deg, var(--ork-btn-primary-bg) 0%, var(--ork-bg-navy) 100%);
 	padding: 28px 32px 24px;
-	color: #fff;
+	color: var(--ork-text-on-accent);
 }
 .si-header h2 {
 	margin: 0 0 4px;
@@ -57,7 +57,7 @@
 	padding: 0;
 	border-radius: 0;
 	text-shadow: 0 1px 3px rgba(0,0,0,0.2);
-	color: #fff;
+	color: var(--ork-text-on-accent);
 }
 .si-header p {
 	margin: 0;
@@ -69,29 +69,29 @@
 	padding: 28px 32px 32px;
 }
 .si-error {
-	background: #fff5f5;
-	border: 1px solid #fc8181;
-	color: #c53030;
+	background: var(--ork-alert-danger-bg);
+	border: 1px solid var(--ork-alert-danger-border);
+	color: var(--ork-status-danger);
 	border-radius: var(--ork-radius-md);
 	padding: 10px 14px;
 	margin-bottom: 20px;
 	font-size: var(--ork-font-size-base);
 }
 .si-meta {
-	background: #ebf8ff;
-	border: 1px solid #bee3f8;
+	background: var(--ork-alert-info-bg);
+	border: 1px solid var(--ork-line-info);
 	border-radius: var(--ork-radius-md);
 	padding: 10px 14px;
 	margin-bottom: 24px;
 	font-size: var(--ork-font-size-sm);
-	color: #2c5282;
+	color: var(--ork-blue-primary);
 }
 .si-meta i { margin-right: 5px; opacity: 0.7; }
 .si-btn-primary {
 	width: 100%;
 	padding: 14px;
-	background: #3182ce;
-	color: #fff;
+	background: var(--ork-btn-bright-bg);
+	color: var(--ork-text-on-accent);
 	border: none;
 	border-radius: var(--ork-radius-lg);
 	font-size: var(--ork-font-size-xl);
@@ -101,8 +101,8 @@
 	display: block;
 	touch-action: manipulation;
 }
-.si-btn-primary:hover:not(:disabled) { background: #2b6cb0; }
-.si-btn-primary:disabled { background: #a0aec0; cursor: default; }
+.si-btn-primary:hover:not(:disabled) { background: var(--ork-btn-bright-hover-bg); }
+.si-btn-primary:disabled { background: var(--ork-btn-muted-bg); cursor: default; }
 .si-change-toggle {
 	display: block;
 	width: 100%;
@@ -110,7 +110,7 @@
 	padding: 8px;
 	background: none;
 	border: none;
-	color: #3182ce;
+	color: var(--ork-blue-link);
 	font-size: var(--ork-font-size-base);
 	cursor: pointer;
 	text-align: center;
@@ -125,7 +125,7 @@
 	display: block;
 	font-size: var(--ork-font-size-sm);
 	font-weight: 600;
-	color: #4a5568;
+	color: var(--ork-text-secondary);
 	margin-bottom: 6px;
 	text-transform: uppercase;
 	letter-spacing: 0.04em;
@@ -136,7 +136,7 @@
 	border: 1px solid var(--ork-input-border);
 	border-radius: var(--ork-radius-md);
 	font-size: 16px;
-	color: #2d3748;
+	color: var(--ork-text);
 	margin-bottom: 12px;
 	/* Replace the UA dropdown chevron (which iOS Safari forces to a
 	   system color that's invisible on our dark bg) with a custom SVG. */
@@ -148,22 +148,22 @@
 .si-class-picker select:focus {
 	outline: none;
 	background-color: var(--ork-card-bg);
-	border-color: #3182ce;
+	border-color: var(--ork-blue-link);
 	box-shadow: var(--ork-shadow-focus-wide);
 }
 .si-online-line {
 	margin: 0 0 16px;
 	font-size: var(--ork-font-size-base);
 	font-weight: 600;
-	color: #4a5568;
+	color: var(--ork-text-secondary);
 }
 .si-online-line .orn-online-badge { margin-right: 4px; }
 .si-invalid {
 	text-align: center;
 	padding: 40px 32px;
-	color: #718096;
+	color: var(--ork-text-muted);
 }
-.si-invalid i { font-size: 40px; color: #fc8181; margin-bottom: 16px; display: block; }
+.si-invalid i { font-size: 40px; color: var(--ork-red-danger); margin-bottom: 16px; display: block; }
 /* orkui.css sets `p { text-align: justify }` globally, which overrides the
    container's center-align for the invalid-link body copy. Force it back. */
 .si-invalid p { text-align: center; }
@@ -178,11 +178,11 @@
 }
 
 /* Dark mode */
+/* The site gives dark headings a grey box; these sit on their own background. */
+html[data-theme="dark"] .si-header h2 { background: none; }
 html[data-theme="dark"] .si-wrap { background: var(--ork-card-bg, #2d3748); box-shadow: var(--ork-shadow-panel); }
 html[data-theme="dark"] .si-error { background: var(--ork-alert-danger-bg, #742a2a); border-color: var(--ork-alert-danger-border, #9b2c2c); color: var(--ork-alert-danger-text, #feb2b2); }
 html[data-theme="dark"] .si-meta { background: var(--ork-alert-info-bg, #1a365d); border-color: var(--ork-alert-info-border, #2c5282); color: var(--ork-alert-info-text, #90cdf4); }
-html[data-theme="dark"] .si-btn-primary { background: #3182ce; color: #fff; }
-html[data-theme="dark"] .si-btn-primary:hover:not(:disabled) { background: #4299e1; }
 html[data-theme="dark"] .si-btn-primary:disabled { background: var(--ork-bg-tertiary, #4a5568); color: var(--ork-text-muted, #a0aec0); }
 html[data-theme="dark"] .si-change-toggle { color: var(--ork-link, #63b3ed); }
 html[data-theme="dark"] .si-class-picker { border-top-color: var(--ork-border, #4a5568); }
@@ -201,28 +201,6 @@ html[data-theme="dark"] .si-invalid { color: var(--ork-text-muted, #a0aec0); }
 html[data-theme="dark"] .si-invalid h3 { color: var(--ork-text, #e2e8f0) !important; }
 html[data-theme="dark"] .si-invalid a { color: var(--ork-link, #63b3ed) !important; }
 
-/* prefers-color-scheme fallback (when no manual theme set) */
-@media (prefers-color-scheme: dark) {
-	html:not([data-theme="light"]) .si-wrap { background: #2d3748; box-shadow: var(--ork-shadow-panel); }
-	html:not([data-theme="light"]) .si-error { background: #742a2a; border-color: #9b2c2c; color: #feb2b2; }
-	html:not([data-theme="light"]) .si-meta { background: #1a365d; border-color: #2c5282; color: #90cdf4; }
-	html:not([data-theme="light"]) .si-btn-primary:hover:not(:disabled) { background: #4299e1; }
-	html:not([data-theme="light"]) .si-btn-primary:disabled { background: #4a5568; color: #a0aec0; }
-	html:not([data-theme="light"]) .si-change-toggle { color: #63b3ed; }
-	html:not([data-theme="light"]) .si-class-picker { border-top-color: #4a5568; }
-	html:not([data-theme="light"]) .si-class-picker label { color: #cbd5e0; }
-	html:not([data-theme="light"]) .si-class-picker select {
-		background: #374151 url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%23cbd5e0' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'><polyline points='1 1.5 6 6.5 11 1.5'/></svg>") right 12px center / 12px 8px no-repeat;
-		border-color: #4a5568; color: #e2e8f0;
-	}
-	html:not([data-theme="light"]) .si-class-picker select:focus {
-		border-color: #63b3ed; box-shadow: var(--ork-shadow-focus-wide);
-	}
-	html:not([data-theme="light"]) .si-online-line { color: #cbd5e0; }
-	html:not([data-theme="light"]) .si-invalid { color: #a0aec0; }
-	html:not([data-theme="light"]) .si-invalid h3 { color: #e2e8f0 !important; }
-	html:not([data-theme="light"]) .si-invalid a { color: #63b3ed !important; }
-}
 </style>
 
 <?php
@@ -243,9 +221,9 @@ html[data-theme="dark"] .si-invalid a { color: var(--ork-link, #63b3ed) !importa
 	<!-- Link invalid / expired -->
 	<div class="si-invalid">
 		<i class="fas fa-unlink"></i>
-		<h3 style="margin:0 0 8px;color:#2d3748;background:transparent;border:none;padding:0;border-radius:0;text-shadow:none">Sign-in Link Unavailable</h3>
+		<h3 style="margin:0 0 8px;color:var(--ork-text);background:transparent;border:none;padding:0;border-radius:0;text-shadow:none">Sign-in Link Unavailable</h3>
 		<p><?= htmlspecialchars($error) ?></p>
-		<a href="<?= UIR ?>" style="display:inline-block;margin-top:16px;color:#3182ce;font-size:var(--ork-font-size-base)">
+		<a href="<?= UIR ?>" style="display:inline-block;margin-top:16px;color:var(--ork-blue-link);font-size:var(--ork-font-size-base)">
 			<i class="fas fa-home"></i> Return to ORK
 		</a>
 	</div>
@@ -273,8 +251,8 @@ html[data-theme="dark"] .si-invalid a { color: var(--ork-link, #63b3ed) !importa
 			<!-- color:#78350f forced inline so the dark-mode body color
 			     doesn't inherit onto this cream-background notice and make
 			     it illegible. -->
-			<div class="si-meta" style="background:#fff8e1;border-left:4px solid #f59e0b;padding:10px 14px;margin-bottom:14px;color:#78350f">
-				<i class="fas fa-info-circle" style="margin-right:6px;color:#b45309"></i>
+			<div class="si-meta" style="background:var(--ork-alert-warning-bg);border-left:4px solid var(--ork-text-warn);padding:10px 14px;margin-bottom:14px;color:var(--ork-alert-warning-text)">
+				<i class="fas fa-info-circle" style="margin-right:6px;color:var(--ork-text-warn)"></i>
 				You've already signed in today as <strong><?= htmlspecialchars($_existing['ClassName'] ?: 'a previous class') ?></strong>.
 				No additional credit will be recorded &mdash; you can change which class your credit was for below.
 			</div>
