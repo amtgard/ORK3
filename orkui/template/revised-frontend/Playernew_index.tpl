@@ -1858,6 +1858,10 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 
 						<!-- Available Surveys: last in the column so it never pushes the
 						     player's own data down; the alerts strip above points here. -->
+						<?php if ($isOwnProfile && !empty($BallotTodo)) {
+							$_blcRows = $BallotTodo; $_blcWrap = 'pna-card'; $_blcHead = 'pna';
+							include __DIR__ . '/_ballot_card.tpl';
+						} ?>
 						<div id="pna-surveys-body"><?php if ($isOwnProfile && !empty($SurveyAvailable)): /* shared card, see _survey_available_card.tpl */
 							$_svcRows = $SurveyAvailable; $_svcWrap = 'pna-card'; $_svcHead = 'pna';
 							include __DIR__ . '/_survey_available_card.tpl';

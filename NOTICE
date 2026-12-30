@@ -214,3 +214,20 @@ orkui/template/revised-frontend/style/fonts/Creepster-Regular.woff2
   Source: https://github.com/google/fonts/tree/main/ofl/creepster
     (Creepster-Regular.ttf)
   Modifications: converted from TTF to WOFF2 with fontTools; not subset.
+
+system/lib/tfpdf/tfpdf.php, system/lib/tfpdf/font/unifont/ttfonts.php
+  tFPDF 1.34 by Ian Back and Tycho Veltmeijer, based on FPDF by Olivier Plathey.
+  License: GNU Lesser General Public License 2.1 (system/lib/tfpdf/LICENSE.txt).
+  Source: https://packagist.org/packages/setasign/tfpdf  Modifications: none.
+
+system/lib/tfpdf/font/unifont/PTSerif*.ttf
+  PT Serif by ParaType Ltd. License: SIL Open Font License 1.1 (PTSerif_OFL.txt).
+
+system/lib/tfpdf/font/unifont/DejaVuSans.ttf
+  DejaVu Sans. License: DejaVu_LICENSE.txt.
+
+orkui/template/default/script/js/pdfjs/pdf.min.js, pdf.worker.min.js
+  PDF.js 6.5.438 by the Mozilla Foundation (legacy build).
+  License: Apache License 2.0 (orkui/template/default/script/js/pdfjs/LICENSE).
+  Source: https://registry.npmjs.org/pdfjs-dist  Modifications: renamed from
+    .mjs to .js, which web servers send with a script type; contents unchanged.

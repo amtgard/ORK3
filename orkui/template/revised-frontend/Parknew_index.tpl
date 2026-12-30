@@ -509,6 +509,11 @@
 <!-- =============================================
      ZONE 3: Sidebar + Tabbed Main
      ============================================= -->
+<?php /* Votes to cast, ballots to run and offices to declare for (empty when logged out).
+   Phones show the sidebar last, so there the card goes above the page's content. */
+$_blcRows = array_values(array_filter($BallotTodo ?? [], function ($b) use ($park_id, $kingdom_id) { return (int) $b['scope_id'] === (int) ($b['scope_type'] === 'park' ? $park_id : $kingdom_id); }));
+if ($_blcRows) { $_blcWrap = 'pk-card org-vote-top'; $_blcHead = 'pk'; include __DIR__ . '/_ballot_card.tpl'; }
+?>
 <div class="pk-layout">
 
 	<!-- ---- Sidebar ---- -->
@@ -600,8 +605,16 @@
 					<a href="<?= $parkMapUrl ?>" target="_blank" rel="noopener">Park Map</a>
 				</li>
 				<?php endif; ?>
+				<li>
+					<span class="pk-link-icon"><i class="fas fa-vote-yea"></i></span>
+					<a href="<?= UIR ?>Ballot/index/Park/<?= $park_id ?>">Elections &amp; Althings</a>
+				</li>
 			</ul>
 		</div>
+
+		<?php /* $_blcRows is set above the layout. */
+		if ($_blcRows) { $_blcWrap = 'pk-card org-vote-side'; $_blcHead = 'pk'; include __DIR__ . '/_ballot_card.tpl'; }
+		?>
 
 		<?php
 		// Available Surveys: this park's, its kingdom's and Amtgard-wide ones
@@ -1355,6 +1368,12 @@
 						<h5><i class="fas fa-poll"></i> Surveys</h5>
 						<ul>
 							<li><a href="<?= UIR ?>Survey/index/Park/<?= $park_id ?>">Manage Surveys</a></li>
+						</ul>
+					</div>
+					<div class="kn-report-group">
+						<h5><i class="fas fa-vote-yea"></i> Voting</h5>
+						<ul>
+							<li><a href="<?= UIR ?>Ballot/index/Park/<?= $park_id ?>">Elections &amp; Althings</a></li>
 						</ul>
 					</div>
 					<?php endif; ?>
