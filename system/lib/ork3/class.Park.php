@@ -888,12 +888,17 @@ class Park extends Ork3
         if ($details[ 'status' ] == 'OVER_QUERY_LIMIT') {
             return;
         }
+        $this->apply_geocode($details, $parkobject);
+    }
+
+    // The address stays as the officer entered it; Google's formatted version is not copied over it.
+    private function apply_geocode($details, $parkobject)
+    {
         $geocode = json_decode($details[ 'Geocode' ]);
         $parkobject->latitude = $geocode->results[ 0 ]->geometry->location->lat;
         $parkobject->longitude = $geocode->results[ 0 ]->geometry->location->lng;
         $parkobject->google_geocode = $details[ 'Geocode' ];
         $parkobject->location = $details[ 'Location' ];
-        $parkobject->address = $details[ 'Address' ];
         if (isset($details[ 'City' ])) {
             $parkobject->city = $details[ 'City' ];
         }
