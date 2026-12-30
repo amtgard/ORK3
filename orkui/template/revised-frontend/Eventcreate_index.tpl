@@ -100,7 +100,7 @@
 					<i class="fas fa-ticket-alt"></i> Admission &amp; Fees
 				</h4>
 				<div id="ec-fees-list" style="margin-bottom:8px"></div>
-				<button type="button" onclick="evFeesAdd()" style="background:#ebf8ff;border:1px solid #90cdf4;color:#2b6cb0;border-radius:4px;padding:5px 12px;font-size:var(--ork-font-size-base);cursor:pointer">
+				<button type="button" onclick="evFeesAdd()" style="background:#ebf8ff;border:1px solid #90cdf4;color:#2b6cb0;border-radius:var(--ork-radius-sm);padding:5px 12px;font-size:var(--ork-font-size-base);cursor:pointer">
 					<i class="fas fa-plus"></i> Add Fee
 				</button>
 				<span class="ec-field-hint" style="display:block;margin-top:6px">Leave empty for a free event.</span>
@@ -235,7 +235,7 @@
 					<i class="fas fa-link"></i> External Links
 				</h4>
 				<div id="ec-links-list" style="margin-bottom:8px"></div>
-				<button type="button" onclick="evLinksAdd()" style="background:#ebf8ff;border:1px solid #90cdf4;color:#2b6cb0;border-radius:4px;padding:5px 12px;font-size:var(--ork-font-size-base);cursor:pointer">
+				<button type="button" onclick="evLinksAdd()" style="background:#ebf8ff;border:1px solid #90cdf4;color:#2b6cb0;border-radius:var(--ork-radius-sm);padding:5px 12px;font-size:var(--ork-font-size-base);cursor:pointer">
 					<i class="fas fa-plus"></i> Add Link
 				</button>
 				<span class="ec-field-hint" style="display:block;margin-top:6px">Add links to registration, social media, or other resources.</span>
@@ -383,8 +383,8 @@ function ecCancelAndReturn(ev, eventId) {
 }
 .ev-img-overlay.ev-open { display: flex; }
 .ev-img-modal {
-	background: var(--ork-card-bg); border-radius: 10px; width: min(520px, 96vw);
-	box-shadow: 0 8px 32px rgba(0,0,0,.22); overflow: hidden;
+	background: var(--ork-card-bg); border-radius: var(--ork-radius-xl); width: min(520px, 96vw);
+	box-shadow: var(--ork-shadow-dialog); overflow: hidden;
 }
 .ev-img-modal-header {
 	display: flex; align-items: center; justify-content: space-between;
@@ -395,7 +395,7 @@ function ecCancelAndReturn(ev, eventId) {
 .ev-img-modal-body { padding: 20px 22px; }
 .ev-upload-area {
 	display: flex; flex-direction: column; align-items: center; gap: 8px;
-	border: 2px dashed var(--ork-input-border); border-radius: 8px; padding: 28px 20px;
+	border: 2px dashed var(--ork-input-border); border-radius: var(--ork-radius-lg); padding: 28px 20px;
 	cursor: pointer; color: #4a5568; font-size: var(--ork-font-size-md); text-align: center;
 	transition: border-color .15s, background .15s;
 }
@@ -404,8 +404,8 @@ function ecCancelAndReturn(ev, eventId) {
 .ev-upload-area small { font-size: var(--ork-font-size-sm); color: #a0aec0; }
 .ev-img-step-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px; }
 .ev-crop-wrap { overflow: auto; max-height: 360px; display: flex; justify-content: center; }
-.ev-img-form-error { background: #fff5f5; border: 1px solid #feb2b2; color: #c53030; padding: 8px 12px; border-radius: 5px; font-size: var(--ork-font-size-base); margin-top: 8px; }
-.ev-btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 6px; font-size: var(--ork-font-size-base); font-weight: 600; cursor: pointer; border: 1px solid transparent; }
+.ev-img-form-error { background: #fff5f5; border: 1px solid #feb2b2; color: #c53030; padding: 8px 12px; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-base); margin-top: 8px; }
+.ev-btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-base); font-weight: 600; cursor: pointer; border: 1px solid transparent; }
 .ev-btn-outline { background: #fff; border-color: #cbd5e0; color: #4a5568; }
 .ev-btn-outline:hover { background: #f7fafc; }
 .ev-btn-white { background: #4299e1; color: #fff; }

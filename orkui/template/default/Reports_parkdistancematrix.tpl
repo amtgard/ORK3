@@ -48,7 +48,7 @@ html[data-theme="dark"] .pdm-table td.pdm-self { background: var(--ork-bg-tertia
 
 	<div class="rp-context">
 		<i class="fas fa-info-circle rp-context-icon"></i>
-		<span>Straight-line distance in miles between every pair of active parks with GPS coordinates on file. Color scale is relative to this kingdom's own min/max — <span style="background:hsl(120,70%,65%);color:rgba(0,0,0,0.8);padding:0 4px;border-radius:3px;">green</span> = closest, <span style="background:hsl(55,95%,60%);color:rgba(0,0,0,0.8);padding:0 4px;border-radius:3px;">yellow</span> = mid, <span style="background:hsl(25,90%,50%);color:#fff;padding:0 4px;border-radius:3px;">orange</span> = farthest. Does not account for roads or terrain.</span>
+		<span>Straight-line distance in miles between every pair of active parks with GPS coordinates on file. Color scale is relative to this kingdom's own min/max — <span style="background:hsl(120,70%,65%);color:rgba(0,0,0,0.8);padding:0 4px;border-radius:var(--ork-radius-xs);">green</span> = closest, <span style="background:hsl(55,95%,60%);color:rgba(0,0,0,0.8);padding:0 4px;border-radius:var(--ork-radius-xs);">yellow</span> = mid, <span style="background:hsl(25,90%,50%);color:#fff;padding:0 4px;border-radius:var(--ork-radius-xs);">orange</span> = farthest. Does not account for roads or terrain.</span>
 	</div>
 
 <?php if (!empty($error)): ?>

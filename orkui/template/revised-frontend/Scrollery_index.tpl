@@ -36,7 +36,7 @@ $doorPath = static function (string $route, array $scope): string {
 .sc-wrap      { max-width: 1100px; margin: 0 auto 60px; }
 /* .rp-context supplies the surface, border, size and colour; this only adds the
    gap before the doors and the reading width the shell has no opinion about. */
-.sc-lede      { margin-bottom: 16px; border-radius: 0 0 8px 8px; flex-direction: column; gap: 0; }
+.sc-lede      { margin-bottom: 16px; border-radius: 0 0 var(--ork-radius-lg) var(--ork-radius-lg); flex-direction: column; gap: 0; }
 .sc-lede p    { margin: 0 0 8px; text-align: left; }
 .sc-lede p:last-child { margin-bottom: 0; }
 .sc-doors     { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 16px; }
@@ -73,7 +73,7 @@ html[data-theme="dark"] #theme_container .sc-door a.adm-btn-primary:hover { colo
    dashed amber edge, a badge): an admin has to be able to tell at a glance that this
    is theirs by role, and that an officer looking at the same page does not have it. */
 .sc-admin        { margin-top: 16px; padding: 20px; border: 1.5px dashed #b7791f; }
-.sc-admin-badge  { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px;
+.sc-admin-badge  { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: var(--ork-radius-pill);
                    background: #b7791f; color: #fff; font-size: var(--ork-font-size-xs); font-weight: 700;
                    letter-spacing: .05em; text-transform: uppercase; }
 .sc-admin h2     { font-size: var(--ork-font-size-lg); margin: 10px 0 6px; background: none; border: 0; padding: 0;
@@ -81,7 +81,7 @@ html[data-theme="dark"] #theme_container .sc-door a.adm-btn-primary:hover { colo
 .sc-admin p      { font-size: var(--ork-font-size-sm); color: var(--rp-text-muted); line-height: 1.5; margin: 0 0 12px; text-align: left; }
 .sc-admin label  { display: block; margin-bottom: 4px; }
 .sc-admin-search { width: 100%; max-width: 420px; box-sizing: border-box; padding: 8px 10px; font: inherit;
-                   font-size: var(--ork-font-size-md); border: 1px solid var(--rp-border, #cbd5e0); border-radius: 6px;
+                   font-size: var(--ork-font-size-md); border: 1px solid var(--rp-border, #cbd5e0); border-radius: var(--ork-radius-md);
                    background: var(--rp-surface, #fff); color: var(--rp-text); }
 .sc-admin-results { list-style: none; margin: 10px 0 0; padding: 0; max-width: 720px; }
 .sc-admin-results li { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 0;

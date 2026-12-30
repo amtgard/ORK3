@@ -136,7 +136,7 @@ $_hr_label = match($_hr_type) {
 	width: 100%;
 	padding: 7px 10px 7px 32px;
 	border: 1px solid var(--ork-input-border);
-	border-radius: 6px;
+	border-radius: var(--ork-radius-md);
 	font-size: var(--ork-font-size-base);
 	color: var(--rp-text);
 	background: var(--ork-input-bg);

@@ -36,7 +36,7 @@ label.sc-opt-check,
 
 /* reports.css carries no alert primitive; these are the two tones the module needs. */
 .sc-alert    { border: 1px solid var(--rp-border); border-left: 4px solid var(--rp-accent);
-               background: var(--rp-bg-light); border-radius: 6px; padding: 10px 14px;
+               background: var(--rp-bg-light); border-radius: var(--ork-radius-md); padding: 10px 14px;
                font-size: var(--ork-font-size-sm); line-height: 1.55; color: var(--rp-text-body);
                margin-bottom: 12px; text-align: left; }
 .sc-alert-error { border-left-color: #c53030; }

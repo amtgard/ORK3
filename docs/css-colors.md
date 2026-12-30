@@ -1,5 +1,7 @@
 # Colours in the ORK stylesheets
 
+Font sizes, corners and shadows: [css-sizes.md](css-sizes.md).
+
 Use a `--ork-*` variable for every ordinary colour. That is what lets dark mode, and any later theme, change the site from one place. A hardcoded colour is right only when the colour itself means something, such as a rank, a status or a neighborhood.
 
 ## Which variable to use

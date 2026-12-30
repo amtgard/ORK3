@@ -240,7 +240,7 @@ if ($Type !== 'Event') {
 .rp-view-btn {
 	display: inline-block; width: auto; padding: 4px 14px;
 	font-size: var(--ork-font-size-sm); font-weight: 600; border: 1px solid var(--ork-input-border);
-	border-radius: 20px; background: var(--ork-card-bg); color: #4a5568;
+	border-radius: var(--ork-radius-pill); background: var(--ork-card-bg); color: #4a5568;
 	cursor: pointer; white-space: nowrap;
 }
 .rp-view-btn-active { background: #4338ca; color: #fff; border-color: #4338ca; }
@@ -263,7 +263,7 @@ html[data-theme="dark"] .rp-att-key-on { color: #7dd3fc; }
 				<i class="fas fa-users rp-header-icon"></i>
 				<h1 class="rp-header-title">Attendance</h1>
 <?php if ($_period_label): ?>
-				<span style="display:inline-flex;align-items:center;background:rgba(255,255,255,0.15);border:1px solid rgba(255,255,255,0.25);border-radius:20px;padding:3px 11px;font-size:var(--ork-font-size-sm);font-weight:600;color:rgba(255,255,255,0.9);white-space:nowrap;"><?=htmlspecialchars($_period_label)?></span>
+				<span style="display:inline-flex;align-items:center;background:rgba(255,255,255,0.15);border:1px solid rgba(255,255,255,0.25);border-radius:var(--ork-radius-pill);padding:3px 11px;font-size:var(--ork-font-size-sm);font-weight:600;color:rgba(255,255,255,0.9);white-space:nowrap;"><?=htmlspecialchars($_period_label)?></span>
 <?php endif; ?>
 			</div>
 <?php if ($scope_label): ?>

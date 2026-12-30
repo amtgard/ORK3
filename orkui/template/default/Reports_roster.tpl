@@ -456,12 +456,12 @@ $(function() {
 <?php if ($_canRemoveAny) : ?>
 <!-- Remove suspension overlay -->
 <div id="rm-susp-overlay" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,0.45);align-items:center;justify-content:center;">
-	<div id="rm-susp-box" style="background:var(--ork-card-bg);color:var(--ork-text);border-radius:10px;box-shadow:0 8px 32px rgba(0,0,0,0.22);max-width:440px;width:90%;padding:28px 28px 22px;">
+	<div id="rm-susp-box" style="background:var(--ork-card-bg);color:var(--ork-text);border-radius:var(--ork-radius-xl);box-shadow:var(--ork-shadow-dialog);max-width:440px;width:90%;padding:28px 28px 22px;">
 		<div style="font-size:1.08em;font-weight:600;color:var(--ork-text);margin-bottom:10px"><i class="fas fa-ban" style="color:#e53e3e;margin-right:7px"></i>Remove Suspension</div>
 		<div id="rm-susp-body" style="color:var(--ork-text-secondary);font-size:.97em;margin-bottom:20px">You are about to remove a suspension, this cannot be undone. Are you sure you want to proceed?</div>
 		<div style="display:flex;justify-content:flex-end;gap:10px">
-			<button id="rm-susp-cancel" style="padding:7px 18px;border:1px solid var(--ork-input-border);background:var(--ork-card-bg);color:var(--ork-text-secondary);border-radius:6px;cursor:pointer;font-size:.95em">Cancel</button>
-			<button id="rm-susp-confirm" style="padding:7px 18px;background:#e53e3e;color:#fff;border:none;border-radius:6px;cursor:pointer;font-size:.95em;font-weight:600">Remove Suspension</button>
+			<button id="rm-susp-cancel" style="padding:7px 18px;border:1px solid var(--ork-input-border);background:var(--ork-card-bg);color:var(--ork-text-secondary);border-radius:var(--ork-radius-md);cursor:pointer;font-size:.95em">Cancel</button>
+			<button id="rm-susp-confirm" style="padding:7px 18px;background:#e53e3e;color:#fff;border:none;border-radius:var(--ork-radius-md);cursor:pointer;font-size:.95em;font-weight:600">Remove Suspension</button>
 		</div>
 	</div>
 </div>
@@ -509,14 +509,14 @@ $(function() {
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
 <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
 <div id="es-overlay" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,0.45);align-items:center;justify-content:center;">
-	<div id="es-box" style="background:var(--ork-card-bg);color:var(--ork-text);border-radius:10px;box-shadow:0 8px 32px rgba(0,0,0,0.22);max-width:520px;width:95%;padding:28px 28px 22px;max-height:90vh;max-height:90dvh;overflow-y:auto;">
+	<div id="es-box" style="background:var(--ork-card-bg);color:var(--ork-text);border-radius:var(--ork-radius-xl);box-shadow:var(--ork-shadow-dialog);max-width:520px;width:95%;padding:28px 28px 22px;max-height:90vh;max-height:90dvh;overflow-y:auto;">
 		<div style="font-size:1.08em;font-weight:600;color:var(--ork-text);margin-bottom:18px"><i class="fas fa-pencil-alt" style="color:var(--ork-text-secondary);margin-right:7px"></i>Edit Suspension</div>
 
-		<div id="es-error" style="display:none;background:var(--ork-alert-danger-bg);border:1px solid var(--ork-alert-danger-border);color:var(--ork-alert-danger-text);border-radius:6px;padding:8px 12px;margin-bottom:14px;font-size:.93em"></div>
+		<div id="es-error" style="display:none;background:var(--ork-alert-danger-bg);border:1px solid var(--ork-alert-danger-border);color:var(--ork-alert-danger-text);border-radius:var(--ork-radius-md);padding:8px 12px;margin-bottom:14px;font-size:.93em"></div>
 
 		<div style="margin-bottom:14px">
 			<label style="display:block;font-size:.88em;font-weight:600;color:var(--ork-text-secondary);margin-bottom:4px">Player</label>
-			<div id="es-player-name" style="padding:7px 10px;background:var(--ork-bg-inset);border:1px solid var(--ork-border);border-radius:6px;font-size:.95em;color:var(--ork-text)"></div>
+			<div id="es-player-name" style="padding:7px 10px;background:var(--ork-bg-inset);border:1px solid var(--ork-border);border-radius:var(--ork-radius-md);font-size:.95em;color:var(--ork-text)"></div>
 			<input type="hidden" id="es-player-id">
 		</div>
 
@@ -524,8 +524,8 @@ $(function() {
 			<label style="display:block;font-size:.88em;font-weight:600;color:var(--ork-text-secondary);margin-bottom:4px">Suspended By</label>
 			<div style="position:relative">
 				<input type="text" id="es-by-text" autocomplete="off" placeholder="Leave blank to keep existing"
-					style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid var(--ork-input-border);background:var(--ork-input-bg);border-radius:6px;font-size:.95em">
-				<div id="es-by-results" style="display:none;position:absolute;left:0;right:0;top:100%;background:var(--ork-card-bg);border:1px solid var(--ork-input-border);border-top:none;box-shadow:var(--ork-shadow-dropdown);border-radius:0 0 6px 6px;z-index:10;max-height:180px;overflow-y:auto"></div>
+					style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid var(--ork-input-border);background:var(--ork-input-bg);border-radius:var(--ork-radius-md);font-size:.95em">
+				<div id="es-by-results" style="display:none;position:absolute;left:0;right:0;top:100%;background:var(--ork-card-bg);border:1px solid var(--ork-input-border);border-top:none;box-shadow:var(--ork-shadow-dropdown);border-radius:0 0 var(--ork-radius-md) var(--ork-radius-md);z-index:10;max-height:180px;overflow-y:auto"></div>
 			</div>
 			<input type="hidden" id="es-by-id">
 		</div>
@@ -534,12 +534,12 @@ $(function() {
 			<div style="flex:1">
 				<label style="display:block;font-size:.88em;font-weight:600;color:var(--ork-text-secondary);margin-bottom:4px">Suspended From <span style="color:#e53e3e">*</span></label>
 				<input type="text" id="es-from" autocomplete="off" placeholder="Select date"
-					style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid var(--ork-input-border);background:var(--ork-input-bg);border-radius:6px;font-size:.95em">
+					style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid var(--ork-input-border);background:var(--ork-input-bg);border-radius:var(--ork-radius-md);font-size:.95em">
 			</div>
 			<div style="flex:1">
 				<label style="display:block;font-size:.88em;font-weight:600;color:var(--ork-text-secondary);margin-bottom:4px">Suspended Until</label>
 				<input type="text" id="es-until" autocomplete="off" placeholder="Select date"
-					style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid var(--ork-input-border);background:var(--ork-input-bg);border-radius:6px;font-size:.95em">
+					style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid var(--ork-input-border);background:var(--ork-input-bg);border-radius:var(--ork-radius-md);font-size:.95em">
 				<label style="display:flex;align-items:center;gap:6px;margin-top:6px;font-size:.88em;color:var(--ork-text-secondary);cursor:pointer">
 					<input type="checkbox" id="es-indefinite"> Indefinite
 				</label>
@@ -549,7 +549,7 @@ $(function() {
 		<div style="margin-bottom:14px">
 			<label style="display:block;font-size:.88em;font-weight:600;color:var(--ork-text-secondary);margin-bottom:4px">Public comment</label>
 			<textarea id="es-comment" maxlength="100" rows="3" placeholder="Public comment (visible to everyone, max 100 characters)"
-				style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid var(--ork-input-border);background:var(--ork-input-bg);border-radius:6px;font-size:.95em;resize:vertical"></textarea>
+				style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid var(--ork-input-border);background:var(--ork-input-bg);border-radius:var(--ork-radius-md);font-size:.95em;resize:vertical"></textarea>
 			<div id="es-char-count" style="text-align:right;font-size:.8em;color:#a0aec0;margin-top:2px">0 / 100</div>
 		</div>
 
@@ -561,8 +561,8 @@ $(function() {
 		</div>
 
 		<div style="display:flex;justify-content:flex-end;gap:10px">
-			<button id="es-cancel" style="padding:7px 18px;border:1px solid var(--ork-input-border);background:var(--ork-card-bg);color:var(--ork-text-secondary);border-radius:6px;cursor:pointer;font-size:.95em">Cancel</button>
-			<button id="es-submit" style="padding:7px 18px;background:#4a5568;color:#fff;border:none;border-radius:6px;cursor:pointer;font-size:.95em;font-weight:600"><i class="fas fa-save"></i> Save Changes</button>
+			<button id="es-cancel" style="padding:7px 18px;border:1px solid var(--ork-input-border);background:var(--ork-card-bg);color:var(--ork-text-secondary);border-radius:var(--ork-radius-md);cursor:pointer;font-size:.95em">Cancel</button>
+			<button id="es-submit" style="padding:7px 18px;background:#4a5568;color:#fff;border:none;border-radius:var(--ork-radius-md);cursor:pointer;font-size:.95em;font-weight:600"><i class="fas fa-save"></i> Save Changes</button>
 		</div>
 	</div>
 </div>
@@ -749,14 +749,14 @@ $(function() {
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
 <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
 <div id="sp-overlay" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,0.45);align-items:center;justify-content:center;">
-	<div id="sp-box" style="background:var(--ork-card-bg);color:var(--ork-text);border-radius:10px;box-shadow:0 8px 32px rgba(0,0,0,0.22);max-width:520px;width:95%;padding:28px 28px 22px;max-height:90vh;max-height:90dvh;overflow-y:auto;">
+	<div id="sp-box" style="background:var(--ork-card-bg);color:var(--ork-text);border-radius:var(--ork-radius-xl);box-shadow:var(--ork-shadow-dialog);max-width:520px;width:95%;padding:28px 28px 22px;max-height:90vh;max-height:90dvh;overflow-y:auto;">
 		<div style="font-size:1.08em;font-weight:600;color:var(--ork-text);margin-bottom:18px"><i class="fas fa-ban" style="color:#e53e3e;margin-right:7px"></i>Suspend Player</div>
 
-		<div id="sp-error" style="display:none;background:var(--ork-alert-danger-bg);border:1px solid var(--ork-alert-danger-border);color:var(--ork-alert-danger-text);border-radius:6px;padding:8px 12px;margin-bottom:14px;font-size:.93em"></div>
+		<div id="sp-error" style="display:none;background:var(--ork-alert-danger-bg);border:1px solid var(--ork-alert-danger-border);color:var(--ork-alert-danger-text);border-radius:var(--ork-radius-md);padding:8px 12px;margin-bottom:14px;font-size:.93em"></div>
 
 		<div style="margin-bottom:14px">
 			<label style="display:block;font-size:.88em;font-weight:600;color:var(--ork-text-secondary);margin-bottom:4px">Park</label>
-			<select id="sp-park" style="width:100%;padding:7px 10px;border:1px solid var(--ork-input-border);border-radius:6px;font-size:.95em;background:var(--ork-input-bg)">
+			<select id="sp-park" style="width:100%;padding:7px 10px;border:1px solid var(--ork-input-border);border-radius:var(--ork-radius-md);font-size:.95em;background:var(--ork-input-bg)">
 				<option value="">Loading parks…</option>
 			</select>
 		</div>
@@ -765,8 +765,8 @@ $(function() {
 			<label style="display:block;font-size:.88em;font-weight:600;color:var(--ork-text-secondary);margin-bottom:4px">Player <span style="color:#e53e3e">*</span></label>
 			<div style="position:relative">
 				<input type="text" id="sp-player-text" autocomplete="off" placeholder="Search by persona or name…"
-					style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid var(--ork-input-border);background:var(--ork-input-bg);border-radius:6px;font-size:.95em">
-				<div id="sp-player-results" style="display:none;position:absolute;left:0;right:0;top:100%;background:var(--ork-card-bg);border:1px solid var(--ork-input-border);border-top:none;box-shadow:var(--ork-shadow-dropdown);border-radius:0 0 6px 6px;z-index:10;max-height:180px;overflow-y:auto"></div>
+					style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid var(--ork-input-border);background:var(--ork-input-bg);border-radius:var(--ork-radius-md);font-size:.95em">
+				<div id="sp-player-results" style="display:none;position:absolute;left:0;right:0;top:100%;background:var(--ork-card-bg);border:1px solid var(--ork-input-border);border-top:none;box-shadow:var(--ork-shadow-dropdown);border-radius:0 0 var(--ork-radius-md) var(--ork-radius-md);z-index:10;max-height:180px;overflow-y:auto"></div>
 			</div>
 			<input type="hidden" id="sp-player-id">
 		</div>
@@ -775,8 +775,8 @@ $(function() {
 			<label style="display:block;font-size:.88em;font-weight:600;color:var(--ork-text-secondary);margin-bottom:4px">Suspended By</label>
 			<div style="position:relative">
 				<input type="text" id="sp-by-text" autocomplete="off" placeholder="Default: you (leave blank to use your account)"
-					style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid var(--ork-input-border);background:var(--ork-input-bg);border-radius:6px;font-size:.95em">
-				<div id="sp-by-results" style="display:none;position:absolute;left:0;right:0;top:100%;background:var(--ork-card-bg);border:1px solid var(--ork-input-border);border-top:none;box-shadow:var(--ork-shadow-dropdown);border-radius:0 0 6px 6px;z-index:10;max-height:180px;overflow-y:auto"></div>
+					style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid var(--ork-input-border);background:var(--ork-input-bg);border-radius:var(--ork-radius-md);font-size:.95em">
+				<div id="sp-by-results" style="display:none;position:absolute;left:0;right:0;top:100%;background:var(--ork-card-bg);border:1px solid var(--ork-input-border);border-top:none;box-shadow:var(--ork-shadow-dropdown);border-radius:0 0 var(--ork-radius-md) var(--ork-radius-md);z-index:10;max-height:180px;overflow-y:auto"></div>
 			</div>
 			<input type="hidden" id="sp-by-id">
 		</div>
@@ -785,12 +785,12 @@ $(function() {
 			<div style="flex:1">
 				<label style="display:block;font-size:.88em;font-weight:600;color:var(--ork-text-secondary);margin-bottom:4px">Suspended From <span style="color:#e53e3e">*</span></label>
 				<input type="text" id="sp-from" autocomplete="off" placeholder="Select date"
-					style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid var(--ork-input-border);background:var(--ork-input-bg);border-radius:6px;font-size:.95em">
+					style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid var(--ork-input-border);background:var(--ork-input-bg);border-radius:var(--ork-radius-md);font-size:.95em">
 			</div>
 			<div style="flex:1">
 				<label style="display:block;font-size:.88em;font-weight:600;color:var(--ork-text-secondary);margin-bottom:4px">Suspended Until</label>
 				<input type="text" id="sp-until" autocomplete="off" placeholder="Select date"
-					style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid var(--ork-input-border);background:var(--ork-input-bg);border-radius:6px;font-size:.95em">
+					style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid var(--ork-input-border);background:var(--ork-input-bg);border-radius:var(--ork-radius-md);font-size:.95em">
 				<label style="display:flex;align-items:center;gap:6px;margin-top:6px;font-size:.88em;color:var(--ork-text-secondary);cursor:pointer">
 					<input type="checkbox" id="sp-indefinite"> Indefinite
 				</label>
@@ -800,7 +800,7 @@ $(function() {
 		<div style="margin-bottom:14px">
 			<label style="display:block;font-size:.88em;font-weight:600;color:var(--ork-text-secondary);margin-bottom:4px">Public comment</label>
 			<textarea id="sp-comment" maxlength="100" rows="3" placeholder="Public comment (visible to everyone, max 100 characters)"
-				style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid var(--ork-input-border);background:var(--ork-input-bg);border-radius:6px;font-size:.95em;resize:vertical"></textarea>
+				style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid var(--ork-input-border);background:var(--ork-input-bg);border-radius:var(--ork-radius-md);font-size:.95em;resize:vertical"></textarea>
 			<div id="sp-char-count" style="text-align:right;font-size:.8em;color:#a0aec0;margin-top:2px">0 / 100</div>
 		</div>
 
@@ -812,8 +812,8 @@ $(function() {
 		</div>
 
 		<div style="display:flex;justify-content:flex-end;gap:10px">
-			<button id="sp-cancel" style="padding:7px 18px;border:1px solid var(--ork-input-border);background:var(--ork-card-bg);color:var(--ork-text-secondary);border-radius:6px;cursor:pointer;font-size:.95em">Cancel</button>
-			<button id="sp-submit" style="padding:7px 18px;background:#c53030;color:#fff;border:none;border-radius:6px;cursor:pointer;font-size:.95em;font-weight:600"><i class="fas fa-ban"></i> Suspend Player</button>
+			<button id="sp-cancel" style="padding:7px 18px;border:1px solid var(--ork-input-border);background:var(--ork-card-bg);color:var(--ork-text-secondary);border-radius:var(--ork-radius-md);cursor:pointer;font-size:.95em">Cancel</button>
+			<button id="sp-submit" style="padding:7px 18px;background:#c53030;color:#fff;border:none;border-radius:var(--ork-radius-md);cursor:pointer;font-size:.95em;font-weight:600"><i class="fas fa-ban"></i> Suspend Player</button>
 		</div>
 	</div>
 </div>

@@ -16,8 +16,8 @@
 	max-width: 520px;
 	margin: 32px auto;
 	background: var(--ork-card-bg);
-	border-radius: 12px;
-	box-shadow: 0 4px 24px rgba(0,0,0,0.12);
+	border-radius: var(--ork-radius-2xl);
+	box-shadow: var(--ork-shadow-panel);
 	overflow: hidden;
 }
 .sr-header {
@@ -66,7 +66,7 @@
 	background: var(--ork-bg-inset);
 	border: 1px solid var(--ork-border);
 	border-left: 4px solid #276749;
-	border-radius: 6px;
+	border-radius: var(--ork-radius-md);
 	padding: 14px 16px;
 	margin-bottom: 22px;
 	font-size: var(--ork-font-size-base);
@@ -87,7 +87,7 @@
 	background: #fff5f5;
 	border: 1px solid #fc8181;
 	color: #c53030;
-	border-radius: 6px;
+	border-radius: var(--ork-radius-md);
 	padding: 10px 14px;
 	margin-bottom: 20px;
 	font-size: var(--ork-font-size-base);
@@ -114,7 +114,7 @@
 	padding: 10px 12px;
 	border: 1px solid var(--ork-input-border);
 	background: var(--ork-input-bg);
-	border-radius: 6px;
+	border-radius: var(--ork-radius-md);
 	font-size: 16px;
 	box-sizing: border-box;
 	transition: border-color 0.15s;
@@ -123,7 +123,7 @@
 	background: var(--ork-card-bg);
 	border-color: #276749;
 	outline: none;
-	box-shadow: 0 0 0 3px rgba(39,103,73,0.1);
+	box-shadow: var(--ork-shadow-focus-green);
 }
 .sr-field-hint {
 	font-size: var(--ork-font-size-xs);
@@ -143,7 +143,7 @@
 	background: #276749;
 	color: #fff;
 	border: none;
-	border-radius: 8px;
+	border-radius: var(--ork-radius-lg);
 	font-size: var(--ork-font-size-xl);
 	font-weight: 600;
 	cursor: pointer;
@@ -186,7 +186,7 @@
 	font-weight: 600;
 	color: #2d3748;
 	background: #edf2f7;
-	border-radius: 6px;
+	border-radius: var(--ork-radius-md);
 }
 .sr-timer.sr-timer-warning {
 	background: #fffbeb;
@@ -201,7 +201,7 @@
 	background: #fff5f5;
 	border: 1px solid #fc8181;
 	color: #c53030;
-	border-radius: 6px;
+	border-radius: var(--ork-radius-md);
 	padding: 8px 12px;
 	margin-top: 8px;
 	margin-bottom: 8px;
@@ -217,7 +217,7 @@
 }
 
 /* Dark mode */
-html[data-theme="dark"] .sr-wrap { background: var(--ork-card-bg, #2d3748); box-shadow: 0 4px 24px rgba(0,0,0,0.4); }
+html[data-theme="dark"] .sr-wrap { background: var(--ork-card-bg, #2d3748); box-shadow: var(--ork-shadow-panel); }
 html[data-theme="dark"] .sr-intro {
 	background: var(--ork-bg-secondary, #2d3748);
 	border-color: var(--ork-border, #4a5568);
@@ -244,7 +244,7 @@ html[data-theme="dark"] .sr-field input[type=password] {
 }
 html[data-theme="dark"] .sr-field input:focus {
 	border-color: #38a169;
-	box-shadow: 0 0 0 3px rgba(56,161,105,0.2);
+	box-shadow: var(--ork-shadow-focus-green);
 }
 html[data-theme="dark"] .sr-field-hint { color: var(--ork-text-lighter, #718096); }
 html[data-theme="dark"] .sr-btn-primary { background: #38a169; color: #fff; }
@@ -259,7 +259,7 @@ html[data-theme="dark"] .sr-timer.sr-timer-expired { background: var(--ork-alert
 
 /* prefers-color-scheme fallback (when no manual theme set) */
 @media (prefers-color-scheme: dark) {
-	html:not([data-theme="light"]) .sr-wrap { background: #2d3748; box-shadow: 0 4px 24px rgba(0,0,0,0.4); }
+	html:not([data-theme="light"]) .sr-wrap { background: #2d3748; box-shadow: var(--ork-shadow-panel); }
 	html:not([data-theme="light"]) .sr-intro {
 		background: #2d3748; border-color: #4a5568; border-left-color: #38a169; color: #e2e8f0;
 	}
@@ -276,7 +276,7 @@ html[data-theme="dark"] .sr-timer.sr-timer-expired { background: var(--ork-alert
 		background: #374151; border-color: #4a5568; color: #e2e8f0;
 	}
 	html:not([data-theme="light"]) .sr-field input:focus {
-		border-color: #38a169; box-shadow: 0 0 0 3px rgba(56,161,105,0.2);
+		border-color: #38a169; box-shadow: var(--ork-shadow-focus-green);
 	}
 	html:not([data-theme="light"]) .sr-field-hint { color: #718096; }
 	html:not([data-theme="light"]) .sr-btn-primary:hover:not(:disabled) { background: #48bb78; }
@@ -311,7 +311,7 @@ html[data-theme="dark"] .sr-timer.sr-timer-expired { background: var(--ork-alert
 			<?php endif; ?>
 			<p style="margin-top:14px">Self-registration links are for new players. You already have an ORK account, so you don't need to register again.</p>
 			<p style="margin-top:18px">
-				<a href="<?= UIR ?>Player/profile/<?= (int)$current_user['mundane_id'] ?>" class="sr-btn-primary" style="display:inline-block;background:#3182ce;color:#fff;padding:9px 18px;border-radius:6px;text-decoration:none;font-weight:600">Go to my profile</a>
+				<a href="<?= UIR ?>Player/profile/<?= (int)$current_user['mundane_id'] ?>" class="sr-btn-primary" style="display:inline-block;background:#3182ce;color:#fff;padding:9px 18px;border-radius:var(--ork-radius-md);text-decoration:none;font-weight:600">Go to my profile</a>
 			</p>
 		</div>
 	</div>

@@ -102,16 +102,32 @@
     --ork-font-weight-bold:     700;
 
     /* ----- Border Radii ------------------------------------------------- */
+    --ork-radius-xs:   3px;  /* Swatches, thin bars, tiny tags */
     --ork-radius-sm:  4px;
     --ork-radius-md:  6px;
     --ork-radius-lg:  8px;
     --ork-radius-xl: 10px;
+    --ork-radius-2xl:  12px;  /* Dialogs, sign-in cards, soft badges */
+    --ork-radius-pill: 999px;  /* Fully round ends, whatever the height */
 
     /* ----- Shadows ------------------------------------------------------ */
     --ork-shadow-card:       0 1px 2px rgba(15,23,42,0.08), 0 2px 6px rgba(15,23,42,0.05);
     --ork-shadow-card-hover: 0 3px 10px rgba(0,0,0,0.10);
     --ork-shadow-dropdown:   0 8px 24px rgba(15,23,42,0.14);
     --ork-shadow-focus:      0 0 0 2px rgba(49,130,206,0.12);
+    --ork-shadow-tile:        0 1px 6px rgba(0,0,0,0.08);  /* Resting card that stays raised in dark mode */
+    --ork-shadow-raised:      0 1px 3px rgba(0,0,0,0.15);  /* Selected tab or segment */
+    --ork-shadow-knob:        0 1px 3px rgba(0,0,0,0.20);  /* Moving part of a switch or slider */
+    --ork-shadow-tooltip:     0 2px 8px rgba(0,0,0,0.25);  /* Small help bubbles */
+    --ork-shadow-float:       0 4px 14px rgba(0,0,0,0.25);  /* Toasts and bars floating over the page */
+    --ork-shadow-bar:         0 -2px 8px rgba(0,0,0,0.10);  /* Sticky footer inside a page or form */
+    --ork-shadow-bar-strong:  0 -2px 8px rgba(0,0,0,0.25);  /* Bar fixed to the bottom of the screen */
+    --ork-shadow-panel:       0 4px 24px rgba(0,0,0,0.12);  /* Stand-alone page card, such as sign-in */
+    --ork-shadow-dialog:      0 8px 32px rgba(0,0,0,0.22);  /* Small dialogs and confirmations */
+    --ork-shadow-modal:       0 20px 60px rgba(0,0,0,0.30);  /* Large dialogs */
+    --ork-shadow-focus-wide:  0 0 0 3px rgba(66,153,225,0.15);  /* Focused field on a roomier form */
+    --ork-shadow-focus-indigo: 0 0 0 2px rgba(99,102,241,0.15);  /* Focused field on indigo pages */
+    --ork-shadow-focus-green: 0 0 0 2px rgba(56,161,105,0.15);  /* Focused field on green pages */
 
     /* ----- Z-Index Scale ------------------------------------------------ */
     /* Modal layers sit ABOVE the fixed top nav (--ork-z-nav: 9999); otherwise
@@ -170,4 +186,19 @@ html[data-theme="dark"] {
     --ork-text-info:        #c1ddfa;
     --ork-shadow-card:   0 1px 3px rgba(0,0,0,0.05);  /* light-mode lift shadow is invisible on dark */
     --ork-shadow-dropdown: 0 8px 24px rgba(0,0,0,0.45);
+    --ork-shadow-card-hover:  0 3px 10px rgba(0,0,0,0.40);
+    --ork-shadow-focus:       0 0 0 2px rgba(99,179,237,0.20);
+    --ork-shadow-tile:        0 1px 6px rgba(0,0,0,0.35);
+    --ork-shadow-raised:      0 1px 3px rgba(0,0,0,0.45);
+    --ork-shadow-knob:        0 1px 3px rgba(0,0,0,0.20);
+    --ork-shadow-tooltip:     0 2px 8px rgba(0,0,0,0.35);
+    --ork-shadow-float:       0 4px 14px rgba(0,0,0,0.50);
+    --ork-shadow-bar:         0 -2px 8px rgba(0,0,0,0.35);
+    --ork-shadow-bar-strong:  0 -2px 8px rgba(0,0,0,0.50);
+    --ork-shadow-panel:       0 4px 24px rgba(0,0,0,0.40);
+    --ork-shadow-dialog:      0 8px 32px rgba(0,0,0,0.50);
+    --ork-shadow-modal:       0 20px 60px rgba(0,0,0,0.60);
+    --ork-shadow-focus-wide:  0 0 0 3px rgba(99,179,237,0.20);
+    --ork-shadow-focus-indigo: 0 0 0 3px rgba(129,140,248,0.20);
+    --ork-shadow-focus-green: 0 0 0 3px rgba(56,161,105,0.20);
 }

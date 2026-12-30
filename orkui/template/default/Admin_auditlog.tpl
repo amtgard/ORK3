@@ -576,7 +576,7 @@ function _auditDetail($method, $params, $prior, $post, $parkMap, $kingdomMap, $m
 				       . '</tr>';
 			}
 			$truncatedNotice = !$hasPrior
-				? '<tr><td colspan="3" style="padding:8px;font-size:var(--ork-font-size-xs);color:#c05621;background:#fffaf0;border-radius:4px">'
+				? '<tr><td colspan="3" style="padding:8px;font-size:var(--ork-font-size-xs);color:#c05621;background:#fffaf0;border-radius:var(--ork-radius-sm)">'
 				  . '<i class="fas fa-exclamation-triangle" style="margin-right:4px"></i>'
 				  . 'Prior state unavailable — this record predates the audit schema fix (2026-04-21). '
 				  . 'New values are shown but "Before" cannot be determined.</td></tr>'
@@ -1518,31 +1518,31 @@ function _auditPageUrl($page, $start, $end, $method, $bywhom, $entity, $entityTy
 .al-layout        { display:flex; gap:18px; align-items:flex-start; margin-top:16px; }
 .al-sidebar       { width:220px; flex-shrink:0; }
 .al-main          { flex:1; min-width:0; }
-.al-filter-card   { background:var(--ork-card-bg); border:1px solid var(--ork-border); border-radius:8px; padding:16px; }
+.al-filter-card   { background:var(--ork-card-bg); border:1px solid var(--ork-border); border-radius:var(--ork-radius-lg); padding:16px; }
 .al-filter-card h3 { font-size:var(--ork-font-size-sm); font-weight:700; text-transform:uppercase; letter-spacing:.05em;
                      color:var(--rp-text-muted); margin:0 0 12px; background:transparent; border:none; text-shadow:none; padding:0; }
 .al-form-group    { display:flex; flex-direction:column; gap:3px; margin-bottom:10px; }
 .al-form-group label { font-size:var(--ork-font-size-xs); font-weight:700; text-transform:uppercase; letter-spacing:.04em; color:var(--rp-text-muted); }
-.al-form-input    { border:1px solid var(--ork-input-border); border-radius:5px; padding:6px 8px; font-size:var(--ork-font-size-base);
+.al-form-input    { border:1px solid var(--ork-input-border); border-radius:var(--ork-radius-md); padding:6px 8px; font-size:var(--ork-font-size-base);
                     color:var(--rp-text); background:var(--ork-input-bg); box-sizing:border-box; width:100%; }
 .al-form-input:focus { outline:none; border-color:#6366f1; background:var(--ork-card-bg); }
-.al-btn-run       { width:100%; padding:8px 0; background:#4338ca; color:#fff; border:none; border-radius:6px;
+.al-btn-run       { width:100%; padding:8px 0; background:#4338ca; color:#fff; border:none; border-radius:var(--ork-radius-md);
                     font-size:var(--ork-font-size-base); font-weight:700; cursor:pointer; margin-top:4px; }
 .al-btn-run:hover { background:#3730a3; }
 .al-btn-clear     { width:100%; padding:6px 0; background:transparent; color:var(--rp-text-muted);
-                    border:1px solid var(--rp-border); border-radius:6px; font-size:var(--ork-font-size-sm); cursor:pointer; margin-top:6px; }
+                    border:1px solid var(--rp-border); border-radius:var(--ork-radius-md); font-size:var(--ork-font-size-sm); cursor:pointer; margin-top:6px; }
 .al-table-wrap    { overflow-x:auto; }
 /* Light only: the results table sits in .al-main with no card, so give its wrap
    the L1 card treatment (row dividers would vanish on the gray ground otherwise).
    Dark keeps its existing transparent look. */
-html:not([data-theme="dark"]) .al-table-wrap { background:var(--ork-card-bg); border:1px solid var(--ork-border); border-radius:8px; box-shadow:var(--ork-shadow-card); }
+html:not([data-theme="dark"]) .al-table-wrap { background:var(--ork-card-bg); border:1px solid var(--ork-border); border-radius:var(--ork-radius-lg); box-shadow:var(--ork-shadow-card); }
 .al-table         { width:100%; border-collapse:collapse; font-size:var(--ork-font-size-base); }
 .al-table th      { background:var(--ork-bg-secondary); border-bottom:2px solid var(--rp-divider); padding:8px 10px;
                     text-align:left; font-size:var(--ork-font-size-xs); font-weight:700; text-transform:uppercase;
                     letter-spacing:.04em; color:var(--rp-text-muted); white-space:nowrap; }
 .al-table td      { padding:8px 10px; border-bottom:1px solid var(--rp-divider); vertical-align:top; }
 .al-table tbody tr:hover { background:#fafafa; }
-.al-action-badge  { display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:12px;
+.al-action-badge  { display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:var(--ork-radius-2xl);
                     font-size:var(--ork-font-size-xs); font-weight:600; white-space:nowrap; }
 .al-badge-update  { background:#ebf8ff; color:#2b6cb0; }
 .al-badge-award   { background:#f0fff4; color:#276749; }
@@ -1561,7 +1561,7 @@ html[data-theme="dark"] .al-badge-suspend { background:#3b1a1a; color:#fc8181; }
 html[data-theme="dark"] .al-badge-attend  { background:#1a2f4a; color:#76c7f0; }
 html[data-theme="dark"] .al-badge-default { background:#2d3748; color:#a0aec0; }
 .al-expand-btn    { background:none; border:none; cursor:pointer; color:var(--rp-accent); font-size:var(--ork-font-size-md);
-                    padding:2px 6px; border-radius:4px; }
+                    padding:2px 6px; border-radius:var(--ork-radius-sm); }
 .al-expand-btn:hover { background:#eef2ff; }
 .al-detail-row td { background:#f7fafc; border-bottom:1px solid var(--rp-border); padding:12px 16px; }
 .al-diff-table    { width:100%; border-collapse:collapse; font-size:var(--ork-font-size-sm); }
@@ -1572,12 +1572,12 @@ html[data-theme="dark"] .al-badge-default { background:#2d3748; color:#a0aec0; }
 .al-diff-new      { color:#276749; max-width:220px; word-break:break-all; }
 .al-diff-val      { color:#4a5568; max-width:220px; word-break:break-all; }
 .al-diff-changed  { background:#fffbeb; }
-.al-raw-json      { font-size:var(--ork-font-size-xs); background:#2d3748; color:#e2e8f0; padding:8px; border-radius:4px;
+.al-raw-json      { font-size:var(--ork-font-size-xs); background:#2d3748; color:#e2e8f0; padding:8px; border-radius:var(--ork-radius-sm);
                     overflow-x:auto; max-height:200px; white-space:pre-wrap; word-break:break-all; }
 .al-note-text     { font-size:var(--ork-font-size-base); line-height:1.6; color:var(--rp-text-body); padding:4px 0; }
 .al-pagination    { display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-top:16px; font-size:var(--ork-font-size-base); }
 .al-page-link     { display:inline-flex; align-items:center; justify-content:center; min-width:32px; height:32px;
-                    padding:0 8px; border:1px solid var(--rp-border); border-radius:5px; color:var(--rp-accent);
+                    padding:0 8px; border:1px solid var(--rp-border); border-radius:var(--ork-radius-md); color:var(--rp-accent);
                     text-decoration:none; font-size:var(--ork-font-size-base); }
 .al-page-link:hover { background:#eef2ff; }
 .al-page-link.al-page-active { background:var(--rp-accent); color:#fff; border-color:var(--rp-accent); font-weight:700; }
@@ -1699,7 +1699,7 @@ html[data-theme="dark"] .al-table         { color:#e2e8f0; }
 						<input type="hidden" name="EntityId" id="alEntityId" value="<?=(int)$EntityFilter ?: ''?>">
 					</div>
 					<button type="submit" class="al-btn-run">Run</button>
-					<a href="<?=UIR?>Admin/auditlog" class="al-btn-clear" style="display:block;text-align:center;text-decoration:none;margin-top:6px;padding:6px 0;border:1px solid var(--rp-border);border-radius:6px;font-size:var(--ork-font-size-sm);color:var(--rp-text-muted);box-sizing:border-box">Clear Filters</a>
+					<a href="<?=UIR?>Admin/auditlog" class="al-btn-clear" style="display:block;text-align:center;text-decoration:none;margin-top:6px;padding:6px 0;border:1px solid var(--rp-border);border-radius:var(--ork-radius-md);font-size:var(--ork-font-size-sm);color:var(--rp-text-muted);box-sizing:border-box">Clear Filters</a>
 				</form>
 			</div>
 		</div>

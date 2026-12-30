@@ -32,7 +32,7 @@
     display       : flex;
     align-items   : center;
     justify-content: space-between;
-    border-radius : 8px 8px 0 0;
+    border-radius : var(--ork-radius-lg) var(--ork-radius-lg) 0 0;
     border        : 1px solid rgba(0,0,0,0.25);
     border-bottom : 1px solid var(--rp-divider);
     gap           : 16px;
@@ -83,7 +83,7 @@
     gap            : 5px;
     background     : rgba(255,255,255,0.18);
     border         : 1px solid rgba(255,255,255,0.2);
-    border-radius  : 20px;
+    border-radius  : var(--ork-radius-pill);
     padding        : 2px 10px;
     font-size      : var(--ork-font-size-xs);
     font-weight    : 600;
@@ -127,7 +127,7 @@
     background     : rgba(255,255,255,0.1);
     color          : rgba(255,255,255,0.9);
     border         : 1px solid rgba(255,255,255,0.25);
-    border-radius  : 6px;
+    border-radius  : var(--ork-radius-md);
     font-size      : var(--ork-font-size-base);
     font-weight    : 600;
     cursor         : pointer;
@@ -177,7 +177,7 @@
     flex        : 1;
     background  : var(--ork-card-bg);
     border      : 1px solid var(--rp-border);
-    border-radius: 8px;
+    border-radius: var(--ork-radius-lg);
     padding     : 14px 12px;
     text-align  : center;
     box-shadow  : var(--ork-shadow-card);
@@ -211,7 +211,7 @@
     color         : #fff;
     font-size     : var(--ork-font-size-xs);
     line-height   : 1.45;
-    border-radius : 6px;
+    border-radius : var(--ork-radius-md);
     padding       : 8px 10px;
     text-align    : left;
 }
@@ -271,7 +271,7 @@
     font-size: var(--ork-font-size-sm);
     font-weight: 600;
     border: 1px solid var(--ork-input-border);
-    border-radius: 20px;
+    border-radius: var(--ork-radius-pill);
     background: var(--ork-card-bg);
     color: #4a5568;
     cursor: pointer;
@@ -286,7 +286,7 @@
     flex        : 1;
     background  : var(--ork-card-bg);
     border      : 1px solid var(--rp-border);
-    border-radius: 8px;
+    border-radius: var(--ork-radius-lg);
     padding     : 16px;
     box-shadow  : var(--ork-shadow-card);
 }
@@ -370,7 +370,7 @@ button.rp-filter-card-header[aria-expanded="false"] .rp-filter-card-chevron {
 .rp-filter-card {
     background   : var(--rp-card-bg, var(--ork-card-bg));
     border       : 1px solid var(--rp-border);
-    border-radius: 8px;
+    border-radius: var(--ork-radius-lg);
     overflow     : hidden;
     margin-bottom: 12px;
     box-shadow   : var(--ork-shadow-card);
@@ -433,7 +433,7 @@ button.rp-filter-card-header[aria-expanded="false"] .rp-filter-card-chevron {
 .rp-filter-pill {
     padding       : 4px 11px;
     border        : 1px solid var(--ork-input-border);
-    border-radius : 20px;
+    border-radius : var(--ork-radius-pill);
     background    : var(--ork-card-bg);
     font-size     : var(--ork-font-size-xs);
     font-weight   : 600;
@@ -464,7 +464,7 @@ button.rp-filter-card-header[aria-expanded="false"] .rp-filter-card-chevron {
     max-width   : 100%;
     background  : var(--rp-bg-table, var(--ork-card-bg));
     border      : 1px solid var(--rp-border);
-    border-radius: 8px;
+    border-radius: var(--ork-radius-lg);
     padding     : 14px 16px;
     box-shadow  : var(--ork-shadow-card);
     overflow-x  : auto;
@@ -489,7 +489,7 @@ button.rp-filter-card-header[aria-expanded="false"] .rp-filter-card-chevron {
 .rp-table-area .dataTables_wrapper .dataTables_filter input,
 .rp-table-area .dataTables_wrapper .dataTables_length select {
     border       : 1px solid var(--ork-input-border);
-    border-radius: 5px;
+    border-radius: var(--ork-radius-md);
     padding      : 5px 8px;
     font-size    : var(--ork-font-size-base);
     color        : var(--rp-text);
@@ -578,7 +578,7 @@ button.rp-filter-card-header[aria-expanded="false"] .rp-filter-card-chevron {
 
 .rp-table-area .dataTables_wrapper .dataTables_paginate .paginate_button {
     padding      : 4px 9px;
-    border-radius: 4px;
+    border-radius: var(--ork-radius-sm);
     font-size    : var(--ork-font-size-sm);
     font-weight  : 600;
     color        : var(--rp-text-body) !important;
@@ -722,7 +722,7 @@ button.rp-filter-card-header[aria-expanded="false"] .rp-filter-card-chevron {
         padding       : 14px 16px;
         min-height    : auto;
         gap           : 10px;
-        border-radius : 6px 6px 0 0;
+        border-radius : var(--ork-radius-md) var(--ork-radius-md) 0 0;
     }
     .rp-header-actions {
         width    : 100%;
@@ -845,7 +845,7 @@ html[data-theme="dark"] .att-form-label {
 html[data-theme="dark"] .att-form-input:focus,
 html[data-theme="dark"] .att-form-select:focus {
   border-color: #818cf8;
-  box-shadow: 0 0 0 3px rgba(129,140,248,0.2);
+  box-shadow: var(--ork-shadow-focus-indigo);
 }
 
 /* Attendance main panel / no-records state */
@@ -1266,7 +1266,7 @@ html[data-theme="dark"] .rp-charts-row {
 html[data-theme="dark"] .rp-charts-row > div[id] {
   background: var(--ork-card-bg, #2d3748) !important;
   border: 1px solid var(--ork-border, #4a5568);
-  border-radius: 8px;
+  border-radius: var(--ork-radius-lg);
 }
 html[data-theme="dark"] .highcharts-container {
   background: transparent !important;
@@ -1393,7 +1393,7 @@ html[data-theme="dark"] .lg-search-bar label {
 .lg-age {
   display: inline-block;
   padding: 1px 6px;
-  border-radius: 4px;
+  border-radius: var(--ork-radius-sm);
   font-size: var(--ork-font-size-sm);
   line-height: 1.35;
   color: #1f2937;
@@ -1468,7 +1468,7 @@ html[data-theme="dark"] .lg-new-status-error {
   z-index: calc(var(--z-help-overlay) + 1);
   max-width: 240px;
   padding: 6px 8px;
-  border-radius: 4px;
+  border-radius: var(--ork-radius-sm);
   background: var(--ork-bg-dark);
   color: #fff;
   font-size: var(--ork-font-size-xs);
@@ -1587,7 +1587,7 @@ html[data-theme="dark"] .lg-sc-msg {
 .lg-sc-bar-limit select {
   padding: 3px 6px;
   border: 1px solid var(--ork-input-border);
-  border-radius: 5px;
+  border-radius: var(--ork-radius-md);
   background: #fff;
   color: #1e1b4b;
   font-size: var(--ork-font-size-base);
@@ -1661,7 +1661,7 @@ html[data-theme="dark"] .rp-root table.lg-table tbody tr:nth-child(n) td.lg-sc-g
 .lg-sc-r {
   display: inline-block;
   padding: 0 3px;
-  border-radius: 3px;
+  border-radius: var(--ork-radius-xs);
   background: #e0e7ff;
   color: #4338ca;
   font-size: var(--ork-font-size-3xs);
@@ -1719,7 +1719,7 @@ html[data-theme="dark"] .lg-sc-glass {
   width: 350px;
   background: var(--ork-card-bg, #fff);
   border: 1px solid var(--ork-border);
-  border-radius: 10px;
+  border-radius: var(--ork-radius-xl);
   box-shadow: var(--ork-shadow-dropdown);
   color: var(--ork-text, #2d3748);
   font-size: var(--ork-font-size-base);
@@ -1850,7 +1850,7 @@ html[data-theme="dark"] .lg-sc-glass {
   display: inline-flex;
   align-items: center;
   border: 1px solid var(--ork-input-border);
-  border-radius: 6px;
+  border-radius: var(--ork-radius-md);
   background: var(--ork-card-bg, #fff);
   color: var(--ork-text, #4a5568);
   cursor: pointer;
@@ -1872,7 +1872,7 @@ html[data-theme="dark"] .lg-sc-glass {
 }
 .lg-sc-save {
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--ork-radius-md);
   background: #4338ca;
   color: #fff;
   cursor: pointer;
@@ -1925,7 +1925,7 @@ html[data-theme="dark"] .lg-sc-row-error {
   right: -3px;
   min-width: 18px;
   padding: 0 5px;
-  border-radius: 9px;
+  border-radius: var(--ork-radius-pill);
   background: #dc2626;
   box-sizing: border-box;
   font-size: var(--ork-font-size-xs);
@@ -1949,9 +1949,9 @@ html[data-theme="dark"] .lg-sc-row-error {
   max-width: 100%;
   max-height: 100%;
   overflow-y: auto;
-  border-radius: 10px;
+  border-radius: var(--ork-radius-xl);
   background: var(--ork-card-bg, #fff);
-  box-shadow: 0 20px 50px rgba(0,0,0,0.35);
+  box-shadow: var(--ork-shadow-modal);
   color: var(--ork-text, #2d3748);
   font-size: var(--ork-font-size-base);
 }
@@ -1973,7 +1973,7 @@ html[data-theme="dark"] .lg-sc-row-error {
 .lg-sc-choice button {
   flex: 1;
   border: 2px solid var(--ork-input-border);
-  border-radius: 8px;
+  border-radius: var(--ork-radius-lg);
   background: var(--ork-card-bg, #fff);
   color: var(--ork-text, #2d3748);
   cursor: pointer;
@@ -2007,7 +2007,7 @@ html[data-theme="dark"] .lg-sc-row-error {
   box-sizing: border-box;
   padding: 7px 8px;
   border: 1px solid var(--ork-input-border);
-  border-radius: 6px;
+  border-radius: var(--ork-radius-md);
   background: var(--ork-input-bg, #fff);
   color: var(--ork-text, #2d3748);
   font-size: var(--ork-font-size-md);
@@ -2022,7 +2022,7 @@ html[data-theme="dark"] .lg-sc-row-error {
   margin: 0;
   padding: 10px 12px;
   border: 1px solid var(--ork-input-border);
-  border-radius: 6px;
+  border-radius: var(--ork-radius-md);
   cursor: pointer;
 }
 .lg-sc-mode-opt input {
@@ -2059,7 +2059,7 @@ html[data-theme="dark"] .lg-sc-row-error {
   font-size: var(--ork-font-size-sm);
 }
 html[data-theme="dark"] .lg-sc-modal {
-  box-shadow: 0 20px 50px rgba(0,0,0,0.7);
+  box-shadow: var(--ork-shadow-modal);
 }
 html[data-theme="dark"] .lg-sc-choice button.lg-sc-choice-sel,
 html[data-theme="dark"] .lg-sc-field label.lg-sc-mode-opt.lg-sc-mode-sel {
@@ -2080,7 +2080,7 @@ html[data-theme="dark"] .lg-sc-modal-error {
 html[data-theme="dark"] .flatpickr-calendar.lg-sc-fp {
   background: #2d3748;
   border-color: #4a5568;
-  box-shadow: 0 4px 16px rgba(0,0,0,0.4);
+  box-shadow: var(--ork-shadow-dropdown);
 }
 html[data-theme="dark"] .flatpickr-calendar.lg-sc-fp::before,
 html[data-theme="dark"] .flatpickr-calendar.lg-sc-fp::after {
@@ -2210,7 +2210,7 @@ html[data-theme="dark"] .rp-stat-tip-icon {
 html[data-theme="dark"] .rp-stat-tip-text {
     background: var(--ork-text, #e2e8f0);
     color: var(--ork-bg, #1a202c);
-    box-shadow: 0 4px 12px rgba(0,0,0,0.35);
+    box-shadow: var(--ork-shadow-tooltip);
 }
 html[data-theme="dark"] .rp-view-btn {
     background: var(--ork-card-bg, #2d3748);
@@ -2233,7 +2233,7 @@ html[data-theme="dark"] .apexcharts-tooltip {
     background: var(--ork-card-bg, #2d3748) !important;
     border-color: var(--ork-border, #4a5568) !important;
     color: var(--ork-text, #e2e8f0) !important;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.4) !important;
+    box-shadow: var(--ork-shadow-dropdown) !important;
 }
 html[data-theme="dark"] .apexcharts-tooltip-title {
     background: var(--ork-bg-secondary, #374151) !important;

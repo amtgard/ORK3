@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>default/style/reports.css">
 
 <style>
-.qt-nav-link { display: flex; align-items: center; gap: 8px; padding: 7px 10px; background: #f7fafc; border: 1px solid #e2e8f0; border-radius: 5px; font-size: var(--ork-font-size-base); font-weight: 600; color: #2b6cb0; text-decoration: none; transition: background 0.15s; }
+.qt-nav-link { display: flex; align-items: center; gap: 8px; padding: 7px 10px; background: #f7fafc; border: 1px solid #e2e8f0; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-base); font-weight: 600; color: #2b6cb0; text-decoration: none; transition: background 0.15s; }
 .qt-nav-link:hover { background: #ebf4ff; border-color: #bee3f8; color: #2c5282; }
 </style>
 
@@ -19,7 +19,7 @@
 	display:flex; align-items:flex-start; gap:10px;
 	margin:0 0 14px; padding:11px 14px;
 	background:#fffbeb; border:1px solid #fcd34d; border-left:4px solid #f59e0b;
-	border-radius:6px; font-size:var(--ork-font-size-md); color:#78350f; line-height:1.5;
+	border-radius:var(--ork-radius-md); font-size:var(--ork-font-size-md); color:#78350f; line-height:1.5;
 }
 .qt-unsaved-warning i { color:#f59e0b; margin-top:2px; flex-shrink:0; }
 /* A value shown but NOT owned here — it belongs to the published version. Deliberately not an
@@ -29,7 +29,7 @@
 html[data-theme="dark"] .qt-derived-value { color:#e2e8f0; }
 html[data-theme="dark"] .qt-derived-empty { color:#718096; }
 html[data-theme="dark"] .qt-unsaved-warning { background:#3b2f14; border-color:#a16207; color:#fde68a; }
-.qt-config-card { background: var(--ork-bg-inset); border: 1px solid var(--ork-border); border-radius: 8px; padding: 20px 22px; margin-bottom: 20px; display: flex; flex-direction: column; }
+.qt-config-card { background: var(--ork-bg-inset); border: 1px solid var(--ork-border); border-radius: var(--ork-radius-lg); padding: 20px 22px; margin-bottom: 20px; display: flex; flex-direction: column; }
 /* Was an inline style on the wrapper div — inline, no media query could reach it, so the two
    cards stayed on fixed min-content tracks and the second one sat off a phone screen. */
 .qt-config-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: stretch; }
@@ -49,13 +49,13 @@ html[data-theme="dark"] .qt-unsaved-warning { background:#3b2f14; border-color:#
 .qt-form-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
 .qt-form-row:last-child { margin-bottom: 0; }
 .qt-form-row label { font-size: var(--ork-font-size-base); font-weight: 600; color: var(--rp-text-muted); min-width: 160px; text-transform: uppercase; letter-spacing: 0.04em; }
-.qt-form-row input[type=number] { width: 80px; padding: 5px 8px; border: 1px solid var(--ork-input-border); background: var(--ork-card-bg); border-radius: 4px; font-size: var(--ork-font-size-md); box-sizing: border-box; }
+.qt-form-row input[type=number] { width: 80px; padding: 5px 8px; border: 1px solid var(--ork-input-border); background: var(--ork-card-bg); border-radius: var(--ork-radius-sm); font-size: var(--ork-font-size-md); box-sizing: border-box; }
 .qt-hint-inline { font-size: var(--ork-font-size-sm); color: var(--rp-text-muted); }
 .qt-form-row.qt-stack { align-items: flex-start; }
 .qt-form-row.qt-stack > label { padding-top: 6px; }
 .qt-field-grow { flex: 1; min-width: 0; }
-.qt-text-input { width: 100%; padding: 5px 8px; border: 1px solid var(--ork-input-border); background: var(--ork-card-bg); border-radius: 4px; font-size: var(--ork-font-size-md); }
-.qt-textarea { width: 100%; padding: 5px 8px; border: 1px solid var(--ork-input-border); background: var(--ork-card-bg); border-radius: 4px; font-size: var(--ork-font-size-md); font-family: inherit; resize: vertical; box-sizing: border-box; }
+.qt-text-input { width: 100%; padding: 5px 8px; border: 1px solid var(--ork-input-border); background: var(--ork-card-bg); border-radius: var(--ork-radius-sm); font-size: var(--ork-font-size-md); }
+.qt-textarea { width: 100%; padding: 5px 8px; border: 1px solid var(--ork-input-border); background: var(--ork-card-bg); border-radius: var(--ork-radius-sm); font-size: var(--ork-font-size-md); font-family: inherit; resize: vertical; box-sizing: border-box; }
 .qt-help-text { font-size: var(--ork-font-size-sm); color: var(--rp-text-muted); margin-top: 3px; }
 .qt-required { color: #e53e3e; margin-left: 2px; }
 
@@ -63,23 +63,23 @@ html[data-theme="dark"] .qt-unsaved-warning { background:#3b2f14; border-color:#
 .qt-validity-row { flex-direction: column; align-items: stretch; gap: 8px; }
 .qt-validity-row > label { min-width: 0; }
 .qt-validity-toggle { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.qt-segmented { display: inline-flex; border: 1px solid var(--rp-border); border-radius: 4px; overflow: hidden; background: var(--rp-bg-light, #f7fafc); }
+.qt-segmented { display: inline-flex; border: 1px solid var(--rp-border); border-radius: var(--ork-radius-sm); overflow: hidden; background: var(--rp-bg-light, #f7fafc); }
 .qt-segmented label.qt-radio-opt { position: relative; cursor: pointer; padding: 5px 12px; font-size: var(--ork-font-size-base); font-weight: 600; color: var(--rp-text-muted); text-transform: none; letter-spacing: 0; min-width: 0; margin: 0; border-right: 1px solid var(--rp-border); transition: background 0.12s, color 0.12s; }
 .qt-segmented label.qt-radio-opt:last-child { border-right: none; }
 .qt-segmented input[type=radio] { position: absolute; opacity: 0; pointer-events: none; }
 .qt-segmented label.qt-radio-opt.qt-active { background: #2b6cb0; color: #fff; }
-.qt-validity-days, .qt-validity-until { padding: 5px 8px; border: 1px solid var(--ork-input-border); background: var(--ork-card-bg); border-radius: 4px; font-size: var(--ork-font-size-md); box-sizing: border-box; }
+.qt-validity-days, .qt-validity-until { padding: 5px 8px; border: 1px solid var(--ork-input-border); background: var(--ork-card-bg); border-radius: var(--ork-radius-sm); font-size: var(--ork-font-size-md); box-sizing: border-box; }
 .qt-validity-days { width: 100px; }
 .qt-validity-until { width: 170px; }
-.qt-validity-warn { display: none; align-items: flex-start; gap: 8px; background: #fff8e1; border: 1px solid #ffc107; border-left: 4px solid #f59e0b; border-radius: 4px; padding: 9px 12px; font-size: var(--ork-font-size-base); line-height: 1.4; color: #78350f; }
+.qt-validity-warn { display: none; align-items: flex-start; gap: 8px; background: #fff8e1; border: 1px solid #ffc107; border-left: 4px solid #f59e0b; border-radius: var(--ork-radius-sm); padding: 9px 12px; font-size: var(--ork-font-size-base); line-height: 1.4; color: #78350f; }
 .qt-validity-warn i { color: #f59e0b; margin-top: 1px; flex-shrink: 0; }
 
 /* ── Toggle switch (label .... [switch]) ───────────────── */
 .qt-switch-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
 .qt-switch-row:last-child { margin-bottom: 0; }
 .qt-switch-row .qt-switch-label { flex: 0 1 auto; font-size: var(--ork-font-size-md); font-weight: 600; color: #4a5568; cursor: pointer; }
-.qt-switch { appearance: none; -webkit-appearance: none; position: relative; width: 38px; height: 22px; flex-shrink: 0; background: #cbd5e0; border-radius: 999px; cursor: pointer; transition: background 0.18s; border: none; outline: none; margin: 0; padding: 0; }
-.qt-switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; background: #fff; border-radius: 50%; transition: transform 0.18s; box-shadow: 0 1px 2px rgba(0,0,0,0.2); }
+.qt-switch { appearance: none; -webkit-appearance: none; position: relative; width: 38px; height: 22px; flex-shrink: 0; background: #cbd5e0; border-radius: var(--ork-radius-pill); cursor: pointer; transition: background 0.18s; border: none; outline: none; margin: 0; padding: 0; }
+.qt-switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; background: #fff; border-radius: 50%; transition: transform 0.18s; box-shadow: var(--ork-shadow-knob); }
 .qt-switch:checked { background: #2b6cb0; }
 .qt-switch:checked::after { transform: translateX(16px); }
 .qt-switch:focus-visible { box-shadow: 0 0 0 3px rgba(43,108,176,0.25); }
@@ -91,11 +91,11 @@ html[data-theme="dark"] .qt-unsaved-warning { background:#3b2f14; border-color:#
 
 /* ── Save / actions ────────────────────────────────────── */
 .qt-save-row { display: flex; align-items: center; gap: 10px; margin-top: auto; padding-top: 16px; border-top: 1px solid var(--rp-divider); }
-.qt-save-btn { padding: 7px 20px; background: #2b6cb0; color: #fff; border: none; border-radius: 4px; font-size: var(--ork-font-size-md); font-weight: 600; cursor: pointer; }
+.qt-save-btn { padding: 7px 20px; background: #2b6cb0; color: #fff; border: none; border-radius: var(--ork-radius-sm); font-size: var(--ork-font-size-md); font-weight: 600; cursor: pointer; }
 .qt-save-btn:hover { background: #2c5282; }
 .qt-saved-msg { font-size: var(--ork-font-size-base); color: #276749; display: none; }
 .qt-link-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--rp-divider); }
-.qt-link-btn { display: inline-block; padding: 6px 14px; border-radius: 4px; font-size: var(--ork-font-size-base); font-weight: 600; text-decoration: none; }
+.qt-link-btn { display: inline-block; padding: 6px 14px; border-radius: var(--ork-radius-sm); font-size: var(--ork-font-size-base); font-weight: 600; text-decoration: none; }
 .qt-link-btn-primary { background: #2b6cb0; color: #fff; }
 .qt-link-btn-primary:hover { background: #2c5282; }
 .qt-link-btn-ghost { background: transparent; color: #2b6cb0; border: 1px solid #2b6cb0; }
@@ -104,7 +104,7 @@ html[data-theme="dark"] .qt-unsaved-warning { background:#3b2f14; border-color:#
 /* ── Tooltips (existing pattern) ───────────────────────── */
 .qt-tooltip-wrap { position:relative; display:inline-block; flex-shrink:0; }
 .qt-tooltip-icon { display:inline-flex; align-items:center; justify-content:center; background:none; border:none; padding:0; cursor:pointer; color:#718096; font-size:var(--ork-font-size-base); margin-left:4px; }
-.qt-tooltip-box { display:none; position:absolute; left:50%; transform:translateX(-50%); bottom:calc(100% + 6px); width:max-content; max-width:min(280px, calc(100vw - 24px)); background:#2d3748; color:#fff; font-size:var(--ork-font-size-sm); line-height:1.45; padding:8px 10px; border-radius:5px; z-index:100; pointer-events:none; }
+.qt-tooltip-box { display:none; position:absolute; left:50%; transform:translateX(-50%); bottom:calc(100% + 6px); width:max-content; max-width:min(280px, calc(100vw - 24px)); background:#2d3748; color:#fff; font-size:var(--ork-font-size-sm); line-height:1.45; padding:8px 10px; border-radius:var(--ork-radius-md); z-index:100; pointer-events:none; }
 .qt-tooltip-wrap:hover .qt-tooltip-box, .qt-tooltip-wrap:focus-within .qt-tooltip-box { display:block; }
 /* Touch has no :hover and the icon is not focusable by tap, so the help text was unreadable on a
    phone. Click-toggled class; pointer-events restored so tapping the box cannot fall through. */
@@ -126,7 +126,7 @@ html[data-theme="dark"] .qt-config-card {
 	border-color: var(--ork-border, #4a5568);
 }
 [data-tip] { position: relative; }
-[data-tip]::after { content: attr(data-tip); position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); background: #2d3748; color: #fff; font-size: var(--ork-font-size-sm); font-weight: 600; padding: 3px 8px; border-radius: 4px; white-space: normal; width: max-content; max-width: 240px; pointer-events: none; opacity: 0; transition: opacity 0.1s; z-index: 100; }
+[data-tip]::after { content: attr(data-tip); position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); background: #2d3748; color: #fff; font-size: var(--ork-font-size-sm); font-weight: 600; padding: 3px 8px; border-radius: var(--ork-radius-sm); white-space: normal; width: max-content; max-width: 240px; pointer-events: none; opacity: 0; transition: opacity 0.1s; z-index: 100; }
 [data-tip]:hover::after { opacity: 1; }
 /* fight orkui.css h1-h6 dark pill */
 html[data-theme="dark"] .qt-config-card h3 {
@@ -207,7 +207,7 @@ html[data-theme="dark"] #qt-manager-error { color: #fc8181 !important; }
 /* ── In-product confirm/alert modal (replaces native confirm/alert) ── */
 .qt-confirm-overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.45); z-index:9500; align-items:center; justify-content:center; }
 .qt-confirm-overlay.qt-open { display:flex; }
-.qt-confirm-modal { background:var(--ork-card-bg); border-radius:8px; padding:22px 24px; box-sizing:border-box; min-width:0; max-width:420px; width:100%; box-shadow:0 4px 24px rgba(0,0,0,0.18); }
+.qt-confirm-modal { background:var(--ork-card-bg); border-radius:var(--ork-radius-lg); padding:22px 24px; box-sizing:border-box; min-width:0; max-width:420px; width:100%; box-shadow:var(--ork-shadow-dialog); }
 .qt-confirm-title { margin:0 0 10px; font-size:var(--ork-font-size-xl); font-weight:700; color:#2d3748; }
 /* orkui.css paints every h1..h6 as a grey "chip" (background + border + white text-shadow).
    On a modal title that reads as a pale box — a glaring white box in dark mode. The config-card
@@ -218,7 +218,7 @@ html[data-theme="dark"] #qt-manager-error { color: #fc8181 !important; }
 }
 .qt-confirm-body { font-size:var(--ork-font-size-md); color:#4a5568; line-height:1.5; margin-bottom:18px; }
 .qt-confirm-footer { display:flex; gap:10px; justify-content:flex-end; }
-.qt-confirm-btn { padding:7px 16px; border-radius:5px; font-size:var(--ork-font-size-md); font-weight:600; cursor:pointer; border:none; }
+.qt-confirm-btn { padding:7px 16px; border-radius:var(--ork-radius-md); font-size:var(--ork-font-size-md); font-weight:600; cursor:pointer; border:none; }
 .qt-confirm-cancel { background:#e2e8f0; color:#2d3748; }
 .qt-confirm-cancel:hover { background:#cbd5e0; }
 .qt-confirm-ok { background:#2b6cb0; color:#fff; }
@@ -552,9 +552,9 @@ html[data-theme="dark"] .qt-tooltip-icon:focus-visible { outline-color: #63b3ed;
 			<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
 				<div class="qt-manager-search-wrap" style="position:relative;">
 					<input type="text" id="qt-manager-search" placeholder="Search player name&hellip;" autocomplete="off"
-					       style="width:220px;padding:5px 8px;border:1px solid var(--ork-input-border);background:var(--ork-card-bg);border-radius:4px;font-size:var(--ork-font-size-md);">
+					       style="width:220px;padding:5px 8px;border:1px solid var(--ork-input-border);background:var(--ork-card-bg);border-radius:var(--ork-radius-sm);font-size:var(--ork-font-size-md);">
 					<input type="hidden" id="qt-manager-id-input">
-					<div id="qt-manager-ac-results" style="display:none;position:absolute;bottom:100%;left:0;right:0;background:var(--ork-card-bg);border:1px solid var(--ork-input-border);border-radius:4px;box-shadow:var(--ork-shadow-dropdown);z-index:200;max-height:200px;overflow-y:auto;"></div>
+					<div id="qt-manager-ac-results" style="display:none;position:absolute;bottom:100%;left:0;right:0;background:var(--ork-card-bg);border:1px solid var(--ork-input-border);border-radius:var(--ork-radius-sm);box-shadow:var(--ork-shadow-dropdown);z-index:200;max-height:200px;overflow-y:auto;"></div>
 				</div>
 				<button id="qt-add-manager-btn" class="qt-save-btn" style="white-space:nowrap;"><i class="fas fa-user-plus"></i> Add Manager</button>
 				<span id="qt-manager-error" style="font-size:var(--ork-font-size-base);color:#e53e3e;display:none;"></span>

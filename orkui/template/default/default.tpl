@@ -77,7 +77,7 @@
 	gap: 10px;
 	background: #e8f4fd;
 	border: 1px solid #90cdf4;
-	border-radius: 7px;
+	border-radius: var(--ork-radius-lg);
 	padding: 11px 16px;
 	margin: 0 0 14px;
 	color: #1a4f72;
@@ -96,7 +96,7 @@
 	gap: 0;
 	background: var(--ork-card-bg);
 	border: 1px solid var(--ork-border);
-	border-radius: 8px;
+	border-radius: var(--ork-radius-lg);
 	margin-bottom: 14px;
 	overflow: hidden;
 }
@@ -195,7 +195,7 @@
 .hm-kingdom-card {
 	background: var(--ork-card-bg);
 	border: 1px solid var(--ork-border);
-	border-radius: 10px;
+	border-radius: var(--ork-radius-xl);
 	overflow: hidden;
 	text-decoration: none;
 	color: inherit;
@@ -205,7 +205,7 @@
 	cursor: pointer;
 }
 .hm-kingdom-card:hover {
-	box-shadow: 0 6px 20px rgba(0,0,0,0.12);
+	box-shadow: var(--ork-shadow-dropdown);
 	transform: translateY(-3px);
 	border-color: var(--ork-border-dark);
 }
@@ -278,7 +278,7 @@
 .hm-prinz-card {
 	background: var(--ork-card-bg);
 	border: 1px solid var(--ork-border);
-	border-radius: 8px;
+	border-radius: var(--ork-radius-lg);
 	text-decoration: none;
 	color: inherit;
 	display: flex;
@@ -290,7 +290,7 @@
 	transition: box-shadow 0.15s, border-color 0.15s;
 }
 .hm-prinz-card:hover {
-	box-shadow: 0 3px 12px rgba(0,0,0,0.09);
+	box-shadow: var(--ork-shadow-card-hover);
 	border-color: var(--ork-border-dark);
 }
 .hm-prinz-heraldry {
@@ -329,7 +329,7 @@
 	align-items: center;
 	gap: 12px;
 	padding: 9px 10px;
-	border-radius: 6px;
+	border-radius: var(--ork-radius-md);
 	text-decoration: none;
 	color: inherit;
 	transition: background 0.1s;
@@ -379,7 +379,7 @@
 	font-weight: 600;
 	color: var(--ork-text-secondary);
 	background: var(--ork-bg-tertiary);
-	border-radius: 4px;
+	border-radius: var(--ork-radius-sm);
 	padding: 3px 8px;
 	white-space: nowrap;
 }
@@ -406,7 +406,7 @@
 	padding: 10px 14px;
 	background: var(--ork-card-bg);
 	border: 1px solid var(--ork-border);
-	border-radius: 7px;
+	border-radius: var(--ork-radius-lg);
 	font-size: var(--ork-font-size-base);
 	font-weight: 500;
 	color: var(--ork-text);
@@ -438,7 +438,7 @@
 	right: 8px;
 	background: var(--ork-card-bg);
 	border: 1px solid var(--ork-border);
-	border-radius: 10px;
+	border-radius: var(--ork-radius-xl);
 	font-size: var(--ork-font-size-2xs);
 	color: var(--ork-link);
 	padding: 2px 7px;

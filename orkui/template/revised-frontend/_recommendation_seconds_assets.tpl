@@ -12,11 +12,11 @@
 <?php if (isset($this->__session->user_id)): ?>
 <style>
 /* ---- Recommendation Seconds: action buttons + lists (rs- prefix, host-agnostic) ---- */
-.rs-action-btn,.rs-edit-reason-btn,.rs-second-edit,.rs-second-withdraw{position:relative;display:inline-flex;align-items:center;justify-content:center;height:24px;min-width:24px;padding:0 6px;border:1px solid #cbd5e0;border-radius:4px;background:#fff;color:#4a5568;font-size:var(--ork-font-size-xs);cursor:pointer;transition:all .12s;margin:0 2px;line-height:1}
+.rs-action-btn,.rs-edit-reason-btn,.rs-second-edit,.rs-second-withdraw{position:relative;display:inline-flex;align-items:center;justify-content:center;height:24px;min-width:24px;padding:0 6px;border:1px solid #cbd5e0;border-radius:var(--ork-radius-sm);background:#fff;color:#4a5568;font-size:var(--ork-font-size-xs);cursor:pointer;transition:all .12s;margin:0 2px;line-height:1}
 .rs-action-btn:hover{border-color:#48bb78;color:#2f855a;background:#f0fff4}
 .rs-edit-reason-btn:hover,.rs-second-edit:hover{border-color:#4299e1;color:#2c5282;background:#ebf8ff}
 .rs-second-withdraw:hover{border-color:#fc8181;color:#c53030;background:#fff5f5}
-.rs-seconds-badge{position:relative;display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:10px;background:#c6f6d5;color:#22543d;font-size:var(--ork-font-size-xs);font-weight:700;margin-right:6px;cursor:default}
+.rs-seconds-badge{position:relative;display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:var(--ork-radius-xl);background:#c6f6d5;color:#22543d;font-size:var(--ork-font-size-xs);font-weight:700;margin-right:6px;cursor:default}
 .rs-edit-reason-btn{height:20px;min-width:20px;padding:0 4px;font-size:var(--ork-font-size-2xs);margin-left:6px;vertical-align:1px}
 .rs-seconds{margin-top:8px;padding-top:8px;border-top:1px dashed var(--ork-divider);display:flex;flex-direction:column;gap:4px;min-width:0}
 .rs-second{font-size:var(--ork-font-size-sm);color:#4a5568;display:flex;align-items:center;gap:6px;flex-wrap:wrap;position:relative;min-width:0;overflow-wrap:anywhere;word-break:break-word}
@@ -30,8 +30,8 @@
 /* Default: center over element, growing upward. */
 [data-rstip]:hover::after{
   content:attr(data-rstip);position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);
-  background:#1a202c;color:#fff;padding:5px 9px;border-radius:4px;font-size:var(--ork-font-size-xs);font-weight:500;
-  z-index:10000;pointer-events:none;box-shadow:0 2px 6px rgba(0,0,0,.25);
+  background:#1a202c;color:#fff;padding:5px 9px;border-radius:var(--ork-radius-sm);font-size:var(--ork-font-size-xs);font-weight:500;
+  z-index:10000;pointer-events:none;box-shadow:var(--ork-shadow-tooltip);
   max-width:260px;width:max-content;white-space:normal;text-align:center;line-height:1.35;
 }
 [data-rstip]:hover::before{
@@ -60,8 +60,8 @@ html.rs-jstip [data-rstip]:hover::before,
 html.rs-jstip .pn-rec-planned[data-tip]:hover::after{display:none !important}/* beats the generic [data-tip] rule's specificity */
 .rs-jstip-bubble{
   position:fixed;z-index:10000;pointer-events:none;
-  background:#1a202c;color:#fff;padding:5px 9px;border-radius:4px;font-size:var(--ork-font-size-xs);font-weight:500;
-  box-shadow:0 2px 6px rgba(0,0,0,.25);max-width:260px;width:max-content;white-space:normal;text-align:center;line-height:1.35;
+  background:#1a202c;color:#fff;padding:5px 9px;border-radius:var(--ork-radius-sm);font-size:var(--ork-font-size-xs);font-weight:500;
+  box-shadow:var(--ork-shadow-tooltip);max-width:260px;width:max-content;white-space:normal;text-align:center;line-height:1.35;
 }
 .rs-jstip-bubble[hidden]{display:none}
 .rs-jstip-bubble::before{
@@ -71,7 +71,7 @@ html.rs-jstip .pn-rec-planned[data-tip]:hover::after{display:none !important}/* 
 .rs-jstip-bubble.rs-jstip-below::before{bottom:100%;border-bottom-color:#1a202c}
 
 /* ---- Modals (rs-overlay-* IDs) — leverage the host's .pn-overlay/.pn-modal-box styles ---- */
-.rs-textarea{width:100%;resize:vertical;font-family:inherit;font-size:var(--ork-font-size-base);padding:8px;border:1px solid var(--ork-input-border);border-radius:4px;box-sizing:border-box;background:var(--ork-input-bg)}
+.rs-textarea{width:100%;resize:vertical;font-family:inherit;font-size:var(--ork-font-size-base);padding:8px;border:1px solid var(--ork-input-border);border-radius:var(--ork-radius-sm);box-sizing:border-box;background:var(--ork-input-bg)}
 .rs-textarea:focus{background:var(--ork-card-bg)}
 .rs-modal-context{margin:0 0 12px 0;color:#4a5568;font-size:var(--ork-font-size-base)}
 

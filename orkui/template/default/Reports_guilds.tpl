@@ -45,7 +45,7 @@ if (isset($this->__session->park_id) && !empty($Guilds)) {
 <style>
 .rp-guild-pills { display: flex; flex-wrap: wrap; gap: 6px; }
 .rp-guild-pill {
-	display: inline-block; padding: 4px 10px; border-radius: 999px;
+	display: inline-block; padding: 4px 10px; border-radius: var(--ork-radius-pill);
 	font-size: var(--ork-font-size-sm); font-weight: 500; cursor: pointer;
 	border: 1.5px solid #c7d2fe; background: #fff; color: #4338ca;
 	transition: background 0.15s, color 0.15s, border-color 0.15s;

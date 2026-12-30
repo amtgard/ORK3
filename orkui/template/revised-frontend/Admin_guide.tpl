@@ -30,10 +30,10 @@ $adgSections = count(array_filter($adgToc, static fn ($t) => (int) $t['level'] =
 .adg-toc a.adg-current { color: #2b6cb0; border-left-color: #2b6cb0; font-weight: 700; }
 html[data-theme="dark"] .adg-toc a.adg-current { color: var(--ork-link-bright); border-left-color: var(--ork-link-bright); }
 .adg-toc-print { margin-top: 14px; }
-.adg-print-btn { background: none; border: 0; padding: 6px 12px; font: inherit; font-size: var(--ork-font-size-base); color: var(--ork-text-secondary); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; border-radius: 6px; }
+.adg-print-btn { background: none; border: 0; padding: 6px 12px; font: inherit; font-size: var(--ork-font-size-base); color: var(--ork-text-secondary); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; border-radius: var(--ork-radius-md); }
 .adg-print-btn:hover { color: var(--ork-text); background: var(--ork-bg-secondary); }
 
-.adg-doc { background: var(--ork-card-bg); border: 1px solid var(--ork-border); border-radius: 10px; box-shadow: var(--ork-shadow-card); padding: 28px 36px 36px; max-width: calc(76ch + 72px); }
+.adg-doc { background: var(--ork-card-bg); border: 1px solid var(--ork-border); border-radius: var(--ork-radius-xl); box-shadow: var(--ork-shadow-card); padding: 28px 36px 36px; max-width: calc(76ch + 72px); }
 .adg-md { max-width: 76ch; font-size: var(--ork-font-size-lg); line-height: 1.6; color: var(--ork-text); }
 
 /* orkui.css styles every bare heading as a grey pill; the guide wants plain
@@ -54,8 +54,8 @@ html[data-theme="dark"] .adg-md h2, html[data-theme="dark"] .adg-md h3, html[dat
 .adg-md a { color: #2b6cb0; }
 html[data-theme="dark"] .adg-md a { color: var(--ork-link-bright); }
 .adg-md strong { color: var(--ork-text); }
-.adg-md code { background: var(--ork-bg-secondary); padding: 1px 5px; border-radius: 4px; font-size: .92em; }
-.adg-md blockquote { margin: 12px 0; padding: 8px 14px; border-left: 4px solid #2b6cb0; background: var(--ork-bg-secondary); border-radius: 0 6px 6px 0; }
+.adg-md code { background: var(--ork-bg-secondary); padding: 1px 5px; border-radius: var(--ork-radius-sm); font-size: .92em; }
+.adg-md blockquote { margin: 12px 0; padding: 8px 14px; border-left: 4px solid #2b6cb0; background: var(--ork-bg-secondary); border-radius: 0 var(--ork-radius-md) var(--ork-radius-md) 0; }
 .adg-md table { border-collapse: collapse; width: 100%; margin: 12px 0 18px; font-size: var(--ork-font-size-md); }
 .adg-md th, .adg-md td { border: 1px solid var(--ork-border); padding: 8px 10px; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
 .adg-md th { background: var(--ork-bg-secondary); font-weight: 700; }
@@ -72,7 +72,7 @@ html[data-theme="dark"] .adg-md a { color: var(--ork-link-bright); }
 @media (max-width: 900px) {
     .adg-layout { grid-template-columns: 1fr; gap: 16px; }
     .adg-toc { position: static; }
-    .adg-toc details { background: var(--ork-card-bg); border: 1px solid var(--ork-border); border-radius: 10px; padding: 10px 14px; }
+    .adg-toc details { background: var(--ork-card-bg); border: 1px solid var(--ork-border); border-radius: var(--ork-radius-xl); padding: 10px 14px; }
     .adg-toc summary { cursor: pointer; font-weight: 700; font-size: var(--ork-font-size-md); min-height: 44px; display: flex; align-items: center; gap: 8px; }
     .adg-toc ol { margin-top: 8px; }
     .adg-toc a { min-height: 44px; display: flex; align-items: center; }

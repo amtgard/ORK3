@@ -81,7 +81,7 @@ $_fmt = function ($n) {
 	font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
 	color: #222; line-height: 1.5;
 	/* White paper surface on the gray page ground (editorial document look) */
-	background: var(--ork-card-bg); border: 1px solid var(--ork-border); border-radius: 12px;
+	background: var(--ork-card-bg); border: 1px solid var(--ork-border); border-radius: var(--ork-radius-2xl);
 	box-shadow: var(--ork-shadow-card); padding-inline: 1.5em; padding-bottom: 1.5em; }
 .recap-root h1, .recap-root h2 { background: transparent; border: none;
 	text-shadow: none; padding: 0; border-radius: 0; }
@@ -93,7 +93,7 @@ $_fmt = function ($n) {
 .recap-hero h1 { font-size: 1.65em; margin: 0; font-weight: 600; color: #2a2a2a; }
 .recap-hero-sub { color: var(--ork-text-on-ground); font-size: 0.82em; margin-top: 0.7em; font-style: italic; }
 .recap-section { background: var(--ork-bg-inset); border: 1px solid var(--ork-border);
-	border-radius: 10px; padding: 1.1em 1.4em 1em; margin-bottom: 1em; }
+	border-radius: var(--ork-radius-xl); padding: 1.1em 1.4em 1em; margin-bottom: 1em; }
 .recap-section h2 { font-size: 1.08em; margin: 0 0 0.6em 0; color: #2a2a2a;
 	font-weight: 600; display: flex; align-items: center; gap: 0.55em; }
 .recap-section h2 .recap-section-icon { width: 1.6em; height: 1.6em; display: inline-flex;

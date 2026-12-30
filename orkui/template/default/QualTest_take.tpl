@@ -32,7 +32,7 @@
 .qt-overview {
 	background: var(--ork-card-bg);
 	border: 1px solid var(--rp-border);
-	border-radius: 8px;
+	border-radius: var(--ork-radius-lg);
 	overflow: hidden;
 	margin-bottom: 20px;
 }
@@ -47,7 +47,7 @@
 .qt-overview-icon {
 	width: 56px;
 	height: 56px;
-	border-radius: 12px;
+	border-radius: var(--ork-radius-2xl);
 	background: linear-gradient(135deg, #2b6cb0, #4338ca);
 	display: flex;
 	align-items: center;
@@ -95,7 +95,7 @@
 	padding: 10px 18px;
 	background: var(--rp-bg-light);
 	border: 1px solid var(--rp-border);
-	border-radius: 8px;
+	border-radius: var(--ork-radius-lg);
 	flex: 1 1 0;
 	min-width: 120px;
 }
@@ -125,7 +125,7 @@
 	align-items: center;
 	gap: 8px;
 	padding: 8px 20px;
-	border-radius: 24px;
+	border-radius: var(--ork-radius-pill);
 	font-size: var(--ork-font-size-lg);
 	font-weight: 700;
 }
@@ -148,7 +148,7 @@
 	background: #ebf4ff;
 	border: 1px solid #bee3f8;
 	border-left: 4px solid #2b6cb0;
-	border-radius: 0 6px 6px 0;
+	border-radius: 0 var(--ork-radius-md) var(--ork-radius-md) 0;
 	font-size: var(--ork-font-size-lg);
 	color: #2c5282;
 	line-height: 1.65;
@@ -175,7 +175,7 @@
 	padding: 12px 16px;
 	background: var(--ork-bg-inset);
 	border: 1px solid var(--ork-border);
-	border-radius: 6px;
+	border-radius: var(--ork-radius-md);
 	font-size: var(--ork-font-size-md);
 	color: var(--rp-text-body);
 	line-height: 1.55;
@@ -196,7 +196,7 @@
 	background: linear-gradient(135deg, #2b6cb0, #2c5282);
 	color: #fff;
 	border: none;
-	border-radius: 8px;
+	border-radius: var(--ork-radius-lg);
 	font-size: var(--ork-font-size-xl);
 	font-weight: 700;
 	cursor: pointer;
@@ -227,7 +227,7 @@
 	padding: 14px 18px;
 	background: #fed7d7;
 	border: 1px solid #feb2b2;
-	border-radius: 6px;
+	border-radius: var(--ork-radius-md);
 	font-size: var(--ork-font-size-md);
 	color: #9b2c2c;
 	line-height: 1.5;
@@ -240,7 +240,7 @@
 .qt-question-card {
 	background: var(--ork-card-bg);
 	border: 1px solid var(--rp-border);
-	border-radius: 8px;
+	border-radius: var(--ork-radius-lg);
 	padding: 24px 28px;
 	margin-bottom: 20px;
 }
@@ -290,7 +290,7 @@
 .qt-progress-seg {
 	flex: 1;
 	height: 8px;
-	border-radius: 4px;
+	border-radius: var(--ork-radius-sm);
 	background: #e2e8f0;
 	transition: background 0.3s;
 }
@@ -323,7 +323,7 @@
 	padding: 14px 18px;
 	border: 2px solid var(--ork-border);
 	background: var(--ork-bg-inset);
-	border-radius: 8px;
+	border-radius: var(--ork-radius-lg);
 	cursor: pointer;
 	font-size: var(--ork-font-size-lg);
 	color: #2d3748;
@@ -353,7 +353,7 @@
    radio, so the affordance itself says more-than-one is allowed. Multi options
    carry their own tick element, so none of the radio-inner fill rules apply. */
 .qt-answer-radio.qt-answer-check {
-	border-radius: 4px;
+	border-radius: var(--ork-radius-sm);
 }
 .qt-answer-check-tick {
 	width: 10px;
@@ -374,7 +374,7 @@
 .qt-answer-label:hover:not(.qt-ans-disabled):not(.qt-ans-correct):not(.qt-ans-wrong) {
 	background: var(--ork-card-bg);
 	border-color: #bee3f8;
-	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+	box-shadow: var(--ork-shadow-card-hover);
 	transform: translateY(-1px);
 }
 .qt-answer-label:hover:not(.qt-ans-disabled):not(.qt-ans-correct):not(.qt-ans-wrong) .qt-answer-radio {
@@ -445,7 +445,7 @@
 /* Feedback bar with slide-down animation */
 .qt-feedback {
 	padding: 12px 18px;
-	border-radius: 6px;
+	border-radius: var(--ork-radius-md);
 	font-size: var(--ork-font-size-lg);
 	font-weight: 600;
 	margin-top: 14px;
@@ -483,7 +483,7 @@
 	background: #2b6cb0;
 	color: #fff;
 	border: none;
-	border-radius: 6px;
+	border-radius: var(--ork-radius-md);
 	font-size: var(--ork-font-size-lg);
 	font-weight: 700;
 	cursor: pointer;
@@ -528,7 +528,7 @@
 	padding: 5px 8px;
 	border: 1px solid var(--ork-input-border);
 	background: var(--ork-input-bg);
-	border-radius: 4px;
+	border-radius: var(--ork-radius-sm);
 	font-size: var(--ork-font-size-md);
 	/* A native select sizes to its widest option; clamp it to the flex row. */
 	box-sizing: border-box;
@@ -545,7 +545,7 @@
 	padding: 6px 8px;
 	border: 1px solid var(--ork-input-border);
 	background: var(--ork-input-bg);
-	border-radius: 4px;
+	border-radius: var(--ork-radius-sm);
 	font: inherit;
 	font-size: var(--ork-font-size-md);
 	resize: vertical;
@@ -557,7 +557,7 @@
 	background: #e53e3e;
 	color: #fff;
 	border: none;
-	border-radius: 4px;
+	border-radius: var(--ork-radius-sm);
 	font-size: var(--ork-font-size-base);
 	font-weight: 600;
 	cursor: pointer;
@@ -568,7 +568,7 @@
 	background: transparent;
 	color: #718096;
 	border: 1px solid #cbd5e0;
-	border-radius: 4px;
+	border-radius: var(--ork-radius-sm);
 	font-size: var(--ork-font-size-base);
 	cursor: pointer;
 }
@@ -612,7 +612,7 @@
 	border: 1px solid #fc8181;
 	color: #9b2c2c;
 	padding: 11px 16px;
-	border-radius: 6px;
+	border-radius: var(--ork-radius-md);
 	font-size: var(--ork-font-size-md);
 	margin-bottom: 16px;
 	display: none;
@@ -622,7 +622,7 @@
 .qt-result-card {
 	background: var(--ork-card-bg);
 	border: 1px solid var(--rp-border);
-	border-radius: 8px;
+	border-radius: var(--ork-radius-lg);
 	padding: 48px 28px 36px;
 	margin-bottom: 20px;
 	text-align: center;
@@ -664,7 +664,7 @@
 	align-items: center;
 	gap: 7px;
 	padding: 8px 20px;
-	border-radius: 24px;
+	border-radius: var(--ork-radius-pill);
 	font-size: var(--ork-font-size-md);
 	font-weight: 600;
 	margin-bottom: 28px;
@@ -685,7 +685,7 @@
 	background: transparent;
 	color: #2b6cb0;
 	border: 2px solid #2b6cb0;
-	border-radius: 8px;
+	border-radius: var(--ork-radius-lg);
 	font-size: var(--ork-font-size-lg);
 	font-weight: 600;
 	text-decoration: none;
@@ -698,14 +698,14 @@
 	display: inline-flex; align-items: center; gap: 8px;
 	margin-top: 8px; padding: 9px 20px;
 	background: transparent; color: #4a5568;
-	border: 2px solid #cbd5e0; border-radius: 8px;
+	border: 2px solid #cbd5e0; border-radius: var(--ork-radius-lg);
 	font-size: var(--ork-font-size-md); font-weight: 600; cursor: pointer;
 	transition: background 0.15s;
 }
 .qt-review-toggle:hover { background: #f7fafc; }
 .qt-review-wrap { margin-top: 18px; text-align: left; }
 .qt-review-q {
-	border: 1px solid var(--ork-border); border-radius: 10px;
+	border: 1px solid var(--ork-border); border-radius: var(--ork-radius-xl);
 	padding: 14px 16px; margin-bottom: 12px; background: var(--ork-bg-inset);
 }
 .qt-review-q-head { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 10px; }
@@ -715,7 +715,7 @@
 .qt-review-q-text { font-weight: 600; color: #2d3748; }
 .qt-review-opt {
 	display: flex; align-items: center; gap: 9px;
-	padding: 7px 10px; border-radius: 7px; font-size: var(--ork-font-size-md);
+	padding: 7px 10px; border-radius: var(--ork-radius-lg); font-size: var(--ork-font-size-md);
 	color: #4a5568; margin: 3px 0;
 }
 .qt-review-opt-correct   { background: #f0fff4; color: #276749; }
@@ -729,11 +729,11 @@
 .qt-history-item {
 	display: flex; align-items: center; gap: 12px; width: 100%;
 	padding: 11px 14px; margin-bottom: 8px;
-	background: var(--ork-bg-inset); border: 1px solid var(--ork-border); border-radius: 9px;
+	background: var(--ork-bg-inset); border: 1px solid var(--ork-border); border-radius: var(--ork-radius-lg);
 	cursor: pointer; text-align: left; font: inherit;
 	transition: border-color 0.15s, box-shadow 0.15s;
 }
-.qt-history-item:hover { border-color: #a0aec0; box-shadow: 0 1px 4px rgba(0,0,0,.06); }
+.qt-history-item:hover { border-color: #a0aec0; box-shadow: var(--ork-shadow-card-hover); }
 .qt-history-outcome { flex: 0 0 auto; font-size: var(--ork-font-size-2xl); }
 .qt-history-pass .qt-history-outcome { color: #276749; }
 .qt-history-fail .qt-history-outcome { color: #9b2c2c; }
@@ -754,7 +754,7 @@ html:not([data-theme="dark"]) .rp-table-area {
 	background: transparent; border-color: transparent; box-shadow: none; padding: 0;
 }
 html:not([data-theme="dark"]) .qt-history-section {
-	background: var(--ork-card-bg); border: 1px solid var(--rp-border); border-radius: 8px;
+	background: var(--ork-card-bg); border: 1px solid var(--rp-border); border-radius: var(--ork-radius-lg);
 }
 html:not([data-theme="dark"]) .qt-loading { color: var(--ork-text-on-ground); }
 
@@ -778,7 +778,7 @@ html[data-theme="dark"] .qt-review-toggle:hover { background: var(--ork-bg-terti
 /* ── Mobile ─────────────────────────────────────────────────── */
 @media (max-width: 600px) {
 	.qt-overview-header { padding: 20px 18px 16px; gap: 12px; }
-	.qt-overview-icon { width: 44px; height: 44px; font-size: var(--ork-font-size-3xl); border-radius: 10px; }
+	.qt-overview-icon { width: 44px; height: 44px; font-size: var(--ork-font-size-3xl); border-radius: var(--ork-radius-xl); }
 	.qt-overview-title { font-size: var(--ork-font-size-2xl); }
 	.qt-stat-chips { padding: 16px 18px; gap: 8px; }
 	/* Border-box + half-gap subtraction, else the chip's own padding/border pushes
@@ -848,7 +848,7 @@ html[data-theme="dark"] .qt-review-toggle:hover { background: var(--ork-bg-terti
 		z-index: 5;
 		padding: 10px 0;
 		background: var(--ork-card-bg, #fff);
-		box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.10);
+		box-shadow: var(--ork-shadow-bar);
 	}
 	html[data-theme="dark"] #qt-multi-submit-row,
 	html[data-theme="dark"] .qt-nav-row { background: var(--ork-card-bg, #2d3748); }
@@ -1011,7 +1011,7 @@ html[data-theme="dark"] .qt-modal-muted { color: var(--ork-text-muted, #a0aec0);
 .qt-confirm-overlay.qt-open { display:flex; }
 /* box-sizing + min-width:0 so the 300px floor and the 24px padding can't push the
    modal past a 320px viewport; max-width still governs the desktop width. */
-.qt-confirm-modal { background:var(--ork-card-bg); border-radius:8px; padding:22px 24px; box-sizing:border-box; min-width:0; max-width:420px; width:100%; box-shadow:0 4px 24px rgba(0,0,0,0.18); }
+.qt-confirm-modal { background:var(--ork-card-bg); border-radius:var(--ork-radius-lg); padding:22px 24px; box-sizing:border-box; min-width:0; max-width:420px; width:100%; box-shadow:var(--ork-shadow-dialog); }
 .qt-confirm-title { margin:0 0 10px; font-size:var(--ork-font-size-xl); font-weight:700; color:#2d3748; }
 /* orkui.css paints every h1..h6 as a grey "chip" (background + border + white text-shadow),
    which on a modal title reads as a pale box — a glaring white box in dark mode. Strip it.
@@ -1021,7 +1021,7 @@ html[data-theme="dark"] .qt-modal-muted { color: var(--ork-text-muted, #a0aec0);
 }
 .qt-confirm-body { font-size:var(--ork-font-size-md); color:#4a5568; line-height:1.5; margin-bottom:18px; }
 .qt-confirm-footer { display:flex; gap:10px; justify-content:flex-end; }
-.qt-confirm-btn { padding:7px 16px; border-radius:5px; font-size:var(--ork-font-size-md); font-weight:600; cursor:pointer; border:none; }
+.qt-confirm-btn { padding:7px 16px; border-radius:var(--ork-radius-md); font-size:var(--ork-font-size-md); font-weight:600; cursor:pointer; border:none; }
 .qt-confirm-cancel { background:#e2e8f0; color:#2d3748; }
 .qt-confirm-cancel:hover { background:#cbd5e0; }
 .qt-confirm-ok { background:#2b6cb0; color:#fff; }
@@ -2146,7 +2146,7 @@ html[data-theme="dark"] .qt-confirm-cancel:hover { background: #718096; }
 		attempt.Questions.forEach(function(q, i) {
 			var qClass = q.Correct ? 'qt-review-q-correct' : 'qt-review-q-wrong';
 			var badge  = q.Correct ? '<i class="fas fa-check-circle"></i>' : '<i class="fas fa-times-circle"></i>';
-			var archived = (q.Archived ? ' <span style="font-size:var(--ork-font-size-xs);font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:#92400e;background:#fef3c7;padding:1px 6px;border-radius:4px;margin-left:4px;white-space:nowrap;">Archived</span>' : '') + (q.NotInLiveSet ? ' <span style="font-size:var(--ork-font-size-2xs);font-weight:600;text-transform:uppercase;letter-spacing:.03em;color:#64748b;background:#f1f5f9;border:1px solid #e2e8f0;padding:0 6px;border-radius:4px;margin-left:4px;white-space:nowrap;">Not in current test</span>' : '');
+			var archived = (q.Archived ? ' <span style="font-size:var(--ork-font-size-xs);font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:#92400e;background:#fef3c7;padding:1px 6px;border-radius:var(--ork-radius-sm);margin-left:4px;white-space:nowrap;">Archived</span>' : '') + (q.NotInLiveSet ? ' <span style="font-size:var(--ork-font-size-2xs);font-weight:600;text-transform:uppercase;letter-spacing:.03em;color:#64748b;background:#f1f5f9;border:1px solid #e2e8f0;padding:0 6px;border-radius:var(--ork-radius-sm);margin-left:4px;white-space:nowrap;">Not in current test</span>' : '');
 			html += '<div class="qt-review-q ' + qClass + '">';
 			html += '<div class="qt-review-q-head"><span class="qt-review-q-badge">' + badge + '</span>'
 				+ '<span class="qt-review-q-text">' + (i + 1) + '. ' + esc(q.QuestionText) + archived + '</span></div>';

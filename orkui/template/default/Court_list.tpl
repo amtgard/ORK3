@@ -39,18 +39,18 @@ $backUrl = $context === 'park'
 .cp-header h1 { font-size: var(--ork-font-size-4xl); font-weight: 700; color: #2d3748; margin: 0; background: none; border: none; padding: 0; text-shadow: none; border-radius: 0; }
 .cp-h1-icon { color: #4a5568; margin-right: 8px; }
 
-.cp-court-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 16px 20px; margin-bottom: 12px; display: flex; align-items: center; gap: 16px; transition: box-shadow .15s; }
-.cp-court-card:hover { box-shadow: 0 2px 8px rgba(0,0,0,.1); }
+.cp-court-card { background: #fff; border: 1px solid #e2e8f0; border-radius: var(--ork-radius-lg); padding: 16px 20px; margin-bottom: 12px; display: flex; align-items: center; gap: 16px; transition: box-shadow .15s; }
+.cp-court-card:hover { box-shadow: var(--ork-shadow-card-hover); }
 .cp-court-date { font-size: var(--ork-font-size-base); color: #718096; white-space: nowrap; min-width: 90px; }
 .cp-court-info { flex: 1; }
 .cp-court-name { font-weight: 700; font-size: var(--ork-font-size-lg); color: #2d3748; }
 .cp-court-meta { font-size: var(--ork-font-size-sm); color: #718096; margin-top: 2px; }
 .cp-court-badges { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
-.cp-badge-count { background: #edf2f7; color: #4a5568; padding: 3px 9px; border-radius: 12px; font-size: var(--ork-font-size-xs); }
-.cp-btn-link { background: none; border: 1px solid #cbd5e0; color: #4a5568; padding: 5px 12px; border-radius: 5px; font-size: var(--ork-font-size-sm); cursor: pointer; text-decoration: none; display: inline-block; }
+.cp-badge-count { background: #edf2f7; color: #4a5568; padding: 3px 9px; border-radius: var(--ork-radius-2xl); font-size: var(--ork-font-size-xs); }
+.cp-btn-link { background: none; border: 1px solid #cbd5e0; color: #4a5568; padding: 5px 12px; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-sm); cursor: pointer; text-decoration: none; display: inline-block; }
 .cp-btn-link:hover { background: #f7fafc; color: #2d3748; }
-.cp-empty { text-align: center; padding: 48px 24px; color: #718096; font-size: var(--ork-font-size-lg); border: 1px dashed #e2e8f0; border-radius: 8px; }
-.cp-unrecorded-banner { display:flex; gap:10px; align-items:flex-start; background:#fffaf0; border:1px solid #dd6b20; border-radius:6px; padding:10px 14px; margin-bottom:14px; color:#7b341e; font-size:var(--ork-font-size-md); }
+.cp-empty { text-align: center; padding: 48px 24px; color: #718096; font-size: var(--ork-font-size-lg); border: 1px dashed #e2e8f0; border-radius: var(--ork-radius-lg); }
+.cp-unrecorded-banner { display:flex; gap:10px; align-items:flex-start; background:#fffaf0; border:1px solid #dd6b20; border-radius:var(--ork-radius-md); padding:10px 14px; margin-bottom:14px; color:#7b341e; font-size:var(--ork-font-size-md); }
 .cp-unrecorded-banner i { margin-top:2px; color:#dd6b20; }
 .cp-unrec-line + .cp-unrec-line { margin-top:4px; }
 .cp-unrec-line a { color: inherit; font-weight: 700; text-decoration: underline; }
@@ -64,9 +64,9 @@ $backUrl = $context === 'park'
 .cp-error-box { margin-bottom: 16px; }
 
 /* Mode + staged badges (list-only; .cp-badge itself is shared) */
-.cp-badge-mode { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 12px; font-size: var(--ork-font-size-xs); font-weight: 700; background: #ebf8ff; color: #2b6cb0; }
+.cp-badge-mode { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: var(--ork-radius-2xl); font-size: var(--ork-font-size-xs); font-weight: 700; background: #ebf8ff; color: #2b6cb0; }
 .cp-badge-mode-plan { background: #faf089; color: #744210; }
-.cp-badge-staged { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 12px; font-size: var(--ork-font-size-xs); font-weight: 700; background: #fefcbf; color: #975a16; box-shadow: inset 0 0 0 1px rgba(151,90,22,.25); }
+.cp-badge-staged { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: var(--ork-radius-2xl); font-size: var(--ork-font-size-xs); font-weight: 700; background: #fefcbf; color: #975a16; box-shadow: inset 0 0 0 1px rgba(151,90,22,.25); }
 
 /* The badge row sits hard against the card's right edge, so its tooltips
    right-anchor (the shared block left-anchors by default and lists the other
@@ -75,7 +75,7 @@ $backUrl = $context === 'park'
 
 /* Mode selector (create-court modal) */
 .cp-mode-opts { display: flex; gap: 10px; }
-.cp-mode-opt { flex: 1; border: 1px solid #cbd5e0; border-radius: 6px; padding: 10px 12px; cursor: pointer; display: block; transition: border-color .12s, background .12s, box-shadow .12s; }
+.cp-mode-opt { flex: 1; border: 1px solid #cbd5e0; border-radius: var(--ork-radius-md); padding: 10px 12px; cursor: pointer; display: block; transition: border-color .12s, background .12s, box-shadow .12s; }
 .cp-mode-opt input { position: absolute; opacity: 0; pointer-events: none; }
 .cp-mode-title { font-size: var(--ork-font-size-base); font-weight: 700; color: #2d3748; display: flex; align-items: center; gap: 6px; text-transform: none; letter-spacing: 0; }
 .cp-mode-desc { font-size: var(--ork-font-size-xs); color: #718096; margin-top: 3px; line-height: 1.35; text-transform: none; letter-spacing: 0; font-weight: 400; }
@@ -94,7 +94,7 @@ html[data-theme="dark"] .cp-h1-icon { color: #a0aec0; }
 html[data-theme="dark"] .cp-list-page .cp-back { color: #a0aec0; }
 html[data-theme="dark"] .cp-list-page .cp-back:hover { color: #e2e8f0; }
 html[data-theme="dark"] .cp-court-card { background: #161b22; border-color: #2d3748; }
-html[data-theme="dark"] .cp-court-card:hover { box-shadow: 0 2px 8px rgba(0,0,0,.4); border-color: #4a5568; }
+html[data-theme="dark"] .cp-court-card:hover { box-shadow: var(--ork-shadow-card-hover); border-color: #4a5568; }
 html[data-theme="dark"] .cp-court-date { color: #a0aec0; }
 html[data-theme="dark"] .cp-court-name { color: #e2e8f0; }
 html[data-theme="dark"] .cp-court-meta { color: #718096; }

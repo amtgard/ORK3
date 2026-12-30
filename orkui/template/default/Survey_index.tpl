@@ -56,7 +56,7 @@ html[data-theme="dark"] .rp-filter-pill[data-sv-filter].active {
 	border-color: #3a6ea8;
 }
 .sv-status-pill {
-	display: inline-block; padding: 3px 10px; border-radius: 20px;
+	display: inline-block; padding: 3px 10px; border-radius: var(--ork-radius-pill);
 	font-size: var(--ork-font-size-xs); font-weight: 700; white-space: nowrap;
 }
 .sv-status-pill-draft    { background: #edf2f7; color: #4a5568; }
@@ -78,7 +78,7 @@ html[data-theme="dark"] .sv-status-pill-archived { background: #2d3748; color: #
    re-assertion below, which beats default.theme's dark link blue. */
 .sv-row-btn {
 	display: inline-flex; align-items: center; justify-content: center; gap: 5px;
-	padding: 4px 9px; min-height: 28px; box-sizing: border-box; border-radius: 5px;
+	padding: 4px 9px; min-height: 28px; box-sizing: border-box; border-radius: var(--ork-radius-md);
 	border: 1px solid var(--rp-border-mid); background: var(--ork-card-bg); color: var(--rp-text-body);
 	font-size: var(--ork-font-size-sm); font-weight: 600; line-height: 1.2; cursor: pointer; white-space: nowrap; text-decoration: none;
 }
@@ -150,7 +150,7 @@ html[data-theme="dark"] #theme_container .rp-table-area table.dataTable tbody .s
    alert block, and a single-class collision would be settled by load order. */
 .sv-toast {
 	position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
-	background: #2d3748; color: #fff; padding: 9px 18px; border-radius: 20px;
+	background: #2d3748; color: #fff; padding: 9px 18px; border-radius: var(--ork-radius-pill);
 	font-size: var(--ork-font-size-sm); font-weight: 600; z-index: var(--z-modal-top, 10200); opacity: 0; pointer-events: none;
 	transition: opacity 0.2s;
 }
@@ -184,7 +184,7 @@ html[data-theme="dark"] .sv-toast { background: #1a202c; border: 1px solid #4a55
 	.sv-field .sv-select { padding-right: 36px; }
 	button.rp-filter-pill[data-sv-filter] {
 		display: inline-flex; align-items: center; justify-content: center;
-		min-height: 44px; min-width: 44px; box-sizing: border-box; padding: 6px 14px; border-radius: 22px;
+		min-height: 44px; min-width: 44px; box-sizing: border-box; padding: 6px 14px; border-radius: var(--ork-radius-pill);
 	}
 	#theme_container .dataTables_wrapper .dataTables_paginate .paginate_button {
 		display: inline-flex; align-items: center; justify-content: center;
@@ -234,13 +234,13 @@ html[data-theme="dark"] .sv-toast { background: #1a202c; border: 1px solid #4a55
 	#theme_container .sv-survey-table thead th {
 		position: relative; display: inline-flex; align-items: center; box-sizing: border-box;
 		min-height: 30px; padding: 4px 26px 4px 12px; border: 1px solid var(--rp-border-mid);
-		border-radius: 15px; white-space: nowrap;
+		border-radius: var(--ork-radius-pill); white-space: nowrap;
 	}
 	#theme_container .sv-survey-table thead th.sorting_disabled,
 	#theme_container .sv-survey-table thead th:last-child { display: none; }
 
 	#theme_container .sv-survey-table tbody tr {
-		margin: 0 0 10px; border: 1px solid var(--rp-border-mid); border-radius: 8px;
+		margin: 0 0 10px; border: 1px solid var(--rp-border-mid); border-radius: var(--ork-radius-lg);
 		overflow: hidden; background: var(--rp-bg-table, #fff);
 	}
 	#theme_container .sv-survey-table tbody td {
@@ -276,7 +276,7 @@ html[data-theme="dark"] .sv-toast { background: #1a202c; border: 1px solid #4a55
    sort chips go back to a 44px tap target. The row buttons already get theirs
    from the touch block above. */
 @media (max-width: 640px), (max-width: 1400px) and (pointer: coarse) {
-	#theme_container .sv-survey-table thead th { min-height: 44px; padding-top: 6px; padding-bottom: 6px; border-radius: 22px; }
+	#theme_container .sv-survey-table thead th { min-height: 44px; padding-top: 6px; padding-bottom: 6px; border-radius: var(--ork-radius-pill); }
 }
 /* The full table on a touch screen wider than 1400px: its sortable headers are
    tap targets too. */
@@ -313,13 +313,13 @@ html[data-theme="dark"] #theme_container .sv-list-section-title {
 	font-size: var(--ork-font-size-md); font-weight: 700; color: var(--rp-text-body, var(--ork-text));
 }
 .sv-list-section-count {
-	font-size: var(--ork-font-size-xs); font-weight: 700; padding: 1px 8px; border-radius: 10px;
+	font-size: var(--ork-font-size-xs); font-weight: 700; padding: 1px 8px; border-radius: var(--ork-radius-xl);
 	/* The rp chip surface: #e2e8f0 on the white table area, #374151 on the dark
 	   one (reports.css swaps it), so the pill reads in both themes. */
 	background: var(--rp-bg-tertiary); color: var(--ork-text-secondary);
 }
 .sv-list-section-empty { margin: 0; padding: 12px 14px; font-size: var(--ork-font-size-base); color: var(--ork-text-secondary);
-	border: 1px dashed var(--rp-border-mid); border-radius: 8px; }
+	border: 1px dashed var(--rp-border-mid); border-radius: var(--ork-radius-lg); }
 /* Credits on: the survey accent (--sv-accent = --ork-blue-primary, which
    swaps per theme: 8.4:1 on the light button, 5.3:1 on the dark one) plus a
    check icon and ", on" in the accessible name, so the state never rests on

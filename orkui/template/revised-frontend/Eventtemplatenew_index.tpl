@@ -227,7 +227,7 @@
 					<h4><i class="fas fa-clock"></i> Upcoming</h4>
 					<?php if ($canManage): ?>
 					<button onclick="enOpenCreateModal()"
-						style="display:inline-flex;align-items:center;gap:5px;background:#276749;color:#fff;border-radius:5px;padding:5px 12px;font-size:var(--ork-font-size-sm);font-weight:600;border:none;cursor:pointer;">
+						style="display:inline-flex;align-items:center;gap:5px;background:#276749;color:#fff;border-radius:var(--ork-radius-md);padding:5px 12px;font-size:var(--ork-font-size-sm);font-weight:600;border:none;cursor:pointer;">
 						<i class="fas fa-plus"></i> Add Occurrence
 					</button>
 					<?php endif; ?>

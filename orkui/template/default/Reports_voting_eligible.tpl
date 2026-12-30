@@ -107,7 +107,7 @@ if (!empty($Players)) {
 .rp-cross { color: #c53030; font-weight: 600; }
 .rp-warn  { color: #c05621; font-weight: 600; }
 .rp-not-supported {
-	background: var(--ork-card-bg); border: 1px solid var(--ork-border); border-radius: 8px; box-shadow: var(--ork-shadow-card);
+	background: var(--ork-card-bg); border: 1px solid var(--ork-border); border-radius: var(--ork-radius-lg); box-shadow: var(--ork-shadow-card);
 	padding: 40px 32px; text-align: center; color: var(--ork-text-muted); margin: 24px 0;
 }
 .rp-not-supported i { font-size: var(--ork-font-size-6xl); margin-bottom: 12px; display: block; color: #a0aec0; }

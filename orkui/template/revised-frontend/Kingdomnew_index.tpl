@@ -411,7 +411,7 @@
 							<i class="fas fa-map"></i>
 						</button>
 						<?php if ($CanAddPark ?? false): ?>
-						<button onclick="knOpenAddParkModal()" style="margin-left:8px;display:inline-flex;align-items:center;gap:5px;background:#276749;color:#fff;border-radius:5px;padding:5px 12px;font-size:var(--ork-font-size-sm);font-weight:600;border:none;cursor:pointer;">
+						<button onclick="knOpenAddParkModal()" style="margin-left:8px;display:inline-flex;align-items:center;gap:5px;background:#276749;color:#fff;border-radius:var(--ork-radius-md);padding:5px 12px;font-size:var(--ork-font-size-sm);font-weight:600;border:none;cursor:pointer;">
 							<i class="fas fa-plus"></i> Add Park
 						</button>
 						<?php endif; ?>
@@ -613,10 +613,10 @@
 			<style>
 			.kn-sub-pop-title{font-weight:700;color:#2d3748;margin-bottom:8px;font-size:var(--ork-font-size-sm);text-transform:uppercase;letter-spacing:.05em}
 			.kn-sub-pop-row{display:flex;gap:4px;margin-bottom:8px}
-			.kn-sub-url-input{flex:1;font-size:var(--ork-font-size-xs);padding:4px 6px;border:1px solid var(--ork-border);border-radius:4px;color:var(--ork-text-body);background:var(--ork-surface-light);min-width:0}
-			.kn-sub-copy-btn{padding:4px 8px;border:1px solid var(--ork-border);border-radius:4px;background:var(--ork-surface-hover);cursor:pointer;color:var(--ork-text-body);font-size:var(--ork-font-size-sm)}
+			.kn-sub-url-input{flex:1;font-size:var(--ork-font-size-xs);padding:4px 6px;border:1px solid var(--ork-border);border-radius:var(--ork-radius-sm);color:var(--ork-text-body);background:var(--ork-surface-light);min-width:0}
+			.kn-sub-copy-btn{padding:4px 8px;border:1px solid var(--ork-border);border-radius:var(--ork-radius-sm);background:var(--ork-surface-hover);cursor:pointer;color:var(--ork-text-body);font-size:var(--ork-font-size-sm)}
 			.kn-sub-copy-btn:hover{background:var(--ork-border)}
-			.kn-sub-gcal-btn{display:block;text-align:center;background:#4285f4;color:#fff;border-radius:5px;padding:7px 10px;font-size:var(--ork-font-size-sm);font-weight:600;text-decoration:none;margin-bottom:2px}
+			.kn-sub-gcal-btn{display:block;text-align:center;background:#4285f4;color:#fff;border-radius:var(--ork-radius-md);padding:7px 10px;font-size:var(--ork-font-size-sm);font-weight:600;text-decoration:none;margin-bottom:2px}
 			.kn-sub-gcal-btn:hover{background:#3367d6;color:#fff}
 			.kn-sub-webcal-btn{display:block;margin-top:6px;font-size:var(--ork-font-size-xs);color:var(--ork-text-muted);text-align:center;text-decoration:none}
 			.kn-sub-webcal-btn:hover{color:var(--ork-text-body)}
@@ -647,7 +647,7 @@
 								onclick="(function(btn){var p=document.getElementById('kn-sub-pop');var r=btn.getBoundingClientRect();var show=p.style.display==='none';p.style.setProperty('display',show?'block':'none','important');var w=p.offsetWidth||280;p.style.top=(r.bottom+6)+'px';p.style.right='auto';p.style.left=Math.max(8,Math.min(r.right-w,window.innerWidth-w-8))+'px';event.stopPropagation();})(this)">
 								<i class="fas fa-rss"></i>
 							</button>
-							<div class="kn-sub-pop" id="kn-sub-pop" style="display:none;position:fixed;z-index:9000;background:var(--ork-card-bg,#fff);border:1px solid var(--ork-input-border,#c3ccd7);border-radius:8px;box-shadow:var(--ork-shadow-dropdown);padding:12px 14px;width:min(280px,calc(100vw - 16px));font-size:var(--ork-font-size-base);color:var(--ork-text,#2d3748)">
+							<div class="kn-sub-pop" id="kn-sub-pop" style="display:none;position:fixed;z-index:9000;background:var(--ork-card-bg,#fff);border:1px solid var(--ork-input-border,#c3ccd7);border-radius:var(--ork-radius-lg);box-shadow:var(--ork-shadow-dropdown);padding:12px 14px;width:min(280px,calc(100vw - 16px));font-size:var(--ork-font-size-base);color:var(--ork-text,#2d3748)">
 								<div class="kn-sub-pop-title"><i class="fas fa-calendar-check" style="margin-right:5px"></i>Subscribe to Events</div>
 								<div class="kn-sub-pop-row">
 									<input class="kn-sub-url-input" id="kn-sub-url-input" type="text"
@@ -668,7 +668,7 @@
 							</div>
 						</div>
 						<?php if ($CanManageKingdom): ?>
-						<button onclick="knOpenEventModal()" style="display:inline-flex;align-items:center;gap:5px;background:#276749;color:#fff;border-radius:5px;padding:5px 12px;font-size:var(--ork-font-size-sm);font-weight:600;text-decoration:none;border:none;cursor:pointer;">
+						<button onclick="knOpenEventModal()" style="display:inline-flex;align-items:center;gap:5px;background:#276749;color:#fff;border-radius:var(--ork-radius-md);padding:5px 12px;font-size:var(--ork-font-size-sm);font-weight:600;text-decoration:none;border:none;cursor:pointer;">
 							<i class="fas fa-plus"></i> Add Event
 						</button>
 						<?php endif; ?>
@@ -684,7 +684,7 @@
 
 				<!-- Map view (lazy-loaded Google Maps) -->
 				<div id="kn-events-map-wrap" style="position:relative;display:none">
-					<div id="kn-events-map" style="width:100%;height:480px;border-radius:8px;border:1px solid var(--ork-border);"></div>
+					<div id="kn-events-map" style="width:100%;height:480px;border-radius:var(--ork-radius-lg);border:1px solid var(--ork-border);"></div>
 					<div id="kn-events-map-footer" style="margin-top:8px;font-size:var(--ork-font-size-sm);color:#718096;display:none"></div>
 				</div>
 
@@ -825,7 +825,7 @@
 			<!-- Reports Tab -->
 			<div class="kn-tab-panel" id="kn-tab-reports" style="display:none">
 				<?php if (!$IsLoggedIn): ?>
-				<div style="background:var(--ork-alert-info-bg,#eaf4fb);border:1px solid var(--ork-alert-info-border,#b0d4ea);border-radius:4px;padding:8px 14px;margin-bottom:10px;font-size:0.9em;color:var(--ork-alert-info-text,#1a5276);">
+				<div style="background:var(--ork-alert-info-bg,#eaf4fb);border:1px solid var(--ork-alert-info-border,#b0d4ea);border-radius:var(--ork-radius-sm);padding:8px 14px;margin-bottom:10px;font-size:0.9em;color:var(--ork-alert-info-text,#1a5276);">
 					<i class="fas fa-info-circle"></i> <a href="<?= UIR ?>Login" style="color:var(--ork-alert-info-text,#1a5276);font-weight:600;">Log in</a> to see the full list of available reports.
 				</div>
 				<?php endif; ?>
@@ -1014,18 +1014,18 @@
 				<div class="kn-cp-body" id="kn-cp-body"<?= $_cpOpen ? '' : ' style="display:none"' ?>>
 			<style>
 			.kn-cp-toolbar { display:flex; align-items:center; justify-content:space-between; margin-bottom:16px; }
-			.kn-cp-court-card { background:#fff; border:1px solid #e2e8f0; border-radius:8px; padding:14px 18px; margin-bottom:10px; display:flex; align-items:center; gap:14px; transition:box-shadow .15s; }
-			.kn-cp-court-card:hover { box-shadow:0 2px 8px rgba(0,0,0,.1); }
+			.kn-cp-court-card { background:#fff; border:1px solid #e2e8f0; border-radius:var(--ork-radius-lg); padding:14px 18px; margin-bottom:10px; display:flex; align-items:center; gap:14px; transition:box-shadow .15s; }
+			.kn-cp-court-card:hover { box-shadow:var(--ork-shadow-card-hover); }
 			.kn-cp-court-date { font-size:var(--ork-font-size-base); color:#718096; white-space:nowrap; min-width:88px; }
 			.kn-cp-court-info { flex:1; }
 			.kn-cp-court-name { font-weight:700; font-size:var(--ork-font-size-lg); color:#2d3748; }
 			.kn-cp-court-meta { font-size:var(--ork-font-size-sm); color:#718096; margin-top:2px; }
 			.kn-cp-court-badges { display:flex; align-items:center; gap:8px; flex-shrink:0; }
-			.kn-cp-badge { display:inline-block; padding:3px 9px; border-radius:12px; font-size:var(--ork-font-size-xs); font-weight:700; }
-			.kn-cp-badge-count { background:#edf2f7; color:#4a5568; padding:3px 9px; border-radius:12px; font-size:var(--ork-font-size-xs); }
-			.kn-cp-btn-link { background:none; border:1px solid #cbd5e0; color:#4a5568; padding:5px 12px; border-radius:5px; font-size:var(--ork-font-size-sm); cursor:pointer; text-decoration:none; display:inline-block; }
+			.kn-cp-badge { display:inline-block; padding:3px 9px; border-radius:var(--ork-radius-2xl); font-size:var(--ork-font-size-xs); font-weight:700; }
+			.kn-cp-badge-count { background:#edf2f7; color:#4a5568; padding:3px 9px; border-radius:var(--ork-radius-2xl); font-size:var(--ork-font-size-xs); }
+			.kn-cp-btn-link { background:none; border:1px solid #cbd5e0; color:#4a5568; padding:5px 12px; border-radius:var(--ork-radius-md); font-size:var(--ork-font-size-sm); cursor:pointer; text-decoration:none; display:inline-block; }
 			.kn-cp-btn-link:hover { background:#f7fafc; color:#2d3748; }
-			.kn-cp-empty { text-align:center; padding:48px 24px; color:#718096; font-size:var(--ork-font-size-lg); border:1px dashed #e2e8f0; border-radius:8px; }
+			.kn-cp-empty { text-align:center; padding:48px 24px; color:#718096; font-size:var(--ork-font-size-lg); border:1px dashed #e2e8f0; border-radius:var(--ork-radius-lg); }
 			/* .kn-rec-age-* live in revised.css: this block only renders for court managers. */
 			/* Collapsible subsection chrome (relocated court) */
 			.kn-cp-section { border-top:1px solid #e2e8f0; margin-top:24px; padding-top:4px; }
@@ -1049,16 +1049,16 @@
 			html[data-theme="dark"] .kn-cp-btn-link:hover { background:#2d3748; color:#fff; }
 			html[data-theme="dark"] .kn-cp-empty { border-color:#2d3748; color:#a0aec0; }
 			/* Mode + staged badges */
-			.kn-cp-badge-mode { display:inline-flex; align-items:center; gap:4px; padding:3px 9px; border-radius:12px; font-size:var(--ork-font-size-xs); font-weight:700; background:#ebf8ff; color:#2b6cb0; }
+			.kn-cp-badge-mode { display:inline-flex; align-items:center; gap:4px; padding:3px 9px; border-radius:var(--ork-radius-2xl); font-size:var(--ork-font-size-xs); font-weight:700; background:#ebf8ff; color:#2b6cb0; }
 			.kn-cp-badge-mode-plan { background:#faf089; color:#744210; }
-			.kn-cp-badge-staged { display:inline-flex; align-items:center; gap:4px; padding:3px 9px; border-radius:12px; font-size:var(--ork-font-size-xs); font-weight:700; background:#fefcbf; color:#975a16; box-shadow:inset 0 0 0 1px rgba(151,90,22,.25); }
+			.kn-cp-badge-staged { display:inline-flex; align-items:center; gap:4px; padding:3px 9px; border-radius:var(--ork-radius-2xl); font-size:var(--ork-font-size-xs); font-weight:700; background:#fefcbf; color:#975a16; box-shadow:inset 0 0 0 1px rgba(151,90,22,.25); }
 			.kn-cp-badge-mode[data-tip]::after, .kn-cp-badge-staged[data-tip]::after { white-space:normal; width:max-content; max-width:240px; }
 			html[data-theme="dark"] .kn-cp-badge-mode { background:#1a2f45; color:#90cdf4; }
 			html[data-theme="dark"] .kn-cp-badge-mode-plan { background:#3d3512; color:#f6e05e; }
 			html[data-theme="dark"] .kn-cp-badge-staged { background:#3d3512; color:#f6e05e; box-shadow:inset 0 0 0 1px rgba(246,224,94,.3); }
 			/* Mode selector (create-court modal) */
 			.kn-cp-mode-opts { display:flex; gap:10px; }
-			.kn-cp-mode-opt { flex:1; border:1px solid #cbd5e0; border-radius:6px; padding:10px 12px; cursor:pointer; display:block; transition:border-color .12s,background .12s,box-shadow .12s; }
+			.kn-cp-mode-opt { flex:1; border:1px solid #cbd5e0; border-radius:var(--ork-radius-md); padding:10px 12px; cursor:pointer; display:block; transition:border-color .12s,background .12s,box-shadow .12s; }
 			.kn-cp-mode-opt input { position:absolute; opacity:0; pointer-events:none; }
 			.kn-cp-mode-title { font-size:var(--ork-font-size-base); font-weight:700; color:#2d3748; display:flex; align-items:center; gap:6px; }
 			.kn-cp-mode-desc { font-size:var(--ork-font-size-xs); color:#718096; margin-top:3px; line-height:1.35; font-weight:400; }
@@ -1543,7 +1543,7 @@ var KnBannerConfig = {
 				<input type="text" id="kn-award-givenby-text" placeholder="Search by persona..." autocomplete="off" />
 				<input type="hidden" id="kn-award-givenby-id" value="" />
 				<div class="kn-ac-results" id="kn-award-givenby-results"></div>
-				<div id="kn-award-givenby-note" style="display:none;margin-top:6px;padding:8px 12px;background:#ebf8ff;border:1px solid #bee3f8;border-radius:6px;color:#2b6cb0;font-size:var(--ork-font-size-sm);line-height:1.5;"><i class="fas fa-info-circle" style="margin-right:5px"></i>This should reflect the person granting the association. For example, if a Knight is taking a Squire, enter the Knight's name here.</div>
+				<div id="kn-award-givenby-note" style="display:none;margin-top:6px;padding:8px 12px;background:#ebf8ff;border:1px solid #bee3f8;border-radius:var(--ork-radius-md);color:#2b6cb0;font-size:var(--ork-font-size-sm);line-height:1.5;"><i class="fas fa-info-circle" style="margin-right:5px"></i>This should reflect the person granting the association. For example, if a Knight is taking a Squire, enter the Knight's name here.</div>
 			</div>
 
 			<!-- Given At -->
@@ -1694,7 +1694,7 @@ var KnBannerConfig = {
 				<label class="kn-emod-label">Name <span style="color:#e53e3e">*</span></label>
 				<input type="text" class="kn-emod-input" id="kn-event-name" autocomplete="off" placeholder="e.g. Summer Midreign">
 			</div>
-			<div id="kn-emod-date-row" style="display:none;font-size:var(--ork-font-size-sm);color:var(--ork-alert-info-text,#2b6cb0);margin-top:8px;padding:5px 8px;background:var(--ork-alert-info-bg,#ebf8ff);border-radius:5px;border-left:3px solid var(--ork-alert-info-border,#90cdf4)">
+			<div id="kn-emod-date-row" style="display:none;font-size:var(--ork-font-size-sm);color:var(--ork-alert-info-text,#2b6cb0);margin-top:8px;padding:5px 8px;background:var(--ork-alert-info-bg,#ebf8ff);border-radius:var(--ork-radius-md);border-left:3px solid var(--ork-alert-info-border,#90cdf4)">
 				<i class="fas fa-calendar-alt" style="margin-right:5px"></i><span id="kn-emod-date-text"></span>
 			</div>
 
@@ -1930,7 +1930,7 @@ var KnBannerConfig = {
 			<button class="pn-modal-close-btn" id="kn-heraldry-close-btn">&times;</button>
 		</div>
 		<div class="pn-modal-body" id="kn-heraldry-step-select">
-			<label class="pn-upload-area" for="kn-heraldry-file-input" style="cursor:pointer;display:block;border:2px dashed var(--ork-input-border);border-radius:8px;padding:28px 20px;text-align:center;color:#718096">
+			<label class="pn-upload-area" for="kn-heraldry-file-input" style="cursor:pointer;display:block;border:2px dashed var(--ork-input-border);border-radius:var(--ork-radius-lg);padding:28px 20px;text-align:center;color:#718096">
 				<i class="fas fa-image" style="font-size:var(--ork-font-size-5xl);margin-bottom:8px;display:block"></i>
 				Click to select an image<br><small style="color:#a0aec0">PNG, JPG, or GIF</small>
 			</label>
@@ -1940,7 +1940,7 @@ var KnBannerConfig = {
 				<button type="button" id="kn-heraldry-remove-btn" class="pn-btn pn-btn-ghost" style="color:#e53e3e;border-color:#feb2b2;font-size:var(--ork-font-size-sm);padding:4px 14px">
 					<i class="fas fa-trash"></i> Remove Heraldry
 				</button>
-				<div id="kn-heraldry-remove-confirm" style="display:none;margin-top:10px;padding:10px;background:var(--ork-alert-danger-bg,#fff5f5);border:1px solid var(--ork-alert-danger-border,#fed7d7);border-radius:6px;font-size:var(--ork-font-size-base);color:var(--ork-alert-danger-text,#c53030);text-align:left">
+				<div id="kn-heraldry-remove-confirm" style="display:none;margin-top:10px;padding:10px;background:var(--ork-alert-danger-bg,#fff5f5);border:1px solid var(--ork-alert-danger-border,#fed7d7);border-radius:var(--ork-radius-md);font-size:var(--ork-font-size-base);color:var(--ork-alert-danger-text,#c53030);text-align:left">
 					Remove this kingdom's heraldry image?
 					<div style="margin-top:8px;display:flex;gap:8px">
 						<button type="button" class="pn-btn pn-btn-ghost pn-btn-sm" onclick="document.getElementById('kn-heraldry-remove-confirm').style.display='none'">Cancel</button>
@@ -2078,7 +2078,7 @@ var KnBannerConfig = {
 							<div style="font-size:var(--ork-font-size-base);font-weight:600;color:var(--ork-text,#2d3748)">Recommendation Visibility</div>
 							<div style="font-size:var(--ork-font-size-sm);color:var(--ork-text-muted,#718096);margin-top:3px">Public: any logged-in player can see them (never visitors who are not logged in). Private: besides the monarchy, only the submitter can see their own recommendations.</div>
 						</div>
-						<select id="kn-admin-recs-public" style="font-size:var(--ork-font-size-base);border-radius:6px;padding:5px 8px;flex-shrink:0">
+						<select id="kn-admin-recs-public" style="font-size:var(--ork-font-size-base);border-radius:var(--ork-radius-md);padding:5px 8px;flex-shrink:0">
 							<option value="1" <?= !empty($AwardRecsPublic) ? 'selected' : '' ?>>Public</option>
 							<option value="0" <?= empty($AwardRecsPublic) ? 'selected' : '' ?>>Private (monarchy and submitters only)</option>
 						</select>
@@ -2568,7 +2568,7 @@ var KnBannerConfig = {
 [data-tip]::after {
 	content: attr(data-tip); transform: translateX(-50%) translateY(-4px);
 	background: #2d3748; color: #fff; font-size: var(--ork-font-size-xs); font-weight: 500;
-	padding: 4px 9px; border-radius: 4px; white-space: nowrap; z-index: 900;
+	padding: 4px 9px; border-radius: var(--ork-radius-sm); white-space: nowrap; z-index: 900;
 }
 [data-tip]::before {
 	content: ''; transform: translateX(-50%); margin-bottom: -4px;
@@ -2604,7 +2604,7 @@ tr:hover .kn-copy-link { opacity: 1; }
 .kn-copy-link.kn-copied::after {
 	content: 'Copied!' !important; position: absolute; bottom: 100%; left: 50%;
 	transform: translateX(-50%); background: #2d3748; color: #fff;
-	font-size: var(--ork-font-size-xs); padding: 3px 8px; border-radius: 4px; white-space: nowrap;
+	font-size: var(--ork-font-size-xs); padding: 3px 8px; border-radius: var(--ork-radius-sm); white-space: nowrap;
 	pointer-events: none; opacity: 1; animation: knCopiedFade 1.4s forwards;
 }
 @keyframes knCopiedFade {
@@ -2621,10 +2621,10 @@ tr:hover .kn-copy-link { opacity: 1; }
 	cursor:pointer; background:#fff; color:var(--ork-text-body); transition:background 0.15s,color 0.15s,border-color 0.15s; white-space:nowrap;
 }
 .kn-mp-toggle-btn:hover { border-color:#a0aec0; }
-.kn-mp-toggle-btn.kn-mp-active { background:#2b6cb0; color:#fff; border-color:#2b6cb0; box-shadow:0 1px 3px rgba(0,0,0,0.15); }
+.kn-mp-toggle-btn.kn-mp-active { background:#2b6cb0; color:#fff; border-color:#2b6cb0; box-shadow:var(--ork-shadow-raised); }
 /* Cascade filter dropdowns (Move Player) */
 .kn-mp-cascade { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:6px; }
-.kn-mp-cascade-sel { flex:1 1 140px; min-width:0; font-size:var(--ork-font-size-sm); padding:6px 8px; border:1px solid var(--ork-input-border); border-radius:6px; background:var(--ork-input-bg); color:#4a5568; }
+.kn-mp-cascade-sel { flex:1 1 140px; min-width:0; font-size:var(--ork-font-size-sm); padding:6px 8px; border:1px solid var(--ork-input-border); border-radius:var(--ork-radius-md); background:var(--ork-input-bg); color:#4a5568; }
 .kn-mp-cascade-sel:disabled { background:#edf2f7; color:#718096; cursor:not-allowed; }
 #kn-moveplayer-overlay .kn-modal-body { overflow:visible; }
 #kn-moveplayer-overlay .kn-acct-field { position:relative; }
@@ -2633,7 +2633,7 @@ tr:hover .kn-copy-link { opacity: 1; }
 .kn-sub-wrap { position:relative; }
 .kn-sub-pop {
 	display:none !important; position:fixed; z-index:9000;
-	background:var(--ork-card-bg); border:1px solid var(--ork-input-border); border-radius:8px;
+	background:var(--ork-card-bg); border:1px solid var(--ork-input-border); border-radius:var(--ork-radius-lg);
 	box-shadow:var(--ork-shadow-dropdown); padding:12px 14px; width:280px; font-size:var(--ork-font-size-base);
 }
 .kn-sub-pop.kn-sub-open { display:block !important; }
@@ -2644,16 +2644,16 @@ tr:hover .kn-copy-link { opacity: 1; }
 .kn-sub-pop-row { display:flex; gap:4px; margin-bottom:8px; }
 .kn-sub-url-input {
 	flex:1; font-size:var(--ork-font-size-xs); padding:4px 6px; border:1px solid var(--ork-border);
-	border-radius:4px; color:var(--ork-text-body); background:var(--ork-surface-light); min-width:0;
+	border-radius:var(--ork-radius-sm); color:var(--ork-text-body); background:var(--ork-surface-light); min-width:0;
 }
 .kn-sub-copy-btn {
-	padding:4px 8px; border:1px solid var(--ork-border); border-radius:4px;
+	padding:4px 8px; border:1px solid var(--ork-border); border-radius:var(--ork-radius-sm);
 	background:var(--ork-surface-hover); cursor:pointer; color:var(--ork-text-body); font-size:var(--ork-font-size-sm);
 }
 .kn-sub-copy-btn:hover { background:var(--ork-border); }
 .kn-sub-gcal-btn {
 	display:block; text-align:center; background:#4285f4; color:#fff;
-	border-radius:5px; padding:7px 10px; font-size:var(--ork-font-size-sm); font-weight:600; text-decoration:none;
+	border-radius:var(--ork-radius-md); padding:7px 10px; font-size:var(--ork-font-size-sm); font-weight:600; text-decoration:none;
 }
 .kn-sub-gcal-btn:hover { background:#3367d6; color:#fff; }
 .kn-sub-webcal-btn {
@@ -2735,14 +2735,14 @@ html[data-theme="dark"] .kn-copy-link.kn-copied::after { background: #1a202c; co
 /* ============================================================
 
 /* ---- Copy from past event (kn-cfe-*) ---- */
-.kn-cfe-wrap { border: 1px solid var(--ork-border); border-radius: 6px; background: var(--ork-bg-inset); overflow: hidden; }
+.kn-cfe-wrap { border: 1px solid var(--ork-border); border-radius: var(--ork-radius-md); background: var(--ork-bg-inset); overflow: hidden; }
 .kn-cfe-toggle { display: flex; align-items: center; width: 100%; padding: 10px 12px; background: transparent; border: 0; cursor: pointer; font-size: var(--ork-font-size-base); color: #2d3748; text-align: left; }
 .kn-cfe-toggle:hover { background: var(--ork-card-bg); }
 .kn-cfe-chev { transition: transform 0.15s ease; color: #a0aec0; }
 .kn-cfe-toggle[aria-expanded="true"] .kn-cfe-chev { transform: rotate(180deg); }
 .kn-cfe-body { padding: 12px; border-top: 1px solid var(--ork-divider); background: var(--ork-card-bg); }
 .kn-cfe-field { position: relative; }
-.kn-cfe-chip { display: inline-flex; align-items: center; padding: 6px 10px; background: #ebf8ff; border: 1px solid #90cdf4; border-radius: 999px; font-size: var(--ork-font-size-base); color: #2c5282; margin-top: 4px; max-width: 100%; }
+.kn-cfe-chip { display: inline-flex; align-items: center; padding: 6px 10px; background: #ebf8ff; border: 1px solid #90cdf4; border-radius: var(--ork-radius-pill); font-size: var(--ork-font-size-base); color: #2c5282; margin-top: 4px; max-width: 100%; }
 .kn-cfe-chip-clear { background: transparent; border: 0; margin-left: 8px; font-size: var(--ork-font-size-2xl); line-height: 1; color: #2c5282; cursor: pointer; padding: 0 4px; }
 .kn-cfe-chip-clear:hover { color: #1a365d; }
 .kn-cfe-modules .kn-cfe-mod-title { font-size: var(--ork-font-size-sm); font-weight: 600; color: #4a5568; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; }
@@ -2895,12 +2895,12 @@ html[data-theme="dark"] #kn-cfe-results .kn-ac-empty { color: var(--ork-text-mut
 
 <!-- QR Code Modal -->
 <div id="kn-qr-overlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:var(--z-modal-top)" onclick="if(event.target===this)knCloseQrModal()">
-	<div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:var(--ork-card-bg);color:var(--ork-text);border-radius:12px;padding:28px 28px 20px;box-shadow:0 8px 32px rgba(0,0,0,0.22);max-width:320px;width:calc(100vw - 40px);text-align:center">
+	<div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:var(--ork-card-bg);color:var(--ork-text);border-radius:var(--ork-radius-2xl);padding:28px 28px 20px;box-shadow:var(--ork-shadow-dialog);max-width:320px;width:calc(100vw - 40px);text-align:center">
 		<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
 			<span style="font-weight:700;font-size:var(--ork-font-size-lg);color:var(--ork-text,#2d3748)"><i class="fas fa-qrcode" style="margin-right:8px;color:var(--ork-link,#2b6cb0)"></i>Scan to Sign In</span>
 			<button onclick="knCloseQrModal()" style="background:none;border:none;font-size:var(--ork-font-size-3xl);cursor:pointer;color:#a0aec0;line-height:1">&times;</button>
 		</div>
-		<img id="kn-qr-img" src="" alt="QR Code" style="width:220px;height:220px;border:1px solid var(--ork-border);background:#fff;border-radius:6px;display:block;margin:0 auto 14px">
+		<img id="kn-qr-img" src="" alt="QR Code" style="width:220px;height:220px;border:1px solid var(--ork-border);background:#fff;border-radius:var(--ork-radius-md);display:block;margin:0 auto 14px">
 		<div id="kn-qr-expires" style="font-size:var(--ork-font-size-xs);color:var(--ork-text-muted);margin-bottom:14px"></div>
 		<a id="kn-qr-download" href="" download="signin-qr.png" class="kn-btn kn-btn-secondary" style="display:inline-flex;align-items:center;gap:6px;text-decoration:none;font-size:var(--ork-font-size-base)">
 			<i class="fas fa-download"></i> Download PNG

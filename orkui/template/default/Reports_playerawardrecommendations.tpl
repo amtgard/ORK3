@@ -68,7 +68,7 @@ if (is_array($AwardRecommendations) && count($AwardRecommendations) > 1) {
 .rp-rec-filter-list { display:flex; flex-direction:column; gap:6px; }
 .rp-rec-filter-btn {
 	display:block; width:100%; text-align:left; padding:8px 12px;
-	border:1px solid #d6dbe4; border-radius:7px; background:#f7f9fc;
+	border:1px solid #d6dbe4; border-radius:var(--ork-radius-lg); background:#f7f9fc;
 	color:#2d3748; font-size:var(--ork-font-size-base); font-weight:600; cursor:pointer;
 	transition:background .12s, border-color .12s, color .12s;
 }
@@ -294,8 +294,8 @@ html[data-theme="dark"] .rp-rec-filter-help-default { color:#718096; }
 	background: rgba(0,0,0,0.5); align-items: center; justify-content: center;
 }
 #del-rec-box {
-	background: var(--ork-card-bg); border-radius: 12px; max-width: 400px; width: 90%;
-	box-shadow: 0 8px 32px rgba(0,0,0,0.22); overflow: hidden;
+	background: var(--ork-card-bg); border-radius: var(--ork-radius-2xl); max-width: 400px; width: 90%;
+	box-shadow: var(--ork-shadow-dialog); overflow: hidden;
 }
 #del-rec-header {
 	display: flex; align-items: center; justify-content: space-between;
@@ -309,7 +309,7 @@ html[data-theme="dark"] .rp-rec-filter-help-default { color:#718096; }
 #del-rec-body p { margin: 0; font-size: var(--ork-font-size-md); color: var(--ork-text-secondary); text-align: left; line-height: 1.5; }
 .del-rec-actions { display: flex; gap: 10px; justify-content: flex-end; padding: 12px 20px 18px; }
 .del-rec-actions button {
-	padding: 8px 18px; border-radius: 6px; border: 1px solid var(--ork-input-border);
+	padding: 8px 18px; border-radius: var(--ork-radius-md); border: 1px solid var(--ork-input-border);
 	font-size: var(--ork-font-size-md); cursor: pointer; background: var(--ork-bg-tertiary); color: var(--ork-text-secondary); font-weight: 500;
 }
 .del-rec-actions button:hover { background: var(--ork-badge-gray-bg); }

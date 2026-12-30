@@ -210,7 +210,7 @@
 	.wx-map-card .wx-map { height: 320px; }
 	.wx-lists > .wx-events { margin-top: 12px; }
 }
-.wx-rundown { background: var(--ork-card-bg, #fff); border: 1px solid var(--ork-border, #e2e8f0); border-radius: 10px; padding: 14px 20px; box-shadow: var(--ork-shadow-card); }
+.wx-rundown { background: var(--ork-card-bg, #fff); border: 1px solid var(--ork-border, #e2e8f0); border-radius: var(--ork-radius-xl); padding: 14px 20px; box-shadow: var(--ork-shadow-card); }
 /* Fixed rundown height so warning-heavy days don't push the map down.
    Short days have some breathing room; long days scroll internally. */
 .wx-rundown { height: 140px; overflow-y: auto; }
@@ -224,7 +224,7 @@
 .wx-rundown .wx-events-link::after { content: ' ↓'; opacity: .6; }
 .wx-rundown .wx-events-link:hover { border-bottom-style: solid; }
 
-.wx-events { background: var(--ork-card-bg, #fff); border: 1px solid var(--ork-border, #e2e8f0); border-radius: 10px; padding: 14px 18px; box-shadow: var(--ork-shadow-card); }
+.wx-events { background: var(--ork-card-bg, #fff); border: 1px solid var(--ork-border, #e2e8f0); border-radius: var(--ork-radius-xl); padding: 14px 18px; box-shadow: var(--ork-shadow-card); }
 .wx-events-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--ork-divider, #e2e8f0); flex: 0 0 auto; }
 .wx-events-header h2 { margin: 0; font-size: var(--ork-font-size-md); font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--ork-text-muted, #718096); background: none; border: none; padding: 0; border-radius: 0; text-shadow: none; box-shadow: none; }
 .wx-events-header .wx-events-attr { font-size: var(--ork-font-size-xs); color: var(--ork-text-muted, #a0aec0); }
@@ -250,7 +250,7 @@
 .wx-event-wx .wx-event-temps { font-weight: 600; color: var(--ork-text, #2d3748); }
 .wx-event-wx .wx-event-meta { font-size: var(--ork-font-size-xs); color: var(--ork-text-muted, #718096); margin-top: 1px; }
 .wx-event-wx .wx-event-empty { font-size: var(--ork-font-size-xs); color: var(--ork-text-muted, #a0aec0); font-style: italic; }
-.wx-event-badge { display: inline-block; padding: 1px 6px; border-radius: 10px; font-size: var(--ork-font-size-2xs); font-weight: 600; margin-left: 4px; vertical-align: middle; }
+.wx-event-badge { display: inline-block; padding: 1px 6px; border-radius: var(--ork-radius-xl); font-size: var(--ork-font-size-2xs); font-weight: 600; margin-left: 4px; vertical-align: middle; }
 .wx-event-badge-warning { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
 .wx-event-badge-caution { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
 html[data-theme="dark"] .wx-event-badge-warning { background: #450a0a; color: #fca5a5; border-color: #7f1d1d; }
@@ -260,7 +260,7 @@ html[data-theme="dark"] .wx-event-badge-caution { background: #422006; color: #f
 
 /* Date strip */
 .wx-strip { display: flex; gap: 6px; flex-wrap: wrap; }
-.wx-pill { position: relative; flex: 1 1 0; min-width: 70px; padding: 8px 10px; border-radius: 8px; background: var(--ork-card-bg, #fff); border: 1px solid var(--ork-border, #e2e8f0); cursor: pointer; text-align: center; color: var(--ork-text, #2d3748); font-family: inherit; transition: background .12s, border-color .12s; outline: none; }
+.wx-pill { position: relative; flex: 1 1 0; min-width: 70px; padding: 8px 10px; border-radius: var(--ork-radius-lg); background: var(--ork-card-bg, #fff); border: 1px solid var(--ork-border, #e2e8f0); cursor: pointer; text-align: center; color: var(--ork-text, #2d3748); font-family: inherit; transition: background .12s, border-color .12s; outline: none; }
 .wx-pill:hover { background: var(--ork-bg-secondary, #f7fafc); }
 /* Active pill: uniform 2px blue border + subtle tint. Use negative margin
    so the thicker border doesn't shift sibling pills. */
@@ -276,27 +276,27 @@ html[data-theme="dark"] .wx-pill:focus-visible { box-shadow: 0 0 0 2px #63b3ed; 
 .wx-pill-dot { display: block; width: 7px; height: 7px; border-radius: 50%; margin: 5px auto 0; }
 
 /* Play list */
-.wx-play { background: var(--ork-card-bg, #fff); border: 1px solid var(--ork-border, #e2e8f0); border-radius: 10px; padding: 14px 18px; box-shadow: var(--ork-shadow-card); }
+.wx-play { background: var(--ork-card-bg, #fff); border: 1px solid var(--ork-border, #e2e8f0); border-radius: var(--ork-radius-xl); padding: 14px 18px; box-shadow: var(--ork-shadow-card); }
 .wx-play-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--ork-divider, #e2e8f0); flex: 0 0 auto; }
 .wx-play-header h2 { margin: 0; font-size: var(--ork-font-size-md); font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--ork-text-muted, #718096); background: none; border: none; padding: 0; border-radius: 0; text-shadow: none; box-shadow: none; }
 .wx-play-controls { display: flex; align-items: center; gap: 10px; font-size: var(--ork-font-size-xs); color: var(--ork-text-muted, #a0aec0); }
 /* Fixed widths on count + toggle so changing mode/search doesn't reflow the header. */
 .wx-play-count { font-size: var(--ork-font-size-xs); color: var(--ork-text-muted, #a0aec0); min-width: 70px; text-align: right; font-variant-numeric: tabular-nums; }
-.wx-play-toggle { background: transparent; border: 1px solid var(--ork-border, #cbd5e0); color: var(--ork-link-bright, #2b6cb0); font-size: var(--ork-font-size-xs); font-weight: 600; padding: 3px 8px; border-radius: 6px; cursor: pointer; min-width: 140px; text-align: center; }
+.wx-play-toggle { background: transparent; border: 1px solid var(--ork-border, #cbd5e0); color: var(--ork-link-bright, #2b6cb0); font-size: var(--ork-font-size-xs); font-weight: 600; padding: 3px 8px; border-radius: var(--ork-radius-md); cursor: pointer; min-width: 140px; text-align: center; }
 .wx-play-toggle.wx-invisible { visibility: hidden; }
 .wx-play-toggle:hover { background: var(--ork-bg-secondary, #f7fafc); }
 html[data-theme="dark"] .wx-play-toggle:hover { background: rgba(255,255,255,0.05); }
 /* Mode is conveyed by label text + the banner — no loud active-fill needed. */
 .wx-play-toggle.active { background: rgba(43, 108, 176, 0.10); border-color: var(--ork-link-bright, #2b6cb0); }
 html[data-theme="dark"] .wx-play-toggle.active { background: rgba(99, 179, 237, 0.12); border-color: #63b3ed; color: #63b3ed; }
-.wx-play-search { background: var(--ork-input-bg); border: 1px solid var(--ork-input-border); border-radius: 6px; padding: 3px 8px; font-size: var(--ork-font-size-sm); color: var(--ork-text, #2d3748); width: 130px; outline: none; }
+.wx-play-search { background: var(--ork-input-bg); border: 1px solid var(--ork-input-border); border-radius: var(--ork-radius-md); padding: 3px 8px; font-size: var(--ork-font-size-sm); color: var(--ork-text, #2d3748); width: 130px; outline: none; }
 .wx-play-search:focus { border-color: var(--ork-link-bright, #2b6cb0); background: var(--ork-card-bg); }
 html[data-theme="dark"] .wx-play-search { background: var(--ork-bg-secondary, #1a202c); color: var(--ork-text, #e2e8f0); }
 .wx-play-row.wx-filtered { display: none; }
 
 /* Filter-state banner — appears between the header and the list when the
    "flagged" mode is active so users understand they're seeing a curated subset. */
-.wx-play-mode { display: none; align-items: center; gap: 8px; padding: 6px 10px; margin: 0 0 8px; border-radius: 6px; background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; font-size: var(--ork-font-size-sm); }
+.wx-play-mode { display: none; align-items: center; gap: 8px; padding: 6px 10px; margin: 0 0 8px; border-radius: var(--ork-radius-md); background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; font-size: var(--ork-font-size-sm); }
 .wx-play-mode .wx-play-mode-icon { font-size: var(--ork-font-size-md); }
 .wx-play-mode .wx-play-mode-clear { margin-left: auto; background: transparent; border: 0; color: #92400e; text-decoration: underline; font-size: var(--ork-font-size-xs); cursor: pointer; padding: 0; }
 .wx-play.is-flagged-mode .wx-play-mode { display: flex; }
@@ -317,26 +317,26 @@ html[data-theme="dark"] .wx-play-mode .wx-play-mode-clear { color: #fcd34d; }
 .wx-loading { padding: 20px; text-align: center; color: var(--ork-text-muted, #a0aec0); font-style: italic; }
 
 /* Map */
-.wx-map-card { background: var(--ork-card-bg, #fff); border: 1px solid var(--ork-border, #e2e8f0); border-radius: 10px; padding: 14px 18px; box-shadow: var(--ork-shadow-card); }
+.wx-map-card { background: var(--ork-card-bg, #fff); border: 1px solid var(--ork-border, #e2e8f0); border-radius: var(--ork-radius-xl); padding: 14px 18px; box-shadow: var(--ork-shadow-card); }
 .wx-map-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px solid var(--ork-divider, #e2e8f0); gap: 10px; }
 .wx-map-header h2 { margin: 0; font-size: var(--ork-font-size-md); font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--ork-text-muted, #718096); background: none; border: none; padding: 0; border-radius: 0; text-shadow: none; box-shadow: none; }
-#wx-zoom-out { display: none; background: transparent; border: 1px solid var(--ork-border, #cbd5e0); color: var(--ork-text-muted, #718096); font-size: var(--ork-font-size-xs); padding: 2px 8px; border-radius: 6px; cursor: pointer; white-space: nowrap; flex-shrink: 0; }
+#wx-zoom-out { display: none; background: transparent; border: 1px solid var(--ork-border, #cbd5e0); color: var(--ork-text-muted, #718096); font-size: var(--ork-font-size-xs); padding: 2px 8px; border-radius: var(--ork-radius-md); cursor: pointer; white-space: nowrap; flex-shrink: 0; }
 #wx-zoom-out:hover { background: var(--ork-bg-secondary, #f7fafc); color: var(--ork-text, #2d3748); }
 html[data-theme="dark"] #wx-zoom-out:hover { background: rgba(255,255,255,0.05); }
 #wx-zoom-out.visible { display: inline-block; }
 .wx-map-legend { display: flex; gap: 10px; font-size: var(--ork-font-size-xs); color: var(--ork-text-muted, #718096); flex-wrap: wrap; }
 .wx-map-legend span { display: inline-flex; align-items: center; gap: 4px; }
 .wx-map-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; border: 1px solid rgba(0,0,0,0.2); }
-.wx-map { width: 100%; height: 360px; border-radius: 6px; overflow: hidden; }
+.wx-map { width: 100%; height: 360px; border-radius: var(--ork-radius-md); overflow: hidden; }
 html[data-theme="dark"] .wx-map { background: #1a202c; }
 /* Tone down Leaflet's default white zoom controls in dark mode */
 html[data-theme="dark"] .wx-map .leaflet-bar a,
 html[data-theme="dark"] .wx-map .leaflet-bar a:hover { background: #2d3748; color: #e2e8f0; border-bottom-color: #4a5568; }
 html[data-theme="dark"] .wx-map .leaflet-bar a:hover { background: #4a5568; }
-html[data-theme="dark"] .wx-map .leaflet-bar { border-color: #4a5568; box-shadow: 0 1px 3px rgba(0,0,0,0.5); }
+html[data-theme="dark"] .wx-map .leaflet-bar { border-color: #4a5568; box-shadow: var(--ork-shadow-raised); }
 html[data-theme="dark"] .wx-map .leaflet-bar a.leaflet-disabled { background: #1a202c; color: #4a5568; }
 /* Leaflet popups in dark mode */
-html[data-theme="dark"] .wx-map .leaflet-popup-content-wrapper { background: #2d3748; color: #e2e8f0; box-shadow: 0 3px 14px rgba(0,0,0,0.6); }
+html[data-theme="dark"] .wx-map .leaflet-popup-content-wrapper { background: #2d3748; color: #e2e8f0; box-shadow: var(--ork-shadow-float); }
 html[data-theme="dark"] .wx-map .leaflet-popup-tip { background: #2d3748; }
 html[data-theme="dark"] .wx-map .leaflet-popup-close-button { color: #a0aec0; }
 html[data-theme="dark"] .wx-map .leaflet-popup-close-button:hover { color: #e2e8f0; }
@@ -344,7 +344,7 @@ html[data-theme="dark"] .wx-map-popup .wx-pp-meta { color: #a0aec0; }
 /* The map credit (OpenStreetMap / CARTO) in dark mode */
 html[data-theme="dark"] .wx-map .leaflet-control-attribution { background: rgba(26,32,44,0.8); color: #a0aec0; }
 html[data-theme="dark"] .wx-map .leaflet-control-attribution a { color: #63b3ed; }
-html[data-theme="dark"] .wx-map .leaflet-tooltip { background: #2d3748; color: #e2e8f0; border-color: #4a5568; box-shadow: 0 1px 3px rgba(0,0,0,0.5); }
+html[data-theme="dark"] .wx-map .leaflet-tooltip { background: #2d3748; color: #e2e8f0; border-color: #4a5568; box-shadow: var(--ork-shadow-raised); }
 html[data-theme="dark"] .wx-map .leaflet-tooltip-top:before { border-top-color: #2d3748; }
 html[data-theme="dark"] .wx-map .leaflet-tooltip-bottom:before { border-bottom-color: #2d3748; }
 html[data-theme="dark"] .wx-map .leaflet-tooltip-left:before { border-left-color: #2d3748; }

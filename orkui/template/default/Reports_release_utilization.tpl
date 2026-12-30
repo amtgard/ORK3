@@ -35,7 +35,7 @@ $rfu_fmt_date = static function ($d) {
 .rfu-nav-card {
 	background: var(--rp-bg-table, var(--ork-card-bg));
 	border: 1px solid var(--rp-border);
-	border-radius: 10px;
+	border-radius: var(--ork-radius-xl);
 	overflow: hidden;
 }
 .rfu-nav-head {
@@ -63,7 +63,7 @@ $rfu_fmt_date = static function ($d) {
 .rfu-totals {
 	display: flex; flex-wrap: wrap; gap: 0;
 	border: 1px solid var(--rp-border);
-	border-radius: 10px;
+	border-radius: var(--ork-radius-xl);
 	background: var(--rp-bg-table, var(--ork-card-bg));
 	overflow: hidden;
 	margin-bottom: 22px;
@@ -88,7 +88,7 @@ $rfu_fmt_date = static function ($d) {
 	display: inline-flex; align-items: center; gap: 6px;
 	background: var(--rp-accent); color: #fff;
 	font-weight: 800; font-size: var(--ork-font-size-base); letter-spacing: .02em;
-	padding: 4px 11px; border-radius: 999px;
+	padding: 4px 11px; border-radius: var(--ork-radius-pill);
 	/* defeat orkui.css h1-h6 gray box */
 	border: none; text-shadow: none;
 }
@@ -104,7 +104,7 @@ $rfu_fmt_date = static function ($d) {
 .rfu-card {
 	background: var(--rp-bg-table, var(--ork-card-bg));
 	border: 1px solid var(--rp-border);
-	border-radius: 12px;
+	border-radius: var(--ork-radius-2xl);
 	padding: 18px 20px 20px;
 	margin-bottom: 16px;
 }
@@ -126,7 +126,7 @@ $rfu_fmt_date = static function ($d) {
 	position: relative;
 	background: var(--rp-bg-light);
 	border: 1px solid var(--rp-border);
-	border-radius: 10px;
+	border-radius: var(--ork-radius-xl);
 	padding: 13px 14px 14px;
 }
 .rfu-kpi-value { font-size: var(--ork-font-size-5xl); font-weight: 800; color: var(--rp-text); line-height: 1.05; letter-spacing: -.01em; }
@@ -135,14 +135,14 @@ $rfu_fmt_date = static function ($d) {
 	font-size: var(--ork-font-size-sm); font-weight: 600; color: var(--rp-text-body); margin-top: 4px; line-height: 1.35;
 }
 .rfu-kpi-pct { font-size: var(--ork-font-size-sm); font-weight: 700; color: var(--rp-accent); margin-top: 9px; }
-.rfu-bar { height: 5px; border-radius: 999px; background: var(--rp-border); margin-top: 5px; overflow: hidden; }
-.rfu-bar-fill { height: 100%; border-radius: 999px; background: var(--rp-accent); }
+.rfu-bar { height: 5px; border-radius: var(--ork-radius-pill); background: var(--rp-border); margin-top: 5px; overflow: hidden; }
+.rfu-bar-fill { height: 100%; border-radius: var(--ork-radius-pill); background: var(--rp-accent); }
 
 /* ── Before/after delta pill (themed for light + dark) ── */
 .rfu-delta {
 	display: inline-flex; align-items: center; gap: 4px;
 	margin-top: 8px;
-	padding: 2px 8px; border-radius: 999px;
+	padding: 2px 8px; border-radius: var(--ork-radius-pill);
 	font-size: var(--ork-font-size-sm); font-weight: 800; letter-spacing: .01em; line-height: 1.4;
 	/* defeat any inherited heading styling */
 	border: 1px solid transparent; text-shadow: none;
@@ -172,8 +172,8 @@ $rfu_fmt_date = static function ($d) {
 	white-space: normal; width: max-content; max-width: 220px;
 	background: #1a2035; color: #f1f5f9;
 	font-size: var(--ork-font-size-xs); font-weight: 500; line-height: 1.4; text-align: left;
-	padding: 7px 9px; border-radius: 6px;
-	box-shadow: 0 4px 14px rgba(0,0,0,.35);
+	padding: 7px 9px; border-radius: var(--ork-radius-md);
+	box-shadow: var(--ork-shadow-tooltip);
 	opacity: 0; visibility: hidden; transition: opacity .12s; z-index: 50; pointer-events: none;
 }
 .rfu-hint:hover::after { opacity: 1; visibility: visible; }
@@ -184,7 +184,7 @@ $rfu_fmt_date = static function ($d) {
 .rfu-chart-empty {
 	display: flex; flex-direction: column; align-items: center; justify-content: center;
 	height: 200px; gap: 8px;
-	border: 1px dashed var(--rp-border); border-radius: 10px;
+	border: 1px dashed var(--rp-border); border-radius: var(--ork-radius-xl);
 	color: var(--rp-text-muted); font-size: var(--ork-font-size-base);
 }
 .rfu-chart-empty i { font-size: var(--ork-font-size-4xl); opacity: .4; }
@@ -199,7 +199,7 @@ $rfu_fmt_date = static function ($d) {
 .rfu-link-tile {
 	background: var(--rp-bg-light);
 	border: 1px solid var(--rp-border);
-	border-radius: 10px;
+	border-radius: var(--ork-radius-xl);
 	padding: 13px 14px 12px;
 	min-width: 0;
 }

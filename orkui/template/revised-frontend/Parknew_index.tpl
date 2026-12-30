@@ -547,7 +547,7 @@
 
 		<!-- Map Widget -->
 		<?php if (!is_null($parkLat)): ?>
-		<div class="pk-card" style="padding:0;overflow:hidden;border-radius:10px;">
+		<div class="pk-card" style="padding:0;overflow:hidden;border-radius:var(--ork-radius-xl);">
 			<?php // Embed iframe, not a JS-API map: embeds are free, JS-API map loads
 			      // bill against the Dynamic Maps SKU once past 10,000 a month, and park
 			      // pages alone blew through that in late October 2026. Two-finger
@@ -829,7 +829,7 @@
 									$loC = $_pdFC['lo_f'] !== null ? round(($_pdFC['lo_f']-32)*5/9) : null;
 							?>
 								<?php $_pdBadges = wx_badges_for_date($park_id, $_pdNext); ?>
-								<div class="pk-schedule-forecast" style="margin-top:6px;padding:6px 8px;background:var(--ork-card-bg,#fff);border-radius:4px;font-size:var(--ork-font-size-xs);color:var(--ork-text-muted,#718096)">
+								<div class="pk-schedule-forecast" style="margin-top:6px;padding:6px 8px;background:var(--ork-card-bg,#fff);border-radius:var(--ork-radius-sm);font-size:var(--ork-font-size-xs);color:var(--ork-text-muted,#718096)">
 									<?php if ($_pdNext !== $parkLocalToday): ?><em style="opacity:.75;margin-right:3px">forecast</em><?php endif; ?>
 									<span style="font-size:var(--ork-font-size-base)"><?= $ic ?></span>
 									<span style="color:var(--ork-text,#2d3748);font-weight:600;margin-left:4px"><?= round($_pdFC['hi_f']) ?>/<?= $hiC ?>°</span>
@@ -877,7 +877,7 @@
 							<?php endif; ?>
 						</div>
 						<?php if ($CanAdminPark): ?>
-						<button onclick="pkOpenEventModal()"style="display:inline-flex;align-items:center;gap:5px;background:#276749;color:#fff;border-radius:5px;padding:5px 12px;font-size:var(--ork-font-size-sm);font-weight:600;text-decoration:none;border:none;cursor:pointer;">
+						<button onclick="pkOpenEventModal()"style="display:inline-flex;align-items:center;gap:5px;background:#276749;color:#fff;border-radius:var(--ork-radius-md);padding:5px 12px;font-size:var(--ork-font-size-sm);font-weight:600;text-decoration:none;border:none;cursor:pointer;">
 							<i class="fas fa-plus"></i> Add Event
 						</button>
 						<?php endif; ?>
@@ -889,7 +889,7 @@
 
 				<!-- Map view (lazy-loaded Google Maps) -->
 				<div id="pk-events-map-wrap" style="position:relative;display:none">
-					<div id="pk-events-map" style="width:100%;height:480px;border-radius:8px;border:1px solid var(--ork-border);"></div>
+					<div id="pk-events-map" style="width:100%;height:480px;border-radius:var(--ork-radius-lg);border:1px solid var(--ork-border);"></div>
 					<div id="pk-events-map-footer" style="margin-top:8px;font-size:var(--ork-font-size-sm);color:#718096;display:none"></div>
 				</div>
 
@@ -1248,7 +1248,7 @@
 			<!-- Reports Tab -->
 			<div class="pk-tab-panel" id="pk-tab-reports" style="display:none">
 				<?php if (!$IsLoggedIn): ?>
-				<div style="background:var(--ork-alert-info-bg,#eaf4fb);border:1px solid var(--ork-alert-info-border,#b0d4ea);border-radius:4px;padding:8px 14px;margin-bottom:10px;font-size:0.9em;color:var(--ork-alert-info-text,#1a5276);">
+				<div style="background:var(--ork-alert-info-bg,#eaf4fb);border:1px solid var(--ork-alert-info-border,#b0d4ea);border-radius:var(--ork-radius-sm);padding:8px 14px;margin-bottom:10px;font-size:0.9em;color:var(--ork-alert-info-text,#1a5276);">
 					<i class="fas fa-info-circle"></i> <a href="<?= UIR ?>Login" style="color:var(--ork-alert-info-text,#1a5276);font-weight:600;">Log in</a> to see the full list of available reports.
 				</div>
 				<?php endif; ?>
@@ -1372,21 +1372,21 @@
 					<div class="pk-cp-body" id="pk-cp-body"<?= $_cpOpen ? '' : ' style="display:none"' ?>>
 			<style>
 			.pk-cp-toolbar { display:flex; align-items:center; justify-content:space-between; margin-bottom:16px; }
-			.pk-cp-court-card { background:#fff; border:1px solid #e2e8f0; border-radius:8px; padding:14px 18px; margin-bottom:10px; display:flex; align-items:center; gap:14px; transition:box-shadow .15s; }
-			.pk-cp-court-card:hover { box-shadow:0 2px 8px rgba(0,0,0,.1); }
+			.pk-cp-court-card { background:#fff; border:1px solid #e2e8f0; border-radius:var(--ork-radius-lg); padding:14px 18px; margin-bottom:10px; display:flex; align-items:center; gap:14px; transition:box-shadow .15s; }
+			.pk-cp-court-card:hover { box-shadow:var(--ork-shadow-card-hover); }
 			.pk-cp-court-date { font-size:var(--ork-font-size-base); color:#718096; white-space:nowrap; min-width:88px; }
 			.pk-cp-court-info { flex:1; }
 			.pk-cp-court-name { font-weight:700; font-size:var(--ork-font-size-lg); color:#2d3748; }
 			.pk-cp-court-meta { font-size:var(--ork-font-size-sm); color:#718096; margin-top:2px; }
 			.pk-cp-court-badges { display:flex; align-items:center; gap:8px; flex-shrink:0; }
-			.pk-cp-badge { display:inline-block; padding:3px 9px; border-radius:12px; font-size:var(--ork-font-size-xs); font-weight:700; }
-			.pk-cp-badge-count { background:#edf2f7; color:#4a5568; padding:3px 9px; border-radius:12px; font-size:var(--ork-font-size-xs); }
-			.pk-cp-btn-link { background:none; border:1px solid #cbd5e0; color:#4a5568; padding:5px 12px; border-radius:5px; font-size:var(--ork-font-size-sm); cursor:pointer; text-decoration:none; display:inline-block; }
+			.pk-cp-badge { display:inline-block; padding:3px 9px; border-radius:var(--ork-radius-2xl); font-size:var(--ork-font-size-xs); font-weight:700; }
+			.pk-cp-badge-count { background:#edf2f7; color:#4a5568; padding:3px 9px; border-radius:var(--ork-radius-2xl); font-size:var(--ork-font-size-xs); }
+			.pk-cp-btn-link { background:none; border:1px solid #cbd5e0; color:#4a5568; padding:5px 12px; border-radius:var(--ork-radius-md); font-size:var(--ork-font-size-sm); cursor:pointer; text-decoration:none; display:inline-block; }
 			.pk-cp-btn-link:hover { background:#f7fafc; color:#2d3748; }
-			.pk-cp-empty { text-align:center; padding:48px 24px; color:#718096; font-size:var(--ork-font-size-lg); border:1px dashed #e2e8f0; border-radius:8px; }
+			.pk-cp-empty { text-align:center; padding:48px 24px; color:#718096; font-size:var(--ork-font-size-lg); border:1px dashed #e2e8f0; border-radius:var(--ork-radius-lg); }
 			/* .kn-rec-age-* and .pk-rec-passlocal live in revised.css: this block only renders for court managers. */
 			/* Delegated-by-the-Kingdom pinned section (officer-only, to-schedule list) */
-			.pk-delegated { border:1px solid rgba(44,95,139,.4); background:rgba(44,95,139,.07); border-radius:8px; padding:12px 16px; margin-bottom:16px; }
+			.pk-delegated { border:1px solid rgba(44,95,139,.4); background:rgba(44,95,139,.07); border-radius:var(--ork-radius-lg); padding:12px 16px; margin-bottom:16px; }
 			.pk-delegated-head { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
 			.pk-delegated-title { margin:0; font-size:var(--ork-font-size-md); font-weight:700; color:#2c5f8b !important; display:flex; align-items:center; gap:8px; }
 			.pk-delegated-title i { color:#2c5f8b; }
@@ -1434,16 +1434,16 @@
 			html[data-theme="dark"] .pk-cp-btn-link:hover { background:#2d3748; color:#fff; }
 			html[data-theme="dark"] .pk-cp-empty { border-color:#2d3748; color:#a0aec0; }
 			/* Mode + staged badges */
-			.pk-cp-badge-mode { display:inline-flex; align-items:center; gap:4px; padding:3px 9px; border-radius:12px; font-size:var(--ork-font-size-xs); font-weight:700; background:#ebf8ff; color:#2b6cb0; }
+			.pk-cp-badge-mode { display:inline-flex; align-items:center; gap:4px; padding:3px 9px; border-radius:var(--ork-radius-2xl); font-size:var(--ork-font-size-xs); font-weight:700; background:#ebf8ff; color:#2b6cb0; }
 			.pk-cp-badge-mode-plan { background:#faf089; color:#744210; }
-			.pk-cp-badge-staged { display:inline-flex; align-items:center; gap:4px; padding:3px 9px; border-radius:12px; font-size:var(--ork-font-size-xs); font-weight:700; background:#fefcbf; color:#975a16; box-shadow:inset 0 0 0 1px rgba(151,90,22,.25); }
+			.pk-cp-badge-staged { display:inline-flex; align-items:center; gap:4px; padding:3px 9px; border-radius:var(--ork-radius-2xl); font-size:var(--ork-font-size-xs); font-weight:700; background:#fefcbf; color:#975a16; box-shadow:inset 0 0 0 1px rgba(151,90,22,.25); }
 			.pk-cp-badge-mode[data-tip]::after, .pk-cp-badge-staged[data-tip]::after { white-space:normal; width:max-content; max-width:240px; }
 			html[data-theme="dark"] .pk-cp-badge-mode { background:#1a2f45; color:#90cdf4; }
 			html[data-theme="dark"] .pk-cp-badge-mode-plan { background:#3d3512; color:#f6e05e; }
 			html[data-theme="dark"] .pk-cp-badge-staged { background:#3d3512; color:#f6e05e; box-shadow:inset 0 0 0 1px rgba(246,224,94,.3); }
 			/* Mode selector (create-court modal) */
 			.pk-cp-mode-opts { display:flex; gap:10px; }
-			.pk-cp-mode-opt { flex:1; border:1px solid #cbd5e0; border-radius:6px; padding:10px 12px; cursor:pointer; display:block; transition:border-color .12s,background .12s,box-shadow .12s; }
+			.pk-cp-mode-opt { flex:1; border:1px solid #cbd5e0; border-radius:var(--ork-radius-md); padding:10px 12px; cursor:pointer; display:block; transition:border-color .12s,background .12s,box-shadow .12s; }
 			.pk-cp-mode-opt input { position:absolute; opacity:0; pointer-events:none; }
 			.pk-cp-mode-title { font-size:var(--ork-font-size-base); font-weight:700; color:#2d3748; display:flex; align-items:center; gap:6px; }
 			.pk-cp-mode-desc { font-size:var(--ork-font-size-xs); color:#718096; margin-top:3px; line-height:1.35; font-weight:400; }
@@ -2164,7 +2164,7 @@ var PkBannerConfig = {
 				<input type="text" id="pk-award-givenby-text" placeholder="Search by persona..." autocomplete="off" />
 				<input type="hidden" id="pk-award-givenby-id" value="" />
 				<div class="pk-ac-results" id="pk-award-givenby-results"></div>
-				<div id="pk-award-givenby-note" style="display:none;margin-top:6px;padding:8px 12px;background:#ebf8ff;border:1px solid #bee3f8;border-radius:6px;color:#2b6cb0;font-size:var(--ork-font-size-sm);line-height:1.5;"><i class="fas fa-info-circle" style="margin-right:5px"></i>This should reflect the person granting the association. For example, if a Knight is taking a Squire, enter the Knight's name here.</div>
+				<div id="pk-award-givenby-note" style="display:none;margin-top:6px;padding:8px 12px;background:#ebf8ff;border:1px solid #bee3f8;border-radius:var(--ork-radius-md);color:#2b6cb0;font-size:var(--ork-font-size-sm);line-height:1.5;"><i class="fas fa-info-circle" style="margin-right:5px"></i>This should reflect the person granting the association. For example, if a Knight is taking a Squire, enter the Knight's name here.</div>
 			</div>
 
 			<!-- Given At -->
@@ -2343,7 +2343,7 @@ var PkBannerConfig = {
 					<div id="pk-att-link-result" style="display:none;margin-top:12px">
 						<div class="pk-att-link-url-row" style="display:flex;gap:8px;align-items:center">
 							<input type="text" id="pk-att-link-url" readonly
-								style="flex:1;min-width:0;font-size:var(--ork-font-size-sm);padding:6px 8px;border:1px solid var(--ork-input-border);border-radius:4px;background:var(--ork-input-bg)">
+								style="flex:1;min-width:0;font-size:var(--ork-font-size-sm);padding:6px 8px;border:1px solid var(--ork-input-border);border-radius:var(--ork-radius-sm);background:var(--ork-input-bg)">
 							<button class="pk-btn pk-btn-secondary" id="pk-att-link-copy-btn" style="white-space:nowrap">
 								<i class="fas fa-copy"></i> Copy
 							</button>
@@ -2409,12 +2409,12 @@ var PkBannerConfig = {
 
 <!-- QR Code Modal -->
 <div id="pk-qr-overlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:var(--z-modal-top);align-items:center;justify-content:center" onclick="if(event.target===this)pkCloseQrModal()">
-	<div style="background:var(--ork-card-bg);border-radius:12px;padding:28px 28px 20px;box-shadow:0 8px 32px rgba(0,0,0,0.22);max-width:320px;width:calc(100vw - 40px);text-align:center">
+	<div style="background:var(--ork-card-bg);border-radius:var(--ork-radius-2xl);padding:28px 28px 20px;box-shadow:var(--ork-shadow-dialog);max-width:320px;width:calc(100vw - 40px);text-align:center">
 		<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
 			<span style="font-weight:700;font-size:var(--ork-font-size-lg);color:var(--ork-text,#2d3748)"><i class="fas fa-qrcode" style="margin-right:8px;color:var(--ork-link,#2b6cb0)"></i>Scan to Sign In</span>
 			<button onclick="pkCloseQrModal()" style="background:none;border:none;font-size:var(--ork-font-size-3xl);cursor:pointer;color:#a0aec0;line-height:1">&times;</button>
 		</div>
-		<img id="pk-qr-img" src="" alt="QR Code" style="width:220px;height:220px;border:1px solid var(--ork-border);border-radius:6px;display:block;margin:0 auto 14px">
+		<img id="pk-qr-img" src="" alt="QR Code" style="width:220px;height:220px;border:1px solid var(--ork-border);border-radius:var(--ork-radius-md);display:block;margin:0 auto 14px">
 		<div id="pk-qr-expires" style="font-size:var(--ork-font-size-xs);color:#718096;margin-bottom:14px"></div>
 		<a id="pk-qr-download" href="" download="signin-qr.png" class="pk-btn pk-btn-secondary" style="display:inline-flex;align-items:center;gap:6px;text-decoration:none;font-size:var(--ork-font-size-base)">
 			<i class="fas fa-download"></i> Download PNG
@@ -2521,7 +2521,7 @@ var PkBannerConfig = {
 				<label class="pk-emod-label">Name <span style="color:#e53e3e">*</span></label>
 				<input type="text" class="pk-emod-input" id="pk-event-name" autocomplete="off" placeholder="e.g. Summer Dragonmaster">
 			</div>
-			<div id="pk-emod-date-row" style="display:none;font-size:var(--ork-font-size-sm);color:var(--ork-alert-info-text,#2b6cb0);margin-top:8px;padding:5px 8px;background:var(--ork-alert-info-bg,#ebf8ff);border-radius:5px;border-left:3px solid var(--ork-alert-info-border,#90cdf4)">
+			<div id="pk-emod-date-row" style="display:none;font-size:var(--ork-font-size-sm);color:var(--ork-alert-info-text,#2b6cb0);margin-top:8px;padding:5px 8px;background:var(--ork-alert-info-bg,#ebf8ff);border-radius:var(--ork-radius-md);border-left:3px solid var(--ork-alert-info-border,#90cdf4)">
 				<i class="fas fa-calendar-alt" style="margin-right:5px"></i><span id="pk-emod-date-text"></span>
 			</div>
 			<!-- Copy from past event (collapsible, event-mode only) -->
@@ -2818,7 +2818,7 @@ var PkBannerConfig = {
 [data-tip]::after {
 	content: attr(data-tip); transform: translateX(-50%) translateY(-4px);
 	background: #2d3748; color: #fff; font-size: var(--ork-font-size-xs); font-weight: 500;
-	padding: 4px 9px; border-radius: 4px; white-space: nowrap; z-index: 900;
+	padding: 4px 9px; border-radius: var(--ork-radius-sm); white-space: nowrap; z-index: 900;
 }
 [data-tip]::before {
 	content: ''; transform: translateX(-50%); margin-bottom: -4px;
@@ -2838,7 +2838,7 @@ tr:hover .pk-copy-link { opacity: 1; }
 .pk-copy-link.pk-copied::after {
 	content: 'Copied!' !important; position: absolute; bottom: 100%; left: 50%;
 	transform: translateX(-50%); background: #2d3748; color: #fff;
-	font-size: var(--ork-font-size-xs); padding: 3px 8px; border-radius: 4px; white-space: nowrap;
+	font-size: var(--ork-font-size-xs); padding: 3px 8px; border-radius: var(--ork-radius-sm); white-space: nowrap;
 	pointer-events: none; opacity: 1; animation: pkCopiedFade 1.4s forwards;
 }
 @keyframes pkCopiedFade {
@@ -2863,8 +2863,8 @@ tr:hover .pk-copy-link { opacity: 1; }
 	transition: opacity 0.2s, visibility 0s 0s;
 }
 #pk-selfreg-overlay .pk-modal-box {
-	background: var(--ork-card-bg); border-radius: 12px;
-	box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+	background: var(--ork-card-bg); border-radius: var(--ork-radius-2xl);
+	box-shadow: var(--ork-shadow-modal);
 	max-height: 90vh; max-height: 90dvh; display: flex; flex-direction: column;
 }
 #pk-selfreg-overlay .pk-modal-header {
@@ -2892,7 +2892,7 @@ tr:hover .pk-copy-link { opacity: 1; }
 	background: #fffbeb;
 	border: 1px solid #f6e05e;
 	color: #744210;
-	border-radius: 8px;
+	border-radius: var(--ork-radius-lg);
 	padding: 10px 14px;
 	font-size: var(--ork-font-size-base);
 	margin-bottom: 20px;
@@ -2907,7 +2907,7 @@ tr:hover .pk-copy-link { opacity: 1; }
 	background: #ebf8ff;
 	border: 1px solid #90cdf4;
 	color: #2a4365;
-	border-radius: 8px;
+	border-radius: var(--ork-radius-lg);
 	padding: 10px 14px;
 	font-size: var(--ork-font-size-base);
 	margin-bottom: 20px;
@@ -2926,7 +2926,7 @@ tr:hover .pk-copy-link { opacity: 1; }
 	margin: 0 auto 16px;
 	background: #fff;
 	padding: 10px;
-	border-radius: 6px;
+	border-radius: var(--ork-radius-md);
 }
 .pk-selfreg-qr-container {
 	user-select: none;
@@ -2957,7 +2957,7 @@ tr:hover .pk-copy-link { opacity: 1; }
 	font-size: var(--ork-font-size-3xl);
 	font-weight: 700;
 	padding: 12px 28px;
-	border-radius: 8px;
+	border-radius: var(--ork-radius-lg);
 	z-index: 3;
 	display: none;
 }
@@ -3228,7 +3228,7 @@ tr:hover .pk-copy-link { opacity: 1; }
 				<button type="button" id="pk-heraldry-remove-btn" class="pn-btn pn-btn-ghost" style="color:#e53e3e;border-color:#feb2b2;font-size:var(--ork-font-size-sm);padding:4px 14px">
 					<i class="fas fa-trash"></i> Remove Heraldry
 				</button>
-				<div id="pk-heraldry-remove-confirm" style="display:none;margin-top:10px;padding:10px;background:var(--ork-alert-danger-bg,#fff5f5);border:1px solid var(--ork-alert-danger-border,#fed7d7);border-radius:6px;font-size:var(--ork-font-size-base);color:var(--ork-alert-danger-text,#c53030);text-align:left">
+				<div id="pk-heraldry-remove-confirm" style="display:none;margin-top:10px;padding:10px;background:var(--ork-alert-danger-bg,#fff5f5);border:1px solid var(--ork-alert-danger-border,#fed7d7);border-radius:var(--ork-radius-md);font-size:var(--ork-font-size-base);color:var(--ork-alert-danger-text,#c53030);text-align:left">
 					Remove this park's heraldry image?
 					<div style="margin-top:8px;display:flex;gap:8px">
 						<button type="button" class="pn-btn pn-btn-ghost pn-btn-sm" onclick="document.getElementById('pk-heraldry-remove-confirm').style.display='none'">Cancel</button>
@@ -3259,9 +3259,9 @@ tr:hover .pk-copy-link { opacity: 1; }
 	cursor:pointer; background:#fff; color:var(--ork-text-body); transition:background 0.15s,color 0.15s,border-color 0.15s; white-space:nowrap;
 }
 .pk-mp-toggle-btn:hover { border-color:#a0aec0; }
-.pk-mp-toggle-btn.pk-mp-active { background:#2b6cb0; color:#fff; border-color:#2b6cb0; box-shadow:0 1px 3px rgba(0,0,0,0.15); }
+.pk-mp-toggle-btn.pk-mp-active { background:#2b6cb0; color:#fff; border-color:#2b6cb0; box-shadow:var(--ork-shadow-raised); }
 .pk-mp-cascade { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:6px; }
-.pk-mp-cascade-sel { flex:1 1 140px; min-width:0; font-size:var(--ork-font-size-sm); padding:6px 8px; border:1px solid var(--ork-input-border); border-radius:6px; background:var(--ork-input-bg); color:#4a5568; }
+.pk-mp-cascade-sel { flex:1 1 140px; min-width:0; font-size:var(--ork-font-size-sm); padding:6px 8px; border:1px solid var(--ork-input-border); border-radius:var(--ork-radius-md); background:var(--ork-input-bg); color:#4a5568; }
 .pk-mp-cascade-sel:disabled { background:#edf2f7; color:#718096; cursor:not-allowed; }
 
 /* ===================================================================
@@ -3324,7 +3324,7 @@ html[data-theme="dark"] .fc-button-primary:not(:disabled):active,
 html[data-theme="dark"] .fc-button-primary:not(:disabled).fc-button-active { background: var(--ork-bg-tertiary); border-color: var(--ork-border); }
 
 /* Weather safety badges (heat, cold, storm, UV, wind) */
-.pk-wx-badge { display:inline-block; padding:1px 6px; border-radius:10px; font-size:var(--ork-font-size-2xs); font-weight:600; line-height:1.4; vertical-align:middle; white-space:nowrap; }
+.pk-wx-badge { display:inline-block; padding:1px 6px; border-radius:var(--ork-radius-xl); font-size:var(--ork-font-size-2xs); font-weight:600; line-height:1.4; vertical-align:middle; white-space:nowrap; }
 .pk-wx-caution { background:#fef3c7; color:#92400e; border:1px solid #fcd34d; }
 .pk-wx-warning { background:#fee2e2; color:#991b1b; border:1px solid #fca5a5; }
 html[data-theme="dark"] .pk-wx-caution { background:#422006; color:#fcd34d; border-color:#78350f; }
@@ -3332,7 +3332,7 @@ html[data-theme="dark"] .pk-wx-warning { background:#450a0a; color:#fca5a5; bord
 /* ---- Self-Registration QR modal — dark mode ---- */
 html[data-theme="dark"] #pk-selfreg-overlay .pk-modal-box {
 	background: var(--ork-card-bg);
-	box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+	box-shadow: var(--ork-shadow-modal);
 }
 html[data-theme="dark"] #pk-selfreg-overlay .pk-modal-header { border-bottom-color: var(--ork-border); background: var(--ork-bg-secondary); }
 html[data-theme="dark"] #pk-selfreg-overlay .pk-modal-footer { border-top-color: var(--ork-border); background: var(--ork-bg-secondary); }
@@ -3359,7 +3359,7 @@ html[data-theme="dark"] .pk-selfreg-expired-badge {
 }
 
 /* ---- Sign-in QR overlay (#pk-qr-overlay) — dark mode ---- */
-html[data-theme="dark"] #pk-qr-overlay > div { background: var(--ork-card-bg) !important; box-shadow: 0 8px 32px rgba(0,0,0,0.5) !important; color: var(--ork-text); }
+html[data-theme="dark"] #pk-qr-overlay > div { background: var(--ork-card-bg) !important; box-shadow: var(--ork-shadow-dialog) !important; color: var(--ork-text); }
 html[data-theme="dark"] #pk-qr-img { border-color: var(--ork-border) !important; background: #fff; }
 html[data-theme="dark"] #pk-qr-expires { color: var(--ork-text-muted) !important; }
 
@@ -3384,14 +3384,14 @@ html[data-theme="dark"] .pk-copy-link.pk-copied::after { background: #1a202c; co
 /* ============================================================
 
 /* ---- Copy from past event (pk-cfe-*) ---- */
-.pk-cfe-wrap { border: 1px solid var(--ork-border); border-radius: 6px; background: var(--ork-bg-inset); overflow: hidden; }
+.pk-cfe-wrap { border: 1px solid var(--ork-border); border-radius: var(--ork-radius-md); background: var(--ork-bg-inset); overflow: hidden; }
 .pk-cfe-toggle { display: flex; align-items: center; width: 100%; padding: 10px 12px; background: transparent; border: 0; cursor: pointer; font-size: var(--ork-font-size-base); color: #2d3748; text-align: left; }
 .pk-cfe-toggle:hover { background: var(--ork-card-bg); }
 .pk-cfe-chev { transition: transform 0.15s ease; color: #a0aec0; }
 .pk-cfe-toggle[aria-expanded="true"] .pk-cfe-chev { transform: rotate(180deg); }
 .pk-cfe-body { padding: 12px; border-top: 1px solid var(--ork-divider); background: var(--ork-card-bg); }
 .pk-cfe-field { position: relative; }
-.pk-cfe-chip { display: inline-flex; align-items: center; padding: 6px 10px; background: #ebf8ff; border: 1px solid #90cdf4; border-radius: 999px; font-size: var(--ork-font-size-base); color: #2c5282; margin-top: 4px; max-width: 100%; }
+.pk-cfe-chip { display: inline-flex; align-items: center; padding: 6px 10px; background: #ebf8ff; border: 1px solid #90cdf4; border-radius: var(--ork-radius-pill); font-size: var(--ork-font-size-base); color: #2c5282; margin-top: 4px; max-width: 100%; }
 .pk-cfe-chip-clear { background: transparent; border: 0; margin-left: 8px; font-size: var(--ork-font-size-2xl); line-height: 1; color: #2c5282; cursor: pointer; padding: 0 4px; }
 .pk-cfe-chip-clear:hover { color: #1a365d; }
 .pk-cfe-modules .pk-cfe-mod-title { font-size: var(--ork-font-size-sm); font-weight: 600; color: #4a5568; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; }
@@ -3429,8 +3429,8 @@ html[data-theme="dark"] #pk-cfe-results .kn-ac-empty { color: var(--ork-text-mut
 /* ---- Park Day modal: "Every X Weeks" interval + start-date fields ---- */
 /* The shared .pk-addday-field rule in revised.css covers input[type=text|time]
    and select, but NOT input[type=date]. Mirror that styling for the date input. */
-#pk-addday-startdate { padding:7px 9px; border:1.5px solid var(--ork-input-border); border-radius:6px; font-size:var(--ork-font-size-base); color:#2d3748; background:var(--ork-input-bg); box-sizing:border-box; width:100%; }
-#pk-addday-startdate:focus { outline:none; border-color:#90cdf4; box-shadow:0 0 0 3px rgba(66,153,225,0.15); background:var(--ork-card-bg); }
+#pk-addday-startdate { padding:7px 9px; border:1.5px solid var(--ork-input-border); border-radius:var(--ork-radius-md); font-size:var(--ork-font-size-base); color:#2d3748; background:var(--ork-input-bg); box-sizing:border-box; width:100%; }
+#pk-addday-startdate:focus { outline:none; border-color:#90cdf4; box-shadow:var(--ork-shadow-focus-wide); background:var(--ork-card-bg); }
 html[data-theme="dark"] #pk-addday-startdate,
 html[data-theme="dark"] #pk-addday-interval { background:var(--ork-input-bg); border-color:var(--ork-input-border); color:var(--ork-text); }
 html[data-theme="dark"] #pk-addday-startdate { color-scheme:dark; }

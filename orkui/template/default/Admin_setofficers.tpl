@@ -59,14 +59,14 @@
 	background: rgba(0,0,0,0.5); align-items: center; justify-content: center;
 }
 #vacate-confirm-box {
-	background: var(--ork-card-bg); border-radius: 8px; padding: 28px 32px; max-width: 380px; width: 90%;
-	box-shadow: 0 8px 32px rgba(0,0,0,0.18);
+	background: var(--ork-card-bg); border-radius: var(--ork-radius-lg); padding: 28px 32px; max-width: 380px; width: 90%;
+	box-shadow: var(--ork-shadow-dialog);
 }
 #vacate-confirm-box h4 { margin: 0 0 10px; font-size: var(--ork-font-size-xl); color: var(--ork-text); background: none; border: 0; padding: 0; text-shadow: none; }
 #vacate-confirm-box p  { margin: 0 0 20px; font-size: var(--ork-font-size-md); color: var(--ork-text-secondary); }
 .vacate-confirm-actions { display: flex; gap: 10px; justify-content: flex-end; }
 .vacate-confirm-actions button {
-	padding: 7px 18px; border-radius: 5px; border: 1px solid var(--ork-input-border);
+	padding: 7px 18px; border-radius: var(--ork-radius-md); border: 1px solid var(--ork-input-border);
 	font-size: var(--ork-font-size-md); cursor: pointer; background: var(--ork-card-bg); color: var(--ork-text);
 }
 .vacate-confirm-actions button.vacate-ok {

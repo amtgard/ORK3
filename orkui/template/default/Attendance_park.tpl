@@ -56,7 +56,7 @@ $show_chart = $total > 0;
 .att-form-card {
 	background: var(--ork-card-bg);
 	border: 1px solid var(--ork-border);
-	border-radius: 10px;
+	border-radius: var(--ork-radius-xl);
 	overflow: hidden;
 	margin-bottom: 16px;
 }
@@ -76,7 +76,7 @@ $show_chart = $total > 0;
 	background: var(--ork-alert-danger-bg);
 	border: 1px solid var(--ork-alert-danger-border);
 	font-size: var(--ork-font-size-base);
-	border-radius: 6px;
+	border-radius: var(--ork-radius-md);
 	padding: 8px 10px;
 	margin-bottom: 12px;
 }
@@ -95,7 +95,7 @@ $show_chart = $total > 0;
 	width: 100%;
 	padding: 7px 10px;
 	border: 1px solid var(--ork-input-border);
-	border-radius: 6px;
+	border-radius: var(--ork-radius-md);
 	font-size: var(--ork-font-size-md);
 	color: #111827;
 	background: var(--ork-input-bg);
@@ -105,7 +105,7 @@ $show_chart = $total > 0;
 	outline: none;
 	background: var(--ork-card-bg);
 	border-color: #6366f1;
-	box-shadow: 0 0 0 2px rgba(99,102,241,0.15);
+	box-shadow: var(--ork-shadow-focus-indigo);
 }
 .att-form-btn {
 	width: 100%;
@@ -113,7 +113,7 @@ $show_chart = $total > 0;
 	background: #4338ca;
 	color: #fff;
 	border: none;
-	border-radius: 6px;
+	border-radius: var(--ork-radius-md);
 	font-size: var(--ork-font-size-md);
 	font-weight: 600;
 	cursor: pointer;
@@ -124,7 +124,7 @@ $show_chart = $total > 0;
 .att-chart-card {
 	background: var(--ork-bg-inset);
 	border: 1px solid var(--ork-border);
-	border-radius: 10px;
+	border-radius: var(--ork-radius-xl);
 	overflow: hidden;
 	margin-bottom: 16px;
 }
@@ -161,13 +161,13 @@ $show_chart = $total > 0;
 }
 .att-edit-overlay.att-edit-open { display: flex; }
 .att-edit-modal {
-	background: var(--ork-card-bg); border-radius: 10px;
-	box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+	background: var(--ork-card-bg); border-radius: var(--ork-radius-xl);
+	box-shadow: var(--ork-shadow-modal);
 	width: 360px; max-width: 96vw;
 }
 .att-edit-modal-header {
 	background: #1e1b4b; color: #fff;
-	padding: 14px 18px; border-radius: 10px 10px 0 0;
+	padding: 14px 18px; border-radius: var(--ork-radius-xl) var(--ork-radius-xl) 0 0;
 	display: flex; align-items: center; justify-content: space-between;
 }
 .att-edit-modal-title { font-size: var(--ork-font-size-md); font-weight: 700; display: flex; align-items: center; gap: 8px; }
@@ -184,19 +184,19 @@ $show_chart = $total > 0;
 }
 .att-edit-input, .att-edit-select {
 	width: 100%; padding: 7px 10px; border: 1px solid var(--ork-input-border);
-	border-radius: 6px; font-size: var(--ork-font-size-md); color: #111827;
+	border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-md); color: #111827;
 	background: var(--ork-input-bg); box-sizing: border-box;
 }
 .att-edit-input:focus, .att-edit-select:focus {
 	outline: none; background: var(--ork-card-bg); border-color: #6366f1;
-	box-shadow: 0 0 0 2px rgba(99,102,241,0.15);
+	box-shadow: var(--ork-shadow-focus-indigo);
 }
 .att-edit-row { display: flex; gap: 12px; }
 .att-edit-row .att-edit-field { flex: 1; }
 .att-edit-row .att-edit-field.att-edit-field-sm { flex: 0 0 90px; }
 .att-edit-feedback {
 	background: #fef2f2; border: 1px solid #fca5a5; color: #991b1b;
-	border-radius: 6px; padding: 8px 12px; font-size: var(--ork-font-size-base); margin-bottom: 12px; display: none;
+	border-radius: var(--ork-radius-md); padding: 8px 12px; font-size: var(--ork-font-size-base); margin-bottom: 12px; display: none;
 }
 .att-edit-modal-footer {
 	padding: 12px 18px; border-top: 1px solid var(--ork-divider);
@@ -204,11 +204,11 @@ $show_chart = $total > 0;
 }
 .att-edit-btn-cancel {
 	padding: 7px 16px; background: #f3f4f6; color: #374151;
-	border: 1px solid #d1d5db; border-radius: 6px; font-size: var(--ork-font-size-md); cursor: pointer;
+	border: 1px solid #d1d5db; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-md); cursor: pointer;
 }
 .att-edit-btn-save {
 	padding: 7px 16px; background: #4338ca; color: #fff;
-	border: none; border-radius: 6px; font-size: var(--ork-font-size-md); font-weight: 600; cursor: pointer;
+	border: none; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-md); font-weight: 600; cursor: pointer;
 }
 .att-edit-btn-save:hover:not(:disabled) { background: #3730a3; }
 .att-edit-btn-save:disabled { opacity: 0.5; cursor: not-allowed; }
@@ -221,7 +221,7 @@ $show_chart = $total > 0;
 	background: var(--ork-alert-info-bg, #ebf8ff);
 	border: 1px solid var(--ork-alert-info-border, #90cdf4);
 	border-left: 3px solid var(--ork-alert-info-border, #90cdf4);
-	border-radius: 6px;
+	border-radius: var(--ork-radius-md);
 	color: var(--ork-alert-info-text, #2a4365);
 	font-size: var(--ork-font-size-base); line-height: 1.45;
 }
@@ -230,7 +230,7 @@ $show_chart = $total > 0;
 .att-event-nudge-text { margin: 0 0 8px 0; }
 .att-event-nudge-btn {
 	display: inline-flex; align-items: center; gap: 6px;
-	padding: 6px 12px; border-radius: 6px;
+	padding: 6px 12px; border-radius: var(--ork-radius-md);
 	background: var(--ork-link, #2b6cb0); color: #fff;
 	font-size: var(--ork-font-size-sm); font-weight: 600; text-decoration: none;
 	transition: background 0.15s;
@@ -252,7 +252,7 @@ $show_chart = $total > 0;
 	background: #fff;
 	color: #4338ca;
 	border: 1.5px solid #c7d2fe;
-	border-radius: 6px;
+	border-radius: var(--ork-radius-md);
 	font-size: var(--ork-font-size-md);
 	font-weight: 600;
 	cursor: pointer;
@@ -275,8 +275,8 @@ $show_chart = $total > 0;
 .att-qa-overlay.att-qa-open { display: flex; }
 .att-qa-modal {
 	background: var(--ork-card-bg);
-	border-radius: 12px;
-	box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+	border-radius: var(--ork-radius-2xl);
+	box-shadow: var(--ork-shadow-modal);
 	width: 680px;
 	max-width: 96vw;
 	max-height: 82vh;
@@ -317,7 +317,7 @@ $show_chart = $total > 0;
 .att-qa-date-input {
 	padding: 4px 8px;
 	border: 1px solid rgba(255,255,255,0.3);
-	border-radius: 5px;
+	border-radius: var(--ork-radius-md);
 	background: rgba(255,255,255,0.12);
 	color: #fff;
 	font-size: var(--ork-font-size-base);
@@ -364,7 +364,7 @@ $show_chart = $total > 0;
 	padding: 5px 6px;
 	border: 1px solid var(--ork-input-border);
 	background: var(--ork-input-bg);
-	border-radius: 5px;
+	border-radius: var(--ork-radius-md);
 	font-size: var(--ork-font-size-base);
 	min-width: 140px;
 }
@@ -372,7 +372,7 @@ $show_chart = $total > 0;
 	padding: 5px 6px;
 	border: 1px solid var(--ork-input-border);
 	background: var(--ork-input-bg);
-	border-radius: 5px;
+	border-radius: var(--ork-radius-md);
 	font-size: var(--ork-font-size-base);
 	width: 56px;
 	text-align: center;
@@ -382,7 +382,7 @@ $show_chart = $total > 0;
 	background: #4338ca;
 	color: #fff;
 	border: none;
-	border-radius: 5px;
+	border-radius: var(--ork-radius-md);
 	font-size: var(--ork-font-size-base);
 	font-weight: 600;
 	cursor: pointer;
@@ -400,7 +400,7 @@ $show_chart = $total > 0;
 .att-qa-feedback {
 	margin-top: 10px;
 	padding: 8px 12px;
-	border-radius: 6px;
+	border-radius: var(--ork-radius-md);
 	font-size: var(--ork-font-size-base);
 }
 .att-qa-feedback.att-qa-fb-err  { background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; }

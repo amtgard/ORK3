@@ -30,7 +30,7 @@
     align-items    : center;
     justify-content: center;
     padding        : 1px 8px;
-    border-radius  : 10px;
+    border-radius  : var(--ork-radius-xl);
     font-size      : var(--ork-font-size-xs);
     font-weight    : 700;
     line-height    : 1.6;

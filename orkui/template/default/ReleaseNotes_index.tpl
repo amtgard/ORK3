@@ -15,7 +15,7 @@ $version = $ork_version ?? '3.x';
 .rn-release {
 	background: var(--ork-card-bg);
 	border: 1px solid var(--rp-border);
-	border-radius: 8px;
+	border-radius: var(--ork-radius-lg);
 	margin-bottom: 20px;
 	box-shadow: var(--ork-shadow-card);
 	overflow: hidden;
@@ -64,7 +64,7 @@ $version = $ork_version ?? '3.x';
 .rn-item-icon {
 	width: 36px;
 	height: 36px;
-	border-radius: 8px;
+	border-radius: var(--ork-radius-lg);
 	background: var(--rp-accent);
 	color: #fff;
 	display: flex;

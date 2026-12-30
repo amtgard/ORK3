@@ -10,14 +10,14 @@
 	$_lrButton  = (string)($preview['button'] ?? 'Log in to continue');
 ?>
 <style>
-.lr-wrap { max-width: 480px; margin: 32px auto; background: #fff; border-radius: 12px; box-shadow: 0 4px 24px rgba(0,0,0,0.08); overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+.lr-wrap { max-width: 480px; margin: 32px auto; background: #fff; border-radius: var(--ork-radius-2xl); box-shadow: var(--ork-shadow-panel); overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
 .lr-head { display: flex; align-items: center; gap: 16px; padding: 24px 24px 16px; }
-.lr-head img { width: 72px; height: 72px; object-fit: contain; border-radius: 8px; flex: none; background: #f7fafc; }
+.lr-head img { width: 72px; height: 72px; object-fit: contain; border-radius: var(--ork-radius-lg); flex: none; background: #f7fafc; }
 .lr-kicker { font-size: var(--ork-font-size-sm); letter-spacing: 0.06em; text-transform: uppercase; color: #718096; margin: 0 0 4px; }
 .lr-heading { font-size: var(--ork-font-size-4xl); font-weight: 700; color: #1a202c; margin: 0; line-height: 1.2; }
 .lr-body { padding: 0 24px 28px; }
 .lr-line { margin: 0 0 8px; color: #4a5568; font-size: var(--ork-font-size-lg); line-height: 1.4; }
-.lr-btn { display: block; text-align: center; margin-top: 20px; padding: 14px; border-radius: 8px; background: #3182ce; color: #fff !important; font-weight: 600; font-size: var(--ork-font-size-xl); text-decoration: none; }
+.lr-btn { display: block; text-align: center; margin-top: 20px; padding: 14px; border-radius: var(--ork-radius-lg); background: #3182ce; color: #fff !important; font-weight: 600; font-size: var(--ork-font-size-xl); text-decoration: none; }
 .lr-btn:hover { background: #2b6cb0; }
 @media (max-width: 520px) { .lr-wrap { margin: 0; border-radius: 0; box-shadow: none; min-height: 100vh; } }
 html[data-theme="dark"] .lr-wrap { background: var(--ork-card-bg, #2d3748); }

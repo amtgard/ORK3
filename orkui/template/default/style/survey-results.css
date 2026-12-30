@@ -41,7 +41,7 @@
 .svr-status-pill {
     display       : inline-flex;
     align-items   : center;
-    border-radius : 20px;
+    border-radius : var(--ork-radius-pill);
     padding       : 3px 11px;
     font-size     : var(--ork-font-size-sm);
     font-weight   : 600;
@@ -199,7 +199,7 @@
 }
 
 .svr-date-clear:hover { text-decoration: underline; }
-.svr-date-clear:focus-visible { outline: 2px solid var(--svr-accent); outline-offset: 2px; border-radius: 3px; }
+.svr-date-clear:focus-visible { outline: 2px solid var(--svr-accent); outline-offset: 2px; border-radius: var(--ork-radius-xs); }
 
 /* Flatpickr's visible alt input is readonly; keep it looking like a field. */
 .svr-root .svr-date-alt { width: 100%; box-sizing: border-box; cursor: pointer; background: var(--svr-input-bg); }
@@ -270,7 +270,7 @@
     font-size     : var(--ork-font-size-xs);
     font-weight   : 700;
     padding       : 3px 9px;
-    border-radius : 20px;
+    border-radius : var(--ork-radius-pill);
     white-space   : nowrap;
     background    : var(--svr-badge-bg);
     color         : var(--svr-text-muted);
@@ -450,7 +450,7 @@
 .svr-stat-na { cursor: help; }
 .svr-stat-na:focus-visible,
 .svr-badge[tabindex]:focus-visible,
-.svr-qhead:focus-visible { outline: 2px solid var(--svr-accent); outline-offset: 2px; border-radius: 3px; }
+.svr-qhead:focus-visible { outline: 2px solid var(--svr-accent); outline-offset: 2px; border-radius: var(--ork-radius-xs); }
 .svr-badge[data-tip] { cursor: help; }
 
 
@@ -724,7 +724,7 @@
     padding      : 6px;
     background   : var(--ork-card-bg, #fff);
     border       : 1px solid var(--ork-border, #d3dae3);
-    border-radius: 8px;
+    border-radius: var(--ork-radius-lg);
     box-shadow   : var(--ork-shadow-dropdown, 0 8px 24px rgba(0,0,0,0.16));
     text-align   : left;
 }
@@ -790,7 +790,7 @@ html[data-theme="dark"] #theme_container .svr-actions a.svr-export-item { color:
     text-decoration      : underline;
     text-underline-offset: 3px;
     cursor               : pointer;
-    border-radius        : 4px;
+    border-radius        : var(--ork-radius-sm);
 }
 .svr-guide-link:hover { text-decoration-thickness: 2px; }
 .svr-guide-link:focus-visible { outline: 2px solid var(--svr-accent); outline-offset: 2px; }
@@ -820,7 +820,7 @@ html[data-theme="dark"] #theme_container .svr-actions a.svr-export-item { color:
 .svr-loading .svr-consent-part b {
     color        : transparent;
     background   : var(--svr-badge-bg);
-    border-radius: 4px;
+    border-radius: var(--ork-radius-sm);
     width        : 64px;
     margin-left  : auto;
     margin-right : auto;
@@ -832,14 +832,14 @@ html[data-theme="dark"] #theme_container .svr-actions a.svr-export-item { color:
     height       : 14px;
     width        : 70%;
     margin-bottom: 8px;
-    border-radius: 4px;
+    border-radius: var(--ork-radius-sm);
     background   : var(--svr-badge-bg);
 }
 .svr-skel-short { width: 35%; }
 .svr-skel-chart {
     height       : var(--svr-chart-height);
     margin-top   : 14px;
-    border-radius: 6px;
+    border-radius: var(--ork-radius-md);
     background   : var(--svr-badge-bg);
     opacity      : 0.6;
 }
@@ -863,7 +863,7 @@ html[data-theme="dark"] #theme_container .svr-actions a.svr-export-item { color:
     color        : var(--svr-text);
     background   : var(--ork-card-bg, #fff);
     border       : 1px solid var(--svr-border);
-    border-radius: 8px;
+    border-radius: var(--ork-radius-lg);
 }
 .svr-sample-note i { margin-top: 3px; color: var(--svr-text-muted); }
 
@@ -1035,7 +1035,7 @@ html[data-theme="dark"] .svr-consent-part b { color: var(--rp-accent-mid, #a5b4f
     display      : inline-block;
     margin-right : 4px;
     padding      : 0 6px;
-    border-radius: 20px;
+    border-radius: var(--ork-radius-pill);
     background   : var(--svr-badge-bg);
     font-size    : var(--ork-font-size-sm);
     font-weight  : 700;
@@ -1067,7 +1067,7 @@ html[data-theme="dark"] .svr-consent-part b { color: var(--rp-accent-mid, #a5b4f
     text-transform: uppercase;
     letter-spacing: 0.04em;
     padding       : 2px 7px;
-    border-radius : 20px;
+    border-radius : var(--ork-radius-pill);
     background    : var(--svr-badge-bg);
     color         : var(--svr-text-muted);
     white-space   : nowrap;

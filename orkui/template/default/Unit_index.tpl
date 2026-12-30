@@ -78,7 +78,7 @@ $_show_claim    = !$_is_retired && $_logged_in && $_mgr_count === 0;
 /* ── Unit Hero ───────────────────────────────────────────── */
 .un-hero {
 	position: relative;
-	border-radius: 10px;
+	border-radius: var(--ork-radius-xl);
 	overflow: hidden;
 	margin-top: 3px;
 	margin-bottom: 20px;
@@ -171,7 +171,7 @@ $_show_claim    = !$_is_retired && $_logged_in && $_mgr_count === 0;
 	color: rgba(255,255,255,0.9);
 	background: rgba(255,255,255,0.18);
 	border: 1px solid rgba(255,255,255,0.3);
-	border-radius: 4px;
+	border-radius: var(--ork-radius-sm);
 	padding: 3px 8px;
 	margin-bottom: 8px;
 }
@@ -226,9 +226,9 @@ html:not([data-theme="light"]):not([data-theme="dark"]) .un-hero-name {
 .un-roster-card {
 	background: var(--ork-card-bg);
 	border: 1px solid var(--ork-border);
-	border-radius: 8px;
+	border-radius: var(--ork-radius-lg);
 	overflow: hidden;
-	box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+	box-shadow: var(--ork-shadow-card);
 }
 
 /* ── Inline action area ──────────────────────────────────── */
@@ -238,7 +238,7 @@ html:not([data-theme="light"]):not([data-theme="dark"]) .un-hero-name {
 .un-error-banner {
 	background: var(--ork-alert-danger-bg);
 	border: 1px solid var(--ork-alert-danger-border);
-	border-radius: 6px;
+	border-radius: var(--ork-radius-md);
 	color: var(--ork-alert-danger-text);
 	padding: 10px 14px;
 	font-size: var(--ork-font-size-base);
@@ -265,7 +265,7 @@ html:not([data-theme="light"]):not([data-theme="dark"]) .un-hero-name {
 	width: 100%;
 	padding: 8px 10px;
 	border: 1px solid var(--ork-input-border);
-	border-radius: 6px;
+	border-radius: var(--ork-radius-md);
 	font-size: var(--ork-font-size-md);
 	color: var(--ork-text);
 	box-sizing: border-box;
@@ -277,7 +277,7 @@ html:not([data-theme="light"]):not([data-theme="dark"]) .un-hero-name {
 .pn-modal-body .pn-acct-field input[type="number"]:focus {
 	outline: none;
 	border-color: #3182ce;
-	box-shadow: 0 0 0 2px rgba(49,130,206,0.12);
+	box-shadow: var(--ork-shadow-focus);
 }
 .pn-modal-body .pn-acct-field input[type="file"] {
 	font-size: var(--ork-font-size-base);
@@ -304,8 +304,8 @@ html:not([data-theme="light"]):not([data-theme="dark"]) .un-hero-name {
 	left: 0; right: 0;
 	background: var(--ork-card-bg);
 	border: 1px solid var(--ork-border-dark);
-	border-radius: 6px;
-	box-shadow: 0 4px 16px rgba(0,0,0,0.12);
+	border-radius: var(--ork-radius-md);
+	box-shadow: var(--ork-shadow-dropdown);
 	z-index: 500;
 	max-height: 260px;
 	overflow-y: auto;
@@ -382,9 +382,9 @@ html:not([data-theme="light"]):not([data-theme="dark"]) .un-hero-name {
 	content: attr(data-tip);
 	position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%);
 	background: #1a202c; color: #fff; font-size: var(--ork-font-size-xs); line-height: 1.4;
-	padding: 6px 10px; border-radius: 4px; white-space: nowrap;
+	padding: 6px 10px; border-radius: var(--ork-radius-sm); white-space: nowrap;
 	pointer-events: none; z-index: 500;
-	box-shadow: 0 2px 8px rgba(0,0,0,0.18);
+	box-shadow: var(--ork-shadow-tooltip);
 }
 html[data-theme="dark"] .un-heraldry-edit-btn[data-tip]:hover::after,
 html[data-theme="dark"] .pn-card-edit-btn[data-tip]:hover::after,
@@ -427,8 +427,8 @@ html[data-theme="dark"] #un-roster-table tbody tr.un-row-suspended:hover > td { 
 html.un-jstip #un-roster-table [data-tip]:hover::after { display: none !important; }
 .un-jstip-bubble {
 	position: fixed; z-index: 10000; pointer-events: none;
-	background: #1a202c; color: #fff; padding: 6px 10px; border-radius: 4px;
-	font-size: var(--ork-font-size-xs); line-height: 1.4; box-shadow: 0 2px 8px rgba(0,0,0,0.18);
+	background: #1a202c; color: #fff; padding: 6px 10px; border-radius: var(--ork-radius-sm);
+	font-size: var(--ork-font-size-xs); line-height: 1.4; box-shadow: var(--ork-shadow-tooltip);
 	max-width: 240px; width: max-content; white-space: normal; text-align: center;
 }
 .un-jstip-bubble[hidden] { display: none; }
@@ -829,7 +829,7 @@ if ($_can_edit && (count($_auths) > 0 || true)):
 				<button type="button" id="un-img-remove-btn" class="pn-btn pn-btn-ghost" style="color:#e53e3e;border-color:var(--ork-alert-danger-border);font-size:var(--ork-font-size-sm);padding:4px 14px">
 					<i class="fas fa-trash"></i> Remove Heraldry
 				</button>
-				<div id="un-img-remove-confirm" style="display:none;margin-top:10px;padding:10px;background:var(--ork-alert-danger-bg);border:1px solid var(--ork-alert-danger-border);border-radius:6px;font-size:var(--ork-font-size-base);color:var(--ork-alert-danger-text);text-align:left">
+				<div id="un-img-remove-confirm" style="display:none;margin-top:10px;padding:10px;background:var(--ork-alert-danger-bg);border:1px solid var(--ork-alert-danger-border);border-radius:var(--ork-radius-md);font-size:var(--ork-font-size-base);color:var(--ork-alert-danger-text);text-align:left">
 					Remove this unit's heraldry image?
 					<div style="margin-top:8px;display:flex;gap:8px">
 						<button type="button" class="pn-btn pn-btn-ghost pn-btn-sm" onclick="document.getElementById('un-img-remove-confirm').style.display='none'">Cancel</button>
@@ -1924,7 +1924,7 @@ html[data-theme="dark"] #un-roster-table_wrapper .dataTables_paginate .paginate_
   color: var(--ork-text-secondary);
   background: var(--ork-alert-warning-bg, #fffaf0);
   border: 1px solid var(--ork-alert-warning-border, #f6e05e);
-  border-radius: 6px;
+  border-radius: var(--ork-radius-md);
   padding: 10px;
   margin-bottom: 12px;
   line-height: 1.45;

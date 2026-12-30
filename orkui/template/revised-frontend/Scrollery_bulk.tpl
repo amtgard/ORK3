@@ -103,7 +103,7 @@ $pageQuery = static function (string $cursor) use ($base, $EventId, $From, $To):
    renderer and its twin in scrollery.js), and is reported rather than made in one
    table. */
 .sc-chip-suspended { margin-left: 6px; background: #c53030; color: #fff; font-size: var(--ork-font-size-2xs);
-                     font-weight: 600; padding: 1px 5px; border-radius: 3px; }
+                     font-weight: 600; padding: 1px 5px; border-radius: var(--ork-radius-xs); }
 .sc-chip-inactive  { margin-left: 6px; color: #e53e3e; font-size: var(--ork-font-size-2xs); font-weight: 600; }
 
 html[data-theme="dark"] .sc-chip-inactive { color: #fc8181; }

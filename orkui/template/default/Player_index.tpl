@@ -43,7 +43,7 @@
 	}
 </style>
 
-<div id='playernew-preview-banner' style='display:block;width:calc(100% - 44px);background:#eaf4fb;border:1px solid #b0d4ea;border-radius:4px;padding:10px 16px;margin:10px;font-size:0.95em;color:#1a5276;'>
+<div id='playernew-preview-banner' style='display:block;width:calc(100% - 44px);background:#eaf4fb;border:1px solid #b0d4ea;border-radius:var(--ork-radius-sm);padding:10px 16px;margin:10px;font-size:0.95em;color:#1a5276;'>
 	Want a sneak preview of our new, enhanced player profile? <a href='<?=UIR ?>Player/profile/<?=$Player['MundaneId'] ?>'>Check it out here</a>. Note: Clicking any link will return you to the regular design.
 </div>
 

@@ -1136,8 +1136,8 @@ html {
 .popup_wrapper .popup {
 	background: #fff;
 	width: 400px;
-	border-radius: 3px;
-	box-shadow: 0 5px 20px rgba(0,0,0,.1);
+	border-radius: var(--ork-radius-xs);
+	box-shadow: var(--ork-shadow-panel);
 	border: 1px solid rgba(0,0,0,.03);
 	background-clip: padding-box;
 	margin: 20px;
@@ -1195,7 +1195,7 @@ _:-ms-lang(x),
 	padding: 0 10px;
 	margin: 20px 20px 20px 0;
 	border: 0;
-	border-radius: 3px;
+	border-radius: var(--ork-radius-xs);
 	background: none;
 	float: right;
 	cursor: pointer;

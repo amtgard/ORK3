@@ -314,7 +314,7 @@ td.lg-group-serpent { background: #f0fdf5 !important; }
 .lg-filter-pills { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .lg-pill {
 	display: inline-flex; align-items: center; gap: 5px;
-	padding: 4px 12px; border-radius: 20px; font-size: var(--ork-font-size-sm); font-weight: 500;
+	padding: 4px 12px; border-radius: var(--ork-radius-pill); font-size: var(--ork-font-size-sm); font-weight: 500;
 	border: 1px solid var(--ork-input-border); background: #fff; color: var(--rp-text-muted);
 	text-decoration: none; cursor: pointer; transition: all 0.15s;
 }
@@ -328,7 +328,7 @@ td.lg-group-serpent { background: #f0fdf5 !important; }
 	padding: 5px 9px;
 	border: 1px solid var(--ork-input-border);
 	background: var(--ork-input-bg);
-	border-radius: 5px;
+	border-radius: var(--ork-radius-md);
 	font-size: var(--ork-font-size-base);
 	min-width: 200px;
 	outline: none;
@@ -348,13 +348,13 @@ td.lg-group-serpent { background: #f0fdf5 !important; }
 	position: absolute;
 	top: 50%; transform: translateY(-50%);
 	height: 4px; left: 0; right: 0;
-	background: #e2e8f0; border-radius: 2px;
+	background: #e2e8f0; border-radius: var(--ork-radius-xs);
 }
 .lg-dual-range-fill {
 	position: absolute;
 	top: 50%; transform: translateY(-50%);
 	height: 4px;
-	background: var(--rp-accent); border-radius: 2px;
+	background: var(--rp-accent); border-radius: var(--ork-radius-xs);
 }
 .lg-dual-range input[type="range"] {
 	position: absolute;
@@ -370,14 +370,14 @@ td.lg-group-serpent { background: #f0fdf5 !important; }
 	width: 16px; height: 16px; border-radius: 50%;
 	background: var(--rp-accent);
 	border: 2px solid #fff;
-	box-shadow: 0 1px 3px rgba(0,0,0,0.25);
+	box-shadow: var(--ork-shadow-knob);
 	cursor: pointer; pointer-events: all;
 }
 .lg-dual-range input[type="range"]::-moz-range-thumb {
 	width: 16px; height: 16px; border-radius: 50%;
 	background: var(--rp-accent);
 	border: 2px solid #fff;
-	box-shadow: 0 1px 3px rgba(0,0,0,0.25);
+	box-shadow: var(--ork-shadow-knob);
 	cursor: pointer; pointer-events: all;
 }
 .lg-dual-range input[type="range"]:focus { outline: none; }
@@ -387,14 +387,14 @@ td.lg-group-serpent { background: #f0fdf5 !important; }
 .lg-award-filter {
 	display: flex; align-items: center; flex-wrap: wrap; gap: 6px;
 	margin-bottom: 10px; padding: 8px 10px;
-	background: var(--ork-bg-inset); border: 1px solid var(--rp-border); border-radius: 6px;
+	background: var(--ork-bg-inset); border: 1px solid var(--rp-border); border-radius: var(--ork-radius-md);
 }
 .lg-award-filter-label { font-size: var(--ork-font-size-sm); color: var(--rp-text-muted); white-space: nowrap; margin-right: 2px; }
 .lg-award-pills { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; flex: 1; }
 .lg-award-pill-sep { width: 1px; height: 18px; background: var(--rp-border); margin: 0 2px; }
 
 .lg-award-pill {
-	padding: 2px 9px; border-radius: 20px; font-size: var(--ork-font-size-sm); font-weight: 500;
+	padding: 2px 9px; border-radius: var(--ork-radius-pill); font-size: var(--ork-font-size-sm); font-weight: 500;
 	border: 1px solid var(--ork-input-border); background: #fff; color: var(--rp-text-muted);
 	cursor: pointer; transition: all 0.12s; white-space: nowrap;
 }
@@ -446,7 +446,7 @@ td.lg-group-serpent { background: #f0fdf5 !important; }
 	color: #9ca3af;
 	background: #f3f4f6;
 	border: 1px solid #d1d5db;
-	border-radius: 3px;
+	border-radius: var(--ork-radius-xs);
 	padding: 1px 5px;
 	vertical-align: middle;
 }
@@ -622,11 +622,11 @@ html[data-theme="dark"] .lg-cell-master { color: #c4b5fd; }
 		<i class="fas fa-info-circle rp-context-icon"></i>
 		<span>Ladder award ranks for all active players. <strong>M</strong> = Master. Numbers indicate current rank. Players with no ladder awards are hidden.
 			Columns are grouped by Knighthood path with colour-coded headers
-			(<span style="display:inline-block;width:10px;height:10px;background:#dbeafe;border:1px solid #93c5fd;border-radius:2px;vertical-align:middle;"></span> Battle,
-			<span style="display:inline-block;width:10px;height:10px;background:#e2e8f0;border:1px solid #94a3b8;border-radius:2px;vertical-align:middle;"></span> Sword,
-			<span style="display:inline-block;width:10px;height:10px;background:#fef9c3;border:1px solid #fbbf24;border-radius:2px;vertical-align:middle;"></span> Crown,
-			<span style="display:inline-block;width:10px;height:10px;background:#fee2e2;border:1px solid #fca5a5;border-radius:2px;vertical-align:middle;"></span> Flame,
-			<span style="display:inline-block;width:10px;height:10px;background:#dcfce7;border:1px solid #86efac;border-radius:2px;vertical-align:middle;"></span> Serpent).
+			(<span style="display:inline-block;width:10px;height:10px;background:#dbeafe;border:1px solid #93c5fd;border-radius:var(--ork-radius-xs);vertical-align:middle;"></span> Battle,
+			<span style="display:inline-block;width:10px;height:10px;background:#e2e8f0;border:1px solid #94a3b8;border-radius:var(--ork-radius-xs);vertical-align:middle;"></span> Sword,
+			<span style="display:inline-block;width:10px;height:10px;background:#fef9c3;border:1px solid #fbbf24;border-radius:var(--ork-radius-xs);vertical-align:middle;"></span> Crown,
+			<span style="display:inline-block;width:10px;height:10px;background:#fee2e2;border:1px solid #fca5a5;border-radius:var(--ork-radius-xs);vertical-align:middle;"></span> Flame,
+			<span style="display:inline-block;width:10px;height:10px;background:#dcfce7;border:1px solid #86efac;border-radius:var(--ork-radius-xs);vertical-align:middle;"></span> Serpent).
 			A player's cells are highlighted more strongly in any Knighthood group where they hold that Knighthood.
 			You can filter by Knights and Masters by selecting the stat cards. You can also choose a range of values to show overall by using the Rank slider.</span>
 	</div>

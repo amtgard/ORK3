@@ -60,7 +60,7 @@ $displayTitle = static function (array $a): string {
 /* .rp-context supplies surface, border, size and colour. */
 /* .rp-context is a flex row (icon + text); this one holds three paragraphs, which
    stack — the p margins below are the spacing. */
-.sc-lede        { margin-bottom: 14px; border-radius: 0 0 8px 8px; flex-direction: column; gap: 0; }
+.sc-lede        { margin-bottom: 14px; border-radius: 0 0 var(--ork-radius-lg) var(--ork-radius-lg); flex-direction: column; gap: 0; }
 .sc-lede p      { margin: 0 0 8px; text-align: left; }
 .sc-lede p:last-child { margin-bottom: 0; }
 .sc-order       { font-weight: 600; color: var(--rp-text); }

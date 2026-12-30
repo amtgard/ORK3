@@ -24,7 +24,7 @@ $avg_attendance = $total_events > 0 ? round($total_attendance / $total_events, 1
 	color: #92400e;
 	background: #fffbeb;
 	border: 1px solid #fde68a;
-	border-radius: 6px;
+	border-radius: var(--ork-radius-md);
 	padding: 6px 14px;
 	margin-bottom: 10px;
 	text-align: center;
@@ -39,7 +39,7 @@ $avg_attendance = $total_events > 0 ? round($total_attendance / $total_events, 1
 #ea-table-wrap {
 	background: var(--rp-bg-table, var(--ork-card-bg));
 	border: 1px solid var(--rp-border);
-	border-radius: 8px;
+	border-radius: var(--ork-radius-lg);
 	padding: 14px 16px;
 	box-shadow: var(--ork-shadow-card);
 }
@@ -50,7 +50,7 @@ html[data-theme="dark"] .rp-main .dataTables_wrapper .dataTables_length select {
 }
 html[data-theme="dark"] .rp-main .dataTables_wrapper .dataTables_filter input:focus,
 html[data-theme="dark"] .rp-main .dataTables_wrapper .dataTables_length select:focus {
-  border-color: #63b3ed; box-shadow: 0 0 0 2px rgba(99,179,237,0.2);
+  border-color: #63b3ed; box-shadow: var(--ork-shadow-focus);
 }
 html[data-theme="dark"] .rp-main .dataTables_wrapper .dataTables_filter label,
 html[data-theme="dark"] .rp-main .dataTables_wrapper .dataTables_length label { color: #a0aec0; }

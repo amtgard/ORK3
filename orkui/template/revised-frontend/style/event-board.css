@@ -16,7 +16,7 @@ html[data-theme="dark"] { --evb-ring: #63b3ed; }
 .evb-legend { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
 .evb-legend-chip {
     display: inline-flex; align-items: center; gap: 6px;
-    padding: 4px 10px; border: 1px solid var(--ork-border); border-radius: 999px;
+    padding: 4px 10px; border: 1px solid var(--ork-border); border-radius: var(--ork-radius-pill);
     background: var(--ork-card-bg); color: var(--ork-text);
     font-size: var(--ork-font-size-sm); font-weight: 600; line-height: 1.3; cursor: pointer;
 }
@@ -25,7 +25,7 @@ html[data-theme="dark"] { --evb-ring: #63b3ed; }
     border-color: var(--ork-text); background: var(--ork-bg-secondary);
     box-shadow: inset 0 0 0 1px var(--ork-text);
 }
-.evb-legend-swatch { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; }
+.evb-legend-swatch { width: 10px; height: 10px; border-radius: var(--ork-radius-xs); flex-shrink: 0; }
 /* Dark theme: --ork-bg-secondary equals the chip's --ork-card-bg there, so the
    pressed chip takes a lighter fill; a thin light ring keeps dark swatches
    (Court's brown) visible on the dark chip. */
@@ -37,7 +37,7 @@ html[data-theme="dark"] .evb-legend-swatch { box-shadow: 0 0 0 1px rgba(255, 255
 /* ---- Frame: one scroller, sticky day heads and sticky hour gutter ---- */
 .evb-scroller {
     overflow: auto; max-height: 80vh;
-    border: 1px solid var(--ork-border); border-radius: 8px;
+    border: 1px solid var(--ork-border); border-radius: var(--ork-radius-lg);
     background: var(--ork-card-bg);
 }
 .evb-board { display: flex; width: max-content; min-width: 100%; }
@@ -69,7 +69,7 @@ html[data-theme="dark"] .evb-legend-swatch { box-shadow: 0 0 0 1px rgba(255, 255
 /* ---- Blocks ---- */
 .evb-block {
     position: absolute; box-sizing: border-box; overflow: hidden;
-    padding: 3px 6px; border-radius: 5px;
+    padding: 3px 6px; border-radius: var(--ork-radius-md);
     background: var(--evb-fill); color: #fff;
     font-size: var(--ork-font-size-2xs); line-height: 13px; cursor: pointer;
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
@@ -104,7 +104,7 @@ html[data-theme="dark"] .evb-block-striped { box-shadow: inset -4px 0 0 var(--ev
    like hidden without making the rail a scroll container, which would hold the
    title. --evb-rail-vis (evb-view.js) is the rail's visible height, so the title
    ends in an ellipsis where the visible part does. */
-.evb-block.evb-block-rail { padding: 5px 0; border-radius: 4px; overflow: clip; }
+.evb-block.evb-block-rail { padding: 5px 0; border-radius: var(--ork-radius-sm); overflow: clip; }
 .evb-block-rail.evb-block-striped { padding-right: 0; box-shadow: inset -3px 0 0 var(--evb-stripe), 0 1px 2px rgba(0, 0, 0, 0.18); }
 html[data-theme="dark"] .evb-block-rail.evb-block-striped { box-shadow: inset -3px 0 0 var(--evb-stripe), 0 1px 2px rgba(0, 0, 0, 0.5); }
 .evb-block-rail .evb-block-title {
@@ -151,7 +151,7 @@ html[data-theme="dark"] .evb-now::before { background: #fc8181; }
 .evb-nownext {
     display: flex; flex-wrap: wrap; gap: 8px 16px; margin-bottom: 12px; padding: 8px 10px;
     background: var(--ork-card-bg); color: var(--ork-text);
-    border: 1px solid var(--ork-border); border-radius: 8px;
+    border: 1px solid var(--ork-border); border-radius: var(--ork-radius-lg);
 }
 .evb-nownext[hidden], #ev-tab-schedule.evb-edit-mode .evb-nownext { display: none; }
 .evb-nownext-group { display: flex; align-items: flex-start; gap: 8px; min-width: 0; max-width: 100%; }
@@ -171,7 +171,7 @@ html[data-theme="dark"] .evb-nownext-now .evb-nownext-label::before { background
 .evb-nownext .evb-nownext-item {
     display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; max-width: 100%; min-height: 0;
     box-sizing: border-box; margin: 0; padding: 4px 10px; text-align: left;
-    border: 1px solid var(--ork-border); border-radius: 999px; box-shadow: none;
+    border: 1px solid var(--ork-border); border-radius: var(--ork-radius-pill); box-shadow: none;
     background: var(--ork-bg-secondary); color: var(--ork-text);
     font-size: var(--ork-font-size-sm); font-weight: 400; line-height: 1.35; cursor: pointer;
 }
@@ -196,7 +196,7 @@ html[data-theme="dark"] .evb-nownext .evb-nownext-loc { color: #e2e8f0; }
     width: 320px; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); overflow-y: auto;
     box-sizing: border-box; padding: 12px 14px;
     background: var(--ork-card-bg); color: var(--ork-text);
-    border: 1px solid var(--ork-border); border-radius: 8px;
+    border: 1px solid var(--ork-border); border-radius: var(--ork-radius-lg);
     box-shadow: var(--ork-shadow-dropdown, 0 8px 24px rgba(15, 23, 42, 0.14));
     font-size: var(--ork-font-size-base); line-height: 1.45;
 }
@@ -226,7 +226,7 @@ html[data-theme="dark"] .evb-nownext .evb-nownext-loc { color: #e2e8f0; }
 .evb-popover-actions { margin-top: 10px; display: flex; justify-content: flex-end; }
 .evb-popover .evb-popover-edit {
     display: inline-flex; align-items: center; gap: 6px; min-height: 0;
-    padding: 5px 12px; border: 1px solid var(--ork-border); border-radius: 999px;
+    padding: 5px 12px; border: 1px solid var(--ork-border); border-radius: var(--ork-radius-pill);
     background: var(--ork-bg-secondary); color: var(--ork-text); box-shadow: none;
     font-size: var(--ork-font-size-sm); font-weight: 600; cursor: pointer;
 }
@@ -241,13 +241,13 @@ html[data-theme="dark"] .evb-nownext .evb-nownext-loc { color: #e2e8f0; }
 .evb-share-menu, .evb-more-menu {
     position: absolute; top: calc(100% + 6px); right: 0; z-index: var(--z-dropdown, 300);
     min-width: 190px; padding: 4px; box-sizing: border-box;
-    background: var(--ork-card-bg); border: 1px solid var(--ork-border); border-radius: 8px;
+    background: var(--ork-card-bg); border: 1px solid var(--ork-border); border-radius: var(--ork-radius-lg);
     box-shadow: var(--ork-shadow-dropdown, 0 8px 24px rgba(15, 23, 42, 0.14));
 }
 .evb-share-menu[hidden], .evb-more-menu[hidden] { display: none; }
 .evb-share-menu button, .evb-more-menu button {
     display: flex; align-items: center; gap: 8px; width: 100%; min-height: 0;
-    padding: 8px 10px; border: none; border-radius: 6px; box-shadow: none;
+    padding: 8px 10px; border: none; border-radius: var(--ork-radius-md); box-shadow: none;
     background: none; color: var(--ork-text); text-align: left;
     font-size: var(--ork-font-size-base); font-weight: 600; line-height: 1.3; cursor: pointer; white-space: nowrap;
 }
@@ -281,7 +281,7 @@ html[data-theme="dark"] .evb-share-menu .evb-share-days button[aria-checked="tru
 .evb-empty-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 12px; }
 .evb-empty-actions .evb-past-btn {
     display: inline-flex; align-items: center; gap: 6px; min-height: 0; padding: 8px 14px;
-    border: 1px solid var(--ork-input-border); border-radius: 6px; box-shadow: none;
+    border: 1px solid var(--ork-input-border); border-radius: var(--ork-radius-md); box-shadow: none;
     background: var(--ork-card-bg); color: var(--ork-text); font-size: var(--ork-font-size-base); font-weight: 600; cursor: pointer;
 }
 .evb-nownext .evb-nownext-item:hover,
@@ -295,7 +295,7 @@ html[data-theme="dark"] .evb-share-menu .evb-share-days button[aria-checked="tru
 .evb-edit-head {
     position: sticky; top: 48px; z-index: 6; margin-bottom: 10px;
     background: var(--ork-card-bg);
-    border: 1px solid var(--ork-border); border-radius: 8px;
+    border: 1px solid var(--ork-border); border-radius: var(--ork-radius-lg);
     box-shadow: 0 4px 12px -6px rgba(15, 23, 42, 0.25);
 }
 html[data-theme="dark"] .evb-edit-head { box-shadow: 0 4px 12px -6px rgba(0, 0, 0, 0.7); }
@@ -305,7 +305,7 @@ html[data-theme="dark"] .evb-edit-head { box-shadow: 0 4px 12px -6px rgba(0, 0, 
 .evb-modebar {
     display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px;
     padding: 8px 10px; border-bottom: 1px solid var(--ork-border);
-    background: var(--ork-bg-secondary); border-radius: 8px 8px 0 0;
+    background: var(--ork-bg-secondary); border-radius: var(--ork-radius-lg) var(--ork-radius-lg) 0 0;
 }
 .evb-modebar-title { font-size: var(--ork-font-size-base); font-weight: 700; color: var(--ork-text); white-space: nowrap; }
 .evb-modebar-title i { margin-right: 4px; font-size: var(--ork-font-size-sm); color: var(--ork-text-muted); }
@@ -329,7 +329,7 @@ html[data-theme="dark"] .evb-save[data-state="offline"] .evb-save-state { color:
 .evb-modebar .evb-modebar-btn {
     display: inline-flex; align-items: center; justify-content: center; gap: 6px;
     min-height: 0; height: 30px; padding: 0 10px; box-sizing: border-box;
-    border: 1px solid var(--ork-border); border-radius: 6px; box-shadow: none;
+    border: 1px solid var(--ork-border); border-radius: var(--ork-radius-md); box-shadow: none;
     background: var(--ork-card-bg); color: var(--ork-text);
     font-size: var(--ork-font-size-sm); font-weight: 600; line-height: 1; cursor: pointer;
 }
@@ -363,7 +363,7 @@ html[data-theme="dark"] .evb-save[data-state="offline"] .evb-save-state { color:
 .evb-help-panel[hidden] { display: none; }
 .evb-help-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .evb-help-sec {
-    padding: 12px 14px; border: 1px solid var(--ork-border); border-radius: 8px; background: var(--ork-card-bg);
+    padding: 12px 14px; border: 1px solid var(--ork-border); border-radius: var(--ork-radius-lg); background: var(--ork-card-bg);
 }
 .evb-help-grid .evb-help-sec:first-child { grid-row: span 2; }
 .evb-help-examples + .evb-help-examples, .evb-help-panel > .evb-help-sec + .evb-help-sec { margin-top: 12px; }
@@ -379,7 +379,7 @@ html[data-theme="dark"] .evb-save[data-state="offline"] .evb-save-state { color:
 .evb-help-row dt { margin: 0; font-weight: 600; color: var(--ork-text-muted); white-space: nowrap; }
 .evb-help-row dd { margin: 0; min-width: 0; }
 .evb-help-body code, .evb-help-body kbd {
-    display: inline-block; padding: 0 5px; border-radius: 4px;
+    display: inline-block; padding: 0 5px; border-radius: var(--ork-radius-sm);
     background: var(--ork-bg-secondary); color: var(--ork-text);
     font: 600 var(--ork-font-size-sm)/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
@@ -406,7 +406,7 @@ html[data-theme="dark"] .evb-help-body code, html[data-theme="dark"] .evb-help-b
 .evb-entry-field { position: relative; }
 .evb-entry .evb-entry-input {
     display: block; width: 100%; box-sizing: border-box; height: auto; min-height: 0; margin: 0;
-    padding: 10px 12px; border: 1px solid var(--ork-input-border); border-radius: 6px;
+    padding: 10px 12px; border: 1px solid var(--ork-input-border); border-radius: var(--ork-radius-md);
     background: var(--ork-input-bg); color: var(--ork-text); box-shadow: none;
     font-size: 16px; line-height: 1.35;
 }
@@ -428,7 +428,7 @@ html[data-theme="dark"] #theme_container .evb-entry-invalid .evb-entry-input, ht
 .evb-entry-chips { display: flex; flex-wrap: wrap; gap: 6px; min-height: 24px; margin-top: 8px; }
 .evb-chip {
     display: inline-flex; align-items: center; gap: 5px; max-width: 100%; box-sizing: border-box;
-    height: 24px; padding: 0 9px; border: 1px solid var(--ork-border); border-radius: 999px;
+    height: 24px; padding: 0 9px; border: 1px solid var(--ork-border); border-radius: var(--ork-radius-pill);
     background: var(--ork-bg-secondary); color: var(--ork-text);
     font-size: var(--ork-font-size-sm); font-weight: 600; line-height: 1;
 }
@@ -449,12 +449,12 @@ html[data-theme="dark"] #theme_container .evb-chip-note, html[data-theme="dark"]
     color: inherit; opacity: 0.6; font-size: var(--ork-font-size-lg); line-height: 1; cursor: pointer;
 }
 .evb-chip .evb-chip-x:hover { opacity: 1; background: none; color: inherit; }
-.evb-chip .evb-chip-x:focus-visible { opacity: 1; outline: 2px solid var(--evb-ring); outline-offset: 0; border-radius: 4px; }
+.evb-chip .evb-chip-x:focus-visible { opacity: 1; outline: 2px solid var(--evb-ring); outline-offset: 0; border-radius: var(--ork-radius-sm); }
 
 .evb-entry-menu {
     position: absolute; top: calc(100% + 4px); left: 0; z-index: var(--z-dropdown, 300);
     min-width: 240px; max-width: 100%; box-sizing: border-box; padding: 4px;
-    background: var(--ork-card-bg); border: 1px solid var(--ork-border); border-radius: 8px;
+    background: var(--ork-card-bg); border: 1px solid var(--ork-border); border-radius: var(--ork-radius-lg);
     box-shadow: var(--ork-shadow-dropdown, 0 8px 24px rgba(15, 23, 42, 0.14));
 }
 .evb-entry-menu[hidden] { display: none; }
@@ -463,7 +463,7 @@ html[data-theme="dark"] #theme_container .evb-chip-note, html[data-theme="dark"]
     text-transform: uppercase; color: var(--ork-text-muted);
 }
 .evb-entry-option {
-    display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px;
+    display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: var(--ork-radius-md);
     font-size: var(--ork-font-size-base); color: var(--ork-text); cursor: pointer;
 }
 .evb-entry-option:hover, .evb-entry-option-active { background: var(--ork-bg-secondary); }
@@ -480,7 +480,7 @@ html[data-theme="dark"] .evb-entry-option:hover, html[data-theme="dark"] .evb-en
 .evb-entry-option-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .evb-entry-option-muted { font-size: var(--ork-font-size-sm); font-weight: 400; color: var(--ork-text-muted); white-space: nowrap; }
 .evb-entry-option-swatches { display: inline-flex; gap: 3px; margin-left: auto; padding-left: 6px; }
-.evb-entry-option-swatches .evb-legend-swatch { width: 8px; height: 8px; border-radius: 2px; }
+.evb-entry-option-swatches .evb-legend-swatch { width: 8px; height: 8px; border-radius: var(--ork-radius-xs); }
 .evb-entry-menu-note { padding: 6px 8px; font-size: var(--ork-font-size-sm); font-style: italic; color: var(--ork-text-muted); }
 .evb-chip-lead .evb-chip-label { max-width: 180px; }
 .evb-chip-auto { border-style: dotted; border-color: var(--ork-text-muted); }
@@ -490,7 +490,7 @@ html[data-theme="dark"] .evb-entry-option:hover, html[data-theme="dark"] .evb-en
 .evb-notice {
     display: flex; align-items: flex-start; gap: 8px; margin: 0 10px 10px; padding: 8px 10px;
     background: var(--ork-alert-danger-bg); color: var(--ork-alert-danger-text);
-    border: 1px solid var(--ork-alert-danger-border); border-radius: 6px;
+    border: 1px solid var(--ork-alert-danger-border); border-radius: var(--ork-radius-md);
     font-size: var(--ork-font-size-base); line-height: 1.4;
 }
 .evb-notice[hidden] { display: none; }
@@ -518,7 +518,7 @@ html[data-theme="dark"] .evb-help-warn { color: #f6e05e; }
 .evb-more-menu { min-width: 230px; }
 /* The bar under the mode bar, sticking with it, while pasted lines show as ghosts. */
 .evb-bulkbar {
-    margin: 0 10px 10px; padding: 8px 10px; border: 1px dashed var(--ork-blue-link); border-radius: 6px;
+    margin: 0 10px 10px; padding: 8px 10px; border: 1px dashed var(--ork-blue-link); border-radius: var(--ork-radius-md);
     background: rgba(66, 153, 225, 0.08); color: var(--ork-text); font-size: var(--ork-font-size-base); line-height: 1.4;
     max-height: 40vh; overflow-y: auto;
 }
@@ -530,7 +530,7 @@ html[data-theme="dark"] .evb-bulkbar { background: rgba(99, 179, 237, 0.1); }
 .evb-bulkbar .ev-submit-btn { min-height: 0; height: 30px; padding: 0 14px; line-height: 1; }
 .evb-bulk-btn {
     display: inline-flex; align-items: center; justify-content: center; min-height: 0; height: 30px; padding: 0 12px;
-    border: 1px solid var(--ork-border); border-radius: 6px; box-shadow: none;
+    border: 1px solid var(--ork-border); border-radius: var(--ork-radius-md); box-shadow: none;
     background: var(--ork-card-bg); color: var(--ork-text); font-size: var(--ork-font-size-sm); font-weight: 600; line-height: 1; cursor: pointer;
 }
 .evb-bulk-btn:hover:not(:disabled) { border-color: var(--ork-text-muted); background: var(--ork-card-bg); color: var(--ork-text); }
@@ -554,13 +554,13 @@ html[data-theme="dark"] .evb-bulk-leads, html[data-theme="dark"] .evb-bulk-outsi
 .evb-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 .evb-paste-dialog .evb-paste-text {
     display: block; width: 100%; box-sizing: border-box; min-height: 160px; margin: 0; padding: 8px 10px; resize: vertical;
-    border: 1px solid var(--ork-input-border); border-radius: 6px; background: var(--ork-input-bg); color: var(--ork-text);
+    border: 1px solid var(--ork-input-border); border-radius: var(--ork-radius-md); background: var(--ork-input-bg); color: var(--ork-text);
     font: var(--ork-font-size-base)/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 .evb-paste-dialog .evb-paste-text:focus { outline: none; border-color: var(--evb-ring); box-shadow: 0 0 0 3px rgba(66, 153, 225, 0.2); }
 .evb-paste-example { margin-top: 10px; font-size: var(--ork-font-size-sm); }
 .evb-paste-example pre {
-    margin: 4px 0 0; padding: 6px 10px; border-radius: 6px; white-space: pre-wrap;
+    margin: 4px 0 0; padding: 6px 10px; border-radius: var(--ork-radius-md); white-space: pre-wrap;
     background: var(--ork-bg-secondary); color: var(--ork-text); font: var(--ork-font-size-sm)/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 .evb-copy-group {
@@ -571,7 +571,7 @@ html[data-theme="dark"] .evb-bulk-leads, html[data-theme="dark"] .evb-bulk-outsi
 .evb-copy-sources li + li { margin-top: 6px; }
 .evb-copy-dialog .evb-copy-source {
     display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; min-height: 0;
-    padding: 8px 12px; border: 1px solid var(--ork-border); border-radius: 6px; box-shadow: none;
+    padding: 8px 12px; border: 1px solid var(--ork-border); border-radius: var(--ork-radius-md); box-shadow: none;
     background: var(--ork-card-bg); color: var(--ork-text); text-align: left; cursor: pointer;
 }
 .evb-copy-dialog .evb-copy-source:hover:not(:disabled),
@@ -582,7 +582,7 @@ html[data-theme="dark"] .evb-bulk-leads, html[data-theme="dark"] .evb-bulk-outsi
 .evb-copy-meta { font-size: var(--ork-font-size-sm); color: var(--ork-text-muted); }
 .evb-copy-status, .evb-copy-none { margin: 0 0 8px; font-size: var(--ork-font-size-base); color: var(--ork-text-muted); }
 .evb-copy-error {
-    margin: 0 0 10px; padding: 8px 10px; border: 1px solid var(--ork-alert-danger-border); border-radius: 6px;
+    margin: 0 0 10px; padding: 8px 10px; border: 1px solid var(--ork-alert-danger-border); border-radius: var(--ork-radius-md);
     background: var(--ork-alert-danger-bg); color: var(--ork-alert-danger-text); font-size: var(--ork-font-size-base);
 }
 .evb-copy-error[hidden] { display: none; }
@@ -592,7 +592,7 @@ html[data-theme="dark"] .evb-bulk-leads, html[data-theme="dark"] .evb-bulk-outsi
 #evb-root .evb-block > .evb-conflict {
     position: absolute; top: 6px; right: 3px; z-index: 1;
     display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px;
-    border-radius: 4px; background: #f6c343; color: #1a202c; font-size: var(--ork-font-size-3xs); line-height: 1;
+    border-radius: var(--ork-radius-sm); background: #f6c343; color: #1a202c; font-size: var(--ork-font-size-3xs); line-height: 1;
     box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35); cursor: inherit;
 }
 #evb-root .evb-block-striped > .evb-conflict { right: 8px; }
@@ -601,9 +601,9 @@ html[data-theme="dark"] .evb-bulk-leads, html[data-theme="dark"] .evb-bulk-outsi
 #evb-root:not(.evb-editing) .evb-conflict { display: none; }
 .evb-has-conflict .evb-block-title { padding-right: 16px; }
 .evb-conflict-tip {
-    position: fixed; z-index: var(--z-dropdown, 300); max-width: 260px; padding: 6px 10px; border-radius: 4px;
+    position: fixed; z-index: var(--z-dropdown, 300); max-width: 260px; padding: 6px 10px; border-radius: var(--ork-radius-sm);
     background: #1a202c; color: #fff; font-size: var(--ork-font-size-xs); line-height: 1.4; pointer-events: none;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18); overflow-wrap: anywhere;
+    box-shadow: var(--ork-shadow-tooltip); overflow-wrap: anywhere;
 }
 .evb-conflict-tip[hidden] { display: none; }
 html[data-theme="dark"] .evb-conflict-tip { background: #f7fafc; color: #1a202c; }
@@ -623,7 +623,7 @@ html[data-theme="dark"] .evb-conflict-tip { background: #f7fafc; color: #1a202c;
    while dragging it shows the length being chosen. */
 .evb-slot-hover {
     position: absolute; left: 2px; right: 2px; box-sizing: border-box; pointer-events: none;
-    padding: 2px 6px; border-radius: 5px;
+    padding: 2px 6px; border-radius: var(--ork-radius-md);
     background: rgba(66, 153, 225, 0.12); border: 1px dashed rgba(43, 108, 176, 0.7);
     font-size: var(--ork-font-size-2xs); font-weight: 700; line-height: 13px; color: #2b6cb0;
 }
@@ -692,7 +692,7 @@ html[data-theme="dark"] .evb-editing .evb-block.evb-selected.evb-block-striped {
 .evb-select-layer { position: relative; z-index: 5; height: 0; }
 .evb-block-toolbar, .evb-sel-badge {
     position: absolute; display: flex; align-items: center; gap: 2px; padding: 3px;
-    background: var(--ork-card-bg); border: 1px solid var(--ork-border); border-radius: 8px;
+    background: var(--ork-card-bg); border: 1px solid var(--ork-border); border-radius: var(--ork-radius-lg);
     box-shadow: var(--ork-shadow-dropdown, 0 8px 24px rgba(15, 23, 42, 0.14));
 }
 .evb-block-toolbar[hidden], .evb-sel-badge[hidden] { display: none; }
@@ -700,14 +700,14 @@ html[data-theme="dark"] .evb-editing .evb-block.evb-selected.evb-block-striped {
 :is(.evb-block-toolbar, .evb-sel-badge) .evb-block-tool {
     display: inline-flex; align-items: center; justify-content: center;
     width: 28px; height: 28px; min-height: 0; margin: 0; padding: 0;
-    border: none; border-radius: 6px; background: transparent; box-shadow: none;
+    border: none; border-radius: var(--ork-radius-md); background: transparent; box-shadow: none;
     color: var(--ork-text-muted); font-size: var(--ork-font-size-base); line-height: 1; cursor: pointer;
 }
 :is(.evb-block-toolbar, .evb-sel-badge) .evb-block-tool:hover,
 :is(.evb-block-toolbar, .evb-sel-badge) .evb-block-tool[aria-expanded="true"] { background: var(--ork-bg-secondary); color: var(--ork-text); }
 :is(.evb-block-toolbar, .evb-sel-badge) .evb-block-tool-danger:hover { color: var(--ork-red-danger); }
 :is(.evb-block-toolbar, .evb-sel-badge) .evb-block-tool:focus-visible { outline: 2px solid var(--evb-ring); outline-offset: 0; }
-.evb-tool-swatch { width: 14px; height: 14px; border-radius: 4px; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.15); }
+.evb-tool-swatch { width: 14px; height: 14px; border-radius: var(--ork-radius-sm); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.15); }
 html[data-theme="dark"] :is(.evb-block-toolbar, .evb-sel-badge) .evb-block-tool:hover,
 html[data-theme="dark"] :is(.evb-block-toolbar, .evb-sel-badge) .evb-block-tool[aria-expanded="true"] { background: #4a5568; }
 html[data-theme="dark"] :is(.evb-block-toolbar, .evb-sel-badge) .evb-block-tool-danger:hover { color: #fc8181; }
@@ -717,14 +717,14 @@ html[data-theme="dark"] .evb-tool-swatch { box-shadow: 0 0 0 1px rgba(255, 255, 
 .evb-cat-menu {
     position: absolute; top: calc(100% + 4px); left: 0;
     display: grid; grid-template-columns: repeat(5, 28px); gap: 4px; padding: 6px;
-    background: var(--ork-card-bg); border: 1px solid var(--ork-border); border-radius: 8px;
+    background: var(--ork-card-bg); border: 1px solid var(--ork-border); border-radius: var(--ork-radius-lg);
     box-shadow: var(--ork-shadow-dropdown, 0 8px 24px rgba(15, 23, 42, 0.14));
 }
 .evb-cat-menu[hidden] { display: none; }
 .evb-cat-menu.evb-cat-menu-up { top: auto; bottom: calc(100% + 4px); }
 .evb-cat-menu button {
     width: 28px; height: 28px; min-height: 0; margin: 0; padding: 0;
-    border: none; border-radius: 6px; background: var(--evb-fill); box-shadow: none;
+    border: none; border-radius: var(--ork-radius-md); background: var(--evb-fill); box-shadow: none;
     color: #fff; font-size: var(--ork-font-size-sm); font-weight: 700; line-height: 28px; text-align: center; cursor: pointer;
 }
 .evb-cat-menu button:hover { background: var(--evb-fill); color: #fff; filter: brightness(1.12); }
@@ -741,7 +741,7 @@ html[data-theme="dark"] .evb-tool-swatch { box-shadow: 0 0 0 1px rgba(255, 255, 
 .evb-resize-bottom { bottom: 0; }
 .evb-resize-top::after, .evb-resize-bottom::after {
     content: ""; position: absolute; left: 50%; width: 16px; height: 3px; margin-left: -8px;
-    border-radius: 2px; background: rgba(255, 255, 255, 0.9); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25);
+    border-radius: var(--ork-radius-xs); background: rgba(255, 255, 255, 0.9); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25);
 }
 .evb-resize-top::after { top: 2px; }
 .evb-resize-bottom::after { bottom: 2px; }
@@ -771,7 +771,7 @@ html[data-theme="dark"] .evb-block.evb-drag-ghost.evb-block-striped { box-shadow
    block; dragged down it repeats the item (evb-drag.js). Above the bottom grip. */
 .evb-fill-handle {
     position: absolute; right: -1px; bottom: -1px; z-index: 2; width: 10px; height: 10px; box-sizing: border-box;
-    border: 2px solid #fff; border-radius: 2px; background: var(--evb-ring); cursor: nwse-resize;
+    border: 2px solid #fff; border-radius: var(--ork-radius-xs); background: var(--evb-ring); cursor: nwse-resize;
     box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.3);
 }
 html[data-theme="dark"] .evb-fill-handle { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6); }
@@ -793,7 +793,7 @@ html[data-theme="dark"] .evb-block.evb-fill-ghost { outline-color: #90cdf4; }
    under the blocks. */
 .evb-slot-cursor {
     position: absolute; left: 2px; right: 2px; box-sizing: border-box; pointer-events: none;
-    padding: 0 6px; border: 2px solid #3182ce; border-radius: 4px; background: rgba(66, 153, 225, 0.1);
+    padding: 0 6px; border: 2px solid #3182ce; border-radius: var(--ork-radius-sm); background: rgba(66, 153, 225, 0.1);
     font-size: var(--ork-font-size-2xs); font-weight: 700; line-height: 14px; color: #2b6cb0; overflow: hidden;
 }
 html[data-theme="dark"] .evb-slot-cursor { border-color: #90cdf4; background: rgba(99, 179, 237, 0.14); color: #90cdf4; }
@@ -805,7 +805,7 @@ html[data-theme="dark"] .evb-slot-cursor { border-color: #90cdf4; background: rg
 /* Edit mode: each legend chip shows its category's number key. */
 .evb-legend-key { display: none; }
 .evb-editing .evb-legend-key {
-    display: inline-block; min-width: 14px; padding: 0 3px; box-sizing: border-box; border-radius: 4px;
+    display: inline-block; min-width: 14px; padding: 0 3px; box-sizing: border-box; border-radius: var(--ork-radius-sm);
     background: var(--ork-bg-secondary); color: var(--ork-text-muted);
     font: 700 var(--ork-font-size-2xs)/14px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; text-align: center;
 }
@@ -858,7 +858,7 @@ html[data-theme="dark"] .evb-row-error { color: #fc8181; }
 .evb-staff-leads { white-space: normal; }
 .evb-staff-none { color: var(--ork-text-muted); }
 .evb-cat-chip {
-    display: inline-block; margin: 1px 4px 1px 0; padding: 2px 8px; border-radius: 999px;
+    display: inline-block; margin: 1px 4px 1px 0; padding: 2px 8px; border-radius: var(--ork-radius-pill);
     background: var(--evb-cat, #616161); color: #fff;
     font-size: var(--ork-font-size-xs); font-weight: 600; line-height: 1.4; white-space: nowrap;
 }
@@ -866,13 +866,13 @@ html[data-theme="dark"] .evb-row-error { color: #fc8181; }
 .evb-cat-toggles { display: flex; flex-wrap: wrap; gap: 6px; }
 .evb-cat-toggle {
     display: inline-flex; align-items: center; gap: 6px;
-    padding: 4px 10px; border: 1px solid var(--ork-border); border-radius: 999px;
+    padding: 4px 10px; border: 1px solid var(--ork-border); border-radius: var(--ork-radius-pill);
     background: var(--ork-card-bg); color: var(--ork-text);
     font-size: var(--ork-font-size-sm); font-weight: 600; line-height: 1.3; cursor: pointer;
 }
 .evb-cat-toggle:hover { border-color: var(--evb-cat, var(--ork-text-muted)); }
 .evb-cat-toggle:focus-visible { outline: 2px solid var(--evb-cat, #2b6cb0); outline-offset: 2px; }
-.evb-cat-swatch { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; background: var(--evb-cat, #616161); }
+.evb-cat-swatch { width: 10px; height: 10px; border-radius: var(--ork-radius-xs); flex-shrink: 0; background: var(--evb-cat, #616161); }
 .evb-cat-toggle[aria-pressed="true"] { background: var(--evb-cat, #616161); border-color: var(--evb-cat, #616161); color: #fff; }
 .evb-cat-toggle[aria-pressed="true"] .evb-cat-swatch { background: #fff; }
 /* Dark theme: a thin light ring keeps dark fills (Court's brown) apart from the

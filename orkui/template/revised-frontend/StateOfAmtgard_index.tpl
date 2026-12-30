@@ -16,7 +16,7 @@ $rangeLimitMonths = (int)($RangeLimitMonths ?? 0);  // 12 in production, 0 = unl
      ============================================================ -->
 
 <!-- HERO HEADER -->
-<div class="cp-hero" style="background:linear-gradient(135deg,#1a1a2e 0%,#c0392b 100%);color:#fff;padding:32px 28px 24px;border-radius:8px;margin-bottom:24px;position:relative;overflow:hidden">
+<div class="cp-hero" style="background:linear-gradient(135deg,#1a1a2e 0%,#c0392b 100%);color:#fff;padding:32px 28px 24px;border-radius:var(--ork-radius-lg);margin-bottom:24px;position:relative;overflow:hidden">
   <div style="position:relative;z-index:1">
     <h1 style="background:transparent!important;border:none!important;padding:0!important;border-radius:0!important;text-shadow:0 2px 8px rgba(0,0,0,0.4)!important;margin:0 0 6px 0;font-size:var(--ork-font-size-6xl);color:#fff">
       <i class="fas fa-globe" style="margin-right:10px;opacity:0.85"></i>State of Amtgard Report
@@ -626,8 +626,8 @@ html {
 .sor-toc {
   background: var(--ork-card-bg, #fff);
   border: 1px solid var(--ork-border);
-  border-radius: 8px;
-  box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+  border-radius: var(--ork-radius-lg);
+  box-shadow: var(--ork-shadow-tile);
   padding: 14px 18px;
   margin-bottom: 24px;
 }
@@ -657,7 +657,7 @@ html {
   padding: 6px 12px;
   background: #f7fafc;
   border: 1px solid #e2e8f0;
-  border-radius: 999px;
+  border-radius: var(--ork-radius-pill);
   color: #2d3748;
   font-size: var(--ork-font-size-md);
   font-weight: 600;
@@ -691,7 +691,7 @@ html {
   font-weight: 600;
   text-decoration: none;
   padding: 4px 10px;
-  border-radius: 4px;
+  border-radius: var(--ork-radius-sm);
   transition: color 0.15s ease, background 0.15s ease;
 }
 .sor-back-to-top a:hover {
@@ -705,8 +705,8 @@ html {
 /* ---- Filter Card ---- */
 .sor-filter-card {
   background: var(--ork-card-bg);
-  border-radius: 8px;
-  box-shadow: 0 2px 12px rgba(0,0,0,0.09);
+  border-radius: var(--ork-radius-lg);
+  box-shadow: var(--ork-shadow-tile);
   padding: 22px 24px 18px;
   margin-bottom: 28px;
 }
@@ -749,7 +749,7 @@ html {
 .sor-filter-group input[type="date"] {
   padding: 7px 10px;
   border: 1px solid var(--ork-input-border);
-  border-radius: 5px;
+  border-radius: var(--ork-radius-md);
   font-size: var(--ork-font-size-md);
   color: #2d3748;
   background: var(--ork-input-bg);
@@ -764,7 +764,7 @@ html {
 
 .sor-filter-kingdoms select {
   border: 1px solid var(--ork-input-border);
-  border-radius: 5px;
+  border-radius: var(--ork-radius-md);
   padding: 6px 8px;
   font-size: var(--ork-font-size-md);
   min-width: 200px;
@@ -784,7 +784,7 @@ html {
 .sor-filter-compare { max-width: 240px; }
 .sor-compare-toggle { display: inline-flex; align-items: center; gap: 8px; font-size: var(--ork-font-size-md); font-weight: 500; cursor: pointer; padding: 8px 0; }
 .sor-compare-toggle input { width: 16px; height: 16px; margin: 0; cursor: pointer; }
-.sor-cmp-badge { display: inline-block; font-size: var(--ork-font-size-sm); font-weight: 600; color: #4a5568; background: #edf2f7; border-radius: 4px; padding: 1px 6px; margin-left: 6px; vertical-align: middle; }
+.sor-cmp-badge { display: inline-block; font-size: var(--ork-font-size-sm); font-weight: 600; color: #4a5568; background: #edf2f7; border-radius: var(--ork-radius-sm); padding: 1px 6px; margin-left: 6px; vertical-align: middle; }
 .sor-cmp-sub { display: block; font-size: var(--ork-font-size-sm); color: #718096; margin-top: 2px; }
 #sor-classes-content .sor-table-wrap.sor-cmp { flex: 0 0 600px; max-width: 600px; }
 .sor-lon-legend-item { flex-wrap: wrap; }
@@ -827,7 +827,7 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
   padding: 4px 10px;
   font-size: var(--ork-font-size-sm);
   border: 1px solid #d1d5db;
-  border-radius: 4px;
+  border-radius: var(--ork-radius-sm);
   background: #f4f4f5;
   color: #4a5568;
   cursor: pointer;
@@ -845,7 +845,7 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
   background: #c0392b;
   color: #fff;
   border: none;
-  border-radius: 6px;
+  border-radius: var(--ork-radius-md);
   padding: 10px 22px;
   font-size: var(--ork-font-size-lg);
   font-weight: 600;
@@ -914,10 +914,10 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
 .sor-kpi-card {
   flex: 1 1 130px;
   background: var(--ork-card-bg);
-  border-radius: 10px;
+  border-radius: var(--ork-radius-xl);
   border-top: 4px solid #ccc;
   padding: 16px 14px 12px;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+  box-shadow: var(--ork-shadow-tile);
   text-align: center;
   min-width: 110px;
 }
@@ -931,21 +931,21 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
 .sor-players-funnel-wrap {
   margin: 0 0 20px;
   background: var(--ork-card-bg);
-  border-radius: 8px;
+  border-radius: var(--ork-radius-lg);
   border: 1px solid var(--ork-border);
   padding: 14px 16px 6px;
 }
 
 /* ---- Parks enhancement charts ---- */
-#sor-parks-net-chart    { background: var(--ork-card-bg); border-radius: 8px; padding: 8px; }
-#sor-parks-health-chart { background: var(--ork-card-bg); border-radius: 8px; padding: 8px; }
+#sor-parks-net-chart    { background: var(--ork-card-bg); border-radius: var(--ork-radius-lg); padding: 8px; }
+#sor-parks-health-chart { background: var(--ork-card-bg); border-radius: var(--ork-radius-lg); padding: 8px; }
 
 /* ---- Diversity Index Card ---- */
 .sor-diversity-card {
   background: var(--ork-card-bg);
   border: 1px solid var(--ork-border);
   border-left: 4px solid #2980b9;
-  border-radius: 6px;
+  border-radius: var(--ork-radius-md);
   padding: 10px 14px;
   margin-bottom: 12px;
   font-size: var(--ork-font-size-md);
@@ -1009,7 +1009,7 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
 .sor-skeleton-header {
   width: 240px;
   height: 22px;
-  border-radius: 4px;
+  border-radius: var(--ork-radius-sm);
   background: linear-gradient(90deg, #e2e8f0 25%, #edf2f7 50%, #e2e8f0 75%);
   background-size: 400% 100%;
   animation: sor-shimmer 1.4s ease-in-out infinite;
@@ -1018,7 +1018,7 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
 
 .sor-skeleton-row {
   height: 34px;
-  border-radius: 4px;
+  border-radius: var(--ork-radius-sm);
   background: linear-gradient(90deg, #e2e8f0 25%, #edf2f7 50%, #e2e8f0 75%);
   background-size: 400% 100%;
   animation: sor-shimmer 1.4s ease-in-out infinite;
@@ -1034,7 +1034,7 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
 
 .sor-skeleton-chart {
   height: 220px;
-  border-radius: 4px;
+  border-radius: var(--ork-radius-sm);
   background: linear-gradient(90deg, #e2e8f0 25%, #edf2f7 50%, #e2e8f0 75%);
   background-size: 400% 100%;
   animation: sor-shimmer 1.4s ease-in-out infinite 0.35s;
@@ -1083,8 +1083,8 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
   width: 100%;
   border-collapse: collapse;
   font-size: var(--ork-font-size-base);
-  box-shadow: 0 1px 6px rgba(0,0,0,0.08);
-  border-radius: 6px;
+  box-shadow: var(--ork-shadow-tile);
+  border-radius: var(--ork-radius-md);
   overflow: hidden;
   background: var(--ork-card-bg);
 }
@@ -1196,7 +1196,7 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
 .sor-pct-bar-track {
   height: 4px;
   background: #edf2f7;
-  border-radius: 2px;
+  border-radius: var(--ork-radius-xs);
   overflow: hidden;
   width: 100%;
 }
@@ -1204,7 +1204,7 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
 .sor-pct-bar-fill {
   height: 100%;
   background: #c0392b;
-  border-radius: 2px;
+  border-radius: var(--ork-radius-xs);
   transition: width 0.55s ease;
 }
 
@@ -1225,8 +1225,8 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
 /* Chart card */
 .sor-chart-card {
   background: var(--ork-card-bg);
-  border-radius: 6px;
-  box-shadow: 0 1px 6px rgba(0,0,0,0.08);
+  border-radius: var(--ork-radius-md);
+  box-shadow: var(--ork-shadow-tile);
   padding: 16px 8px 8px 8px;
   box-sizing: border-box;
 }
@@ -1251,14 +1251,14 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
   font-weight: 400;
   line-height: 1.4;
   padding: 7px 11px;
-  border-radius: 6px;
+  border-radius: var(--ork-radius-md);
   width: 220px;
   white-space: normal;
   text-transform: none;
   letter-spacing: 0;
   z-index: 200;
   pointer-events: none;
-  box-shadow: 0 4px 12px rgba(0,0,0,0.35);
+  box-shadow: var(--ork-shadow-tooltip);
 }
 .sor-tip-card[data-tip]:hover::after { display: block; }
 </style>
@@ -1281,7 +1281,7 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
 }
 
 #sor-classes-skeleton .sor-skeleton-block {
-  border-radius: 4px;
+  border-radius: var(--ork-radius-sm);
   background: linear-gradient(90deg, #e0e0e0 25%, #f0f0f0 50%, #e0e0e0 75%);
   background-size: 200% 100%;
   animation: sor-shimmer 1.4s infinite;
@@ -1326,9 +1326,9 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
   width: 100%;
   border-collapse: collapse;
   font-size: var(--ork-font-size-md);
-  box-shadow: 0 1px 4px rgba(0,0,0,0.09);
+  box-shadow: var(--ork-shadow-tile);
   background: var(--ork-card-bg);
-  border-radius: 6px;
+  border-radius: var(--ork-radius-md);
   overflow: hidden;
 }
 
@@ -1446,7 +1446,7 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
   font-size: var(--ork-font-size-sm);
   line-height: 1.4;
   padding: 7px 9px;
-  border-radius: 5px;
+  border-radius: var(--ork-radius-md);
   position: absolute;
   bottom: calc(100% + 6px);
   left: 50%;
@@ -1455,7 +1455,7 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
   transition: opacity 0.2s;
   z-index: 100;
   white-space: normal;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.25);
+  box-shadow: var(--ork-shadow-tooltip);
 }
 
 .sor-warn-icon .sor-tooltip::after {
@@ -1485,14 +1485,14 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
   flex: 1;
   height: 10px;
   background: #eee;
-  border-radius: 5px;
+  border-radius: var(--ork-radius-md);
   overflow: hidden;
   min-width: 40px;
 }
 
 .sor-pct-bar-fill {
   height: 100%;
-  border-radius: 5px;
+  border-radius: var(--ork-radius-md);
   transition: width 0.6s ease;
 }
 
@@ -1521,9 +1521,9 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
 }
 
 #sor-classes-chart {
-  border-radius: 6px;
+  border-radius: var(--ork-radius-md);
   overflow: hidden;
-  box-shadow: 0 1px 4px rgba(0,0,0,0.09);
+  box-shadow: var(--ork-shadow-tile);
   background: var(--ork-card-bg);
 }
 
@@ -1555,7 +1555,7 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
   flex: 1 1 140px;
   background: var(--ork-card-bg);
   border: 1px solid var(--ork-border);
-  border-radius: 6px;
+  border-radius: var(--ork-radius-md);
   padding: 14px 16px;
   text-align: center;
   box-shadow: var(--ork-shadow-card);
@@ -1609,7 +1609,7 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
   margin-bottom: 20px;
   background: var(--ork-card-bg);
   border: 1px solid var(--ork-border);
-  border-radius: 6px;
+  border-radius: var(--ork-radius-md);
   overflow: hidden;
 }
 
@@ -1684,7 +1684,7 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
 .sor-parks-park-pill {
   display: inline-block;
   padding: 3px 10px;
-  border-radius: 12px;
+  border-radius: var(--ork-radius-2xl);
   font-size: var(--ork-font-size-base);
   line-height: 1.5;
 }
@@ -1706,7 +1706,7 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
   background: #fff8e1;
   border: 1px solid #ffcc02;
   border-left: 4px solid #f9a825;
-  border-radius: 6px;
+  border-radius: var(--ork-radius-md);
   padding: 14px 16px;
   margin-bottom: 24px;
 }
@@ -1763,7 +1763,7 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
 .sor-parks-risk-badge {
   display: inline-block;
   padding: 2px 8px;
-  border-radius: 10px;
+  border-radius: var(--ork-radius-xl);
   font-size: var(--ork-font-size-sm);
   font-weight: 700;
 }
@@ -1783,7 +1783,7 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
   overflow-x: auto;
   margin-bottom: 24px;
   border: 1px solid var(--ork-border);
-  border-radius: 6px;
+  border-radius: var(--ork-radius-md);
   background: var(--ork-card-bg);
 }
 
@@ -1874,7 +1874,7 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
 .sor-parks-chart-outer {
   overflow-x: auto;
   border: 1px solid var(--ork-border);
-  border-radius: 6px;
+  border-radius: var(--ork-radius-md);
   background: var(--ork-card-bg);
 }
 
@@ -1888,7 +1888,7 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
   background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
   background-size: 200% 100%;
   animation: sor-shimmer 1.4s infinite;
-  border-radius: 4px;
+  border-radius: var(--ork-radius-sm);
 }
 
 .sor-parks-skeleton-cards {
@@ -1901,13 +1901,13 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
 .sor-parks-skeleton-card {
   flex: 1 1 140px;
   height: 72px;
-  border-radius: 6px;
+  border-radius: var(--ork-radius-md);
 }
 
 .sor-parks-skeleton-text {
   height: 14px;
   margin-bottom: 8px;
-  border-radius: 3px;
+  border-radius: var(--ork-radius-xs);
 }
 
 .sor-parks-skeleton-text-short {
@@ -1916,13 +1916,13 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
 
 .sor-parks-skeleton-table {
   height: 200px;
-  border-radius: 6px;
+  border-radius: var(--ork-radius-md);
   margin-bottom: 24px;
 }
 
 .sor-parks-skeleton-chart {
   height: 350px;
-  border-radius: 6px;
+  border-radius: var(--ork-radius-md);
 }
 
 /* Section heading reset (global h-tags get gray box in orkui.css) */
@@ -1954,14 +1954,14 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
 .sor-skeleton-card {
   flex: 1;
   height: 96px;
-  border-radius: 8px;
+  border-radius: var(--ork-radius-lg);
   background: linear-gradient(90deg, #e0e0e0 25%, #ebebeb 50%, #e0e0e0 75%);
   background-size: 400% 100%;
   animation: sor-shimmer 1.4s infinite;
 }
 #sor-players-skeleton .sor-skeleton-bar {
   height: 20px;
-  border-radius: 4px;
+  border-radius: var(--ork-radius-sm);
   background: linear-gradient(90deg, #e0e0e0 25%, #ebebeb 50%, #e0e0e0 75%);
   background-size: 400% 100%;
   animation: sor-shimmer 1.4s infinite;
@@ -1971,7 +1971,7 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
 #sor-players-skeleton .sor-skeleton-bar.medium { width: 80%; }
 #sor-players-skeleton .sor-skeleton-chart {
   height: 300px;
-  border-radius: 8px;
+  border-radius: var(--ork-radius-lg);
   background: linear-gradient(90deg, #e0e0e0 25%, #ebebeb 50%, #e0e0e0 75%);
   background-size: 400% 100%;
   animation: sor-shimmer 1.4s infinite;
@@ -1994,9 +1994,9 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
 
 .sor-players-card {
   background: var(--ork-card-bg);
-  border-radius: 10px;
+  border-radius: var(--ork-radius-xl);
   padding: 18px 16px 14px;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+  box-shadow: var(--ork-shadow-tile);
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -2007,7 +2007,7 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
 }
 .sor-players-card:hover {
   transform: translateY(-2px);
-  box-shadow: 0 6px 18px rgba(0,0,0,0.12);
+  box-shadow: var(--ork-shadow-dropdown);
 }
 .sor-players-card-icon {
   position: absolute;
@@ -2049,9 +2049,9 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
 }
 .sor-players-prose-col {
   background: var(--ork-card-bg);
-  border-radius: 10px;
+  border-radius: var(--ork-radius-xl);
   padding: 18px 20px;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.07);
+  box-shadow: var(--ork-shadow-tile);
   font-size: var(--ork-font-size-lg);
   color: #333;
   line-height: 1.7;
@@ -2077,7 +2077,7 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
 .sor-players-normal-callout {
   background: #fffbf0;
   border-left: 4px solid #e67e22;
-  border-radius: 0 8px 8px 0;
+  border-radius: 0 var(--ork-radius-lg) var(--ork-radius-lg) 0;
   padding: 10px 14px;
   font-size: var(--ork-font-size-base);
   color: #7a5c1e;
@@ -2091,9 +2091,9 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
 /* ---- Trend chart ---- */
 .sor-players-chart-wrap {
   background: var(--ork-card-bg);
-  border-radius: 10px;
+  border-radius: var(--ork-radius-xl);
   padding: 16px;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.07);
+  box-shadow: var(--ork-shadow-tile);
   margin-bottom: 24px;
 }
 .sor-players-chart-title {
@@ -2126,7 +2126,7 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
   background: #1a1a2e;
   color: #fff;
   border: none;
-  border-radius: 8px;
+  border-radius: var(--ork-radius-lg);
   padding: 11px 18px;
   font-size: var(--ork-font-size-lg);
   font-weight: 600;
@@ -2167,7 +2167,7 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
 <style>
 /* ===== New Player Retention ===== */
 .sor-ret-grid { display:flex; flex-wrap:wrap; gap:10px; margin:8px 0; }
-.sor-ret-card { flex:1 1 130px; min-width:120px; background:var(--ork-card-bg); border:1px solid var(--ork-border); border-radius:8px; padding:12px 10px; text-align:center; }
+.sor-ret-card { flex:1 1 130px; min-width:120px; background:var(--ork-card-bg); border:1px solid var(--ork-border); border-radius:var(--ork-radius-lg); padding:12px 10px; text-align:center; }
 .sor-ret-val { font-size:var(--ork-font-size-4xl); font-weight:700; color:#2b6cb0; }
 .sor-ret-lbl { font-size:var(--ork-font-size-xs); color:#718096; margin-top:4px; line-height:1.3; }
 .sor-ret-sub { font-size:var(--ork-font-size-base); font-weight:600; color:#4a5568; margin-top:6px; }
@@ -2187,8 +2187,8 @@ html[data-theme="dark"] .sor-ret-sub { color:var(--ork-text,#e2e8f0); }
   flex: 1 1 400px;
   min-width: 300px;
   background: var(--ork-card-bg);
-  border-radius: 8px;
-  box-shadow: 0 1px 6px rgba(0,0,0,0.08);
+  border-radius: var(--ork-radius-lg);
+  box-shadow: var(--ork-shadow-tile);
   padding: 12px;
 }
 .sor-longevity-legend {
@@ -2205,7 +2205,7 @@ html[data-theme="dark"] .sor-ret-sub { color:var(--ork-text,#e2e8f0); }
   border-bottom: 1px solid #f0f0f0;
 }
 .sor-lon-legend-item:last-child { border-bottom: none; }
-.sor-lon-swatch { width: 14px; height: 14px; border-radius: 3px; flex-shrink: 0; }
+.sor-lon-swatch { width: 14px; height: 14px; border-radius: var(--ork-radius-xs); flex-shrink: 0; }
 .sor-lon-label  { flex: 1; color: #444; font-weight: 600; }
 .sor-lon-count  { color: #888; font-size: var(--ork-font-size-sm); white-space: nowrap; }
 .sor-lon-pct    { color: #2980b9; font-size: var(--ork-font-size-sm); font-weight: 700; min-width: 38px; text-align: right; }
@@ -2392,7 +2392,7 @@ html[data-theme="dark"] .sor-ret-sub { color:var(--ork-text,#e2e8f0); }
 /* ---- Filter Card ---- */
 html[data-theme="dark"] .sor-filter-card {
   background: var(--ork-card-bg);
-  box-shadow: 0 2px 12px rgba(0,0,0,0.4);
+  box-shadow: var(--ork-shadow-tile);
 }
 html[data-theme="dark"] .sor-filter-heading {
   color: var(--ork-text);
@@ -2479,7 +2479,7 @@ html[data-theme="dark"] .sor-section-subtitle {
 /* ---- Executive Scorecard / KPI cards ---- */
 html[data-theme="dark"] .sor-kpi-card {
   background: var(--ork-card-bg);
-  box-shadow: 0 2px 8px rgba(0,0,0,0.35);
+  box-shadow: var(--ork-shadow-tile);
 }
 html[data-theme="dark"] .sor-kpi-label {
   color: var(--ork-text-muted);
@@ -2510,7 +2510,7 @@ html[data-theme="dark"] .sor-diversity-card {
 /* ---- Kingdoms table (.sor-table) ---- */
 html[data-theme="dark"] .sor-table {
   background: var(--ork-card-bg);
-  box-shadow: 0 1px 6px rgba(0,0,0,0.35);
+  box-shadow: var(--ork-shadow-tile);
 }
 html[data-theme="dark"] .sor-table tbody tr {
   border-bottom-color: var(--ork-border);
@@ -2568,13 +2568,13 @@ html[data-theme="dark"] .sor-count-cell {
 /* ---- Chart card (.sor-chart-card) ---- */
 html[data-theme="dark"] .sor-chart-card {
   background: var(--ork-card-bg);
-  box-shadow: 0 1px 6px rgba(0,0,0,0.35);
+  box-shadow: var(--ork-shadow-tile);
 }
 
 /* ---- Class table (.sor-class-table) ---- */
 html[data-theme="dark"] .sor-class-table {
   background: var(--ork-card-bg);
-  box-shadow: 0 1px 4px rgba(0,0,0,0.35);
+  box-shadow: var(--ork-shadow-tile);
 }
 html[data-theme="dark"] .sor-class-table caption {
   color: var(--ork-text-muted);
@@ -2603,7 +2603,7 @@ html[data-theme="dark"] .sor-chart-title {
 }
 html[data-theme="dark"] #sor-classes-chart {
   background: var(--ork-card-bg);
-  box-shadow: 0 1px 4px rgba(0,0,0,0.35);
+  box-shadow: var(--ork-shadow-tile);
 }
 html[data-theme="dark"] .sor-note,
 html[data-theme="dark"] .sor-table-label {
@@ -2614,7 +2614,7 @@ html[data-theme="dark"] .sor-table-label {
 html[data-theme="dark"] .sor-parks-stat-card {
   background: var(--ork-card-bg);
   border-color: var(--ork-border);
-  box-shadow: 0 1px 3px rgba(0,0,0,0.35);
+  box-shadow: var(--ork-shadow-tile);
 }
 html[data-theme="dark"] .sor-parks-stat-card .sor-parks-stat-value {
   /* Default cyan stays visible; brighten for dark bg */
@@ -2755,10 +2755,10 @@ html[data-theme="dark"] .sor-parks-skeleton-chart {
 /* ---- Players stat cards ---- */
 html[data-theme="dark"] .sor-players-card {
   background: var(--ork-card-bg);
-  box-shadow: 0 2px 8px rgba(0,0,0,0.35);
+  box-shadow: var(--ork-shadow-tile);
 }
 html[data-theme="dark"] .sor-players-card:hover {
-  box-shadow: 0 6px 18px rgba(0,0,0,0.45);
+  box-shadow: var(--ork-shadow-dropdown);
 }
 html[data-theme="dark"] .sor-players-card-value {
   color: var(--ork-text);
@@ -2770,7 +2770,7 @@ html[data-theme="dark"] .sor-players-card-label {
 /* ---- Players prose cols ---- */
 html[data-theme="dark"] .sor-players-prose-col {
   background: var(--ork-card-bg);
-  box-shadow: 0 2px 8px rgba(0,0,0,0.35);
+  box-shadow: var(--ork-shadow-tile);
   color: var(--ork-text);
 }
 html[data-theme="dark"] .sor-players-prose-col h4 {
@@ -2794,7 +2794,7 @@ html[data-theme="dark"] .sor-players-normal-callout strong {
 /* ---- Players chart wrap & title ---- */
 html[data-theme="dark"] .sor-players-chart-wrap {
   background: var(--ork-card-bg);
-  box-shadow: 0 2px 8px rgba(0,0,0,0.35);
+  box-shadow: var(--ork-shadow-tile);
 }
 html[data-theme="dark"] .sor-players-chart-title {
   color: var(--ork-text);
@@ -2813,7 +2813,7 @@ html[data-theme="dark"] .sor-players-tenyear-toggle:hover {
 /* ---- Longevity chart wrap & legend ---- */
 html[data-theme="dark"] #sor-longevity-chart {
   background: var(--ork-card-bg);
-  box-shadow: 0 1px 6px rgba(0,0,0,0.35);
+  box-shadow: var(--ork-shadow-tile);
 }
 html[data-theme="dark"] .sor-lon-legend-item {
   border-bottom-color: var(--ork-border);
@@ -2846,8 +2846,8 @@ html[data-theme="dark"] .sor-lon-pct {
 .sor-awards-chart-card {
   padding: 16px 14px 12px;
   background: var(--ork-card-bg);
-  border-radius: 8px;
-  box-shadow: 0 1px 6px rgba(0,0,0,0.08);
+  border-radius: var(--ork-radius-lg);
+  box-shadow: var(--ork-shadow-tile);
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -2873,8 +2873,8 @@ html[data-theme="dark"] .sor-lon-pct {
 }
 .sor-awards-table-wrap {
   background: var(--ork-card-bg);
-  border-radius: 8px;
-  box-shadow: 0 1px 6px rgba(0,0,0,0.08);
+  border-radius: var(--ork-radius-lg);
+  box-shadow: var(--ork-shadow-tile);
   padding: 14px 16px 16px;
   overflow-x: auto;
 }
@@ -2925,7 +2925,7 @@ html[data-theme="dark"] .sor-lon-pct {
 .sor-awards-peerage-pill {
   display: inline-block;
   padding: 2px 9px;
-  border-radius: 10px;
+  border-radius: var(--ork-radius-xl);
   font-size: var(--ork-font-size-sm);
   font-weight: 700;
   letter-spacing: 0.04em;
@@ -2947,7 +2947,7 @@ html[data-theme="dark"] .sor-lon-pct {
 .sor-awards-skeleton-chart {
   height: 280px;
   margin: 12px 0 14px;
-  border-radius: 8px;
+  border-radius: var(--ork-radius-lg);
 }
 
 /* ---- Data accuracy note ---- */
@@ -2960,7 +2960,7 @@ html[data-theme="dark"] .sor-lon-pct {
   background: var(--ork-alert-info-bg);
   border: 1px solid var(--ork-border, #cfe2f3);
   border-left: 3px solid #2980b9;
-  border-radius: 6px;
+  border-radius: var(--ork-radius-md);
   font-size: var(--ork-font-size-base);
   line-height: 1.45;
   color: var(--ork-text-secondary, #4a5568);
@@ -3018,7 +3018,7 @@ html[data-theme="dark"] .sor-awards-data-note strong {
 html[data-theme="dark"] .sor-awards-chart-card,
 html[data-theme="dark"] .sor-awards-table-wrap {
   background: var(--ork-card-bg);
-  box-shadow: 0 1px 6px rgba(0,0,0,0.35);
+  box-shadow: var(--ork-shadow-tile);
 }
 html[data-theme="dark"] .sor-awards-chart-title,
 html[data-theme="dark"] .sor-awards-table-title {
@@ -3854,7 +3854,7 @@ html[data-theme="dark"] .sor-awards-skeleton-pie {
         trendHtml = p.trend_years.map(function (y) {
           var ht = Math.max(4, Math.round((y.count / maxC) * 24));
           var clr = y.count <= 5 ? '#e74c3c' : (y.count <= 12 ? '#e67e22' : '#7f8c8d');
-          return '<span title="' + y.year + ': ' + y.count + ' sign-ins" style="display:inline-block;width:10px;height:' + ht + 'px;background:' + clr + ';margin:0 1px;vertical-align:bottom;border-radius:2px 2px 0 0"></span>';
+          return '<span title="' + y.year + ': ' + y.count + ' sign-ins" style="display:inline-block;width:10px;height:' + ht + 'px;background:' + clr + ';margin:0 1px;vertical-align:bottom;border-radius:var(--ork-radius-xs) var(--ork-radius-xs) 0 0"></span>';
         }).join('');
         trendHtml = '<span style="display:inline-flex;align-items:flex-end;height:26px;gap:0">' + trendHtml + '</span>';
       }

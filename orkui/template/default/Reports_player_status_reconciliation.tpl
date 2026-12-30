@@ -36,7 +36,7 @@ if (($report_type ?? null) === 'Park') {
 	margin-bottom: 32px;
 	background: var(--rp-bg-table, var(--ork-card-bg));
 	border: 1px solid var(--ork-border);
-	border-radius: 8px;
+	border-radius: var(--ork-radius-lg);
 	padding: 12px 14px;
 	box-shadow: var(--ork-shadow-card);
 }
@@ -45,7 +45,7 @@ if (($report_type ?? null) === 'Park') {
 	align-items: center;
 	justify-content: space-between;
 	padding: 12px 16px;
-	border-radius: 6px;
+	border-radius: var(--ork-radius-md);
 	margin-bottom: 12px;
 }
 .psr-section-header h3 {
@@ -61,10 +61,10 @@ if (($report_type ?? null) === 'Park') {
 .psr-bulk-bar {
 	display: flex; align-items: center; gap: 12px;
 	padding: 8px 12px; background: var(--ork-bg-inset); border: 1px solid var(--ork-border);
-	border-radius: 5px; margin-bottom: 10px; font-size: var(--ork-font-size-base);
+	border-radius: var(--ork-radius-md); margin-bottom: 10px; font-size: var(--ork-font-size-base);
 }
 .psr-bulk-bar button {
-	border: none; border-radius: 4px; padding: 5px 14px;
+	border: none; border-radius: var(--ork-radius-sm); padding: 5px 14px;
 	font-size: var(--ork-font-size-base); font-weight: 500; cursor: pointer; color: #fff;
 	transition: opacity 0.15s;
 }
@@ -77,7 +77,7 @@ if (($report_type ?? null) === 'Park') {
 .psr-bulk-bar .psr-select-all-label input { margin-right: 4px; vertical-align: middle; }
 
 .psr-action-btn {
-	border: none; border-radius: 4px; padding: 4px 12px;
+	border: none; border-radius: var(--ork-radius-sm); padding: 4px 12px;
 	font-size: var(--ork-font-size-sm); font-weight: 500; cursor: pointer; color: #fff;
 	transition: opacity 0.15s;
 }
@@ -114,7 +114,7 @@ html[data-theme="dark"] #psr-table-deactivate_wrapper .dataTables_length select 
 }
 html[data-theme="dark"] #psr-table-reactivate_wrapper .dataTables_filter input:focus,
 html[data-theme="dark"] #psr-table-deactivate_wrapper .dataTables_filter input:focus {
-  border-color: #63b3ed !important; box-shadow: 0 0 0 3px rgba(99,179,237,0.15) !important;
+  border-color: #63b3ed !important; box-shadow: var(--ork-shadow-focus-wide) !important;
 }
 html[data-theme="dark"] #psr-table-reactivate_wrapper .dataTables_filter label,
 html[data-theme="dark"] #psr-table-deactivate_wrapper .dataTables_filter label,

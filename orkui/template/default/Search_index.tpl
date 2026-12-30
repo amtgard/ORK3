@@ -26,7 +26,7 @@ html:not([data-theme="light"]):not([data-theme="dark"]) .sr-header-title {
 
 /* ── Search bar ── */
 .sr-search-card {
-	background:var(--ork-card-bg); border:1px solid var(--ork-border); border-radius:8px;
+	background:var(--ork-card-bg); border:1px solid var(--ork-border); border-radius:var(--ork-radius-lg);
 	padding:16px 20px; display:flex; align-items:center; gap:14px;
 }
 .sr-search-label {
@@ -39,14 +39,14 @@ html:not([data-theme="light"]):not([data-theme="dark"]) .sr-header-title {
 }
 .sr-search-input {
 	width:100%; padding:8px 12px 8px 36px;
-	border:1px solid var(--ork-input-border); border-radius:6px;
+	border:1px solid var(--ork-input-border); border-radius:var(--ork-radius-md);
 	font-size:var(--ork-font-size-md); color:#2d3748; background:var(--ork-input-bg);
 	outline:none; box-sizing:border-box;
 	transition:border-color .15s, box-shadow .15s;
 }
 .sr-search-input:focus {
 	border-color:#3182ce; background:var(--ork-card-bg);
-	box-shadow:0 0 0 3px rgba(49,130,206,.15);
+	box-shadow:var(--ork-shadow-focus-wide);
 }
 .sr-search-icon {
 	position:absolute; left:10px; top:50%; transform:translateY(-50%);
@@ -58,7 +58,7 @@ html:not([data-theme="light"]):not([data-theme="dark"]) .sr-header-title {
 
 /* ── Results card ── */
 .sr-results-card {
-	background:var(--ork-card-bg); border:1px solid var(--ork-border); border-radius:8px;
+	background:var(--ork-card-bg); border:1px solid var(--ork-border); border-radius:var(--ork-radius-lg);
 	overflow:hidden;
 }
 .sr-results-header {
@@ -73,7 +73,7 @@ html:not([data-theme="light"]):not([data-theme="dark"]) .sr-header-title {
 .sr-results-title i { color:#3182ce; }
 .sr-results-count {
 	font-size:var(--ork-font-size-sm); color:#718096; background:#edf2f7;
-	padding:2px 8px; border-radius:10px;
+	padding:2px 8px; border-radius:var(--ork-radius-xl);
 }
 .sr-table {
 	width:100%; border-collapse:collapse;
@@ -104,7 +104,7 @@ html:not([data-theme="light"]):not([data-theme="dark"]) .sr-header-title {
 .sr-row-inactive:hover td { color:#718096; }
 .sr-badge-inactive {
 	display:inline-block; font-size:var(--ork-font-size-2xs); font-weight:600;
-	background:#f0f0f0; color:#a0aec0; border-radius:4px;
+	background:#f0f0f0; color:#a0aec0; border-radius:var(--ork-radius-sm);
 	padding:1px 5px; margin-left:5px; vertical-align:middle;
 	font-style:normal;
 }
@@ -114,7 +114,7 @@ html:not([data-theme="light"]):not([data-theme="dark"]) .sr-header-title {
 .sr-row-banned:hover td { background:#fed7d7; }
 .sr-badge-banned {
 	display:inline-block; font-size:var(--ork-font-size-2xs); font-weight:600;
-	background:#fc8181; color:#fff; border-radius:4px;
+	background:#fc8181; color:#fff; border-radius:var(--ork-radius-sm);
 	padding:1px 5px; margin-left:5px; vertical-align:middle;
 	font-style:normal;
 }

@@ -31,7 +31,7 @@
 .rc-group-hdr td { background: #ebf8ff; color: #2b6cb0; font-weight: 600; font-size: var(--ork-font-size-sm);
                    padding: 7px 14px; border-top: 2px solid #bee3f8; }
 .rc-real-badge  { display: inline-flex; align-items: center; gap: 4px; background: #fff;
-                  border: 1px solid #90cdf4; border-radius: 10px; padding: 1px 8px;
+                  border: 1px solid #90cdf4; border-radius: var(--ork-radius-xl); padding: 1px 8px;
                   font-size: var(--ork-font-size-xs); color: #2b6cb0; margin-left: 8px; font-weight: 400; }
 .rc-no-badge    { color: var(--ork-text-hint); border-color: var(--ork-border); background: transparent; }
 
@@ -40,14 +40,14 @@
 .rc-table input[type="number"],
 .rc-table input[type="date"],
 .rc-table select {
-	padding: 5px 7px; border: 1.5px solid var(--ork-input-border); border-radius: 5px;
+	padding: 5px 7px; border: 1.5px solid var(--ork-input-border); border-radius: var(--ork-radius-md);
 	font-size: var(--ork-font-size-sm); background: var(--ork-input-bg); color: #2d3748; width: 100%;
 	box-sizing: border-box; transition: border-color .15s;
 }
 .rc-table input[type="text"]:focus,
 .rc-table input[type="number"]:focus,
 .rc-table input[type="date"]:focus,
-.rc-table select:focus { background: var(--ork-card-bg); border-color: #90cdf4; outline: none; box-shadow: 0 0 0 3px rgba(66,153,225,.15); }
+.rc-table select:focus { background: var(--ork-card-bg); border-color: #90cdf4; outline: none; box-shadow: var(--ork-shadow-focus-wide); }
 .rc-table input[type="number"] { width: 62px; }
 .rc-table input[type="date"]   { width: 148px; }
 .rc-table select               { min-width: 160px; }
@@ -56,7 +56,7 @@
 .rc-search-wrap   { position: relative; min-width: 130px; }
 .rc-ac-results    { position: absolute; left: 0; right: 0; top: 100%; z-index: 200;
                     background: var(--ork-card-bg); border: 1px solid var(--ork-input-border); border-top: none;
-                    border-radius: 0 0 6px 6px; max-height: 180px; overflow-y: auto;
+                    border-radius: 0 0 var(--ork-radius-md) var(--ork-radius-md); max-height: 180px; overflow-y: auto;
                     box-shadow: var(--ork-shadow-dropdown); display: none; }
 .rc-ac-item       { padding: 6px 10px; cursor: pointer; font-size: var(--ork-font-size-sm); color: #2d3748; }
 .rc-ac-item:hover { background: #ebf8ff; }
@@ -85,7 +85,7 @@ html[data-theme="dark"] .rc-table input[type="text"],
 html[data-theme="dark"] .rc-table input[type="number"],
 html[data-theme="dark"] .rc-table input[type="date"],
 html[data-theme="dark"] .rc-table select { background: var(--ork-input-bg); border-color: var(--ork-input-border); color: var(--ork-text); }
-html[data-theme="dark"] .rc-ac-results { background: var(--ork-card-bg); border-color: var(--ork-border); box-shadow: 0 4px 12px rgba(0,0,0,0.4); }
+html[data-theme="dark"] .rc-ac-results { background: var(--ork-card-bg); border-color: var(--ork-border); box-shadow: var(--ork-shadow-dropdown); }
 html[data-theme="dark"] .rc-ac-item { color: var(--ork-text); }
 html[data-theme="dark"] .rc-ac-item:hover { background: var(--ork-bg-secondary); }
 html[data-theme="dark"] .rc-ac-item-sub { color: var(--ork-text-muted); }
@@ -96,7 +96,7 @@ html[data-theme="dark"] .rc-row-errmsg { color: #feb2b2; }
 <div class="rc-wrap">
 
 	<!-- ── Banner hero (ec- pattern) ── -->
-	<div class="ec-banner" style="border-radius:10px;margin-bottom:0">
+	<div class="ec-banner" style="border-radius:var(--ork-radius-xl);margin-bottom:0">
 		<div class="ec-banner-bg" style="background-image:url('<?= htmlspecialchars($heraldryUrl) ?>')"></div>
 		<div class="ec-banner-heraldry">
 			<img src="<?= htmlspecialchars($heraldryUrl) ?>"
@@ -115,11 +115,11 @@ html[data-theme="dark"] .rc-row-errmsg { color: #feb2b2; }
 	</div>
 
 	<!-- ── Content card ── -->
-	<div class="adm-card" style="border-radius:0 0 10px 10px;border-top:none">
+	<div class="adm-card" style="border-radius:0 0 var(--ork-radius-xl) var(--ork-radius-xl);border-top:none">
 
 		<?php if (!$canEditAdmin): ?>
 		<!-- Read-only info banner for players viewing their own profile -->
-		<div style="background:#ebf8ff;border:1px solid #90cdf4;border-radius:8px;padding:16px 20px;margin:20px 20px 0">
+		<div style="background:#ebf8ff;border:1px solid #90cdf4;border-radius:var(--ork-radius-lg);padding:16px 20px;margin:20px 20px 0">
 			<div style="font-weight:600;color:#2b6cb0;margin-bottom:6px"><i class="fas fa-info-circle" style="margin-right:6px"></i>About Your Historical Awards</div>
 			<p style="margin:0 0 10px;font-size:var(--ork-font-size-base);color:#2d3748;line-height:1.6">These are awards that were imported from historical records before the current award system was in place. They haven't been matched to your official award history yet, which means they may not be reflected in your class levels or progress bars. If you see a progress bar with a ~ before the number, likely it is because of historical records not having a correct rank.</p>
 			<p style="margin:0 0 10px;font-size:var(--ork-font-size-base);color:#2d3748;line-height:1.6">To have these reconciled, contact your park or kingdom leadership and ask them to use the <strong>Reconcile Historical Awards</strong> tool on your profile.</p>

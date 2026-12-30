@@ -17,7 +17,7 @@ foreach ((is_array($Legends ?? null) ? $Legends : array()) as $_lgr) {
 .lgr-root { max-width: 1000px; margin: 16px auto 0; }
 .lgr-card {
 	margin: 0 0 20px; padding: 18px 26px 20px; text-align: center;
-	background: #f7efe0; border: 1px solid #dcc9a4; border-radius: 8px; color: #5a4220;
+	background: #f7efe0; border: 1px solid #dcc9a4; border-radius: var(--ork-radius-lg); color: #5a4220;
 }
 .lgr-hall { margin: 0 0 10px; font: 700 var(--ork-font-size-5xl)/1.2 Georgia, 'Times New Roman', serif; overflow-wrap: anywhere; }
 .lgr-title { margin: 0 0 8px; color: #8a6a33; font: 700 var(--ork-font-size-xs)/1 system-ui, sans-serif; letter-spacing: .2em; text-transform: uppercase; }
@@ -34,7 +34,7 @@ foreach ((is_array($Legends ?? null) ? $Legends : array()) as $_lgr) {
 .lgr-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
 a.lgr-entry, a.lgr-entry:visited {
 	display: block; padding: 12px 15px; min-height: 44px; box-sizing: border-box;
-	background: #fdfaf3; border: 1px solid #e6dcc8; border-radius: 8px; text-decoration: none;
+	background: #fdfaf3; border: 1px solid #e6dcc8; border-radius: var(--ork-radius-lg); text-decoration: none;
 }
 a.lgr-entry:hover, a.lgr-entry:focus-visible { border-color: #b08d4f; }
 .lgr-name { color: #3f3423; font: var(--ork-font-size-xl)/1.4 Georgia, 'Times New Roman', serif; overflow-wrap: anywhere; }

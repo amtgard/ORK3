@@ -21,7 +21,7 @@ $c = $Court;
 .cr-artisan-role { color: #718096; }
 .cr-maker { display: block; font-size: var(--ork-font-size-sm); color: #718096; }
 .cr-none { color: #a0aec0; font-style: italic; }
-.cr-empty { text-align: center; color: #718096; padding: 40px 20px; border: 1px dashed #cbd5e0; border-radius: 8px; }
+.cr-empty { text-align: center; color: #718096; padding: 40px 20px; border: 1px dashed #cbd5e0; border-radius: var(--ork-radius-lg); }
 html[data-theme="dark"] .cr-sub, html[data-theme="dark"] .cr-rank, html[data-theme="dark"] .cr-maker, html[data-theme="dark"] .cr-artisan-role { color: #a0aec0; }
 html[data-theme="dark"] .cr-table th { color: #a0aec0; border-color: #2d3748; }
 html[data-theme="dark"] .cr-back { color: #9aa6ff; }
@@ -47,7 +47,7 @@ html[data-theme="dark"] .cr-head h1 { background: none; border: none; padding: 0
 	.cr-back { padding: 12px 0; margin-bottom: 4px; }
 	.cr-head h1 { font-size: var(--ork-font-size-3xl); }
 	.cr-table thead { display: none; }
-	.cr-table tr { display: block; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px 14px; margin-bottom: 10px; }
+	.cr-table tr { display: block; border: 1px solid #e2e8f0; border-radius: var(--ork-radius-lg); padding: 12px 14px; margin-bottom: 10px; }
 	.cr-table td { display: block; width: auto; padding: 0; border-bottom: none; }
 	.cr-table td.cr-recipient { font-size: var(--ork-font-size-xl); line-height: 1.4; }
 	.cr-table td.cr-award { font-size: var(--ork-font-size-lg); line-height: 1.4; margin-top: 2px; }

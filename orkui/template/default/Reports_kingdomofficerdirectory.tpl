@@ -38,7 +38,7 @@ foreach ($_od_rows as $_r) {
 .od-officer-link { color: var(--rp-accent); text-decoration: none; font-weight: 500; }
 .od-officer-link:hover { color: var(--rp-accent-mid); text-decoration: underline; }
 .od-vacant-badge {
-	display: inline-block; padding: 1px 7px; border-radius: 9px;
+	display: inline-block; padding: 1px 7px; border-radius: var(--ork-radius-pill);
 	font-size: var(--ork-font-size-2xs); font-weight: 700; text-transform: uppercase;
 	letter-spacing: 0.05em; background: #fff1f2; color: #be123c;
 	border: 1px solid #fecdd3;

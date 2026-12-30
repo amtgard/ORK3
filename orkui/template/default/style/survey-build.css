@@ -67,7 +67,7 @@
     align-items: center;
     gap: 6px;
     padding: 3px 10px;
-    border-radius: 999px;
+    border-radius: var(--ork-radius-pill);
     border: 1px solid rgba(255, 255, 255, 0.35);
     background: rgba(255, 255, 255, 0.16);
     font-size: var(--ork-font-size-xs);
@@ -442,7 +442,7 @@
     top: 0; bottom: 0;
     left: -1px;
     width: 2px;
-    border-radius: 1px;
+    border-radius: var(--ork-radius-xs);
     background: transparent;
     transition: background .15s;
     pointer-events: none;
@@ -880,7 +880,7 @@ body:has(#svb-toc) { overflow-x: clip; }
     align-items: center;
     gap: 5px;
     padding: 2px 8px;
-    border-radius: 999px;
+    border-radius: var(--ork-radius-pill);
     border: 1px solid var(--ork-border-dark);
     background: var(--ork-bg-secondary);
     font-size: var(--ork-font-size-xs);
@@ -1166,8 +1166,8 @@ body:has(#svb-toc) { overflow-x: clip; }
 .svb-glyph-dot { border-radius: 50%; }
 /* Keeps the "Add option or add 'Other'" line on the same left rail. */
 .svb-glyph-ghost { border-color: transparent; }
-.svb-glyph-box { border-radius: 3px; }
-.svb-glyph-num { border-radius: 3px; border-style: dashed; }
+.svb-glyph-box { border-radius: var(--ork-radius-xs); }
+.svb-glyph-num { border-radius: var(--ork-radius-xs); border-style: dashed; }
 
 .svb-optrow .svb-optlabel {
     flex: 1 1 auto;
@@ -1204,7 +1204,7 @@ body:has(#svb-toc) { overflow-x: clip; }
 .svb-other-tag {
     flex: 0 0 auto;
     padding: 2px 8px;
-    border-radius: 999px;
+    border-radius: var(--ork-radius-pill);
     background: var(--sv-accent-soft);
     color: var(--sv-accent);
     font-size: var(--ork-font-size-xs);
@@ -1391,7 +1391,7 @@ body:has(#svb-toc) { overflow-x: clip; }
 .svb-switch-track {
     position: absolute;
     inset: 0;
-    border-radius: 999px;
+    border-radius: var(--ork-radius-pill);
     background: var(--ork-border-dark);
     transition: background 0.15s;
     pointer-events: none;
@@ -1624,7 +1624,7 @@ body:has(#svb-toc) { overflow-x: clip; }
     margin-top: 2px;
     padding: 3px 8px;
     border: 1px solid var(--ork-border);
-    border-radius: 999px;
+    border-radius: var(--ork-radius-pill);
     background: var(--ork-surface-light);
     color: var(--ork-text);
     font-size: var(--ork-font-size-sm);
@@ -2371,7 +2371,7 @@ html[data-theme="dark"] .svb-consent-quote {
 .svb-pw-bands tr.svb-pw-here > * { background: var(--sv-accent-soft); font-weight: 600; }
 .svb-pw-stages { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
 .svb-pw-stages li { display: flex; gap: 8px; align-items: baseline; }
-.svb-pw-swatch { flex: 0 0 auto; width: 12px; height: 12px; border-radius: 3px; background: var(--sv-pw-0); transform: translateY(1px); }
+.svb-pw-swatch { flex: 0 0 auto; width: 12px; height: 12px; border-radius: var(--ork-radius-xs); background: var(--sv-pw-0); transform: translateY(1px); }
 .svb-pw-stages li[data-level="1"] .svb-pw-swatch { background: var(--sv-pw-1); }
 .svb-pw-stages li[data-level="2"] .svb-pw-swatch { background: var(--sv-pw-2); }
 .svb-pw-stages li[data-level="3"] .svb-pw-swatch { background: var(--sv-pw-3); }

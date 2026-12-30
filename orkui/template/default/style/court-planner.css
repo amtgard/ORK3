@@ -48,7 +48,7 @@ html[data-theme="dark"] {
 .cp-back:hover { color: #fff; }
 
 /* ---- Hero ---- */
-.cp-hero { position: relative; background: #1a2744; min-height: 160px; display: flex; align-items: center; margin-top: 3px; margin-bottom: 20px; overflow: hidden; border-radius: 10px; }
+.cp-hero { position: relative; background: #1a2744; min-height: 160px; display: flex; align-items: center; margin-top: 3px; margin-bottom: 20px; overflow: hidden; border-radius: var(--ork-radius-xl); }
 .cp-hero-bg { position: absolute; top: -10px; left: -10px; right: -10px; bottom: -10px; background-size: cover; background-position: center; opacity: 0.14; filter: blur(6px); }
 .cp-hero-content { position: relative; z-index: 1; width: 100%; padding: 24px 30px; display: flex; align-items: center; gap: 24px; box-sizing: border-box; }
 .cp-heraldry-wrap { position: relative; flex-shrink: 0; }
@@ -67,34 +67,34 @@ html[data-theme="dark"] {
 .cp-hero-back-row { padding: 10px 24px 0; }
 
 /* ---- Badges ---- */
-.cp-badge { display: inline-block; padding: 4px 11px; border-radius: 12px; font-size: var(--ork-font-size-sm); font-weight: 700; }
+.cp-badge { display: inline-block; padding: 4px 11px; border-radius: var(--ork-radius-2xl); font-size: var(--ork-font-size-sm); font-weight: 700; }
 /* Court status modifiers — same palette the inline style used, now themeable. */
 .cp-badge-draft     { background: #edf2f7; color: #718096; }
 .cp-badge-published { background: #ebf8ff; color: #2b6cb0; }
 .cp-badge-complete  { background: #f0fff4; color: #276749; }
 /* Award status badge (small) */
-.cp-aw-badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: var(--ork-font-size-xs); font-weight: 700; }
+.cp-aw-badge { display: inline-block; padding: 2px 8px; border-radius: var(--ork-radius-xl); font-size: var(--ork-font-size-xs); font-weight: 700; }
 
 /* ---- Mode badge (Run at Court / Locked as Plan) ---- */
-.cp-mode-badge { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 12px; font-size: var(--ork-font-size-xs); font-weight: 700; letter-spacing: .02em; }
+.cp-mode-badge { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: var(--ork-radius-2xl); font-size: var(--ork-font-size-xs); font-weight: 700; letter-spacing: .02em; }
 .cp-mode-run  { background: rgba(255,255,255,.16); color: #fff; }
 .cp-mode-plan { background: rgba(214,158,46,.9); color: #1a2744; }
 
 /* ---- Buttons ---- */
-.cp-btn-primary { background: #2c5282; color: #fff; border: none; padding: 8px 14px; border-radius: 6px; font-size: var(--ork-font-size-base); font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.cp-btn-primary { background: #2c5282; color: #fff; border: none; padding: 8px 14px; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-base); font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
 .cp-btn-primary:hover:not(:disabled) { background: #2a4a7f; }
 /* Primary actions can now be genuinely unavailable -- the court modal's
    Add button is disabled until something is selected -- so the state needs
    to read as disabled rather than merely not respond. */
 .cp-btn-primary:disabled { opacity: .45; cursor: not-allowed; }
-.cp-btn-sm { padding: 5px 10px; font-size: var(--ork-font-size-sm); border-radius: 5px; border: none; cursor: pointer; font-weight: 600; display: inline-flex; align-items: center; gap: 4px; }
-.cp-btn-outline { background: #fff; border: 1px solid #cbd5e0; color: #4a5568; padding: 7px 14px; border-radius: 5px; font-size: var(--ork-font-size-base); cursor: pointer; }
+.cp-btn-sm { padding: 5px 10px; font-size: var(--ork-font-size-sm); border-radius: var(--ork-radius-md); border: none; cursor: pointer; font-weight: 600; display: inline-flex; align-items: center; gap: 4px; }
+.cp-btn-outline { background: #fff; border: 1px solid #cbd5e0; color: #4a5568; padding: 7px 14px; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-base); cursor: pointer; }
 .cp-btn-outline:hover { background: #f7fafc; }
 .cp-btn-danger-sm { background: none; border: none; color: #e53e3e; cursor: pointer; font-size: var(--ork-font-size-md); padding: 2px 4px; }
 
 /* ---- Modals ---- */
 .cp-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 1000; align-items: center; justify-content: center; }
-.cp-modal { background: #fff; border-radius: 10px; width: 100%; max-width: 600px; max-height: 90vh; display: flex; flex-direction: column; box-shadow: 0 8px 32px rgba(0,0,0,.2); }
+.cp-modal { background: #fff; border-radius: var(--ork-radius-xl); width: 100%; max-width: 600px; max-height: 90vh; display: flex; flex-direction: column; box-shadow: var(--ork-shadow-dialog); }
 .cp-modal-sm { max-width: 420px; }
 .cp-modal-header { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; border-bottom: 1px solid #e2e8f0; flex-shrink: 0; }
 .cp-modal-header h3 { margin: 0; font-size: var(--ork-font-size-xl); font-weight: 700; color: #2d3748; background: none; border: none; padding: 0; text-shadow: none; border-radius: 0; }
@@ -103,9 +103,9 @@ html[data-theme="dark"] {
 .cp-modal-footer { display: flex; justify-content: flex-end; gap: 10px; padding: 14px 20px; border-top: 1px solid #e2e8f0; flex-shrink: 0; }
 .cp-field { margin-bottom: 14px; }
 .cp-field label { display: block; font-size: var(--ork-font-size-sm); font-weight: 600; color: #4a5568; margin-bottom: 4px; text-transform: uppercase; letter-spacing: .4px; }
-.cp-field input, .cp-field select, .cp-field textarea { width: 100%; padding: 8px 10px; border: 1px solid #cbd5e0; border-radius: 5px; font-size: var(--ork-font-size-md); box-sizing: border-box; }
+.cp-field input, .cp-field select, .cp-field textarea { width: 100%; padding: 8px 10px; border: 1px solid #cbd5e0; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-md); box-sizing: border-box; }
 .cp-error { color: #c53030; font-size: var(--ork-font-size-base); margin-top: 8px; display: none; }
-.cp-error-box { background: #fff5f5; border: 1px solid #feb2b2; color: #c53030; padding: 14px 18px; border-radius: 6px; }
+.cp-error-box { background: #fff5f5; border: 1px solid #feb2b2; color: #c53030; padding: 14px 18px; border-radius: var(--ork-radius-md); }
 /* Shared modal lead paragraph */
 .cp-modal-lead { font-size: var(--ork-font-size-base); color: #4a5568; margin: 0 0 14px; line-height: 1.5; }
 
@@ -141,22 +141,22 @@ html[data-theme="dark"] .cp-fieldbox-internal > .cp-fieldbox-icon { color: #c9a9
    rather than deleted, because it is the visual spec the JS node copies -- and
    because a ::after here is clipped by .cp-award-list / .cp-rm-list /
    .cp-sidebar-card, which is why the JS node exists at all. */
-.cp-page [data-tip]:hover::after, #cp-note-popup [data-tip]:hover::after, .cp-overlay [data-tip]:hover::after { display: none !important; content: attr(data-tip); position: absolute; top: 100%; left: 0; margin-top: 4px; width: max-content; max-width: 240px; white-space: normal; background: var(--ork-tip-bg); color: var(--ork-tip-text); padding: 6px 8px; border-radius: 4px; font-size: var(--ork-font-size-xs); line-height: 1.35; text-align: left; box-shadow: 0 2px 6px rgba(0,0,0,0.25); z-index: 1001; pointer-events: none; }
+.cp-page [data-tip]:hover::after, #cp-note-popup [data-tip]:hover::after, .cp-overlay [data-tip]:hover::after { display: none !important; content: attr(data-tip); position: absolute; top: 100%; left: 0; margin-top: 4px; width: max-content; max-width: 240px; white-space: normal; background: var(--ork-tip-bg); color: var(--ork-tip-text); padding: 6px 8px; border-radius: var(--ork-radius-sm); font-size: var(--ork-font-size-xs); line-height: 1.35; text-align: left; box-shadow: var(--ork-shadow-tooltip); z-index: 1001; pointer-events: none; }
 /* Right-anchor tooltips in the flags columns so they don't overflow the row edge */
 .cp-flag-local[data-tip]:hover::after,
 .cp-rm-qualified[data-tip]:hover::after, .cp-rm-snooze-chip[data-tip]:hover::after, .cp-rm-onother[data-tip]:hover::after, .cp-rm-seconds[data-tip]:hover::after, .cp-rm-age-badge[data-tip]:hover::after, .cp-btn-undo[data-tip]:hover::after { left: auto; right: 0; }
 
 /* ---- Toast surface for network/AJAX failures ---- */
-.cp-toast { position: fixed; top: 20px; right: 20px; z-index: 9999; background: #c53030; color: #fff; padding: 12px 16px; border-radius: 6px; font-size: var(--ork-font-size-base); line-height: 1.4; max-width: 320px; box-shadow: 0 4px 14px rgba(0,0,0,0.25); }
+.cp-toast { position: fixed; top: 20px; right: 20px; z-index: 9999; background: #c53030; color: #fff; padding: 12px 16px; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-base); line-height: 1.4; max-width: 320px; box-shadow: var(--ork-shadow-float); }
 /* cp-toast-info (S5 stale-reload notice) — calm navy, never the red error look */
 .cp-toast-info { background: #2c5282; }
 
 /* ---- Autocomplete ---- */
 .cp-ac-wrap { position: relative; }
-.cp-ac-dropdown { position: fixed; top: 0; left: 0; width: 0; background: #fff; border: 1px solid #cbd5e0; border-radius: 5px; box-shadow: 0 4px 12px rgba(0,0,0,.1); z-index: 1100; max-height: 200px; overflow-y: auto; display: none; }
+.cp-ac-dropdown { position: fixed; top: 0; left: 0; width: 0; background: #fff; border: 1px solid #cbd5e0; border-radius: var(--ork-radius-md); box-shadow: var(--ork-shadow-dropdown); z-index: 1100; max-height: 200px; overflow-y: auto; display: none; }
 /* The one tooltip node, positioned by cpTipShow(). z-index clears the modals
    (.cp-overlay is 1000) so it stays readable over a dialog too. */
-.cp-jstip { position: fixed; display: none; max-width: 240px; white-space: normal; background: var(--ork-tip-bg); color: var(--ork-tip-text); padding: 6px 8px; border-radius: 4px; font-size: var(--ork-font-size-xs); line-height: 1.35; text-align: left; box-shadow: 0 2px 6px rgba(0,0,0,0.25); z-index: 2000; pointer-events: none; }
+.cp-jstip { position: fixed; display: none; max-width: 240px; white-space: normal; background: var(--ork-tip-bg); color: var(--ork-tip-text); padding: 6px 8px; border-radius: var(--ork-radius-sm); font-size: var(--ork-font-size-xs); line-height: 1.35; text-align: left; box-shadow: var(--ork-shadow-tooltip); z-index: 2000; pointer-events: none; }
 .cp-ac-item { padding: 8px 12px; cursor: pointer; font-size: var(--ork-font-size-base); }
 /* .cp-ac-active mirrors :hover so the keyboard-highlighted row and the
    mouse-hovered row look the same. Arrow keys move it; Enter picks it. */
@@ -165,7 +165,7 @@ html[data-theme="dark"] .cp-fieldbox-internal > .cp-fieldbox-icon { color: #c9a9
 
 /* ---- Giver quick-pick pills (grant modal, Record view's giver popover) ---- */
 .cp-giver-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
-.cp-giver-pill { background: #edf2f7; border: 1px solid #cbd5e0; color: #4a5568; padding: 5px 11px; border-radius: 16px; font-size: var(--ork-font-size-sm); font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; transition: background .1s, border-color .1s, color .1s; }
+.cp-giver-pill { background: #edf2f7; border: 1px solid #cbd5e0; color: #4a5568; padding: 5px 11px; border-radius: var(--ork-radius-pill); font-size: var(--ork-font-size-sm); font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; transition: background .1s, border-color .1s, color .1s; }
 .cp-giver-pill:hover { background: #e2e8f0; }
 .cp-giver-pill.active { background: #2c5282; border-color: #2c5282; color: #fff; }
 .cp-giver-pill .cp-giver-role { font-size: var(--ork-font-size-2xs); opacity: .75; text-transform: uppercase; letter-spacing: .03em; }
@@ -179,7 +179,7 @@ html[data-theme="dark"] .cp-fieldbox-internal > .cp-fieldbox-icon { color: #c9a9
 .cp-grant-related {
     margin-top  : 8px;
     padding     : 7px 10px;
-    border-radius: 6px;
+    border-radius: var(--ork-radius-md);
     background  : #f7fafc;
     border      : 1px solid #e2e8f0;
     color       : #4a5568;
@@ -200,17 +200,17 @@ html[data-theme="dark"] .cp-grant-related { background: #1a202c; border-color: #
 
 
 /* ---- Staged-not-finalized safeguard indicator (spec 5.3) ---- */
-.cp-staged-indicator { display: none; align-items: center; gap: 12px; background: #fffbeb; border: 1px solid #f6e05e; color: #744210; border-radius: 8px; padding: 11px 16px; margin-bottom: 14px; font-size: var(--ork-font-size-base); }
+.cp-staged-indicator { display: none; align-items: center; gap: 12px; background: #fffbeb; border: 1px solid #f6e05e; color: #744210; border-radius: var(--ork-radius-lg); padding: 11px 16px; margin-bottom: 14px; font-size: var(--ork-font-size-base); }
 .cp-staged-indicator.show { display: flex; }
 .cp-staged-indicator i.cp-si-icon { font-size: var(--ork-font-size-2xl); color: #b7791f; flex-shrink: 0; }
 .cp-staged-indicator .cp-si-text { flex: 1; min-width: 0; }
 .cp-staged-indicator .cp-si-text strong { color: #744210; }
-.cp-staged-indicator .cp-si-btn { background: #b7791f; color: #fff; border: none; padding: 7px 14px; border-radius: 6px; font-size: var(--ork-font-size-base); font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.cp-staged-indicator .cp-si-btn { background: #b7791f; color: #fff; border: none; padding: 7px 14px; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-base); font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
 .cp-staged-indicator .cp-si-btn:hover { background: #975a16; }
 
 /* ---- Complete-court three-option modal (spec 6.6); also the Publish choice's look ---- */
 .cp-complete-opts { display: flex; flex-direction: column; gap: 10px; }
-.cp-complete-opt { text-align: left; background: #fff; border: 1px solid #cbd5e0; border-radius: 8px; padding: 13px 15px; cursor: pointer; display: flex; align-items: flex-start; gap: 12px; transition: border-color .12s, background .12s; }
+.cp-complete-opt { text-align: left; background: #fff; border: 1px solid #cbd5e0; border-radius: var(--ork-radius-lg); padding: 13px 15px; cursor: pointer; display: flex; align-items: flex-start; gap: 12px; transition: border-color .12s, background .12s; }
 .cp-complete-opt:hover { border-color: #2c5282; background: #f7fafc; }
 .cp-complete-opt i { font-size: var(--ork-font-size-2xl); margin-top: 1px; flex-shrink: 0; }
 .cp-complete-opt .cp-co-title { font-size: var(--ork-font-size-md); font-weight: 700; color: #2d3748; }
@@ -218,7 +218,7 @@ html[data-theme="dark"] .cp-grant-related { background: #1a202c; border-color: #
 .cp-complete-opt.cp-co-primary i { color: #276749; }
 .cp-complete-opt.cp-co-danger i { color: #c05621; }
 .cp-complete-opt.cp-co-neutral i { color: #718096; }
-.cp-complete-fail { display: none; margin-top: 12px; background: #fff5f5; border: 1px solid #feb2b2; color: #c53030; border-radius: 6px; padding: 10px 12px; font-size: var(--ork-font-size-sm); line-height: 1.5; }
+.cp-complete-fail { display: none; margin-top: 12px; background: #fff5f5; border: 1px solid #feb2b2; color: #c53030; border-radius: var(--ork-radius-md); padding: 10px 12px; font-size: var(--ork-font-size-sm); line-height: 1.5; }
 /* Publish choice (Run vs Plan) — reuses cp-complete-opt look */
 .cp-complete-opt.cp-co-run i { color: #2b6cb0; }
 .cp-complete-opt.cp-co-plan i { color: #b7791f; }
@@ -227,7 +227,7 @@ html[data-theme="dark"] .cp-grant-related { background: #1a202c; border-color: #
 .cp-page :focus-visible,
 .cp-hero :focus-visible,
 .cp-overlay :focus-visible,
-#cp-note-popup :focus-visible { outline: 2px solid #4299e1; outline-offset: 2px; border-radius: 3px; }/* ============================================================
+#cp-note-popup :focus-visible { outline: 2px solid #4299e1; outline-offset: 2px; border-radius: var(--ork-radius-xs); }/* ============================================================
    Dark mode
    ============================================================ */
 
@@ -252,7 +252,7 @@ html[data-theme="dark"] .cp-btn-danger-sm { color: #fc8181; }
 
 
 html[data-theme="dark"] .cp-overlay { background: rgba(0,0,0,.65); }
-html[data-theme="dark"] .cp-modal { background: #161b22; box-shadow: 0 8px 32px rgba(0,0,0,.6); }
+html[data-theme="dark"] .cp-modal { background: #161b22; box-shadow: var(--ork-shadow-dialog); }
 html[data-theme="dark"] .cp-modal-header { border-bottom-color: #2d3748; }
 /* Fixed here (was color-only): the plain .cp-modal-header h3 class reset in
    each template also loses to the global dark h1..h6 pill-box rule. */
@@ -269,9 +269,9 @@ html[data-theme="dark"] .cp-field input::placeholder,
 html[data-theme="dark"] .cp-field textarea::placeholder { color: #4a5568; }
 html[data-theme="dark"] .cp-field input:focus,
 html[data-theme="dark"] .cp-field select:focus,
-html[data-theme="dark"] .cp-field textarea:focus { border-color: #4299e1; box-shadow: 0 0 0 3px rgba(66,153,225,.2); outline: none; }
+html[data-theme="dark"] .cp-field textarea:focus { border-color: #4299e1; box-shadow: var(--ork-shadow-focus-wide); outline: none; }
 
-html[data-theme="dark"] .cp-ac-dropdown { background: #1f2733 !important; border-color: #2d3748 !important; box-shadow: 0 4px 12px rgba(0,0,0,.4) !important; }
+html[data-theme="dark"] .cp-ac-dropdown { background: #1f2733 !important; border-color: #2d3748 !important; box-shadow: var(--ork-shadow-dropdown) !important; }
 html[data-theme="dark"] .cp-ac-item { color: #cbd5e0; }
 html[data-theme="dark"] .cp-ac-item:hover,
 html[data-theme="dark"] .cp-ac-item.cp-ac-active { background: #2d3748 !important; }
@@ -300,7 +300,7 @@ html[data-theme="dark"] .cp-modal-lead { color: #a0aec0; }
 /* Complete-court modal: the one-way warning under the lead. Finalize commits every
    staged grant to the permanent record and closes the court to further edits, and
    there is no amend/void path yet — this is the last screen that can say so. */
-.cp-one-way-note { display: block; margin-top: 10px; padding: 8px 10px; border-radius: 6px; background: #fffbeb; border: 1px solid #f6e05e; color: #744210; font-size: var(--ork-font-size-sm); line-height: 1.45; }
+.cp-one-way-note { display: block; margin-top: 10px; padding: 8px 10px; border-radius: var(--ork-radius-md); background: #fffbeb; border: 1px solid #f6e05e; color: #744210; font-size: var(--ork-font-size-sm); line-height: 1.45; }
 .cp-one-way-note i { margin-right: 5px; color: #b7791f; }
 html[data-theme="dark"] .cp-one-way-note { background: rgba(214,158,46,.12); border-color: rgba(214,158,46,.4); color: #f6e05e; }
 html[data-theme="dark"] .cp-one-way-note i { color: #f6e05e; }
@@ -308,7 +308,7 @@ html[data-theme="dark"] .cp-one-way-note i { color: #f6e05e; }
 /* Complete-court modal: what each staged line is about to publish as its public
    citation (inherited from the recommendation, or nothing) — the last screen before
    ork_awards.note becomes permanent and public. */
-.cp-cite-note { display: block; margin-top: 10px; padding: 8px 10px; border-radius: 6px; background: #ebf8ff; border: 1px solid #bee3f8; color: #2c5282; font-size: var(--ork-font-size-sm); line-height: 1.45; }
+.cp-cite-note { display: block; margin-top: 10px; padding: 8px 10px; border-radius: var(--ork-radius-md); background: #ebf8ff; border: 1px solid #bee3f8; color: #2c5282; font-size: var(--ork-font-size-sm); line-height: 1.45; }
 .cp-cite-note i { margin-right: 5px; color: #2b6cb0; }
 html[data-theme="dark"] .cp-cite-note { background: rgba(66,153,225,.12); border-color: rgba(66,153,225,.35); color: #90cdf4; }
 html[data-theme="dark"] .cp-cite-note i { color: #90cdf4; }
@@ -411,7 +411,7 @@ html[data-theme="dark"] .cp-toast-info { background: #2b6cb0; }
        mobile browser toolbar can't sit on top of the modal footer buttons. The 90vh
        fallback stays immediately before the dvh line for engines without dvh. --- */
     .cp-overlay { padding: 16px 16px 0; align-items: flex-end; }
-    .cp-modal { max-height: 90vh; max-height: 88dvh; border-radius: 12px 12px 0 0; }
+    .cp-modal { max-height: 90vh; max-height: 88dvh; border-radius: var(--ork-radius-2xl) var(--ork-radius-2xl) 0 0; }
     .cp-modal-body { overscroll-behavior: contain; }
     /* Full-width footer with the confirm on top (column-reverse: last child first), so the
        terminal action is a full-width target well clear of Cancel. */

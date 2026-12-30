@@ -13,8 +13,8 @@
 	max-width: 420px;
 	margin: 40px auto;
 	background: var(--ork-card-bg);
-	border-radius: 12px;
-	box-shadow: 0 8px 32px rgba(0,0,0,0.12);
+	border-radius: var(--ork-radius-2xl);
+	box-shadow: var(--ork-shadow-panel);
 	padding: 44px 40px 36px;
 }
 .fp-logo-row {
@@ -66,7 +66,7 @@
 	width: 100%;
 	padding: 10px 12px;
 	border: 1px solid var(--ork-input-border);
-	border-radius: 6px;
+	border-radius: var(--ork-radius-md);
 	font-size: var(--ork-font-size-md);
 	color: #2d3748;
 	background: var(--ork-input-bg);
@@ -76,7 +76,7 @@
 .fp-input:focus {
 	outline: none;
 	border-color: #4299e1;
-	box-shadow: 0 0 0 3px rgba(66,153,225,0.15);
+	box-shadow: var(--ork-shadow-focus-wide);
 	background: var(--ork-card-bg);
 }
 .fp-divider {
@@ -100,7 +100,7 @@
 	background: var(--ork-blue-primary);
 	color: #fff;
 	border: none;
-	border-radius: 6px;
+	border-radius: var(--ork-radius-md);
 	font-size: var(--ork-font-size-lg);
 	font-weight: 600;
 	cursor: pointer;
@@ -120,7 +120,7 @@
 .fp-message {
 	margin-top: 16px;
 	padding: 10px 14px;
-	border-radius: 6px;
+	border-radius: var(--ork-radius-md);
 	font-size: var(--ork-font-size-base);
 	line-height: 1.5;
 }
@@ -144,7 +144,7 @@
    =========================== */
 html[data-theme="dark"] .fp-wrap {
 	background: var(--ork-card-bg);
-	box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+	box-shadow: var(--ork-shadow-panel);
 }
 html[data-theme="dark"] .fp-logo-icon {
 	color: #90cdf4;
@@ -172,7 +172,7 @@ html[data-theme="dark"] .fp-input {
 html[data-theme="dark"] .fp-input:focus {
 	background: var(--ork-bg-tertiary);
 	border-color: #63b3ed;
-	box-shadow: 0 0 0 3px rgba(99,179,237,0.2);
+	box-shadow: var(--ork-shadow-focus-wide);
 }
 html[data-theme="dark"] .fp-divider {
 	color: var(--ork-text-muted);

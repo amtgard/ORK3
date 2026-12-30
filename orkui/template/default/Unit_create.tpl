@@ -1,6 +1,6 @@
 <style>
 /* Dark mode overrides for inline-styled disclaimer modal */
-html[data-theme="dark"] #uc-legacy-confirm > div { background: #2d3748 !important; box-shadow: 0 4px 24px rgba(0,0,0,0.5) !important; color: #e2e8f0 !important; }
+html[data-theme="dark"] #uc-legacy-confirm > div { background: #2d3748 !important; box-shadow: var(--ork-shadow-dialog) !important; color: #e2e8f0 !important; }
 html[data-theme="dark"] #uc-legacy-confirm > div > div { border-color: #4a5568 !important; color: #e2e8f0 !important; }
 html[data-theme="dark"] #uc-legacy-confirm p { color: #cbd5e0 !important; }
 html[data-theme="dark"] #uc-legacy-confirm-back { background: var(--ork-bg-tertiary) !important; border-color: #4a5568 !important; color: #e2e8f0 !important; }
@@ -11,7 +11,7 @@ html[data-theme="dark"] .info-container > div[style*="background:#ebf8ff"] { bac
 <?php if (strlen($Error) > 0) : ?>
 	<div class='error-message'><?=$Error ?></div>
 <?php endif; ?>
-	<div style="background:#ebf8ff;border:1px solid #bee3f8;border-radius:4px;padding:10px 14px;margin-bottom:12px;display:flex;align-items:flex-start;gap:8px;font-size:var(--ork-font-size-base);color:#2c5282;line-height:1.5;">
+	<div style="background:#ebf8ff;border:1px solid #bee3f8;border-radius:var(--ork-radius-sm);padding:10px 14px;margin-bottom:12px;display:flex;align-items:flex-start;gap:8px;font-size:var(--ork-font-size-base);color:#2c5282;line-height:1.5;">
 		<i class="fas fa-info-circle" style="margin-top:2px;flex-shrink:0;color:#3182ce;"></i>
 		<span>This creates a <strong>brand new</strong> Company or Household with you as the manager. To join an existing unit, ask its manager to add you.</span>
 	</div>
@@ -57,7 +57,7 @@ html[data-theme="dark"] .info-container > div[style*="background:#ebf8ff"] { bac
 </div>
 
 <div id="uc-legacy-confirm" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:9999;align-items:center;justify-content:center;">
-	<div style="background:var(--ork-card-bg);border-radius:8px;box-shadow:0 4px 24px rgba(0,0,0,0.18);width:400px;max-width:calc(100vw - 40px);overflow:hidden;">
+	<div style="background:var(--ork-card-bg);border-radius:var(--ork-radius-lg);box-shadow:var(--ork-shadow-dialog);width:400px;max-width:calc(100vw - 40px);overflow:hidden;">
 		<div style="padding:16px 20px;border-bottom:1px solid var(--ork-divider);display:flex;align-items:center;gap:8px;">
 			<i class="fas fa-shield-alt" style="color:#3182ce;"></i>
 			<strong style="font-size:var(--ork-font-size-lg);">Confirm Creation</strong>
@@ -67,8 +67,8 @@ html[data-theme="dark"] .info-container > div[style*="background:#ebf8ff"] { bac
 			<p style="margin:0;font-size:var(--ork-font-size-base);color:#718096;">You will become its manager. Other players must be added by a manager — they cannot join on their own.</p>
 		</div>
 		<div style="padding:12px 20px;border-top:1px solid var(--ork-divider);display:flex;justify-content:flex-end;gap:8px;">
-			<button type="button" id="uc-legacy-confirm-back" style="padding:7px 16px;border:1px solid var(--ork-input-border);border-radius:6px;background:#f7fafc;cursor:pointer;font-size:var(--ork-font-size-base);">Go Back</button>
-			<button type="button" id="uc-legacy-confirm-yes" style="padding:7px 16px;border:none;border-radius:6px;background:#3182ce;color:#fff;cursor:pointer;font-size:var(--ork-font-size-base);font-weight:600;"><i class="fas fa-check"></i> Yes, Create It</button>
+			<button type="button" id="uc-legacy-confirm-back" style="padding:7px 16px;border:1px solid var(--ork-input-border);border-radius:var(--ork-radius-md);background:#f7fafc;cursor:pointer;font-size:var(--ork-font-size-base);">Go Back</button>
+			<button type="button" id="uc-legacy-confirm-yes" style="padding:7px 16px;border:none;border-radius:var(--ork-radius-md);background:#3182ce;color:#fff;cursor:pointer;font-size:var(--ork-font-size-base);font-weight:600;"><i class="fas fa-check"></i> Yes, Create It</button>
 		</div>
 	</div>
 </div>

@@ -141,7 +141,7 @@ if (isset($this->__session->park_id) && !empty($players)) {
 <?php endif; ?>
 					<div class="rp-col-guide-item">
 						<span class="rp-col-guide-name">Waivered</span>
-						<span class="rp-col-guide-desc">Whether a signed waiver is on file. <span style="color:#744210;background:#fffbeb;border-radius:3px;padding:1px 5px;font-size:0.85em;">Unwaivered players are marked in yellow.</span></span>
+						<span class="rp-col-guide-desc">Whether a signed waiver is on file. <span style="color:#744210;background:#fffbeb;border-radius:var(--ork-radius-xs);padding:1px 5px;font-size:0.85em;">Unwaivered players are marked in yellow.</span></span>
 					</div>
 					<div class="rp-col-guide-item">
 						<span class="rp-col-guide-name">Suspended</span>

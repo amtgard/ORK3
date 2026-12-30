@@ -18,7 +18,7 @@
 .pn-ai-empty { margin:0; font-size:var(--ork-font-size-base); color:var(--ork-text-muted); font-style:italic; }
 .pn-ai-empty.pn-ai-error { color:var(--ork-red-danger); font-style:normal; }
 .pn-ai-recs { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:8px; }
-.pn-ai-rec { background:var(--ork-bg-inset); border:1px solid var(--ork-border); border-radius:8px; padding:8px 10px; }
+.pn-ai-rec { background:var(--ork-bg-inset); border:1px solid var(--ork-border); border-radius:var(--ork-radius-lg); padding:8px 10px; }
 .pn-ai-rec-head { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:baseline; gap:4px 12px; font-size:var(--ork-font-size-base); }
 .pn-ai-rec-who { font-weight:600; color:var(--ork-text); }
 .pn-ai-rec-meta { display:inline-flex; align-items:center; gap:10px; font-size:var(--ork-font-size-sm); color:var(--ork-text-muted); white-space:nowrap; }
@@ -39,7 +39,7 @@
 /* Officer Only: the court line's internal note, for court managers. Faint yellow,
    matching the Court Planner's Internal Notes boxes. */
 .pn-ai-internal-note {
-    padding:8px 10px; border:1px solid rgba(214,158,46,.45); border-left:3px solid #d69e2e; border-radius:8px;
+    padding:8px 10px; border:1px solid rgba(214,158,46,.45); border-left:3px solid #d69e2e; border-radius:var(--ork-radius-lg);
     background:rgba(250,204,21,.10); font-size:var(--ork-font-size-base); line-height:1.45; color:var(--ork-text);
 }
 .pn-ai-internal-h { margin:0 0 6px; font-size:var(--ork-font-size-base); font-weight:700; color:var(--ork-text); }

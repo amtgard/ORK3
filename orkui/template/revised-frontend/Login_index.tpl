@@ -15,9 +15,9 @@
 	align-items: stretch;
 	gap: 0;
 	min-height: 560px;
-	border-radius: 12px;
+	border-radius: var(--ork-radius-2xl);
 	overflow: hidden;
-	box-shadow: 0 8px 32px rgba(0,0,0,0.18);
+	box-shadow: var(--ork-shadow-panel);
 	margin: 24px auto;
 	max-width: 920px;
 }
@@ -81,7 +81,7 @@
 	width: 100%;
 	padding: 10px 12px;
 	border: 1px solid var(--ork-input-border);
-	border-radius: 6px;
+	border-radius: var(--ork-radius-md);
 	font-size: var(--ork-font-size-md);
 	color: #2d3748;
 	background: var(--ork-input-bg);
@@ -91,7 +91,7 @@
 .lg-input:focus {
 	outline: none;
 	border-color: #4299e1;
-	box-shadow: 0 0 0 3px rgba(66,153,225,0.15);
+	box-shadow: var(--ork-shadow-focus-wide);
 	background: var(--ork-card-bg);
 }
 .lg-btn-primary {
@@ -100,7 +100,7 @@
 	background: var(--ork-blue-primary);
 	color: #fff;
 	border: none;
-	border-radius: 6px;
+	border-radius: var(--ork-radius-md);
 	font-size: var(--ork-font-size-lg);
 	font-weight: 600;
 	cursor: pointer;
@@ -133,7 +133,7 @@
 	padding: 10px 12px;
 	background: #fff;
 	border: 1px solid #cbd5e0;
-	border-radius: 6px;
+	border-radius: var(--ork-radius-md);
 	font-size: var(--ork-font-size-md);
 	font-weight: 500;
 	color: #2d3748;
@@ -172,7 +172,7 @@
 	padding: 12px 14px;
 	background: #ebf8ff;
 	border: 1px solid #bee3f8;
-	border-radius: 8px;
+	border-radius: var(--ork-radius-lg);
 	font-size: var(--ork-font-size-base);
 	color: #2b6cb0;
 	line-height: 1.5;
@@ -186,7 +186,7 @@
 	padding: 10px 12px;
 	background: #fff5f5;
 	border: 1px solid #fed7d7;
-	border-radius: 6px;
+	border-radius: var(--ork-radius-md);
 	font-size: var(--ork-font-size-base);
 	color: #c53030;
 }
@@ -200,7 +200,7 @@
 	padding: 10px 14px;
 	background: #ebf8ff;
 	border: 1px solid #90cdf4;
-	border-radius: 6px;
+	border-radius: var(--ork-radius-md);
 	font-size: var(--ork-font-size-base);
 	color: #2b6cb0;
 	display: flex;
@@ -274,7 +274,7 @@
 	flex-shrink: 0;
 	width: 36px;
 	height: 36px;
-	border-radius: 8px;
+	border-radius: var(--ork-radius-lg);
 	background: rgba(255,255,255,0.12);
 	display: flex;
 	align-items: center;
@@ -313,7 +313,7 @@
 }
 .lg-benefit-tag {
 	padding: 7px 11px;
-	border-radius: 8px;
+	border-radius: var(--ork-radius-lg);
 	background: rgba(255,255,255,0.1);
 	border: 1px solid rgba(255,255,255,0.18);
 	font-size: var(--ork-font-size-sm);
@@ -332,7 +332,7 @@
 	.lg-wrap {
 		flex-direction: column;
 		max-width: 100%;
-		border-radius: 8px;
+		border-radius: var(--ork-radius-lg);
 	}
 	.lg-form-panel {
 		flex: unset;

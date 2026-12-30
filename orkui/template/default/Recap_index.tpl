@@ -77,7 +77,7 @@ $humanize_days = function($days) {
 	font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
 	color: #222; line-height: 1.5;
 	/* White paper surface on the gray page ground (editorial document look) */
-	background: var(--ork-card-bg); border: 1px solid var(--ork-border); border-radius: 12px;
+	background: var(--ork-card-bg); border: 1px solid var(--ork-border); border-radius: var(--ork-radius-2xl);
 	box-shadow: var(--ork-shadow-card); padding-inline: 1.5em; padding-bottom: 1.5em; }
 
 /* Hero — eyebrow + the date headline is the focal point */
@@ -100,7 +100,7 @@ $humanize_days = function($days) {
 
 /* Sections rendered as cards */
 .recap-section { background: var(--ork-bg-inset); border: 1px solid var(--ork-border);
-	border-radius: 10px; padding: 1.1em 1.4em 1em; margin-bottom: 1em;
+	border-radius: var(--ork-radius-xl); padding: 1.1em 1.4em 1em; margin-bottom: 1em;
 	box-shadow: none; }
 .recap-section h2 { font-size: 1.08em; margin: 0 0 0.6em 0; color: #2a2a2a;
 	font-weight: 600; display: flex; align-items: center; gap: 0.55em; border: none; padding: 0; }
@@ -131,10 +131,10 @@ html[data-theme="dark"] .recap-trend { color: #94a3b8; }
 	position: absolute; top: calc(100% + 8px); left: 0;
 	background: #1a202c; color: #e2e8f0;
 	font-size: var(--ork-font-size-sm); font-weight: 400; line-height: 1.5;
-	padding: 10px 12px; border-radius: 6px; width: 280px;
+	padding: 10px 12px; border-radius: var(--ork-radius-md); width: 280px;
 	text-transform: none; letter-spacing: 0; text-align: left;
 	pointer-events: none; transition: opacity 0.15s; z-index: 200;
-	box-shadow: 0 4px 12px rgba(0,0,0,0.25);
+	box-shadow: var(--ork-shadow-tooltip);
 }
 .recap-tip-text::before {
 	content: ''; position: absolute; bottom: 100%; left: 14px;
@@ -158,18 +158,18 @@ html[data-theme="dark"] .recap-tip-text::before { border-bottom-color: #e2e8f0; 
 .recap-section details ul { margin-top: 0.4em; }
 
 .recap-empty { color: #999; font-style: italic; padding: 3em 0; text-align: center;
-	background: var(--ork-bg-inset); border-radius: 10px; border: 1px dashed var(--ork-border); }
+	background: var(--ork-bg-inset); border-radius: var(--ork-radius-xl); border: 1px dashed var(--ork-border); }
 
 /* Navigation strip */
 .recap-nav { display: flex; justify-content: space-between; align-items: center;
 	margin: 0 0 1.5em; padding: 0.7em 1em; background: var(--ork-bg-inset); border: 1px solid var(--ork-border);
-	border-radius: 8px; font-size: 0.9em; }
+	border-radius: var(--ork-radius-lg); font-size: 0.9em; }
 .recap-nav a { color: #1a4c8c; text-decoration: none; font-weight: 500; }
 .recap-nav a:hover { text-decoration: underline; }
 .recap-nav .recap-nav-mid { color: #bbb; }
 
 .recap-archive { margin-top: 2em; padding: 0.9em 1.1em; background: var(--ork-bg-inset);
-	border: 1px solid var(--ork-border); border-radius: 8px; font-size: 0.85em; color: #777;
+	border: 1px solid var(--ork-border); border-radius: var(--ork-radius-lg); font-size: 0.85em; color: #777;
 	line-height: 1.9; }
 .recap-archive a { color: #1a4c8c; text-decoration: none; margin: 0 0.35em;
 	white-space: nowrap; }
@@ -183,11 +183,11 @@ html[data-theme="dark"] .recap-tip-text::before { border-bottom-color: #e2e8f0; 
 	gap: 1.2em; margin: 0 0 1em; font-size: 0.92em; color: #555; flex-wrap: wrap; }
 .recap-scope-picker { display: inline-flex; align-items: center; gap: 0.5em; }
 .recap-scope-picker select { padding: 0.35em 0.6em; border: 1px solid var(--ork-input-border);
-	border-radius: 6px; background: var(--ork-input-bg); font-size: 0.95em; color: #222;
+	border-radius: var(--ork-radius-md); background: var(--ork-input-bg); font-size: 0.95em; color: #222;
 	font-family: inherit; cursor: pointer; }
 .recap-scope-picker select:hover { border-color: #999; }
 .recap-share-btn { display: inline-flex; align-items: center; gap: 0.4em;
-	padding: 0.4em 0.85em; border: 1px solid #ccc; border-radius: 6px;
+	padding: 0.4em 0.85em; border: 1px solid #ccc; border-radius: var(--ork-radius-md);
 	background: #fff; color: #333; font-size: 0.92em; font-family: inherit;
 	cursor: pointer; transition: background 0.15s, border-color 0.15s; min-width: 7em;
 	justify-content: center; }
@@ -214,7 +214,7 @@ html[data-theme="dark"] .recap-hero h1 { color: #f1f5f9; }
 html[data-theme="dark"] .recap-hero-sub { color: #6b7280; }
 html[data-theme="dark"] .recap-hero-link { color: #63b3ed; }
 html[data-theme="dark"] .recap-section { background: #2d3748; border-color: #4a5568;
-	box-shadow: 0 1px 2px rgba(0,0,0,0.3); }
+	box-shadow: var(--ork-shadow-tile); }
 html[data-theme="dark"] .recap-section h2 { color: #f1f5f9; }
 html[data-theme="dark"] .recap-section h2 .recap-section-icon {
 	background: #3f3422; color: #e0b95a; }

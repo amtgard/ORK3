@@ -36,7 +36,7 @@ if ($kingdom_id && !empty($knights)) {
 	gap: 12px;
 	background: var(--ork-card-bg);
 	border: 1px solid var(--ork-border);
-	border-radius: 8px;
+	border-radius: var(--ork-radius-lg);
 	padding: 14px 18px;
 	margin-bottom: 20px;
 	flex-wrap: wrap;
@@ -51,7 +51,7 @@ if ($kingdom_id && !empty($knights)) {
 	min-width: 200px;
 	padding: 7px 10px;
 	border: 1px solid var(--ork-input-border);
-	border-radius: 6px;
+	border-radius: var(--ork-radius-md);
 	font-size: var(--ork-font-size-md);
 	background: var(--ork-input-bg);
 	color: #3a3f5c;
@@ -60,7 +60,7 @@ if ($kingdom_id && !empty($knights)) {
 	outline: none;
 	background: var(--ork-card-bg);
 	border-color: #7c8cf8;
-	box-shadow: 0 0 0 3px rgba(124,140,248,0.15);
+	box-shadow: var(--ork-shadow-focus-indigo);
 }
 .be-view-toggle {
 	display: flex;
@@ -69,7 +69,7 @@ if ($kingdom_id && !empty($knights)) {
 .be-view-btn {
 	padding: 6px 12px;
 	border: 1px solid #c5cde0;
-	border-radius: 6px;
+	border-radius: var(--ork-radius-md);
 	background: #f0f2f8;
 	color: #555;
 	cursor: pointer;
@@ -107,7 +107,7 @@ if ($kingdom_id && !empty($knights)) {
 .be-tree-wrap {
 	background: var(--ork-card-bg);
 	border: 1px solid var(--ork-border);
-	border-radius: 8px;
+	border-radius: var(--ork-radius-lg);
 	padding: 20px 24px;
 	overflow-x: auto;
 }
@@ -162,7 +162,7 @@ if ($kingdom_id && !empty($knights)) {
 	align-items: center;
 	gap: 7px;
 	padding: 5px 10px;
-	border-radius: 6px;
+	border-radius: var(--ork-radius-md);
 	background: var(--ork-bg-inset);
 	border: 1px solid var(--ork-border);
 	margin: 2px 0;
@@ -204,7 +204,7 @@ if ($kingdom_id && !empty($knights)) {
 	font-size: var(--ork-font-size-xs);
 	font-weight: 600;
 	padding: 2px 7px;
-	border-radius: 20px;
+	border-radius: var(--ork-radius-pill);
 	letter-spacing: 0.03em;
 	white-space: nowrap;
 }
@@ -223,7 +223,7 @@ if ($kingdom_id && !empty($knights)) {
 .be-table-wrap {
 	background: var(--ork-card-bg);
 	border: 1px solid var(--ork-border);
-	border-radius: 8px;
+	border-radius: var(--ork-radius-lg);
 	padding: 20px 24px;
 	overflow-x: auto;
 }
