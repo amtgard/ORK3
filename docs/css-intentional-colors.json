@@ -186,7 +186,8 @@
         "revised-frontend/Kingdomnew_index.tpl"
       ],
       "selectors": [
-        "\\.kn-crown-(km|kr|pm|pr)\\b"
+        "\\.kn-crown-(km|kr|pm|pr)\\b",
+        "\\.kn-royal-(monarch|regent)\\b"
       ]
     },
     {
@@ -195,10 +196,13 @@
       "name": "Calendar item types",
       "meaning": "Filter buttons coloured by what they show: park events purple, calendar items slate, park days gold.",
       "files": [
-        "revised-frontend/style/revised.css"
+        "revised-frontend/style/revised.css",
+        "revised-frontend/Parknew_index.tpl",
+        "revised-frontend/Kingdomnew_index.tpl"
       ],
       "selectors": [
-        "\\.(kn|pk)-filter-toggle\\[data-filter="
+        "\\.(kn|pk)-filter-toggle\\[data-filter=",
+        "\\.ci-swatch\\b"
       ]
     },
     {
@@ -360,7 +364,12 @@
         "\\.cp-pill-(draft|published|complete|grant|skip)\\b",
         "\\.((kn|pk)-)?cp-badge-(draft|published|complete|staged)\\b",
         "\\.cp-(granted|skipped|staged|award-row\\[data-status-tone=).*\\.cp-aw-badge\\b",
-        "\\.cp-btn-(undo|record)\\b"
+        "\\.cp-btn-(undo|record)\\b",
+        "\\.(pk|kn)-cp-badge-mode(-plan)?\\b",
+        "\\.cp-badge-mode(-plan)?\\b",
+        "\\.cp-mode-(run|plan)\\b",
+        "\\.cp-staged-indicator\\b",
+        "\\.cp-unrecorded-banner\\b"
       ],
       "later": "The same statuses are defined in four or more files."
     },
@@ -420,13 +429,17 @@
       "name": "Court line flags",
       "meaning": "Passed from a local group, from a recommendation, monarchy only, cleared.",
       "files": [
-        "default/Court_detail.tpl"
+        "default/Court_detail.tpl",
+        "revised-frontend/Parknew_index.tpl",
+        "revised-frontend/Kingdomnew_recommendations_panel.tpl"
       ],
       "selectors": [
         "\\.cp-flag-(local|rec)\\b",
         "\\.cp-pc-(cleared|monarchy)\\b",
         "\\.cp-rm-(onother|qualified|seconds)\\b",
-        "\\.cp-rm-in-plan\\b"
+        "\\.cp-rm-in-plan\\b",
+        "\\.pk-delegated(-title)?(?![\\w-])",
+        "\\.rm-inline-passlocal\\b"
       ]
     },
     {
@@ -439,7 +452,8 @@
       ],
       "selectors": [
         "\\.cp-rec-seg-(given|skipped)\\b",
-        "\\.cp-rec-row-(given|skipped|walkon)\\b"
+        "\\.cp-rec-row-(given|skipped|walkon)\\b",
+        "\\.cp-rec-cite-(tag|inherited)\\b"
       ]
     },
     {
@@ -560,10 +574,12 @@
       "name": "Member report rows",
       "meaning": "Suspended red, dues for life green, no waiver orange.",
       "files": [
-        "default/style/reports.css"
+        "default/style/reports.css",
+        "default/Unit_index.tpl"
       ],
       "selectors": [
-        "\\.rp-row-(suspended|duesforlife|unwaivered)\\b"
+        "\\.rp-row-(suspended|duesforlife|unwaivered)\\b",
+        "\\.un-row-suspended\\b"
       ]
     },
     {
@@ -779,10 +795,12 @@
       "name": "Page headers",
       "meaning": "Starting colour behind the banner at the top of kingdom, park, event list and court pages. Dark in both themes, and usually replaced by the colour of the heraldry.",
       "files": [
-        "revised-frontend/style/revised.css"
+        "revised-frontend/style/revised.css",
+        "default/style/court-planner.css"
       ],
       "selectors": [
-        "^\\.(kn|pk|en|cp)-hero(--inactive)?$"
+        "^\\.(kn|pk|en|cp)-hero(--inactive)?$",
+        "\\.cp-hero(?![\\w-])"
       ]
     },
     {
@@ -796,6 +814,18 @@
       "selectors": [
         "^#kn-map(-directions( h4)?)?$",
         "^\\.kn-map-directions-wrap \\.kn-card$"
+      ]
+    },
+    {
+      "id": "google-brand",
+      "group": "Artwork",
+      "name": "Google Calendar button",
+      "meaning": "Google's own blue.",
+      "files": [
+        "revised-frontend/Kingdomnew_index.tpl"
+      ],
+      "selectors": [
+        "\\.kn-sub-gcal-btn\\b"
       ]
     }
   ],

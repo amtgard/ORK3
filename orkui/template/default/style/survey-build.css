@@ -944,7 +944,7 @@ body:has(#svb-toc) { overflow-x: clip; }
     padding: 0 10px;
     border: 1px solid var(--sv-danger);
     border-radius: var(--ork-radius-sm);
-    background: var(--sv-danger);
+    background: var(--ork-btn-danger-bg);
     color: #fff;
     font: inherit;
     font-size: var(--ork-font-size-sm);

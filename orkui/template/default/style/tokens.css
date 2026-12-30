@@ -71,6 +71,12 @@
     --ork-tip-bg:           #1b202a;  /* Tooltip: dark on light, light on dark */
     --ork-tip-text:         #fff;
     --ork-text-info:        #295283;  /* Text in a pale blue box, and hovered blue links */
+    --ork-text-warn:        #c05621;  /* Orange warning text and outlines */
+    --ork-star:             #d69e2e;  /* Gold star and warning icons */
+    --ork-border-strong:    #a0aec0;  /* Hovered edge of a button or tile */
+    --ork-btn-warning-bg:   #c05621;  /* Orange button with white text */
+    --ork-btn-green-bg:       #38a169;  /* Bright green button with white text */
+    --ork-btn-green-hover-bg: #2f855a;
 
     /* ----- Spacing ------------------------------------------------------ */
     --ork-space-card:     16px;     /* Card internal padding */
@@ -150,7 +156,7 @@
 
 /* Dark-mode overrides for tokens defined in this file. Tokens that are
    intentionally always-dark (--ork-bg-dark, --ork-text-light) or already
-   color-safe in dark mode (--ork-text-hint, --ork-red-danger, --ork-text-on-accent) are not
+   color-safe in dark mode (--ork-text-hint, --ork-text-on-accent) are not
    overridden. */
 html[data-theme="dark"] {
     --ork-text-body:     #cbd5e0;  /* Body/label text on dark cards */
@@ -184,6 +190,9 @@ html[data-theme="dark"] {
     --ork-tip-bg:           #ecf0f5;
     --ork-tip-text:         #191f2b;
     --ork-text-info:        #c1ddfa;
+    --ork-text-warn:        #f6ad55;
+    --ork-red-danger:       #fc8181;  /* Text, icons and borders; fills use --ork-btn-danger-bg */
+    --ork-border-strong:    #718096;
     --ork-shadow-card:   0 1px 3px rgba(0,0,0,0.05);  /* light-mode lift shadow is invisible on dark */
     --ork-shadow-dropdown: 0 8px 24px rgba(0,0,0,0.45);
     --ork-shadow-card-hover:  0 3px 10px rgba(0,0,0,0.40);

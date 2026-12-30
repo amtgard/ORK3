@@ -1,6 +1,6 @@
 <div class='info-container' style="width: 65%;">
 	<h3>Kingdom Map</h3>
-	<div style='border: 1px solid #aaa;' ><div id="map" style="width: 100%; height: 100%; min-width: 400px; min-height: 400px;"></div></div>
+	<div style='border: 1px solid var(--ork-border-strong);' ><div id="map" style="width: 100%; height: 100%; min-width: 400px; min-height: 400px;"></div></div>
 </div>
 
 <div class='info-container' style="width: 25%;" id='directions-container'>

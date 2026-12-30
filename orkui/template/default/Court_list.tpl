@@ -32,24 +32,24 @@ $backUrl = $context === 'park'
    full-bleed hero shell used by the other two surfaces, so width/centring
    and the non-hero (dark-on-light) back link are this page's own. */
 .cp-list-page { max-width: 900px; margin: 24px auto; }
-.cp-list-page .cp-back { color: #4a5568; margin-bottom: 14px; }
-.cp-list-page .cp-back:hover { color: #2d3748; }
+.cp-list-page .cp-back { color: var(--ork-text-secondary); margin-bottom: 14px; }
+.cp-list-page .cp-back:hover { color: var(--ork-text); }
 
 .cp-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
-.cp-header h1 { font-size: var(--ork-font-size-4xl); font-weight: 700; color: #2d3748; margin: 0; background: none; border: none; padding: 0; text-shadow: none; border-radius: 0; }
-.cp-h1-icon { color: #4a5568; margin-right: 8px; }
+.cp-header h1 { font-size: var(--ork-font-size-4xl); font-weight: 700; color: var(--ork-text); margin: 0; background: none; border: none; padding: 0; text-shadow: none; border-radius: 0; }
+.cp-h1-icon { color: var(--ork-text-secondary); margin-right: 8px; }
 
-.cp-court-card { background: #fff; border: 1px solid #e2e8f0; border-radius: var(--ork-radius-lg); padding: 16px 20px; margin-bottom: 12px; display: flex; align-items: center; gap: 16px; transition: box-shadow .15s; }
+.cp-court-card { background: var(--ork-card-bg); border: 1px solid var(--ork-divider); border-radius: var(--ork-radius-lg); padding: 16px 20px; margin-bottom: 12px; display: flex; align-items: center; gap: 16px; transition: box-shadow .15s; }
 .cp-court-card:hover { box-shadow: var(--ork-shadow-card-hover); }
-.cp-court-date { font-size: var(--ork-font-size-base); color: #718096; white-space: nowrap; min-width: 90px; }
+.cp-court-date { font-size: var(--ork-font-size-base); color: var(--ork-text-muted); white-space: nowrap; min-width: 90px; }
 .cp-court-info { flex: 1; }
-.cp-court-name { font-weight: 700; font-size: var(--ork-font-size-lg); color: #2d3748; }
-.cp-court-meta { font-size: var(--ork-font-size-sm); color: #718096; margin-top: 2px; }
+.cp-court-name { font-weight: 700; font-size: var(--ork-font-size-lg); color: var(--ork-text); }
+.cp-court-meta { font-size: var(--ork-font-size-sm); color: var(--ork-text-muted); margin-top: 2px; }
 .cp-court-badges { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
-.cp-badge-count { background: #edf2f7; color: #4a5568; padding: 3px 9px; border-radius: var(--ork-radius-2xl); font-size: var(--ork-font-size-xs); }
-.cp-btn-link { background: none; border: 1px solid #cbd5e0; color: #4a5568; padding: 5px 12px; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-sm); cursor: pointer; text-decoration: none; display: inline-block; }
-.cp-btn-link:hover { background: #f7fafc; color: #2d3748; }
-.cp-empty { text-align: center; padding: 48px 24px; color: #718096; font-size: var(--ork-font-size-lg); border: 1px dashed #e2e8f0; border-radius: var(--ork-radius-lg); }
+.cp-badge-count { background: var(--ork-bg-tertiary); color: var(--ork-text-secondary); padding: 3px 9px; border-radius: var(--ork-radius-2xl); font-size: var(--ork-font-size-xs); }
+.cp-btn-link { background: none; border: 1px solid var(--ork-border-dark); color: var(--ork-text-secondary); padding: 5px 12px; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-sm); cursor: pointer; text-decoration: none; display: inline-block; }
+.cp-btn-link:hover { background: var(--ork-bg-secondary); color: var(--ork-text); }
+.cp-empty { text-align: center; padding: 48px 24px; color: var(--ork-text-muted); font-size: var(--ork-font-size-lg); border: 1px dashed var(--ork-divider); border-radius: var(--ork-radius-lg); }
 .cp-unrecorded-banner { display:flex; gap:10px; align-items:flex-start; background:#fffaf0; border:1px solid #dd6b20; border-radius:var(--ork-radius-md); padding:10px 14px; margin-bottom:14px; color:#7b341e; font-size:var(--ork-font-size-md); }
 .cp-unrecorded-banner i { margin-top:2px; color:#dd6b20; }
 .cp-unrec-line + .cp-unrec-line { margin-top:4px; }
@@ -75,11 +75,11 @@ $backUrl = $context === 'park'
 
 /* Mode selector (create-court modal) */
 .cp-mode-opts { display: flex; gap: 10px; }
-.cp-mode-opt { flex: 1; border: 1px solid #cbd5e0; border-radius: var(--ork-radius-md); padding: 10px 12px; cursor: pointer; display: block; transition: border-color .12s, background .12s, box-shadow .12s; }
+.cp-mode-opt { flex: 1; border: 1px solid var(--ork-border-dark); border-radius: var(--ork-radius-md); padding: 10px 12px; cursor: pointer; display: block; transition: border-color .12s, background .12s, box-shadow .12s; }
 .cp-mode-opt input { position: absolute; opacity: 0; pointer-events: none; }
-.cp-mode-title { font-size: var(--ork-font-size-base); font-weight: 700; color: #2d3748; display: flex; align-items: center; gap: 6px; text-transform: none; letter-spacing: 0; }
-.cp-mode-desc { font-size: var(--ork-font-size-xs); color: #718096; margin-top: 3px; line-height: 1.35; text-transform: none; letter-spacing: 0; font-weight: 400; }
-.cp-mode-opt.cp-mode-sel { border-color: #2c5282; background: #ebf2fb; box-shadow: 0 0 0 1px #2c5282; }
+.cp-mode-title { font-size: var(--ork-font-size-base); font-weight: 700; color: var(--ork-text); display: flex; align-items: center; gap: 6px; text-transform: none; letter-spacing: 0; }
+.cp-mode-desc { font-size: var(--ork-font-size-xs); color: var(--ork-text-muted); margin-top: 3px; line-height: 1.35; text-transform: none; letter-spacing: 0; font-weight: 400; }
+.cp-mode-opt.cp-mode-sel { border-color: var(--ork-blue-primary); background: var(--ork-alert-info-bg); box-shadow: 0 0 0 1px var(--ork-blue-primary); }
 
 /* ----- Dark mode (list-only rules; the shared chrome brings its own) ----- */
 /* orkui.css's html[data-theme="dark"] h1..h6 (b=1,c=2) outranks a plain class
@@ -88,28 +88,29 @@ $backUrl = $context === 'park'
    property — not just color. Verified with getComputedStyle in both themes,
    never by eye; the same pattern court-planner.css uses for .cp-hero-name.
    (.cp-modal-header h3's dark reset now comes from the shared file.) */
-html[data-theme="dark"] .cp-header h1 { color: #e2e8f0; background: none; border: none; padding: 0; border-radius: 0; text-shadow: none; }
-html[data-theme="dark"] .cp-header h1 i { color: #a0aec0 !important; }
-html[data-theme="dark"] .cp-h1-icon { color: #a0aec0; }
-html[data-theme="dark"] .cp-list-page .cp-back { color: #a0aec0; }
-html[data-theme="dark"] .cp-list-page .cp-back:hover { color: #e2e8f0; }
-html[data-theme="dark"] .cp-court-card { background: #161b22; border-color: #2d3748; }
-html[data-theme="dark"] .cp-court-card:hover { box-shadow: var(--ork-shadow-card-hover); border-color: #4a5568; }
-html[data-theme="dark"] .cp-court-date { color: #a0aec0; }
-html[data-theme="dark"] .cp-court-name { color: #e2e8f0; }
-html[data-theme="dark"] .cp-court-meta { color: #718096; }
-html[data-theme="dark"] .cp-badge-count { background: #1f2733; color: #cbd5e0; }
-html[data-theme="dark"] .cp-btn-link { background: #1f2733; border-color: #2d3748; color: #cbd5e0; }
-html[data-theme="dark"] .cp-btn-link:hover { background: #2d3748; color: #e2e8f0; }
-html[data-theme="dark"] .cp-empty { color: #a0aec0; border-color: #2d3748; }
+html[data-theme="dark"] .cp-header h1 { color: var(--ork-text-strong); background: none; border: none; padding: 0; border-radius: 0; text-shadow: none; }
+html[data-theme="dark"] .cp-header h1 i { color: var(--ork-text-muted) !important; }
+html[data-theme="dark"] .cp-h1-icon { color: var(--ork-text-muted); }
+html[data-theme="dark"] .cp-list-page .cp-back { color: var(--ork-text-muted); }
+html[data-theme="dark"] .cp-list-page .cp-back:hover { color: var(--ork-text-strong); }
+html[data-theme="dark"] .cp-court-card { background: var(--ork-card-bg); border-color: var(--ork-divider); }
+html[data-theme="dark"] .cp-court-card:hover { box-shadow: var(--ork-shadow-card-hover); border-color: var(--ork-border-strong); }
+html[data-theme="dark"] .cp-court-date { color: var(--ork-text-muted); }
+html[data-theme="dark"] .cp-court-name { color: var(--ork-text-strong); }
+html[data-theme="dark"] .cp-court-meta { color: var(--ork-text-muted); }
+html[data-theme="dark"] .cp-badge-count { background: var(--ork-bg-tertiary); color: var(--ork-text-secondary); }
+html[data-theme="dark"] .cp-btn-link { background: var(--ork-bg-secondary); border-color: var(--ork-divider); color: var(--ork-text-secondary); }
+html[data-theme="dark"] .cp-btn-link:hover { background: var(--ork-surface-hover); color: var(--ork-text-strong); }
+html[data-theme="dark"] .cp-empty { color: var(--ork-text-muted); border-color: var(--ork-divider); }
 html[data-theme="dark"] .cp-unrecorded-banner { background:#2d1b0e; border-color:#dd6b20; color:#fbd38d; }
 html[data-theme="dark"] .cp-badge-mode { background: #1a2f45; color: #90cdf4; }
 html[data-theme="dark"] .cp-badge-mode-plan { background: #3d3512; color: #f6e05e; }
 html[data-theme="dark"] .cp-badge-staged { background: #3d3512; color: #f6e05e; box-shadow: inset 0 0 0 1px rgba(246,224,94,.3); }
-html[data-theme="dark"] .cp-mode-opt { border-color: #2d3748; }
-html[data-theme="dark"] .cp-mode-title { color: #e2e8f0; }
-html[data-theme="dark"] .cp-mode-desc { color: #a0aec0; }
-html[data-theme="dark"] .cp-mode-opt.cp-mode-sel { border-color: #4299e1; background: #1a2f45; box-shadow: 0 0 0 1px #4299e1; }
+html[data-theme="dark"] .cp-mode-opt { border-color: var(--ork-divider); }
+html[data-theme="dark"] .cp-mode-title { color: var(--ork-text-strong); }
+html[data-theme="dark"] .cp-mode-desc { color: var(--ork-text-muted); }
+html[data-theme="dark"] .cp-mode-sel .cp-mode-desc { color: var(--ork-text-secondary); }
+html[data-theme="dark"] .cp-mode-opt.cp-mode-sel { border-color: var(--ork-link); background: var(--ork-alert-info-bg); box-shadow: 0 0 0 1px var(--ork-link); }
 /* Status badges carry inline pastel background/color — soften the edge only. */
 html[data-theme="dark"] .cp-badge { box-shadow: inset 0 0 0 1px rgba(255,255,255,.06); }
 
@@ -187,7 +188,7 @@ html[data-theme="dark"] .cp-badge { box-shadow: inset 0 0 0 1px rgba(255,255,255
         ?>
         <div class="cp-court-card">
             <div class="cp-court-date">
-                <?= $court['CourtDate'] ? date('M j, Y', strtotime($court['CourtDate'])) : '<em style="color:#a0aec0">No date</em>' ?>
+                <?= $court['CourtDate'] ? date('M j, Y', strtotime($court['CourtDate'])) : '<em style="color:var(--ork-text-hint)">No date</em>' ?>
             </div>
             <div class="cp-court-info">
                 <div class="cp-court-name"><?= htmlspecialchars($court['Name']) ?></div>
@@ -221,12 +222,12 @@ html[data-theme="dark"] .cp-badge { box-shadow: inset 0 0 0 1px rgba(255,255,255
 <div class="cp-overlay" id="cp-new-court-modal">
     <div class="cp-modal">
         <div class="cp-modal-header">
-            <h3><i class="fas fa-gavel" style="margin-right:8px;color:#4a5568"></i>Plan a New Court</h3>
+            <h3><i class="fas fa-gavel" style="margin-right:8px;color:var(--ork-text-secondary)"></i>Plan a New Court</h3>
             <button class="cp-modal-close" onclick="cpCloseNewCourt()">&times;</button>
         </div>
         <div class="cp-modal-body">
             <div class="cp-field">
-                <label>Court Name <span style="color:#e53e3e">*</span></label>
+                <label>Court Name <span style="color:var(--ork-red-danger)">*</span></label>
                 <input type="text" id="cp-new-name" placeholder="Summer Coronation Court, Crown Quals Court…" autocomplete="off">
             </div>
             <?php if (!empty($upcomingEvents)): ?>

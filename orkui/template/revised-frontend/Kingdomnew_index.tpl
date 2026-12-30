@@ -275,13 +275,13 @@
 						<?php if (!empty($o['MundaneId']) && $o['MundaneId'] > 0): ?>
 							<a href="<?= UIR ?>Player/profile/<?= $o['MundaneId'] ?>"><?= htmlspecialchars($o['Persona']) ?></a>
 						<?php else: ?>
-							<em style="color:#a0aec0">Vacant</em>
+							<em style="color:var(--ork-text-hint)">Vacant</em>
 						<?php endif; ?>
 					</span>
 				</li>
 				<?php endforeach; ?>
 				<?php if (count($officerList) === 0): ?>
-				<li><em style="color:#a0aec0;font-size:var(--ork-font-size-sm)">No officers on record</em></li>
+				<li><em style="color:var(--ork-text-hint);font-size:var(--ork-font-size-sm)">No officers on record</em></li>
 				<?php endif; ?>
 			</ul>
 		</div>
@@ -411,7 +411,7 @@
 							<i class="fas fa-map"></i>
 						</button>
 						<?php if ($CanAddPark ?? false): ?>
-						<button onclick="knOpenAddParkModal()" style="margin-left:8px;display:inline-flex;align-items:center;gap:5px;background:#276749;color:#fff;border-radius:var(--ork-radius-md);padding:5px 12px;font-size:var(--ork-font-size-sm);font-weight:600;border:none;cursor:pointer;">
+						<button onclick="knOpenAddParkModal()" style="margin-left:8px;display:inline-flex;align-items:center;gap:5px;background:var(--ork-btn-success-bg);color:var(--ork-text-on-accent);border-radius:var(--ork-radius-md);padding:5px 12px;font-size:var(--ork-font-size-sm);font-weight:600;border:none;cursor:pointer;">
 							<i class="fas fa-plus"></i> Add Park
 						</button>
 						<?php endif; ?>
@@ -611,7 +611,7 @@
 			</div>
 
 			<style>
-			.kn-sub-pop-title{font-weight:700;color:#2d3748;margin-bottom:8px;font-size:var(--ork-font-size-sm);text-transform:uppercase;letter-spacing:.05em}
+			.kn-sub-pop-title{font-weight:700;color:var(--ork-text);margin-bottom:8px;font-size:var(--ork-font-size-sm);text-transform:uppercase;letter-spacing:.05em}
 			.kn-sub-pop-row{display:flex;gap:4px;margin-bottom:8px}
 			.kn-sub-url-input{flex:1;font-size:var(--ork-font-size-xs);padding:4px 6px;border:1px solid var(--ork-border);border-radius:var(--ork-radius-sm);color:var(--ork-text-body);background:var(--ork-surface-light);min-width:0}
 			.kn-sub-copy-btn{padding:4px 8px;border:1px solid var(--ork-border);border-radius:var(--ork-radius-sm);background:var(--ork-surface-hover);cursor:pointer;color:var(--ork-text-body);font-size:var(--ork-font-size-sm)}
@@ -630,13 +630,13 @@
 			<!-- Events Tab -->
 			<div class="kn-tab-panel" id="kn-tab-events" style="display:none">
 				<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
-					<h4 class="kn-bare-heading" style="margin:0;font-size:var(--ork-font-size-md);font-weight:700;"><i class="fas fa-calendar-alt" style="margin-right:6px;color:#a0aec0"></i>Events</h4>
+					<h4 class="kn-bare-heading" style="margin:0;font-size:var(--ork-font-size-md);font-weight:700;"><i class="fas fa-calendar-alt" style="margin-right:6px;color:var(--ork-text-hint)"></i>Events</h4>
 					<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
 						<button class="kn-view-btn kn-view-active" id="kn-ev-view-list" title="List view"><i class="fas fa-list"></i></button>
 						<button class="kn-view-btn" id="kn-ev-view-cal" title="Calendar view"><i class="fas fa-calendar-alt"></i></button>
 							<button class="kn-view-btn" id="kn-ev-view-map" title="Map view"><i class="fas fa-map-marked-alt"></i></button>
 						<div id="kn-ev-filter-bar" style="display:flex;align-items:center;gap:5px;">
-							<span style="font-size:var(--ork-font-size-xs);font-weight:700;color:#a0aec0;text-transform:uppercase;letter-spacing:.05em;margin-right:2px;">Show:</span>
+							<span style="font-size:var(--ork-font-size-xs);font-weight:700;color:var(--ork-text-hint);text-transform:uppercase;letter-spacing:.05em;margin-right:2px;">Show:</span>
 							<button class="kn-filter-toggle kn-filter-on" data-filter="kingdom-event">Kingdom Events</button>
 							<button class="kn-filter-toggle kn-filter-on" data-filter="park-event">Park Events</button>
 							<button class="kn-filter-toggle kn-filter-on" data-filter="calendar-item">Calendar Items</button>
@@ -668,7 +668,7 @@
 							</div>
 						</div>
 						<?php if ($CanManageKingdom): ?>
-						<button onclick="knOpenEventModal()" style="display:inline-flex;align-items:center;gap:5px;background:#276749;color:#fff;border-radius:var(--ork-radius-md);padding:5px 12px;font-size:var(--ork-font-size-sm);font-weight:600;text-decoration:none;border:none;cursor:pointer;">
+						<button onclick="knOpenEventModal()" style="display:inline-flex;align-items:center;gap:5px;background:var(--ork-btn-success-bg);color:var(--ork-text-on-accent);border-radius:var(--ork-radius-md);padding:5px 12px;font-size:var(--ork-font-size-sm);font-weight:600;text-decoration:none;border:none;cursor:pointer;">
 							<i class="fas fa-plus"></i> Add Event
 						</button>
 						<?php endif; ?>
@@ -677,7 +677,7 @@
 				<!-- Calendar view (lazy-loaded FullCalendar) -->
 				<div id="kn-events-cal-wrap" style="position:relative;display:none">
 					<div id="kn-cal-loading" style="display:none;position:absolute;inset:0;background:var(--ork-overlay-light,rgba(255,255,255,0.88));z-index:10;align-items:center;justify-content:center;min-height:120px;">
-						<i class="fas fa-spinner fa-spin" style="font-size:var(--ork-font-size-5xl);color:#a0aec0"></i>
+						<i class="fas fa-spinner fa-spin" style="font-size:var(--ork-font-size-5xl);color:var(--ork-text-hint)"></i>
 					</div>
 					<div id="kn-events-cal"></div>
 				</div>
@@ -685,7 +685,7 @@
 				<!-- Map view (lazy-loaded Google Maps) -->
 				<div id="kn-events-map-wrap" style="position:relative;display:none">
 					<div id="kn-events-map" style="width:100%;height:480px;border-radius:var(--ork-radius-lg);border:1px solid var(--ork-border);"></div>
-					<div id="kn-events-map-footer" style="margin-top:8px;font-size:var(--ork-font-size-sm);color:#718096;display:none"></div>
+					<div id="kn-events-map-footer" style="margin-top:8px;font-size:var(--ork-font-size-sm);color:var(--ork-text-muted);display:none"></div>
 				</div>
 
 				<!-- List view -->
@@ -710,7 +710,7 @@
 										<td class="kn-col-nowrap">
 											<?= ($event['NextDate'] && $event['NextDate'] != '0000-00-00')
 												? date("M j, Y", strtotime($event['NextDate']))
-												: '<span style="color:#a0aec0">—</span>' ?>
+												: '<span style="color:var(--ork-text-hint)">—</span>' ?>
 										</td>
 										<td class="kn-col-nowrap">
 											<?php $ciColor = $event['Color'] ?? '#64748b'; $ciColorText = $event['ColorText'] ?? '#fff'; ?>
@@ -719,7 +719,7 @@
 											<?= htmlspecialchars($event['Name']) ?>
 										</td>
 										<td><?= htmlspecialchars($event['ParkName'] ?? '') ?></td>
-										<td colspan="2" style="text-align:right;color:#a0aec0;padding-right:8px;">—</td>
+										<td colspan="2" style="text-align:right;color:var(--ork-text-hint);padding-right:8px;">—</td>
 									</tr>
 								<?php else: ?>
 									<?php $isDraft = (($event['Status'] ?? 'published') === 'draft'); ?>
@@ -735,7 +735,7 @@
 												?>
 												<?php if ($_isEvPast): ?><span class='event-past-badge'>Past</span><?php endif; ?>
 											<?php else: ?>
-												<span style="color:#a0aec0">—</span>
+												<span style="color:var(--ork-text-hint)">—</span>
 											<?php endif; ?>
 										</td>
 										<td class="kn-col-nowrap">
@@ -754,7 +754,7 @@
 											<?php if ((int)$event['NextDetailId'] > 0): ?>
 												<span class="kn-rsvp-wrap" data-detail="<?= (int)$event['NextDetailId'] ?>" data-going="<?= (int)($event['RsvpGoing'] ?? 0) ?>" data-interested="<?= (int)($event['RsvpInterested'] ?? 0) ?>" data-mine="<?= htmlspecialchars($event['MyRsvp'] ?? '') ?>"></span>
 											<?php else: ?>
-												<span style="color:#a0aec0">—</span>
+												<span style="color:var(--ork-text-hint)">—</span>
 											<?php endif; ?>
 										</td>
 									</tr>
@@ -762,10 +762,10 @@
 							<?php endforeach; ?>
 						<?php foreach ($kingdom_park_days ?? [] as $day): ?>
 							<tr class="kn-row-link" data-type="park-day" style="display:none" onclick="window.location.href='<?= UIR ?>Park/profile/<?= $day['ParkId'] ?>'">
-								<td class="kn-col-nowrap" style="color:#718096;font-style:italic"><?= htmlspecialchars($day['Schedule']) ?></td>
+								<td class="kn-col-nowrap" style="color:var(--ork-text-muted);font-style:italic"><?= htmlspecialchars($day['Schedule']) ?></td>
 								<td class="kn-col-nowrap">
-									<i class="fas fa-calendar" style="margin-right:6px;color:#a0aec0"></i>
-									<?php if (!empty($day['ParkAbbr'])): ?><strong style="color:#4a5568;margin-right:3px"><?= htmlspecialchars($day['ParkAbbr']) ?>:</strong><?php endif; ?>
+									<i class="fas fa-calendar" style="margin-right:6px;color:var(--ork-text-hint)"></i>
+									<?php if (!empty($day['ParkAbbr'])): ?><strong style="color:var(--ork-text-secondary);margin-right:3px"><?= htmlspecialchars($day['ParkAbbr']) ?>:</strong><?php endif; ?>
 									<?= htmlspecialchars($day['Purpose']) ?> — <?= (!empty($day['Time'])) ? date('g:i A', strtotime($day['Time'])) : '' ?>
 								</td>
 								<td><?= htmlspecialchars($day['ParkName']) ?></td>
@@ -1014,40 +1014,40 @@
 				<div class="kn-cp-body" id="kn-cp-body"<?= $_cpOpen ? '' : ' style="display:none"' ?>>
 			<style>
 			.kn-cp-toolbar { display:flex; align-items:center; justify-content:space-between; margin-bottom:16px; }
-			.kn-cp-court-card { background:#fff; border:1px solid #e2e8f0; border-radius:var(--ork-radius-lg); padding:14px 18px; margin-bottom:10px; display:flex; align-items:center; gap:14px; transition:box-shadow .15s; }
+			.kn-cp-court-card { background:var(--ork-card-bg); border:1px solid var(--ork-divider); border-radius:var(--ork-radius-lg); padding:14px 18px; margin-bottom:10px; display:flex; align-items:center; gap:14px; transition:box-shadow .15s; }
 			.kn-cp-court-card:hover { box-shadow:var(--ork-shadow-card-hover); }
-			.kn-cp-court-date { font-size:var(--ork-font-size-base); color:#718096; white-space:nowrap; min-width:88px; }
+			.kn-cp-court-date { font-size:var(--ork-font-size-base); color:var(--ork-text-muted); white-space:nowrap; min-width:88px; }
 			.kn-cp-court-info { flex:1; }
-			.kn-cp-court-name { font-weight:700; font-size:var(--ork-font-size-lg); color:#2d3748; }
-			.kn-cp-court-meta { font-size:var(--ork-font-size-sm); color:#718096; margin-top:2px; }
+			.kn-cp-court-name { font-weight:700; font-size:var(--ork-font-size-lg); color:var(--ork-text); }
+			.kn-cp-court-meta { font-size:var(--ork-font-size-sm); color:var(--ork-text-muted); margin-top:2px; }
 			.kn-cp-court-badges { display:flex; align-items:center; gap:8px; flex-shrink:0; }
 			.kn-cp-badge { display:inline-block; padding:3px 9px; border-radius:var(--ork-radius-2xl); font-size:var(--ork-font-size-xs); font-weight:700; }
-			.kn-cp-badge-count { background:#edf2f7; color:#4a5568; padding:3px 9px; border-radius:var(--ork-radius-2xl); font-size:var(--ork-font-size-xs); }
-			.kn-cp-btn-link { background:none; border:1px solid #cbd5e0; color:#4a5568; padding:5px 12px; border-radius:var(--ork-radius-md); font-size:var(--ork-font-size-sm); cursor:pointer; text-decoration:none; display:inline-block; }
-			.kn-cp-btn-link:hover { background:#f7fafc; color:#2d3748; }
-			.kn-cp-empty { text-align:center; padding:48px 24px; color:#718096; font-size:var(--ork-font-size-lg); border:1px dashed #e2e8f0; border-radius:var(--ork-radius-lg); }
+			.kn-cp-badge-count { background:var(--ork-bg-tertiary); color:var(--ork-text-secondary); padding:3px 9px; border-radius:var(--ork-radius-2xl); font-size:var(--ork-font-size-xs); }
+			.kn-cp-btn-link { background:none; border:1px solid var(--ork-border-dark); color:var(--ork-text-secondary); padding:5px 12px; border-radius:var(--ork-radius-md); font-size:var(--ork-font-size-sm); cursor:pointer; text-decoration:none; display:inline-block; }
+			.kn-cp-btn-link:hover { background:var(--ork-bg-secondary); color:var(--ork-text); }
+			.kn-cp-empty { text-align:center; padding:48px 24px; color:var(--ork-text-muted); font-size:var(--ork-font-size-lg); border:1px dashed var(--ork-divider); border-radius:var(--ork-radius-lg); }
 			/* .kn-rec-age-* live in revised.css: this block only renders for court managers. */
 			/* Collapsible subsection chrome (relocated court) */
-			.kn-cp-section { border-top:1px solid #e2e8f0; margin-top:24px; padding-top:4px; }
-			.kn-cp-header { display:flex; align-items:center; justify-content:space-between; width:100%; background:none; border:none; cursor:pointer; padding:10px 4px; font-size:var(--ork-font-size-lg); font-weight:700; color:#2d3748; text-align:left; }
-			.kn-cp-header:hover { color:#1a202c; }
-			.kn-cp-header-title i.fa-gavel { margin-right:8px; color:#4a5568; }
-			.kn-cp-header-count { font-weight:600; color:#718096; font-size:var(--ork-font-size-base); }
-			.kn-cp-chevron { transition:transform .15s; color:#a0aec0; }
+			.kn-cp-section { border-top:1px solid var(--ork-divider); margin-top:24px; padding-top:4px; }
+			.kn-cp-header { display:flex; align-items:center; justify-content:space-between; width:100%; background:none; border:none; cursor:pointer; padding:10px 4px; font-size:var(--ork-font-size-lg); font-weight:700; color:var(--ork-text); text-align:left; }
+			.kn-cp-header:hover { color:var(--ork-text-strong); }
+			.kn-cp-header-title i.fa-gavel { margin-right:8px; color:var(--ork-text-secondary); }
+			.kn-cp-header-count { font-weight:600; color:var(--ork-text-muted); font-size:var(--ork-font-size-base); }
+			.kn-cp-chevron { transition:transform .15s; color:var(--ork-text-hint); }
 			.kn-cp-section.kn-cp-open .kn-cp-chevron { transform:rotate(180deg); }
 			.kn-cp-body { padding-top:8px; }
-			html[data-theme="dark"] .kn-cp-section { border-top-color:#2d3748; }
-			html[data-theme="dark"] .kn-cp-header { color:#e2e8f0; }
-			html[data-theme="dark"] .kn-cp-header:hover { color:#fff; }
-			html[data-theme="dark"] .kn-cp-header-title i.fa-gavel { color:#a0aec0; }
-			html[data-theme="dark"] .kn-cp-court-card { background:#1a202c; border-color:#2d3748; }
-			html[data-theme="dark"] .kn-cp-court-name { color:#e2e8f0; }
-			html[data-theme="dark"] .kn-cp-court-meta { color:#a0aec0; }
-			html[data-theme="dark"] .kn-cp-court-date { color:#a0aec0; }
-			html[data-theme="dark"] .kn-cp-badge-count { background:#2d3748; color:#cbd5e0; }
-			html[data-theme="dark"] .kn-cp-btn-link { border-color:#4a5568; color:#cbd5e0; }
-			html[data-theme="dark"] .kn-cp-btn-link:hover { background:#2d3748; color:#fff; }
-			html[data-theme="dark"] .kn-cp-empty { border-color:#2d3748; color:#a0aec0; }
+			html[data-theme="dark"] .kn-cp-section { border-top-color:var(--ork-divider); }
+			html[data-theme="dark"] .kn-cp-header { color:var(--ork-text-strong); }
+			html[data-theme="dark"] .kn-cp-header:hover { color:var(--ork-text-on-accent); }
+			html[data-theme="dark"] .kn-cp-header-title i.fa-gavel { color:var(--ork-text-muted); }
+			html[data-theme="dark"] .kn-cp-court-card { background:var(--ork-card-bg); border-color:var(--ork-divider); }
+			html[data-theme="dark"] .kn-cp-court-name { color:var(--ork-text-strong); }
+			html[data-theme="dark"] .kn-cp-court-meta { color:var(--ork-text-muted); }
+			html[data-theme="dark"] .kn-cp-court-date { color:var(--ork-text-muted); }
+			html[data-theme="dark"] .kn-cp-badge-count { background:var(--ork-bg-tertiary); color:var(--ork-text-secondary); }
+			html[data-theme="dark"] .kn-cp-btn-link { border-color:var(--ork-divider); color:var(--ork-text-secondary); }
+			html[data-theme="dark"] .kn-cp-btn-link:hover { background:var(--ork-surface-hover); color:var(--ork-text-on-accent); }
+			html[data-theme="dark"] .kn-cp-empty { border-color:var(--ork-divider); color:var(--ork-text-muted); }
 			/* Mode + staged badges */
 			.kn-cp-badge-mode { display:inline-flex; align-items:center; gap:4px; padding:3px 9px; border-radius:var(--ork-radius-2xl); font-size:var(--ork-font-size-xs); font-weight:700; background:#ebf8ff; color:#2b6cb0; }
 			.kn-cp-badge-mode-plan { background:#faf089; color:#744210; }
@@ -1058,15 +1058,16 @@
 			html[data-theme="dark"] .kn-cp-badge-staged { background:#3d3512; color:#f6e05e; box-shadow:inset 0 0 0 1px rgba(246,224,94,.3); }
 			/* Mode selector (create-court modal) */
 			.kn-cp-mode-opts { display:flex; gap:10px; }
-			.kn-cp-mode-opt { flex:1; border:1px solid #cbd5e0; border-radius:var(--ork-radius-md); padding:10px 12px; cursor:pointer; display:block; transition:border-color .12s,background .12s,box-shadow .12s; }
+			.kn-cp-mode-opt { flex:1; border:1px solid var(--ork-border-dark); border-radius:var(--ork-radius-md); padding:10px 12px; cursor:pointer; display:block; transition:border-color .12s,background .12s,box-shadow .12s; }
 			.kn-cp-mode-opt input { position:absolute; opacity:0; pointer-events:none; }
-			.kn-cp-mode-title { font-size:var(--ork-font-size-base); font-weight:700; color:#2d3748; display:flex; align-items:center; gap:6px; }
-			.kn-cp-mode-desc { font-size:var(--ork-font-size-xs); color:#718096; margin-top:3px; line-height:1.35; font-weight:400; }
-			.kn-cp-mode-opt.kn-cp-mode-sel { border-color:#2c5282; background:#ebf2fb; box-shadow:0 0 0 1px #2c5282; }
-			html[data-theme="dark"] .kn-cp-mode-opt { border-color:#2d3748; }
-			html[data-theme="dark"] .kn-cp-mode-title { color:#e2e8f0; }
-			html[data-theme="dark"] .kn-cp-mode-desc { color:#a0aec0; }
-			html[data-theme="dark"] .kn-cp-mode-opt.kn-cp-mode-sel { border-color:#4299e1; background:#1a2f45; box-shadow:0 0 0 1px #4299e1; }
+			.kn-cp-mode-title { font-size:var(--ork-font-size-base); font-weight:700; color:var(--ork-text); display:flex; align-items:center; gap:6px; }
+			.kn-cp-mode-desc { font-size:var(--ork-font-size-xs); color:var(--ork-text-muted); margin-top:3px; line-height:1.35; font-weight:400; }
+			.kn-cp-mode-opt.kn-cp-mode-sel { border-color:var(--ork-blue-primary); background:var(--ork-alert-info-bg); box-shadow:0 0 0 1px var(--ork-blue-primary); }
+			html[data-theme="dark"] .kn-cp-mode-opt { border-color:var(--ork-divider); }
+			html[data-theme="dark"] .kn-cp-mode-title { color:var(--ork-text-strong); }
+			html[data-theme="dark"] .kn-cp-mode-desc { color:var(--ork-text-muted); }
+			html[data-theme="dark"] .kn-cp-mode-sel .kn-cp-mode-desc { color: var(--ork-text-secondary); }
+			html[data-theme="dark"] .kn-cp-mode-opt.kn-cp-mode-sel { border-color:var(--ork-link); background:var(--ork-alert-info-bg); box-shadow:0 0 0 1px var(--ork-link); }
 			/* Status badge (class-driven so dark mode can re-tone it) */
 			.kn-cp-badge-draft     { background:#edf2f7; color:#718096; }
 			.kn-cp-badge-published { background:#ebf8ff; color:#2b6cb0; }
@@ -1090,7 +1091,7 @@
 			}
 			</style>
 			<div class="kn-cp-toolbar">
-				<span style="font-size:var(--ork-font-size-base);color:#718096"><?= count($CourtList ?? []) ?> court<?= count($CourtList ?? []) !== 1 ? 's' : '' ?> planned</span>
+				<span style="font-size:var(--ork-font-size-base);color:var(--ork-text-muted)"><?= count($CourtList ?? []) ?> court<?= count($CourtList ?? []) !== 1 ? 's' : '' ?> planned</span>
 				<span style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
 					<a class="kn-cp-btn-link" href="<?= UIR ?>Reports/ladder_grid&KingdomId=<?= $kingdom_id ?>&SmartCourt=1"><i class="fas fa-th"></i> Plan Court from Smart Grid</a>
 					<button class="kn-btn kn-btn-primary" onclick="knCpOpenNewCourt()">
@@ -1118,7 +1119,7 @@
 			?>
 			<div class="kn-cp-court-card">
 				<div class="kn-cp-court-date">
-					<?= $_court['CourtDate'] ? date('M j, Y', strtotime($_court['CourtDate'])) : '<em style="color:#a0aec0">No date</em>' ?>
+					<?= $_court['CourtDate'] ? date('M j, Y', strtotime($_court['CourtDate'])) : '<em style="color:var(--ork-text-hint)">No date</em>' ?>
 				</div>
 				<div class="kn-cp-court-info">
 					<div class="kn-cp-court-name"><?= htmlspecialchars($_court['Name']) ?></div>
@@ -1154,12 +1155,12 @@
 			<div class="kn-overlay" id="kn-cp-new-court-modal" style="display:none">
 				<div class="kn-modal-box" style="max-width:480px">
 					<div class="kn-modal-header">
-						<h3 class="kn-modal-title"><i class="fas fa-gavel" style="margin-right:8px;color:#4a5568"></i>Plan a New Court</h3>
+						<h3 class="kn-modal-title"><i class="fas fa-gavel" style="margin-right:8px;color:var(--ork-text-secondary)"></i>Plan a New Court</h3>
 						<button class="kn-modal-close-btn" onclick="knCpCloseNewCourt()">&times;</button>
 					</div>
 					<div class="kn-modal-body">
 						<div class="kn-acct-field">
-							<label >Court Name <span style="color:#e53e3e">*</span></label>
+							<label >Court Name <span style="color:var(--ork-red-danger)">*</span></label>
 							<input type="text" id="kn-cp-new-name" placeholder="Summer Coronation Court&#x2026;" autocomplete="off">
 						</div>
 						<?php if (!empty($CourtUpcomingEvents)): ?>
@@ -1194,7 +1195,7 @@
 								</label>
 							</div>
 						</div>
-						<div id="kn-cp-new-error" style="color:#c53030;font-size:var(--ork-font-size-base);margin-top:8px;display:none"></div>
+						<div id="kn-cp-new-error" style="color:var(--ork-status-danger);font-size:var(--ork-font-size-base);margin-top:8px;display:none"></div>
 					</div>
 					<div class="kn-modal-footer">
 						<button class="kn-btn kn-btn-secondary" onclick="knCpCloseNewCourt()">Cancel</button>
@@ -1333,7 +1334,7 @@
 		<?php if ($ShowRecsTab ?? false): ?>
 		<div class="kn-tab-panel" id="kn-tab-recommendations" style="display:none">
 			<div id="kn-recs-lazy" data-loaded="0" data-kid="<?= (int)$kingdom_id ?>">
-				<div class="pk-recs-loading" style="padding:2em 0;text-align:center;color:#a0aec0">
+				<div class="pk-recs-loading" style="padding:2em 0;text-align:center;color:var(--ork-text-hint)">
 					<i class="fas fa-spinner fa-spin"></i> Loading recommendations&hellip;
 				</div>
 			</div>
@@ -1369,7 +1370,7 @@
 					<?php endif; ?>
 				</div>
 			</div>
-			<div id="kn-players-loading" style="text-align:center;padding:32px;color:#a0aec0"><i class="fas fa-spinner fa-spin"></i> Loading players&hellip;</div>
+			<div id="kn-players-loading" style="text-align:center;padding:32px;color:var(--ork-text-hint)"><i class="fas fa-spinner fa-spin"></i> Loading players&hellip;</div>
 			<div id="kn-players-cards" style="display:none"></div>
 			<div id="kn-players-list" style="display:none"></div>
 		</div><!-- /kn-tab-players -->
@@ -1429,7 +1430,7 @@ var KnBannerConfig = {
 <div id="kn-award-overlay">
 	<div class="kn-modal-box">
 		<div class="kn-modal-header">
-			<h3 class="kn-modal-title" id="kn-award-modal-title"><i class="fas fa-trophy" style="margin-right:8px;color:#2c5282"></i>Add Award</h3>
+			<h3 class="kn-modal-title" id="kn-award-modal-title"><i class="fas fa-trophy" style="margin-right:8px;color:var(--ork-blue-primary)"></i>Add Award</h3>
 			<button class="kn-modal-close-btn" id="kn-award-close-btn" aria-label="Close">&times;</button>
 		</div>
 		<div class="kn-modal-body" id="kn-award-modal-body">
@@ -1460,7 +1461,7 @@ var KnBannerConfig = {
 
 			<!-- Player search -->
 			<div class="kn-acct-field">
-				<label>Player <span style="color:#e53e3e">*</span></label>
+				<label>Player <span style="color:var(--ork-red-danger)">*</span></label>
 				<input type="text" id="kn-award-player-text" placeholder="Search by persona..." autocomplete="off" />
 				<input type="hidden" id="kn-award-player-id" value="" />
 				<div class="kn-ac-results" id="kn-award-player-results"></div>
@@ -1468,7 +1469,7 @@ var KnBannerConfig = {
 
 			<!-- Award Select -->
 			<div class="kn-acct-field">
-				<label for="kn-award-select" id="kn-award-select-label">Award <span style="color:#e53e3e">*</span></label>
+				<label for="kn-award-select" id="kn-award-select-label">Award <span style="color:var(--ork-red-danger)">*</span></label>
 				<select id="kn-award-select" name="KingdomAwardId">
 					<option value="">Select award...</option>
 					<?= $AwardOptions ?>
@@ -1507,7 +1508,7 @@ var KnBannerConfig = {
 
 			<!-- Rank Picker -->
 			<div class="kn-acct-field" id="kn-award-rank-row" style="display:none">
-				<label><span id="kn-rank-label">Rank</span> <span id="kn-rank-hint" style="color:#a0aec0;font-weight:400;font-size:var(--ork-font-size-xs)">— Select the rank that was given. Green ranks have already been awarded.</span></label>
+				<label><span id="kn-rank-label">Rank</span> <span id="kn-rank-hint" style="color:var(--ork-text-hint);font-weight:400;font-size:var(--ork-font-size-xs)">— Select the rank that was given. Green ranks have already been awarded.</span></label>
 				<?php /* `for` cannot point at a <div> — it is only valid on a labelable element,
 				         so this bare <label> named nothing and the pill group had no accessible
 				         name: a screen reader met a row of ten (twelve, on zodiac) unrelated toggle buttons. role="group" named
@@ -1522,13 +1523,13 @@ var KnBannerConfig = {
 
 			<!-- Date -->
 			<div class="kn-acct-field">
-				<label for="kn-award-date">Date <span style="color:#e53e3e">*</span></label>
+				<label for="kn-award-date">Date <span style="color:var(--ork-red-danger)">*</span></label>
 				<input type="date" id="kn-award-date" />
 			</div>
 
 			<!-- Given By -->
 			<div class="kn-acct-field">
-				<label>Given By <span style="color:#e53e3e">*</span></label>
+				<label>Given By <span style="color:var(--ork-red-danger)">*</span></label>
 				<?php if (!empty($PreloadOfficers)): ?>
 				<div class="kn-officer-chips" id="kn-award-officer-chips">
 					<?php foreach ($PreloadOfficers as $officer): ?>
@@ -1543,12 +1544,12 @@ var KnBannerConfig = {
 				<input type="text" id="kn-award-givenby-text" placeholder="Search by persona..." autocomplete="off" />
 				<input type="hidden" id="kn-award-givenby-id" value="" />
 				<div class="kn-ac-results" id="kn-award-givenby-results"></div>
-				<div id="kn-award-givenby-note" style="display:none;margin-top:6px;padding:8px 12px;background:#ebf8ff;border:1px solid #bee3f8;border-radius:var(--ork-radius-md);color:#2b6cb0;font-size:var(--ork-font-size-sm);line-height:1.5;"><i class="fas fa-info-circle" style="margin-right:5px"></i>This should reflect the person granting the association. For example, if a Knight is taking a Squire, enter the Knight's name here.</div>
+				<div id="kn-award-givenby-note" style="display:none;margin-top:6px;padding:8px 12px;background:var(--ork-alert-info-bg);border:1px solid var(--ork-line-info);border-radius:var(--ork-radius-md);color:var(--ork-text-info);font-size:var(--ork-font-size-sm);line-height:1.5;"><i class="fas fa-info-circle" style="margin-right:5px"></i>This should reflect the person granting the association. For example, if a Knight is taking a Squire, enter the Knight's name here.</div>
 			</div>
 
 			<!-- Given At -->
 			<div class="kn-acct-field">
-				<label>Given At <span style="color:#e53e3e">*</span></label>
+				<label>Given At <span style="color:var(--ork-red-danger)">*</span></label>
 				<input type="text" id="kn-award-givenat-text"
 				       placeholder="Search park, kingdom, or event..."
 				       autocomplete="off"
@@ -1561,7 +1562,7 @@ var KnBannerConfig = {
 
 			<!-- Note -->
 			<div class="kn-acct-field">
-				<label for="kn-award-note">Note <span style="color:#a0aec0;font-weight:400;font-size:var(--ork-font-size-xs)">(optional)</span></label>
+				<label for="kn-award-note">Note <span style="color:var(--ork-text-hint);font-weight:400;font-size:var(--ork-font-size-xs)">(optional)</span></label>
 				<textarea id="kn-award-note" rows="3" maxlength="400" placeholder="What was this award given for?"></textarea>
 				<span class="kn-char-count" id="kn-award-char-count">400 characters remaining</span>
 			</div>
@@ -1598,7 +1599,7 @@ var KnBannerConfig = {
 <div id="kn-rec-overlay">
 	<div class="kn-modal-box">
 		<div class="kn-modal-header">
-			<h3 class="kn-modal-title"><i class="fas fa-star" style="margin-right:8px;color:#d69e2e"></i>Make a Recommendation</h3>
+			<h3 class="kn-modal-title"><i class="fas fa-star" style="margin-right:8px;color:var(--ork-star)"></i>Make a Recommendation</h3>
 			<button class="kn-modal-close-btn" id="kn-rec-close-btn" aria-label="Close">&times;</button>
 		</div>
 		<div class="kn-modal-body">
@@ -1607,13 +1608,13 @@ var KnBannerConfig = {
 				<i class="fas fa-check-circle"></i> Recommendation submitted!
 			</div>
 			<div class="pk-acct-field">
-				<label>Player <span style="color:#e53e3e">*</span></label>
+				<label>Player <span style="color:var(--ork-red-danger)">*</span></label>
 				<input type="text" id="kn-rec-player-text" placeholder="Search by persona..." autocomplete="off" />
 				<input type="hidden" id="kn-rec-player-id" value="" />
 				<div class="pk-ac-results" id="kn-rec-player-results"></div>
 			</div>
 			<div class="pk-acct-field">
-				<label for="kn-rec-award-select">Award <span style="color:#e53e3e">*</span></label>
+				<label for="kn-rec-award-select">Award <span style="color:var(--ork-red-danger)">*</span></label>
 				<select id="kn-rec-award-select">
 					<option value="">Select award...</option>
 					<?= $AwardOptions ?>
@@ -1621,7 +1622,7 @@ var KnBannerConfig = {
 				<div id="kn-rec-award-desc" class="pn-rec-award-desc" style="display:none"></div>
 			</div>
 			<div class="pk-acct-field" id="kn-rec-rank-row" style="display:none">
-				<label><span id="kn-rec-rank-label">Rank</span> <span id="kn-rec-rank-hint" style="color:#a0aec0;font-weight:400;font-size:var(--ork-font-size-xs)">(optional)</span></label>
+				<label><span id="kn-rec-rank-label">Rank</span> <span id="kn-rec-rank-hint" style="color:var(--ork-text-hint);font-weight:400;font-size:var(--ork-font-size-xs)">(optional)</span></label>
 				<?php /* `for` cannot point at a <div> — it is only valid on a labelable element,
 				         so this bare <label> named nothing and the pill group had no accessible
 				         name: a screen reader met a row of ten (twelve, on zodiac) unrelated toggle buttons. role="group" named
@@ -1634,7 +1635,7 @@ var KnBannerConfig = {
 				<input type="hidden" id="kn-rec-rank-val" value="" />
 			</div>
 			<div class="pk-acct-field">
-				<label for="kn-rec-reason">Reason <span style="color:#e53e3e">*</span></label>
+				<label for="kn-rec-reason">Reason <span style="color:var(--ork-red-danger)">*</span></label>
 				<input type="text" id="kn-rec-reason" maxlength="400" placeholder="Why should this player receive this award?" />
 				<span class="pk-char-count" id="kn-rec-char-count">400 characters remaining</span>
 			</div>
@@ -1643,7 +1644,7 @@ var KnBannerConfig = {
 					<input type="checkbox" id="kn-rec-anon" value="1" style="width:16px;height:16px;cursor:pointer">
 					<span>Submit Anonymously</span>
 				</label>
-				<div style="font-size:var(--ork-font-size-xs);color:#718096;margin-top:3px;padding-left:24px">Your name will not be visible to others on this recommendation</div>
+				<div style="font-size:var(--ork-font-size-xs);color:var(--ork-text-muted);margin-top:3px;padding-left:24px">Your name will not be visible to others on this recommendation</div>
 			</div>
 			<?php if (!empty($CanMonarchyOnlyRec)): ?>
 			<div class="pk-acct-field" style="margin-top:12px">
@@ -1672,7 +1673,7 @@ var KnBannerConfig = {
 <div class="kn-emod-overlay" id="kn-event-modal">
 	<div class="kn-emod-box">
 		<div class="kn-emod-header">
-			<h3 id="kn-emod-title"><i class="fas fa-calendar-plus" style="margin-right:8px;color:#276749"></i>Create New Event</h3>
+			<h3 id="kn-emod-title"><i class="fas fa-calendar-plus" style="margin-right:8px;color:var(--ork-status-success)"></i>Create New Event</h3>
 			<button class="kn-emod-close" onclick="knCloseEventModal()">&times;</button>
 		</div>
 		<div class="kn-emod-body">
@@ -1691,7 +1692,7 @@ var KnBannerConfig = {
 
 			<!-- Shared: Name -->
 			<div class="kn-emod-field">
-				<label class="kn-emod-label">Name <span style="color:#e53e3e">*</span></label>
+				<label class="kn-emod-label">Name <span style="color:var(--ork-red-danger)">*</span></label>
 				<input type="text" class="kn-emod-input" id="kn-event-name" autocomplete="off" placeholder="e.g. Summer Midreign">
 			</div>
 			<div id="kn-emod-date-row" style="display:none;font-size:var(--ork-font-size-sm);color:var(--ork-alert-info-text,#2b6cb0);margin-top:8px;padding:5px 8px;background:var(--ork-alert-info-bg,#ebf8ff);border-radius:var(--ork-radius-md);border-left:3px solid var(--ork-alert-info-border,#90cdf4)">
@@ -1700,7 +1701,7 @@ var KnBannerConfig = {
 
 			<!-- Event-only: Host Park -->
 			<div class="kn-emod-field kn-emod-event-only" style="margin-top:12px">
-				<label class="kn-emod-label">Host Park <span style="color:#a0aec0;font-weight:400;text-transform:none;letter-spacing:0">(optional — leave blank for a kingdom-level event)</span></label>
+				<label class="kn-emod-label">Host Park <span style="color:var(--ork-text-hint);font-weight:400;text-transform:none;letter-spacing:0">(optional — leave blank for a kingdom-level event)</span></label>
 				<input type="text" class="kn-emod-input" id="kn-event-park-name" autocomplete="off" placeholder="Search parks…">
 				<input type="hidden" id="kn-event-park-id">
 			</div>
@@ -1708,13 +1709,13 @@ var KnBannerConfig = {
 			<!-- Copy from past event (collapsible, event-mode only) -->
 			<div class="kn-cfe-wrap kn-emod-event-only" id="kn-cfe-wrap" style="margin-top:14px">
 				<button type="button" class="kn-cfe-toggle" id="kn-cfe-toggle" onclick="knCfeToggleExpander()" aria-expanded="false">
-					<i class="fas fa-clone" style="margin-right:6px;color:#2b6cb0"></i>
-					Copy from past event <span style="color:#a0aec0;font-weight:400">(optional)</span>
+					<i class="fas fa-clone" style="margin-right:6px;color:var(--ork-link)"></i>
+					Copy from past event <span style="color:var(--ork-text-hint);font-weight:400">(optional)</span>
 					<i class="fas fa-chevron-down kn-cfe-chev" id="kn-cfe-chev" style="margin-left:auto"></i>
 				</button>
 				<div class="kn-cfe-body" id="kn-cfe-body" style="display:none">
 					<div class="kn-cfe-field" id="kn-cfe-picker-wrap">
-						<label class="kn-emod-label">Source event <span style="color:#a0aec0;font-weight:400;text-transform:none;letter-spacing:0">(kingdom-level)</span></label>
+						<label class="kn-emod-label">Source event <span style="color:var(--ork-text-hint);font-weight:400;text-transform:none;letter-spacing:0">(kingdom-level)</span></label>
 						<div class="kn-ac-wrap">
 							<input type="text" class="kn-emod-input" id="kn-cfe-search" autocomplete="off" placeholder="Search past events…">
 							<div class="kn-ac-results" id="kn-cfe-results"></div>
@@ -1724,18 +1725,18 @@ var KnBannerConfig = {
 						<input type="hidden" id="kn-cfe-source-end" value="">
 					</div>
 					<div class="kn-cfe-chip" id="kn-cfe-chip" style="display:none">
-						<i class="fas fa-bookmark" style="margin-right:6px;color:#2b6cb0"></i>
+						<i class="fas fa-bookmark" style="margin-right:6px;color:var(--ork-link)"></i>
 						<span id="kn-cfe-chip-label"></span>
 						<button type="button" class="kn-cfe-chip-clear" onclick="knCfeClear()" aria-label="Clear source">&times;</button>
 					</div>
 					<div class="kn-cfe-detail" id="kn-cfe-detail" style="display:none">
 						<div class="kn-emod-row" style="display:flex;gap:10px;margin-top:12px">
 							<div class="kn-emod-field" style="flex:1">
-								<label class="kn-emod-label">Start <span style="color:#e53e3e">*</span></label>
+								<label class="kn-emod-label">Start <span style="color:var(--ork-red-danger)">*</span></label>
 								<input type="text" class="kn-emod-input" id="kn-cfe-start" autocomplete="off" placeholder="Select start…">
 							</div>
 							<div class="kn-emod-field" style="flex:1">
-								<label class="kn-emod-label">End <span style="color:#e53e3e">*</span></label>
+								<label class="kn-emod-label">End <span style="color:var(--ork-red-danger)">*</span></label>
 								<input type="text" class="kn-emod-input" id="kn-cfe-end" autocomplete="off" placeholder="Select end…">
 							</div>
 						</div>
@@ -1773,7 +1774,7 @@ var KnBannerConfig = {
 						<!-- Calendar-item-only fields -->
 			<div class="kn-emod-ci-only" style="display:none">
 				<div class="kn-emod-field" style="margin-top:12px">
-					<label class="kn-emod-label">Host Park <span style="color:#a0aec0;font-weight:400;text-transform:none;letter-spacing:0">(optional — leave blank for a kingdom-level item)</span></label>
+					<label class="kn-emod-label">Host Park <span style="color:var(--ork-text-hint);font-weight:400;text-transform:none;letter-spacing:0">(optional — leave blank for a kingdom-level item)</span></label>
 					<input type="text" class="kn-emod-input" id="kn-ci-park-name" autocomplete="off" placeholder="Search parks…">
 					<input type="hidden" id="kn-ci-park-id">
 				</div>
@@ -1784,21 +1785,21 @@ var KnBannerConfig = {
 				</div>
 				<div class="kn-emod-field" style="margin-top:6px">
 					<label class="kn-emod-check-label" data-tip="Officer-only items are visible only to ORK admins and people serving as Monarch / Regent / PM / Champion of this kingdom or park.">
-						<input type="checkbox" id="kn-ci-officer-only"> <i class="fas fa-shield-alt" style="margin:0 4px 0 2px;color:#805ad5"></i>Only Display to Officers
+						<input type="checkbox" id="kn-ci-officer-only"> <i class="fas fa-shield-alt" style="margin:0 4px 0 2px;color:#805ad5"></i>Only Display to Officers<?php /* color-ok: who can see the event */ ?>
 					</label>
 				</div>
 				<div class="kn-emod-field" style="margin-top:6px">
 					<label class="kn-emod-check-label" data-tip="Locals-only items are visible only to ORK admins and to logged-in players whose home park (or kingdom, for kingdom-level items) matches.">
-						<input type="checkbox" id="kn-ci-locals-only"> <i class="fas fa-map-marker-alt" style="margin:0 4px 0 2px;color:#0d9488"></i>Only Display to Local Park/Kingdom Players
+						<input type="checkbox" id="kn-ci-locals-only"> <i class="fas fa-map-marker-alt" style="margin:0 4px 0 2px;color:#0d9488"></i>Only Display to Local Park/Kingdom Players<?php /* color-ok: who can see the event */ ?>
 					</label>
 				</div>
 				<div class="kn-emod-row" style="display:flex;gap:10px;margin-top:8px">
 					<div class="kn-emod-field" style="flex:1">
-						<label class="kn-emod-label">Start <span style="color:#e53e3e">*</span></label>
+						<label class="kn-emod-label">Start <span style="color:var(--ork-red-danger)">*</span></label>
 						<input type="text" class="kn-emod-input" id="kn-ci-start" autocomplete="off" placeholder="Select start…">
 					</div>
 					<div class="kn-emod-field" style="flex:1">
-						<label class="kn-emod-label">End <span style="color:#e53e3e">*</span></label>
+						<label class="kn-emod-label">End <span style="color:var(--ork-red-danger)">*</span></label>
 						<input type="text" class="kn-emod-input" id="kn-ci-end" autocomplete="off" placeholder="Select end…">
 					</div>
 				</div>
@@ -1844,22 +1845,22 @@ var KnBannerConfig = {
 <div id="kn-addpark-overlay">
 	<div class="kn-modal-box" style="width:460px;max-width:calc(100vw - 40px);">
 		<div class="kn-modal-header">
-			<h3 class="kn-modal-title"><i class="fas fa-plus-circle" style="margin-right:8px;color:#276749"></i>Add Park</h3>
+			<h3 class="kn-modal-title"><i class="fas fa-plus-circle" style="margin-right:8px;color:var(--ork-status-success)"></i>Add Park</h3>
 			<button class="kn-modal-close-btn" id="kn-addpark-close-btn" aria-label="Close">&times;</button>
 		</div>
 		<div class="kn-modal-body">
 			<div id="kn-addpark-feedback" style="display:none"></div>
 			<div class="kn-acct-field">
-				<label for="kn-addpark-name">Park Name <span style="color:#e53e3e">*</span></label>
+				<label for="kn-addpark-name">Park Name <span style="color:var(--ork-red-danger)">*</span></label>
 				<input type="text" id="kn-addpark-name" placeholder="e.g. Eternal Darkness" maxlength="128" />
 			</div>
 			<div class="kn-acct-field">
-				<label for="kn-addpark-abbr">Abbreviation <span style="color:#e53e3e">*</span> <span style="color:#a0aec0;font-size:var(--ork-font-size-xs);text-transform:none;letter-spacing:0">(up to 4 alphanumeric characters)</span></label>
+				<label for="kn-addpark-abbr">Abbreviation <span style="color:var(--ork-red-danger)">*</span> <span style="color:var(--ork-text-hint);font-size:var(--ork-font-size-xs);text-transform:none;letter-spacing:0">(up to 4 alphanumeric characters)</span></label>
 				<input type="text" id="kn-addpark-abbr" placeholder="e.g. ED" maxlength="4" />
-				<div id="kn-addpark-abbr-warn" style="display:none;color:#c05621;font-size:var(--ork-font-size-sm);margin-top:4px"></div>
+				<div id="kn-addpark-abbr-warn" style="display:none;color:var(--ork-text-warn);font-size:var(--ork-font-size-sm);margin-top:4px"></div>
 			</div>
 			<div class="kn-acct-field">
-				<label for="kn-addpark-title">Park Type <span style="color:#e53e3e">*</span></label>
+				<label for="kn-addpark-title">Park Type <span style="color:var(--ork-red-danger)">*</span></label>
 				<select id="kn-addpark-title">
 					<option value="">— select type —</option>
 					<?php foreach ($ParkTitleId_options ?? [] as $ptId => $ptTitle): ?>
@@ -1881,23 +1882,23 @@ var KnBannerConfig = {
 <div id="kn-editpark-overlay">
 	<div class="kn-modal-box" style="width:460px;max-width:calc(100vw - 40px);">
 		<div class="kn-modal-header">
-			<h3 class="kn-modal-title"><i class="fas fa-pencil-alt" style="margin-right:8px;color:#276749"></i>Edit Park</h3>
+			<h3 class="kn-modal-title"><i class="fas fa-pencil-alt" style="margin-right:8px;color:var(--ork-status-success)"></i>Edit Park</h3>
 			<button class="kn-modal-close-btn" id="kn-editpark-close-btn" aria-label="Close">&times;</button>
 		</div>
 		<div class="kn-modal-body">
 			<div id="kn-editpark-feedback" style="display:none"></div>
 			<input type="hidden" id="kn-editpark-id" />
 			<div class="kn-acct-field">
-				<label for="kn-editpark-name">Park Name <span style="color:#e53e3e">*</span></label>
+				<label for="kn-editpark-name">Park Name <span style="color:var(--ork-red-danger)">*</span></label>
 				<input type="text" id="kn-editpark-name" maxlength="128" />
 			</div>
 			<div class="kn-acct-field">
-				<label for="kn-editpark-abbr">Abbreviation <span style="color:#e53e3e">*</span> <span style="color:#a0aec0;font-size:var(--ork-font-size-xs);text-transform:none;letter-spacing:0">(up to 4 alphanumeric characters)</span></label>
+				<label for="kn-editpark-abbr">Abbreviation <span style="color:var(--ork-red-danger)">*</span> <span style="color:var(--ork-text-hint);font-size:var(--ork-font-size-xs);text-transform:none;letter-spacing:0">(up to 4 alphanumeric characters)</span></label>
 				<input type="text" id="kn-editpark-abbr" maxlength="4" />
-				<div id="kn-editpark-abbr-warn" style="display:none;color:#c05621;font-size:var(--ork-font-size-sm);margin-top:4px"></div>
+				<div id="kn-editpark-abbr-warn" style="display:none;color:var(--ork-text-warn);font-size:var(--ork-font-size-sm);margin-top:4px"></div>
 			</div>
 			<div class="kn-acct-field">
-				<label for="kn-editpark-title">Park Type <span style="color:#e53e3e">*</span></label>
+				<label for="kn-editpark-title">Park Type <span style="color:var(--ork-red-danger)">*</span></label>
 				<select id="kn-editpark-title">
 					<option value="">— select type —</option>
 					<?php foreach ($ParkTitleId_options ?? [] as $ptId => $ptTitle): ?>
@@ -1906,7 +1907,7 @@ var KnBannerConfig = {
 				</select>
 			</div>
 			<div class="kn-acct-field">
-				<label style="display:flex;align-items:center;gap:10px;cursor:pointer;text-transform:none;letter-spacing:0;font-size:var(--ork-font-size-base);font-weight:600;color:#4a5568;">
+				<label style="display:flex;align-items:center;gap:10px;cursor:pointer;text-transform:none;letter-spacing:0;font-size:var(--ork-font-size-base);font-weight:600;color:var(--ork-text-secondary);">
 					<input type="checkbox" id="kn-editpark-active" style="width:16px;height:16px;cursor:pointer;" />
 					Active (uncheck to mark Retired)
 				</label>
@@ -1926,18 +1927,18 @@ var KnBannerConfig = {
 <div id="kn-heraldry-overlay">
 	<div class="pn-modal-box" style="width:420px;max-width:calc(100vw - 40px)">
 		<div class="pn-modal-header">
-			<h3 class="pn-modal-title"><i class="fas fa-camera" style="margin-right:8px;color:#4a5568"></i>Change Heraldry</h3>
+			<h3 class="pn-modal-title"><i class="fas fa-camera" style="margin-right:8px;color:var(--ork-text-secondary)"></i>Change Heraldry</h3>
 			<button class="pn-modal-close-btn" id="kn-heraldry-close-btn">&times;</button>
 		</div>
 		<div class="pn-modal-body" id="kn-heraldry-step-select">
-			<label class="pn-upload-area" for="kn-heraldry-file-input" style="cursor:pointer;display:block;border:2px dashed var(--ork-input-border);border-radius:var(--ork-radius-lg);padding:28px 20px;text-align:center;color:#718096">
+			<label class="pn-upload-area" for="kn-heraldry-file-input" style="cursor:pointer;display:block;border:2px dashed var(--ork-input-border);border-radius:var(--ork-radius-lg);padding:28px 20px;text-align:center;color:var(--ork-text-muted)">
 				<i class="fas fa-image" style="font-size:var(--ork-font-size-5xl);margin-bottom:8px;display:block"></i>
-				Click to select an image<br><small style="color:#a0aec0">PNG, JPG, or GIF</small>
+				Click to select an image<br><small style="color:var(--ork-text-hint)">PNG, JPG, or GIF</small>
 			</label>
 			<input type="file" id="kn-heraldry-file-input" accept="image/png,image/jpeg,image/gif" style="display:none">
 			<?php if ($hasHeraldry): ?>
 			<div style="text-align:center;margin-top:14px">
-				<button type="button" id="kn-heraldry-remove-btn" class="pn-btn pn-btn-ghost" style="color:#e53e3e;border-color:#feb2b2;font-size:var(--ork-font-size-sm);padding:4px 14px">
+				<button type="button" id="kn-heraldry-remove-btn" class="pn-btn pn-btn-ghost" style="color:var(--ork-red-danger);border-color:var(--ork-line-danger);font-size:var(--ork-font-size-sm);padding:4px 14px">
 					<i class="fas fa-trash"></i> Remove Heraldry
 				</button>
 				<div id="kn-heraldry-remove-confirm" style="display:none;margin-top:10px;padding:10px;background:var(--ork-alert-danger-bg,#fff5f5);border:1px solid var(--ork-alert-danger-border,#fed7d7);border-radius:var(--ork-radius-md);font-size:var(--ork-font-size-base);color:var(--ork-alert-danger-text,#c53030);text-align:left">
@@ -1951,12 +1952,12 @@ var KnBannerConfig = {
 			<?php endif; ?>
 		</div>
 		<div class="pn-modal-body" id="kn-heraldry-step-uploading" style="display:none;text-align:center;padding:32px 20px">
-			<i class="fas fa-spinner fa-spin" style="font-size:var(--ork-font-size-5xl);color:#718096;margin-bottom:10px;display:block"></i>
-			<div style="color:#718096;font-size:var(--ork-font-size-md)">Uploading…</div>
+			<i class="fas fa-spinner fa-spin" style="font-size:var(--ork-font-size-5xl);color:var(--ork-text-muted);margin-bottom:10px;display:block"></i>
+			<div style="color:var(--ork-text-muted);font-size:var(--ork-font-size-md)">Uploading…</div>
 		</div>
 		<div class="pn-modal-body" id="kn-heraldry-step-done" style="display:none;text-align:center;padding:32px 20px">
-			<i class="fas fa-check-circle" style="font-size:var(--ork-font-size-5xl);color:#38a169;margin-bottom:10px;display:block"></i>
-			<div style="color:#38a169;font-size:var(--ork-font-size-md);font-weight:600">Done!</div>
+			<i class="fas fa-check-circle" style="font-size:var(--ork-font-size-5xl);color:var(--ork-success-bright);margin-bottom:10px;display:block"></i>
+			<div style="color:var(--ork-success-bright);font-size:var(--ork-font-size-md);font-weight:600">Done!</div>
 		</div>
 	</div>
 </div>
@@ -1966,7 +1967,7 @@ var KnBannerConfig = {
 <div id="kn-editoff-overlay">
 	<div class="kn-modal-box" style="width:520px;max-width:calc(100vw - 40px);">
 		<div class="kn-modal-header">
-			<h3 class="kn-modal-title"><i class="fas fa-crown" style="margin-right:8px;color:#744210"></i>Edit Officers</h3>
+			<h3 class="kn-modal-title"><i class="fas fa-crown" style="margin-right:8px;color:var(--ork-status-warning)"></i>Edit Officers</h3>
 			<button class="kn-modal-close-btn" id="kn-editoff-close-btn" aria-label="Close">&times;</button>
 		</div>
 		<div class="kn-modal-body">
@@ -1990,7 +1991,7 @@ var KnBannerConfig = {
 	<div class="kn-modal-box" style="width:700px;max-width:calc(100vw - 40px);">
 
 		<div class="kn-modal-header">
-			<h3 class="kn-modal-title"><i class="fas fa-cog" style="margin-right:8px;color:#2b6cb0"></i>Kingdom Administration</h3>
+			<h3 class="kn-modal-title"><i class="fas fa-cog" style="margin-right:8px;color:var(--ork-link)"></i>Kingdom Administration</h3>
 			<button class="kn-modal-close-btn" id="kn-admin-close-btn" aria-label="Close">&times;</button>
 		</div>
 
@@ -1999,7 +2000,7 @@ var KnBannerConfig = {
 			<!-- ── Panel: Kingdom Details ── -->
 			<div class="kn-admin-panel">
 				<button class="kn-admin-panel-hdr" id="kn-admin-hdr-details" aria-expanded="true">
-					<span><i class="fas fa-edit" style="margin-right:6px;color:#a0aec0"></i>Kingdom Details</span>
+					<span><i class="fas fa-edit" style="margin-right:6px;color:var(--ork-text-hint)"></i>Kingdom Details</span>
 					<i class="fas fa-chevron-down kn-admin-chevron kn-admin-chevron-open" id="kn-admin-chev-details"></i>
 				</button>
 				<div class="kn-admin-panel-body" id="kn-admin-body-details">
@@ -2011,7 +2012,7 @@ var KnBannerConfig = {
 					<div class="kn-admin-field">
 						<label for="kn-admin-abbr">Abbreviation <span class="kn-admin-hint-inline">(letters &amp; numbers only)</span></label>
 						<input type="text" id="kn-admin-abbr" value="<?= htmlspecialchars($AdminInfo['Abbreviation'] ?? '') ?>" data-original="<?= htmlspecialchars($AdminInfo['Abbreviation'] ?? '') ?>" maxlength="8">
-						<div id="kn-admin-abbr-warn" style="display:none;color:#c05621;font-size:var(--ork-font-size-sm);margin-top:4px"></div>
+						<div id="kn-admin-abbr-warn" style="display:none;color:var(--ork-text-warn);font-size:var(--ork-font-size-sm);margin-top:4px"></div>
 					</div>
 					<div class="kn-admin-field">
 						<label for="kn-admin-description" style="display:flex;align-items:center;gap:6px;">
@@ -2034,12 +2035,12 @@ var KnBannerConfig = {
 		<?php if (!empty($IsOrkAdmin) && !empty($AdminInfo['IsPrincipality'])): ?>
 		<div class="kn-admin-panel" id="kn-admin-panel-prinz">
 			<button class="kn-admin-panel-hdr" id="kn-admin-hdr-prinz" aria-expanded="false">
-				<span><i class="fas fa-crown" style="margin-right:6px;color:#a0aec0"></i>Principality Status</span>
+				<span><i class="fas fa-crown" style="margin-right:6px;color:var(--ork-text-hint)"></i>Principality Status</span>
 				<i class="fas fa-chevron-down kn-admin-chevron" id="kn-admin-chev-prinz"></i>
 			</button>
 			<div class="kn-admin-panel-body" id="kn-admin-body-prinz" style="display:none">
 				<div id="kn-admin-prinz-feedback" class="kn-admin-feedback" style="display:none"></div>
-				<p style="margin:0 0 12px;font-size:var(--ork-font-size-base);color:#4a5568">
+				<p style="margin:0 0 12px;font-size:var(--ork-font-size-base);color:var(--ork-text-secondary)">
 					This is a <strong>Principality</strong> sponsored by
 					<strong><?= htmlspecialchars($AdminInfo['ParentKingdomName']) ?></strong>.
 				</p>
@@ -2057,7 +2058,7 @@ var KnBannerConfig = {
 						<i class="fas fa-save"></i> Save Sponsor
 					</button>
 					<button class="kn-admin-save-btn" id="kn-admin-prinz-promote"
-						style="background:#c05621;border-color:#c05621">
+						style="background:var(--ork-btn-warning-bg);border-color:var(--ork-btn-warning-bg)">
 						<i class="fas fa-crown"></i> Convert to Kingdom
 					</button>
 				</div>
@@ -2068,7 +2069,7 @@ var KnBannerConfig = {
 		<!-- ── Panel: Configuration ── -->
 			<div class="kn-admin-panel">
 				<button class="kn-admin-panel-hdr" id="kn-admin-hdr-config" aria-expanded="false">
-					<span><i class="fas fa-sliders-h" style="margin-right:6px;color:#a0aec0"></i>Configuration</span>
+					<span><i class="fas fa-sliders-h" style="margin-right:6px;color:var(--ork-text-hint)"></i>Configuration</span>
 					<i class="fas fa-chevron-down kn-admin-chevron" id="kn-admin-chev-config"></i>
 				</button>
 				<div class="kn-admin-panel-body" id="kn-admin-body-config" style="display:none">
@@ -2096,7 +2097,7 @@ var KnBannerConfig = {
 			<!-- ── Panel: Park Titles ── -->
 			<div class="kn-admin-panel">
 				<button class="kn-admin-panel-hdr" id="kn-admin-hdr-titles" aria-expanded="false">
-					<span><i class="fas fa-flag" style="margin-right:6px;color:#a0aec0"></i>Park Titles</span>
+					<span><i class="fas fa-flag" style="margin-right:6px;color:var(--ork-text-hint)"></i>Park Titles</span>
 					<i class="fas fa-chevron-down kn-admin-chevron" id="kn-admin-chev-titles"></i>
 				</button>
 				<div class="kn-admin-panel-body" id="kn-admin-body-titles" style="display:none">
@@ -2105,7 +2106,7 @@ var KnBannerConfig = {
 						<thead>
 							<tr>
 								<th>Title</th>
-								<th><span class="kn-admin-th-tip" data-tip="Title Class determines rank precedence. Higher values = higher rank (e.g. 20=Knight, 30=Lord, 50=Baron, 90=Duke).">Class <i class="fas fa-question-circle" style="font-size:var(--ork-font-size-3xs);color:#a0aec0;cursor:help"></i></span></th>
+								<th><span class="kn-admin-th-tip" data-tip="Title Class determines rank precedence. Higher values = higher rank (e.g. 20=Knight, 30=Lord, 50=Baron, 90=Duke).">Class <i class="fas fa-question-circle" style="font-size:var(--ork-font-size-3xs);color:var(--ork-text-hint);cursor:help"></i></span></th>
 								<th>Min Att.</th>
 								<th>Cutoff</th>
 								<th>Period</th>
@@ -2142,7 +2143,7 @@ var KnBannerConfig = {
 			<!-- ── Panel: Awards ── -->
 			<div class="kn-admin-panel">
 				<button class="kn-admin-panel-hdr" id="kn-admin-hdr-awards" aria-expanded="false">
-					<span><i class="fas fa-award" style="margin-right:6px;color:#a0aec0"></i>Awards</span>
+					<span><i class="fas fa-award" style="margin-right:6px;color:var(--ork-text-hint)"></i>Awards</span>
 					<i class="fas fa-chevron-down kn-admin-chevron" id="kn-admin-chev-awards"></i>
 				</button>
 				<div class="kn-admin-panel-body" id="kn-admin-body-awards" style="display:none">
@@ -2206,7 +2207,7 @@ var KnBannerConfig = {
 								<input type="checkbox" id="kn-admin-new-istitle">
 							</div>
 							<div class="kn-admin-field">
-								<label>Title Class <i class="fas fa-question-circle" data-tip="Title Class determines rank precedence. Higher values = higher rank (e.g. 20=Knight, 30=Lord, 50=Baron, 90=Duke)." style="font-size:var(--ork-font-size-2xs);color:#a0aec0;cursor:help"></i></label>
+								<label>Title Class <i class="fas fa-question-circle" data-tip="Title Class determines rank precedence. Higher values = higher rank (e.g. 20=Knight, 30=Lord, 50=Baron, 90=Duke)." style="font-size:var(--ork-font-size-2xs);color:var(--ork-text-hint);cursor:help"></i></label>
 								<input type="number" id="kn-admin-new-tclass" min="0" value="0" style="width:64px" disabled>
 							</div>
 						</div>
@@ -2238,7 +2239,7 @@ var KnBannerConfig = {
 								<input type="checkbox" id="kn-admin-custom-istitle">
 							</div>
 							<div class="kn-admin-field">
-								<label>Title Class <i class="fas fa-question-circle" data-tip="Title Class determines rank precedence. Higher values = higher rank (e.g. 20=Knight, 30=Lord, 50=Baron, 90=Duke)." style="font-size:var(--ork-font-size-2xs);color:#a0aec0;cursor:help"></i></label>
+								<label>Title Class <i class="fas fa-question-circle" data-tip="Title Class determines rank precedence. Higher values = higher rank (e.g. 20=Knight, 30=Lord, 50=Baron, 90=Duke)." style="font-size:var(--ork-font-size-2xs);color:var(--ork-text-hint);cursor:help"></i></label>
 								<input type="number" id="kn-admin-custom-tclass" min="0" value="0" style="width:64px" disabled>
 							</div>
 						</div>
@@ -2263,7 +2264,7 @@ var KnBannerConfig = {
 			<!-- ── Panel: Edit Parks ── -->
 			<div class="kn-admin-panel">
 				<button class="kn-admin-panel-hdr" id="kn-admin-hdr-parks" aria-expanded="false">
-					<span><i class="fas fa-map-marker-alt" style="margin-right:6px;color:#a0aec0"></i>Edit Parks</span>
+					<span><i class="fas fa-map-marker-alt" style="margin-right:6px;color:var(--ork-text-hint)"></i>Edit Parks</span>
 					<i class="fas fa-chevron-down kn-admin-chevron" id="kn-admin-chev-parks"></i>
 				</button>
 				<div class="kn-admin-panel-body" id="kn-admin-body-parks" style="display:none">
@@ -2298,7 +2299,7 @@ var KnBannerConfig = {
 
 			<div class="kn-admin-panel">
 				<button class="kn-admin-panel-hdr" id="kn-admin-hdr-ops" aria-expanded="false">
-					<span><i class="fas fa-tools" style="margin-right:6px;color:#a0aec0"></i>Operations</span>
+					<span><i class="fas fa-tools" style="margin-right:6px;color:var(--ork-text-hint)"></i>Operations</span>
 					<i class="fas fa-chevron-down kn-admin-chevron" id="kn-admin-chev-ops"></i>
 				</button>
 				<div class="kn-admin-panel-body" id="kn-admin-body-ops" style="display:none">
@@ -2384,13 +2385,13 @@ var KnBannerConfig = {
 <div class="kn-ci-overlay" id="kn-ci-overlay">
 	<div class="kn-ci-box">
 		<div class="kn-ci-header">
-			<h3 id="kn-ci-view-title"><i class="fas fa-calendar-day" style="margin-right:8px;color:#64748b"></i>Calendar Item</h3>
+			<h3 id="kn-ci-view-title"><i class="fas fa-calendar-day" style="margin-right:8px;color:var(--ork-text-on-ground)"></i>Calendar Item</h3>
 			<button class="kn-emod-close" onclick="knCloseCalendarItemOverlay()">&times;</button>
 		</div>
 		<div class="kn-ci-body">
 			<div class="kn-ci-name" id="kn-ci-view-name"></div>
 			<div class="kn-ci-meta">
-				<i class="fas fa-clock" style="margin-right:6px;color:#a0aec0"></i>
+				<i class="fas fa-clock" style="margin-right:6px;color:var(--ork-text-hint)"></i>
 				<span id="kn-ci-view-when"></span>
 			</div>
 			<div class="kn-ci-scope" id="kn-ci-view-scope"></div>
@@ -2401,7 +2402,7 @@ var KnBannerConfig = {
 			<button class="kn-emod-btn-cancel" id="kn-ci-edit-btn" style="display:none" onclick="knEditCalendarItem()">
 				<i class="fas fa-pencil-alt"></i> Edit
 			</button>
-			<button class="kn-emod-btn-cancel" id="kn-ci-delete-btn" style="display:none;color:#c53030;border-color:#fc8181" onclick="knDeleteCalendarItem()">
+			<button class="kn-emod-btn-cancel" id="kn-ci-delete-btn" style="display:none;color:var(--ork-status-danger);border-color:var(--ork-alert-danger-border)" onclick="knDeleteCalendarItem()">
 				<i class="fas fa-trash"></i> Delete
 			</button>
 		</div>
@@ -2412,7 +2413,7 @@ var KnBannerConfig = {
 <div id="kn-md-help-overlay" onclick="if(event.target===this)this.classList.remove('kn-open')">
 	<div class="kn-modal-box" style="width:420px;max-width:calc(100vw - 40px)">
 		<div class="kn-modal-header">
-			<h3 class="kn-modal-title"><i class="fas fa-markdown" style="margin-right:8px;color:#2b6cb0"></i>Markdown Reference</h3>
+			<h3 class="kn-modal-title"><i class="fas fa-markdown" style="margin-right:8px;color:var(--ork-link)"></i>Markdown Reference</h3>
 			<button class="kn-modal-close-btn" onclick="document.getElementById('kn-md-help-overlay').classList.remove('kn-open')">&times;</button>
 		</div>
 		<div class="kn-modal-body" style="padding:16px 20px">
@@ -2443,11 +2444,11 @@ var KnBannerConfig = {
 <div id="kn-help-overlay">
 	<div class="kn-modal-box kn-help-box">
 		<div class="kn-modal-header">
-			<h3 class="kn-modal-title" id="kn-help-title"><i class="fas fa-question-circle" style="margin-right:8px;color:#2b6cb0"></i>Help</h3>
+			<h3 class="kn-modal-title" id="kn-help-title"><i class="fas fa-question-circle" style="margin-right:8px;color:var(--ork-link)"></i>Help</h3>
 			<button class="kn-modal-close-btn" id="kn-help-close-btn" aria-label="Close">&times;</button>
 		</div>
 		<div class="kn-modal-body kn-help-body" id="kn-help-body">
-			<div style="text-align:center;padding:32px;color:#718096"><i class="fas fa-spinner fa-spin"></i> Loading&hellip;</div>
+			<div style="text-align:center;padding:32px;color:var(--ork-text-muted)"><i class="fas fa-spinner fa-spin"></i> Loading&hellip;</div>
 		</div>
 	</div>
 </div>
@@ -2455,7 +2456,7 @@ var KnBannerConfig = {
 <div id="kn-confirm-overlay">
 	<div class="kn-modal-box kn-confirm-box">
 		<div class="kn-modal-header">
-			<h3 class="kn-modal-title" id="kn-confirm-title"><i class="fas fa-exclamation-triangle" style="margin-right:8px;color:#e53e3e"></i>Confirm</h3>
+			<h3 class="kn-modal-title" id="kn-confirm-title"><i class="fas fa-exclamation-triangle" style="margin-right:8px;color:var(--ork-red-danger)"></i>Confirm</h3>
 			<button class="kn-modal-close-btn" id="kn-confirm-close-btn" aria-label="Close">&times;</button>
 		</div>
 		<div class="kn-modal-body">
@@ -2473,7 +2474,7 @@ var KnBannerConfig = {
 <div id="kn-addplayer-overlay">
 	<div class="kn-modal-box" style="width:560px;max-width:calc(100vw - 40px);">
 		<div class="kn-modal-header">
-			<h3 class="kn-modal-title"><i class="fas fa-user-plus" style="margin-right:8px;color:#276749"></i>Create Player</h3>
+			<h3 class="kn-modal-title"><i class="fas fa-user-plus" style="margin-right:8px;color:var(--ork-status-success)"></i>Create Player</h3>
 			<button class="kn-modal-close-btn" id="kn-addplayer-close-btn" aria-label="Close">&times;</button>
 		</div>
 		<div class="kn-modal-body">
@@ -2567,12 +2568,12 @@ var KnBannerConfig = {
 }
 [data-tip]::after {
 	content: attr(data-tip); transform: translateX(-50%) translateY(-4px);
-	background: #2d3748; color: #fff; font-size: var(--ork-font-size-xs); font-weight: 500;
+	background: var(--ork-tip-bg); color: var(--ork-tip-text); font-size: var(--ork-font-size-xs); font-weight: 500;
 	padding: 4px 9px; border-radius: var(--ork-radius-sm); white-space: nowrap; z-index: 900;
 }
 [data-tip]::before {
 	content: ''; transform: translateX(-50%); margin-bottom: -4px;
-	border: 5px solid transparent; border-top-color: #2d3748; z-index: 901;
+	border: 5px solid transparent; border-top-color: var(--ork-tip-bg); z-index: 901;
 }
 [data-tip]:hover::before, [data-tip]:hover::after { opacity: 1; }
 
@@ -2595,15 +2596,15 @@ var KnBannerConfig = {
 /* ---- Copy-link icon ---- */
 .kn-copy-link {
 	display: inline-flex; align-items: center; justify-content: center;
-	margin-left: 5px; font-size: var(--ork-font-size-xs); color: #a0aec0;
+	margin-left: 5px; font-size: var(--ork-font-size-xs); color: var(--ork-text-hint);
 	cursor: pointer; opacity: 0; transition: opacity 0.15s;
 	position: relative;
 }
 tr:hover .kn-copy-link { opacity: 1; }
-.kn-copy-link:hover { color: #4299e1; }
+.kn-copy-link:hover { color: var(--ork-link-bright); }
 .kn-copy-link.kn-copied::after {
 	content: 'Copied!' !important; position: absolute; bottom: 100%; left: 50%;
-	transform: translateX(-50%); background: #2d3748; color: #fff;
+	transform: translateX(-50%); background: var(--ork-tip-bg); color: var(--ork-tip-text);
 	font-size: var(--ork-font-size-xs); padding: 3px 8px; border-radius: var(--ork-radius-sm); white-space: nowrap;
 	pointer-events: none; opacity: 1; animation: knCopiedFade 1.4s forwards;
 }
@@ -2617,15 +2618,15 @@ tr:hover .kn-copy-link { opacity: 1; }
 .kn-tab-toolbar { margin-bottom: 14px; }
 .kn-mp-toggle { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:14px; }
 .kn-mp-toggle-btn {
-	flex:1 1 auto; min-width:130px; padding:7px 10px; border:1px solid #cbd5e0; border-radius:var(--ork-radius-md); font-size:var(--ork-font-size-sm); font-weight:var(--ork-font-weight-semibold);
-	cursor:pointer; background:#fff; color:var(--ork-text-body); transition:background 0.15s,color 0.15s,border-color 0.15s; white-space:nowrap;
+	flex:1 1 auto; min-width:130px; padding:7px 10px; border:1px solid var(--ork-border-dark); border-radius:var(--ork-radius-md); font-size:var(--ork-font-size-sm); font-weight:var(--ork-font-weight-semibold);
+	cursor:pointer; background:var(--ork-card-bg); color:var(--ork-text-body); transition:background 0.15s,color 0.15s,border-color 0.15s; white-space:nowrap;
 }
-.kn-mp-toggle-btn:hover { border-color:#a0aec0; }
-.kn-mp-toggle-btn.kn-mp-active { background:#2b6cb0; color:#fff; border-color:#2b6cb0; box-shadow:var(--ork-shadow-raised); }
+.kn-mp-toggle-btn:hover { border-color:var(--ork-border-strong); }
+.kn-mp-toggle-btn.kn-mp-active { background:var(--ork-btn-bright-hover-bg); color:var(--ork-text-on-accent); border-color:var(--ork-accent); box-shadow:var(--ork-shadow-raised); }
 /* Cascade filter dropdowns (Move Player) */
 .kn-mp-cascade { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:6px; }
-.kn-mp-cascade-sel { flex:1 1 140px; min-width:0; font-size:var(--ork-font-size-sm); padding:6px 8px; border:1px solid var(--ork-input-border); border-radius:var(--ork-radius-md); background:var(--ork-input-bg); color:#4a5568; }
-.kn-mp-cascade-sel:disabled { background:#edf2f7; color:#718096; cursor:not-allowed; }
+.kn-mp-cascade-sel { flex:1 1 140px; min-width:0; font-size:var(--ork-font-size-sm); padding:6px 8px; border:1px solid var(--ork-input-border); border-radius:var(--ork-radius-md); background:var(--ork-input-bg); color:var(--ork-text-secondary); }
+.kn-mp-cascade-sel:disabled { background:var(--ork-bg-tertiary); color:var(--ork-text-muted); cursor:not-allowed; }
 #kn-moveplayer-overlay .kn-modal-body { overflow:visible; }
 #kn-moveplayer-overlay .kn-acct-field { position:relative; }
 #kn-moveplayer-overlay .kn-ac-results { position:absolute; left:0; right:0; z-index:9999; }
@@ -2638,7 +2639,7 @@ tr:hover .kn-copy-link { opacity: 1; }
 }
 .kn-sub-pop.kn-sub-open { display:block !important; }
 .kn-sub-pop-title {
-	font-weight:700; color:#2d3748; margin-bottom:8px; font-size:var(--ork-font-size-sm);
+	font-weight:700; color:var(--ork-text); margin-bottom:8px; font-size:var(--ork-font-size-sm);
 	text-transform:uppercase; letter-spacing:.05em;
 }
 .kn-sub-pop-row { display:flex; gap:4px; margin-bottom:8px; }
@@ -2706,7 +2707,7 @@ html[data-theme="dark"] .kn-acct-field select,
 html[data-theme="dark"] .kn-acct-field textarea { background: var(--ork-input-bg); border-color: var(--ork-input-border); color: var(--ork-text); }
 html[data-theme="dark"] .kn-mp-toggle-btn { background: var(--ork-bg-secondary); color: var(--ork-text-secondary); border-color: var(--ork-border); }
 html[data-theme="dark"] .kn-mp-toggle-btn:hover { border-color: var(--ork-text-muted); }
-html[data-theme="dark"] .kn-mp-toggle-btn.kn-mp-active { background: var(--ork-link); color: #fff; border-color: var(--ork-link); }
+html[data-theme="dark"] .kn-mp-toggle-btn.kn-mp-active { background: var(--ork-link); color: var(--ork-text-on-accent); border-color: var(--ork-link); }
 html[data-theme="dark"] .kn-mp-cascade-sel { background: var(--ork-input-bg); color: var(--ork-text); border-color: var(--ork-input-border); }
 html[data-theme="dark"] .kn-mp-cascade-sel:disabled { background: var(--ork-bg-tertiary); color: var(--ork-text-muted); }
 html[data-theme="dark"] #theme_container .kn-reports-grid a { color: var(--ork-link); }
@@ -2716,12 +2717,11 @@ html[data-theme="dark"] .kn-filter-toggle { background: var(--ork-bg-secondary);
 html[data-theme="dark"] .kn-filter-toggle.kn-filter-off { color: var(--ork-text-muted); }
 html[data-theme="dark"] .kn-sidebar { background: var(--ork-bg-secondary); border-color: var(--ork-border); }
 /* Inline danger buttons */
-.kn-btn-danger { background: #c53030; color: #fff; border-color: #c53030; }
-html[data-theme="dark"] .kn-btn-danger { background: #fc8181; color: #1a202c; border-color: #fc8181; }
+.kn-btn-danger { background: var(--ork-btn-danger-hover-bg); color: var(--ork-text-on-accent); border-color: var(--ork-btn-danger-hover-bg); }
 
 /* Royal crowns / copy-link / data-tip — dark mode */
-html[data-theme="dark"] [data-tip]::after { background: #1a202c; color: #f7fafc; box-shadow: 0 0 0 1px var(--ork-border); }
-html[data-theme="dark"] [data-tip]::before { border-top-color: #1a202c; }
+html[data-theme="dark"] [data-tip]::after { background: var(--ork-tip-bg); color: var(--ork-tip-text); box-shadow: 0 0 0 1px var(--ork-border); }
+html[data-theme="dark"] [data-tip]::before { border-top-color: var(--ork-tip-bg); }
 html[data-theme="dark"] .kn-royal-monarch { color: #f6ad55; }
 html[data-theme="dark"] .kn-royal-regent  { color: #cbd5e0; }
 html[data-theme="dark"] .kn-cal-royal-crown.kn-crown-km { color: #f6ad55; }
@@ -2729,43 +2729,43 @@ html[data-theme="dark"] .kn-cal-royal-crown.kn-crown-kr { color: #cbd5e0; }
 html[data-theme="dark"] .kn-cal-royal-crown.kn-crown-pm { color: #63b3ed; }
 html[data-theme="dark"] .kn-cal-royal-crown.kn-crown-pr { color: #90cdf4; }
 html[data-theme="dark"] .kn-copy-link { color: var(--ork-text-muted); }
-html[data-theme="dark"] .kn-copy-link:hover { color: #63b3ed; }
-html[data-theme="dark"] .kn-copy-link.kn-copied::after { background: #1a202c; color: #f7fafc; box-shadow: 0 0 0 1px var(--ork-border); }
+html[data-theme="dark"] .kn-copy-link:hover { color: var(--ork-link); }
+html[data-theme="dark"] .kn-copy-link.kn-copied::after { background: var(--ork-tip-bg); color: var(--ork-tip-text); box-shadow: 0 0 0 1px var(--ork-border); }
 
 /* ============================================================
 
 /* ---- Copy from past event (kn-cfe-*) ---- */
 .kn-cfe-wrap { border: 1px solid var(--ork-border); border-radius: var(--ork-radius-md); background: var(--ork-bg-inset); overflow: hidden; }
-.kn-cfe-toggle { display: flex; align-items: center; width: 100%; padding: 10px 12px; background: transparent; border: 0; cursor: pointer; font-size: var(--ork-font-size-base); color: #2d3748; text-align: left; }
+.kn-cfe-toggle { display: flex; align-items: center; width: 100%; padding: 10px 12px; background: transparent; border: 0; cursor: pointer; font-size: var(--ork-font-size-base); color: var(--ork-text); text-align: left; }
 .kn-cfe-toggle:hover { background: var(--ork-card-bg); }
-.kn-cfe-chev { transition: transform 0.15s ease; color: #a0aec0; }
+.kn-cfe-chev { transition: transform 0.15s ease; color: var(--ork-text-hint); }
 .kn-cfe-toggle[aria-expanded="true"] .kn-cfe-chev { transform: rotate(180deg); }
 .kn-cfe-body { padding: 12px; border-top: 1px solid var(--ork-divider); background: var(--ork-card-bg); }
 .kn-cfe-field { position: relative; }
-.kn-cfe-chip { display: inline-flex; align-items: center; padding: 6px 10px; background: #ebf8ff; border: 1px solid #90cdf4; border-radius: var(--ork-radius-pill); font-size: var(--ork-font-size-base); color: #2c5282; margin-top: 4px; max-width: 100%; }
-.kn-cfe-chip-clear { background: transparent; border: 0; margin-left: 8px; font-size: var(--ork-font-size-2xl); line-height: 1; color: #2c5282; cursor: pointer; padding: 0 4px; }
-.kn-cfe-chip-clear:hover { color: #1a365d; }
-.kn-cfe-modules .kn-cfe-mod-title { font-size: var(--ork-font-size-sm); font-weight: 600; color: #4a5568; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; }
-.kn-cfe-mod-row { display: flex; align-items: flex-start; gap: 8px; padding: 6px 0; cursor: pointer; font-size: var(--ork-font-size-base); color: #2d3748; }
+.kn-cfe-chip { display: inline-flex; align-items: center; padding: 6px 10px; background: var(--ork-alert-info-bg); border: 1px solid var(--ork-alert-info-border); border-radius: var(--ork-radius-pill); font-size: var(--ork-font-size-base); color: var(--ork-blue-primary); margin-top: 4px; max-width: 100%; }
+.kn-cfe-chip-clear { background: transparent; border: 0; margin-left: 8px; font-size: var(--ork-font-size-2xl); line-height: 1; color: var(--ork-blue-primary); cursor: pointer; padding: 0 4px; }
+.kn-cfe-chip-clear:hover { color: var(--ork-badge-blue-text); }
+.kn-cfe-modules .kn-cfe-mod-title { font-size: var(--ork-font-size-sm); font-weight: 600; color: var(--ork-text-secondary); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; }
+.kn-cfe-mod-row { display: flex; align-items: flex-start; gap: 8px; padding: 6px 0; cursor: pointer; font-size: var(--ork-font-size-base); color: var(--ork-text); }
 .kn-cfe-mod-row input[type="checkbox"] { margin-top: 2px; }
 .kn-cfe-mod-all { border-bottom: 1px solid var(--ork-divider); padding-bottom: 8px; margin-bottom: 4px; }
-.kn-cfe-mod-hint { display: block; font-size: var(--ork-font-size-xs); color: #718096; margin-top: 1px; }
+.kn-cfe-mod-hint { display: block; font-size: var(--ork-font-size-xs); color: var(--ork-text-muted); margin-top: 1px; }
 
-#kn-cfe-results .kn-ac-row { display: block; padding: 8px 10px; border-bottom: 1px solid #edf2f7; cursor: pointer; }
-#kn-cfe-results .kn-ac-row:hover, #kn-cfe-results .kn-ac-row.kn-ac-active { background: #ebf8ff; }
+#kn-cfe-results .kn-ac-row { display: block; padding: 8px 10px; border-bottom: 1px solid var(--ork-divider); cursor: pointer; }
+#kn-cfe-results .kn-ac-row:hover, #kn-cfe-results .kn-ac-row.kn-ac-active { background: var(--ork-alert-info-bg); }
 #kn-cfe-results .kn-ac-row:last-child { border-bottom: 0; }
-#kn-cfe-results .kn-ac-row-title { font-size: var(--ork-font-size-base); color: #2d3748; font-weight: 500; }
-#kn-cfe-results .kn-ac-row-meta { font-size: var(--ork-font-size-xs); color: #718096; margin-top: 1px; }
-#kn-cfe-results .kn-ac-empty { padding: 10px; color: #a0aec0; font-style: italic; font-size: var(--ork-font-size-sm); }
+#kn-cfe-results .kn-ac-row-title { font-size: var(--ork-font-size-base); color: var(--ork-text); font-weight: 500; }
+#kn-cfe-results .kn-ac-row-meta { font-size: var(--ork-font-size-xs); color: var(--ork-text-muted); margin-top: 1px; }
+#kn-cfe-results .kn-ac-empty { padding: 10px; color: var(--ork-text-hint); font-style: italic; font-size: var(--ork-font-size-sm); }
 
 html[data-theme="dark"] .kn-cfe-wrap { background: var(--ork-bg-secondary); border-color: var(--ork-border); }
 html[data-theme="dark"] .kn-cfe-toggle { color: var(--ork-text); }
 html[data-theme="dark"] .kn-cfe-toggle:hover { background: var(--ork-bg-tertiary); }
 html[data-theme="dark"] .kn-cfe-chev { color: var(--ork-text-muted); }
 html[data-theme="dark"] .kn-cfe-body { background: var(--ork-card-bg); border-top-color: var(--ork-border); }
-html[data-theme="dark"] .kn-cfe-chip { background: #1a365d; border-color: #2c5282; color: #90cdf4; }
-html[data-theme="dark"] .kn-cfe-chip-clear { color: #90cdf4; }
-html[data-theme="dark"] .kn-cfe-chip-clear:hover { color: #ebf8ff; }
+html[data-theme="dark"] .kn-cfe-chip { background: var(--ork-bg-navy); border-color: var(--ork-line-info); color: var(--ork-link-bright); }
+html[data-theme="dark"] .kn-cfe-chip-clear { color: var(--ork-link-bright); }
+html[data-theme="dark"] .kn-cfe-chip-clear:hover { color: var(--ork-alert-info-text); }
 html[data-theme="dark"] .kn-cfe-mod-title { color: var(--ork-text-secondary); }
 html[data-theme="dark"] .kn-cfe-mod-row { color: var(--ork-text); }
 html[data-theme="dark"] .kn-cfe-mod-hint { color: var(--ork-text-muted); }
@@ -2780,7 +2780,7 @@ html[data-theme="dark"] #kn-cfe-results .kn-ac-empty { color: var(--ork-text-mut
 <div id="kn-moveplayer-overlay">
 	<div class="kn-modal-box" style="width:520px;max-width:calc(100vw - 40px)">
 		<div class="kn-modal-header">
-			<h3 class="kn-modal-title"><i class="fas fa-exchange-alt" style="margin-right:8px;color:#2b6cb0"></i>Move Player</h3>
+			<h3 class="kn-modal-title"><i class="fas fa-exchange-alt" style="margin-right:8px;color:var(--ork-link)"></i>Move Player</h3>
 			<button class="kn-modal-close-btn" id="kn-moveplayer-close-btn">&times;</button>
 		</div>
 		<div class="kn-modal-body">
@@ -2798,7 +2798,7 @@ html[data-theme="dark"] #kn-cfe-results .kn-ac-empty { color: var(--ork-text-mut
 				</button>
 			</div>
 			<div class="kn-acct-field">
-				<label id="kn-moveplayer-player-label">Player <span style="color:#e53e3e">*</span></label>
+				<label id="kn-moveplayer-player-label">Player <span style="color:var(--ork-red-danger)">*</span></label>
 				<div class="kn-mp-cascade">
 					<select class="kn-mp-cascade-sel" id="kn-mp-pfilter-kingdom" aria-label="Filter players by kingdom"></select>
 					<select class="kn-mp-cascade-sel" id="kn-mp-pfilter-park" aria-label="Filter players by park" style="display:none"></select>
@@ -2808,7 +2808,7 @@ html[data-theme="dark"] #kn-cfe-results .kn-ac-empty { color: var(--ork-text-mut
 				<div class="kn-ac-results" id="kn-moveplayer-player-results"></div>
 			</div>
 			<div class="kn-acct-field" style="margin-top:10px">
-				<label id="kn-moveplayer-park-label">New Home Park <span style="color:#e53e3e">*</span></label>
+				<label id="kn-moveplayer-park-label">New Home Park <span style="color:var(--ork-red-danger)">*</span></label>
 				<div class="kn-mp-cascade">
 					<select class="kn-mp-cascade-sel" id="kn-mp-dfilter-kingdom" aria-label="Destination kingdom"></select>
 					<select class="kn-mp-cascade-sel" id="kn-mp-dfilter-park" aria-label="Destination park" style="display:none"></select>
@@ -2827,7 +2827,7 @@ html[data-theme="dark"] #kn-cfe-results .kn-ac-empty { color: var(--ork-text-mut
 <div id="kn-mergeplayer-overlay">
 	<div class="kn-modal-box" style="width:540px;max-width:calc(100vw - 40px)">
 		<div class="kn-modal-header">
-			<h3 class="kn-modal-title"><i class="fas fa-compress-arrows-alt" style="margin-right:8px;color:#c53030"></i>Merge Players</h3>
+			<h3 class="kn-modal-title"><i class="fas fa-compress-arrows-alt" style="margin-right:8px;color:var(--ork-status-danger)"></i>Merge Players</h3>
 			<button class="kn-modal-close-btn" id="kn-mergeplayer-close-btn">&times;</button>
 		</div>
 		<div class="kn-modal-body">
@@ -2840,13 +2840,13 @@ html[data-theme="dark"] #kn-cfe-results .kn-ac-empty { color: var(--ork-text-mut
 				</div>
 			</div>
 			<div class="kn-acct-field">
-				<label>Player to Keep <span style="color:#e53e3e">*</span></label>
+				<label>Player to Keep <span style="color:var(--ork-red-danger)">*</span></label>
 				<input type="text" id="kn-merge-keep-name" placeholder="Search for player to keep&hellip;" autocomplete="off">
 				<input type="hidden" id="kn-merge-keep-id">
 				<div class="kn-ac-results" id="kn-merge-keep-results"></div>
 			</div>
 			<div class="kn-acct-field" style="margin-top:12px">
-				<label>Player to Remove &mdash; <span style="color:#c53030;font-size:var(--ork-font-size-sm)"><i class="fas fa-skull-crossbones"></i> this account will be permanently deleted</span> <span style="color:#e53e3e">*</span></label>
+				<label>Player to Remove &mdash; <span style="color:var(--ork-status-danger);font-size:var(--ork-font-size-sm)"><i class="fas fa-skull-crossbones"></i> this account will be permanently deleted</span> <span style="color:var(--ork-red-danger)">*</span></label>
 				<input type="text" id="kn-merge-remove-name" placeholder="Search for player to remove&hellip;" autocomplete="off">
 				<input type="hidden" id="kn-merge-remove-id">
 				<div class="kn-ac-results" id="kn-merge-remove-results"></div>
@@ -2859,7 +2859,7 @@ html[data-theme="dark"] #kn-cfe-results .kn-ac-empty { color: var(--ork-text-mut
 					<li>All officer roles &rarr; transferred</li>
 					<li>All unit memberships &rarr; transferred</li>
 					<li>Notes &rarr; transferred</li>
-					<li style="color:#c53030"><strong id="kn-merge-remove-display"></strong>&rsquo;s account record is permanently deleted</li>
+					<li style="color:var(--ork-status-danger)"><strong id="kn-merge-remove-display"></strong>&rsquo;s account record is permanently deleted</li>
 				</ul>
 			</div>
 		</div>
@@ -2874,7 +2874,7 @@ html[data-theme="dark"] #kn-cfe-results .kn-ac-empty { color: var(--ork-text-mut
 <div id="kn-claimpark-overlay">
 	<div class="kn-modal-box" style="width:460px;max-width:calc(100vw - 40px)">
 		<div class="kn-modal-header">
-			<h3 class="kn-modal-title"><i class="fas fa-flag" style="margin-right:8px;color:#276749"></i>Claim Park</h3>
+			<h3 class="kn-modal-title"><i class="fas fa-flag" style="margin-right:8px;color:var(--ork-status-success)"></i>Claim Park</h3>
 			<button class="kn-modal-close-btn" id="kn-claimpark-close-btn">&times;</button>
 		</div>
 		<div class="kn-modal-body" style="padding:20px">
@@ -2898,9 +2898,9 @@ html[data-theme="dark"] #kn-cfe-results .kn-ac-empty { color: var(--ork-text-mut
 	<div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:var(--ork-card-bg);color:var(--ork-text);border-radius:var(--ork-radius-2xl);padding:28px 28px 20px;box-shadow:var(--ork-shadow-dialog);max-width:320px;width:calc(100vw - 40px);text-align:center">
 		<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
 			<span style="font-weight:700;font-size:var(--ork-font-size-lg);color:var(--ork-text,#2d3748)"><i class="fas fa-qrcode" style="margin-right:8px;color:var(--ork-link,#2b6cb0)"></i>Scan to Sign In</span>
-			<button onclick="knCloseQrModal()" style="background:none;border:none;font-size:var(--ork-font-size-3xl);cursor:pointer;color:#a0aec0;line-height:1">&times;</button>
+			<button onclick="knCloseQrModal()" style="background:none;border:none;font-size:var(--ork-font-size-3xl);cursor:pointer;color:var(--ork-text-hint);line-height:1">&times;</button>
 		</div>
-		<img id="kn-qr-img" src="" alt="QR Code" style="width:220px;height:220px;border:1px solid var(--ork-border);background:#fff;border-radius:var(--ork-radius-md);display:block;margin:0 auto 14px">
+		<img id="kn-qr-img" src="" alt="QR Code" style="width:220px;height:220px;border:1px solid var(--ork-border);background:#fff;border-radius:var(--ork-radius-md);display:block;margin:0 auto 14px"><?php /* color-ok: a QR code needs white */ ?>
 		<div id="kn-qr-expires" style="font-size:var(--ork-font-size-xs);color:var(--ork-text-muted);margin-bottom:14px"></div>
 		<a id="kn-qr-download" href="" download="signin-qr.png" class="kn-btn kn-btn-secondary" style="display:inline-flex;align-items:center;gap:6px;text-decoration:none;font-size:var(--ork-font-size-base)">
 			<i class="fas fa-download"></i> Download PNG
@@ -3081,15 +3081,15 @@ html[data-theme="dark"] #kn-cfe-results .kn-ac-empty { color: var(--ork-text-mut
 		var pills = (p.officerRoles || '').split(', ').filter(Boolean).map(function(r) {
 			return '<span class="kn-officer-pill">' + knHtmlEsc(r.trim()) + '</span>';
 		}).join('');
-		var classSpan = p.lastClass ? '<span><i class="fas fa-shield-alt" style="color:#b794f4;width:14px"></i> ' + knHtmlEsc(p.lastClass) + '</span>' : '';
+		var classSpan = p.lastClass ? '<span><i class="fas fa-shield-alt" style="color:#b794f4;width:14px"></i> ' + knHtmlEsc(p.lastClass) + '</span>' : ''; // color-ok: each player fact has its own icon colour
 		var mnAttr = p.mundaneName ? ' data-mundane-name="' + knHtmlEsc(p.mundaneName.toLowerCase()) + '"' : '';
 		return '<a class="kn-player-card' + hbgClass + '"' + hbgAttr + mnAttr + ' data-signin-count="' + p.signinCount + '" href="' + uir + 'Player/profile/' + p.id + '">'
 			+ '<div class="kn-player-card-top"><div class="kn-player-avatar">' + avatarHtml + '</div>'
 			+ '<div><div class="kn-player-name">' + knHtmlEsc(p.persona) + '</div>' + pills + '</div></div>'
 			+ '<div class="kn-player-stats">'
-			+ '<span><i class="fas fa-map-marker-alt" style="color:#68d391;width:14px"></i> ' + knHtmlEsc(p.parkName) + '</span>'
-			+ '<span><i class="fas fa-check-circle" style="color:#68d391;width:14px"></i> ' + p.signinCount + ' six month sign-in' + (p.signinCount !== 1 ? 's' : '') + '</span>'
-			+ '<span><i class="fas fa-calendar-check" style="color:#63b3ed;width:14px"></i> ' + knFmtDate(p.lastSignin) + '</span>'
+			+ '<span><i class="fas fa-map-marker-alt" style="color:#68d391;width:14px"></i> ' + knHtmlEsc(p.parkName) + '</span>' // color-ok: each player fact has its own icon colour
+			+ '<span><i class="fas fa-check-circle" style="color:#68d391;width:14px"></i> ' + p.signinCount + ' six month sign-in' + (p.signinCount !== 1 ? 's' : '') + '</span>' // color-ok: each player fact has its own icon colour
+			+ '<span><i class="fas fa-calendar-check" style="color:#63b3ed;width:14px"></i> ' + knFmtDate(p.lastSignin) + '</span>' // color-ok: each player fact has its own icon colour
 			+ classSpan + '</div></a>';
 	}
 	function knPlayerRowHtml(p, uir) {
@@ -3201,7 +3201,7 @@ html[data-theme="dark"] #kn-cfe-results .kn-ac-empty { color: var(--ork-text-mut
 			.catch(function() {
 				knPlayersLoaded = false;
 				var loadEl = document.getElementById('kn-players-loading');
-				if (loadEl) loadEl.innerHTML = '<span style="color:#e53e3e">Failed to load players.</span>';
+				if (loadEl) loadEl.innerHTML = '<span style="color:var(--ork-red-danger)">Failed to load players.</span>';
 			});
 	}
 
@@ -3378,7 +3378,7 @@ function knBuildEventRow(e, fallbackHeraldry, uir) {
 	var nameHtml = detailHref
 		? '<a href="' + detailHref + '">' + knEscape(e.Name) + '</a>'
 		: knEscape(e.Name);
-	var dateHtml = e.NextDateText ? knEscape(e.NextDateText) : '<span style="color:#a0aec0">&mdash;</span>';
+	var dateHtml = e.NextDateText ? knEscape(e.NextDateText) : '<span style="color:var(--ork-text-hint)">&mdash;</span>';
 	var heraldry = e.HeraldryUrl || fallbackHeraldry;
 
 	tr.innerHTML =
@@ -3419,7 +3419,7 @@ function knEscapeAttr(s) {
 				Banners are full-bleed across the kingdom header. Recommended size <strong>1800 &times; 240&nbsp;px</strong> (7.5:1). The shaded zones below are reserved for the logo, title, badges, and crumb — keep important art on the right side so it isn't covered by overlays.
 			</p>
 			<p style="margin:0 0 12px">
-				<a href="/assets/images/banner-template.png" download="ork-banner-template.png" style="font-size:var(--ork-font-size-base);color:#4299e1;text-decoration:none;display:inline-flex;align-items:center;gap:5px">
+				<a href="/assets/images/banner-template.png" download="ork-banner-template.png" style="font-size:var(--ork-font-size-base);color:var(--ork-link-bright);text-decoration:none;display:inline-flex;align-items:center;gap:5px">
 					<i class="fas fa-download"></i> Download blank template (1800 &times; 240 px PNG)
 				</a>
 			</p>
@@ -3511,7 +3511,7 @@ function knEscapeAttr(s) {
 					<button class="kn-btn kn-btn-outline" id="kn-banner-adjust-btn" type="button" style="font-size:var(--ork-font-size-sm);padding:5px 14px"><i class="fas fa-arrows-alt"></i> Adjust Image Framing</button>
 					<button class="kn-btn kn-btn-outline" id="kn-banner-save-config-btn" type="button" style="font-size:var(--ork-font-size-sm);padding:5px 14px"><i class="fas fa-save"></i> Save settings only</button>
 				</div>
-				<button class="kn-btn kn-btn-outline kn-btn-danger" id="kn-banner-remove-btn" type="button" style="font-size:var(--ork-font-size-sm);padding:5px 14px;border-color:#feb2b2;"><i class="fas fa-trash"></i> Remove Banner</button>
+				<button class="kn-btn kn-btn-outline kn-btn-danger" id="kn-banner-remove-btn" type="button" style="font-size:var(--ork-font-size-sm);padding:5px 14px;border-color:var(--ork-line-danger);"><i class="fas fa-trash"></i> Remove Banner</button>
 				<?php else: ?>
 				<span class="kn-field-hint">Upload an image to enable banner display settings.</span>
 				<?php endif; ?>
@@ -3566,12 +3566,12 @@ function knEscapeAttr(s) {
 		</div>
 
 		<div class="kn-img-modal-body" id="kn-banner-step-uploading" style="display:none;text-align:center;padding:40px 20px;">
-			<i class="fas fa-spinner fa-spin" style="font-size:var(--ork-font-size-6xl);color:#4299e1;"></i>
+			<i class="fas fa-spinner fa-spin" style="font-size:var(--ork-font-size-6xl);color:var(--ork-link-bright);"></i>
 			<p style="margin-top:12px;">Uploading…</p>
 		</div>
 		<div class="kn-img-modal-body" id="kn-banner-step-success" style="display:none;text-align:center;padding:40px 20px;">
-			<i class="fas fa-check-circle" style="font-size:var(--ork-font-size-6xl);color:#48bb78;"></i>
-			<p style="margin-top:12px;color:#48bb78;font-weight:600;">Updated! Refreshing&hellip;</p>
+			<i class="fas fa-check-circle" style="font-size:var(--ork-font-size-6xl);color:var(--ork-success-bright);"></i>
+			<p style="margin-top:12px;color:var(--ork-success-bright);font-weight:600;">Updated! Refreshing&hellip;</p>
 		</div>
 	</div>
 </div>

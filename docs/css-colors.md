@@ -83,7 +83,7 @@ Plain success and error messages are not listed. They should use the alert and s
 | Feature | What the colours mean | Where | To standardize later |
 |---|---|---|---|
 | Calendar crowns | Kingdom monarch gold, kingdom regent silver, principality monarch steel blue (matching the map pins), principality regent light steel. | `Kingdomnew_index.tpl` |  |
-| Calendar item types | Filter buttons coloured by what they show: park events purple, calendar items slate, park days gold. | `revised.css` |  |
+| Calendar item types | Filter buttons coloured by what they show: park events purple, calendar items slate, park days gold. | `revised.css`, `Parknew_index.tpl`, `Kingdomnew_index.tpl` |  |
 | Kingdom map details | Dark red for kingdom parks and steel blue for principality parks, matching the map pins. | `revised.css` |  |
 | Online park day badge | Marks a park day that is held online. | `revised.css` |  |
 | In-person and online attendance | Indigo in person, sky blue online. | `Reports_attendance.tpl` |  |
@@ -105,7 +105,7 @@ Plain success and error messages are not listed. They should use the alert and s
 | Court awards that need a maker | Orange for a scroll or regalia with nobody assigned, green once nothing is missing. | `Court_detail.tpl` |  |
 | Court artisans | Purple marks who is making a scroll or regalia, matching the Assigned tracking colour. | `Court_detail.tpl` |  |
 | Live court sync and saves | Green when synced or just saved, orange while reconnecting. | `Court_detail.tpl` |  |
-| Court line flags | Passed from a local group, from a recommendation, monarchy only, cleared. | `Court_detail.tpl` |  |
+| Court line flags | Passed from a local group, from a recommendation, monarchy only, cleared. | `Court_detail.tpl`, `Parknew_index.tpl`, `Kingdomnew_recommendations_panel.tpl` |  |
 | Court record outcomes | Given, skipped, walk-on. | `Court_record.tpl` |  |
 | Public and internal notes | Green for text read aloud or shown, yellow for internal notes. | `Court_detail.tpl`, `court-planner.css` |  |
 | Qualification test status | Passed, expired, none, blocked. | `QualTest_take.tpl`, `Playernew_index.tpl` |  |
@@ -115,7 +115,7 @@ Plain success and error messages are not listed. They should use the alert and s
 | RSVP | Going green, interested gold. | `revised.css`, `Search_event.tpl` |  |
 | Draft events | Orange for an event that is not published yet. | `revised.css` |  |
 | Yes and no switches | Yes green, no red. | `revised.css` |  |
-| Member report rows | Suspended red, dues for life green, no waiver orange. | `reports.css` |  |
+| Member report rows | Suspended red, dues for life green, no waiver orange. | `reports.css`, `Unit_index.tpl` |  |
 | Voting eligibility | Eligible rows green, active members blue, with check, cross and warning marks. | `Reports_voting_eligible.tpl` |  |
 | Park activity | Overdue gold, never red. | `Admin_parkactivity.tpl` |  |
 | Dues status | Current and dues for life. | `revised.css` |  |
@@ -141,8 +141,9 @@ Plain success and error messages are not listed. They should use the alert and s
 | Printed court packet | Sheets and cards are paper in both themes: white with dark ink and ruled lines, so the preview matches what prints. | `Court_detail.tpl` |  |
 | Profile designer | The colours players can pick, and small sample pictures of what each option does. | `Playernew_index.tpl` |  |
 | Profile header text | Light text over the player's own picture or gradient. The same in both themes. | `Playernew_index.tpl` |  |
-| Page headers | Starting colour behind the banner at the top of kingdom, park, event list and court pages. Dark in both themes, and usually replaced by the colour of the heraldry. | `revised.css` |  |
+| Page headers | Starting colour behind the banner at the top of kingdom, park, event list and court pages. Dark in both themes, and usually replaced by the colour of the heraldry. | `revised.css`, `court-planner.css` |  |
 | Kingdom map directions | Parchment panel that matches the old-map frame. The same in both themes. | `revised.css` |  |
+| Google Calendar button | Google's own blue. | `Kingdomnew_index.tpl` |  |
 
 ### Colours in scripts (not checked)
 

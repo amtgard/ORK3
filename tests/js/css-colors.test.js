@@ -64,7 +64,7 @@ test('undefined --ork-* variables are found, script-defined ones are not', funct
   assert.deepStrictEqual(found.map(function (r) { return r.name; }), ['--ork-b']);
 });
 
-test('every catalogue entry still matches a rule in every file it lists', function () {
+test('every catalogue entry still matches a rule or an inline colour in every file it lists', function () {
   C.compileCatalog(catalogJson).forEach(function (e) {
     assert.ok(e.name && e.meaning && e.group, e.id + ' needs a name, meaning and group');
     e.files.forEach(function (f) {
@@ -72,7 +72,8 @@ test('every catalogue entry still matches a rule in every file it lists', functi
       if (e.wholeFile) return;
       var text = fs.readFileSync(path.join(ROOT, f), 'utf8');
       var hit = C.scanFile(f, text).some(function (h) {
-        return h.selectors.some(function (s) { return e.res.some(function (re) { return re.test(s); }); });
+        // An inline colour is matched by its element's classes, as the checker does.
+        return h.selectors.concat(h.el || []).some(function (s) { return e.res.some(function (re) { return re.test(s); }); });
       });
       assert.ok(hit, e.id + ' matches nothing in ' + f + ': update or remove the entry');
     });

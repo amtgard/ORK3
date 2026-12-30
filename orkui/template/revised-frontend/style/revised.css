@@ -4849,7 +4849,7 @@ html[data-theme="dark"] .ev-buy-tickets-btn:hover { background: rgba(72,187,120,
 .ev-rsvp-del-btn:hover { background: var(--ork-alert-danger-bg); }
 .ev-rsvp-confirm { font-size: var(--ork-font-size-sm); color: var(--ork-text-secondary); white-space: nowrap; margin-left: 4px; }
 .ev-rsvp-confirm-yes {
-    background: var(--ork-red-danger); color: var(--ork-text-on-accent); border: none; border-radius: var(--ork-radius-xs);
+    background: var(--ork-btn-danger-bg); color: var(--ork-text-on-accent); border: none; border-radius: var(--ork-radius-xs);
     padding: 2px 8px; font-size: var(--ork-font-size-sm); font-weight: 600; cursor: pointer; margin: 0 2px;
 }
 .ev-rsvp-confirm-yes:hover { background: var(--ork-btn-danger-hover-bg); }
@@ -6143,7 +6143,7 @@ html[data-theme="dark"] .kn-help-body blockquote { background:#3b2f14; border-le
 .kn-confirm-box,
 /* ---- Revoke Award modal (Playernew) ---- */
 #pn-award-revoke-overlay .pn-modal-box { width:420px; max-width:calc(100vw - 40px); }
-.kn-confirm-ok-btn { background:var(--ork-red-danger) !important; }
+.kn-confirm-ok-btn { background:var(--ork-btn-danger-bg) !important; }
 .kn-confirm-ok-btn:hover { background:var(--ork-btn-danger-hover-bg); opacity:1; }
 
 /* ---- Operations panel ---- */
@@ -6936,7 +6936,7 @@ html[data-theme="dark"] .pk-deleted-recs-table .pk-closed-act:hover { border-col
 .adm-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .adm-btn-primary { background: var(--ork-btn-bright-bg); color: var(--ork-text-on-accent); }
 .adm-btn-ghost { background: transparent; color: var(--ork-text-secondary); border: 1.5px solid var(--ork-divider); }
-.adm-btn-danger { background: var(--ork-red-danger); color: var(--ork-text-on-accent); }
+.adm-btn-danger { background: var(--ork-btn-danger-bg); color: var(--ork-text-on-accent); }
 
 /* --- Admin Dashboard Hero (cp-) --- */
 .cp-ts-meta { font-size: var(--ork-font-size-xs); color: var(--ork-text-hint); text-align: right; margin: -6px 0 6px; }
@@ -11254,7 +11254,7 @@ html[data-theme="dark"] .un-btn-danger:hover {
 }
 .banner-confirm-cancel:hover { background: var(--ork-bg-secondary); }
 .banner-confirm-ok {
-    background: var(--ork-red-danger);
+    background: var(--ork-btn-danger-bg);
     color: var(--ork-text-on-accent);
     border-color: #c53030;
 }

@@ -10,33 +10,33 @@ $scope_qs = ($ScopeType === 'park')
 <style>
 .cr-wrap { max-width: 980px; margin: 0 auto; padding: 16px; }
 .cr-head { margin-bottom: 16px; }
-.cr-head h1 { background: transparent; border: none; padding: 0; border-radius: 0; text-shadow: none; font-size: var(--ork-font-size-4xl); margin: 0 0 4px; color: #2d3748; }
-.cr-sub { color: #718096; font-size: var(--ork-font-size-base); }
-.cr-filter { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; background: #f7fafc; border: 1px solid #e2e8f0; border-radius: var(--ork-radius-lg); padding: 12px 14px; margin-bottom: 18px; }
-.cr-filter label { display: block; font-size: var(--ork-font-size-sm); color: #4a5568; margin-bottom: 4px; }
-.cr-filter input[type=text] { padding: 7px 10px; border: 1px solid #cbd5e0; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-md); }
-.cr-btn { padding: 8px 16px; border: none; border-radius: var(--ork-radius-md); background: #4c51bf; color: #fff; font-size: var(--ork-font-size-md); cursor: pointer; }
+.cr-head h1 { background: transparent; border: none; padding: 0; border-radius: 0; text-shadow: none; font-size: var(--ork-font-size-4xl); margin: 0 0 4px; color: var(--ork-text); }
+.cr-sub { color: var(--ork-text-muted); font-size: var(--ork-font-size-base); }
+.cr-filter { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; background: var(--ork-bg-secondary); border: 1px solid var(--ork-divider); border-radius: var(--ork-radius-lg); padding: 12px 14px; margin-bottom: 18px; }
+.cr-filter label { display: block; font-size: var(--ork-font-size-sm); color: var(--ork-text-secondary); margin-bottom: 4px; }
+.cr-filter input[type=text] { padding: 7px 10px; border: 1px solid var(--ork-border-dark); border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-md); }
+.cr-btn { padding: 8px 16px; border: none; border-radius: var(--ork-radius-md); background: var(--ork-btn-primary-bg); color: var(--ork-text-on-accent); font-size: var(--ork-font-size-md); cursor: pointer; }
 .cr-list { list-style: none; margin: 0; padding: 0; }
-.cr-court { display: block; border: 1px solid #e2e8f0; border-radius: var(--ork-radius-lg); padding: 14px 16px; margin-bottom: 10px; text-decoration: none; color: inherit; transition: box-shadow .15s, border-color .15s; }
-.cr-court:hover { border-color: #4c51bf; box-shadow: var(--ork-shadow-card-hover); }
+.cr-court { display: block; border: 1px solid var(--ork-divider); border-radius: var(--ork-radius-lg); padding: 14px 16px; margin-bottom: 10px; text-decoration: none; color: inherit; transition: box-shadow .15s, border-color .15s; }
+.cr-court:hover { border-color: var(--ork-link); box-shadow: var(--ork-shadow-card-hover); }
 .cr-court-top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .cr-court-name { font-weight: 600; font-size: var(--ork-font-size-xl); }
-.cr-court-date { color: #718096; font-size: var(--ork-font-size-base); white-space: nowrap; }
-.cr-court-meta { color: #718096; font-size: var(--ork-font-size-base); margin-top: 4px; }
-.cr-badge { display: inline-block; background: #ebf4ff; color: #3c4ba6; border-radius: var(--ork-radius-2xl); padding: 2px 10px; font-size: var(--ork-font-size-sm); font-weight: 600; }
-.cr-empty { text-align: center; color: #718096; padding: 40px 20px; border: 1px dashed #cbd5e0; border-radius: var(--ork-radius-lg); }
-html[data-theme="dark"] .cr-sub, html[data-theme="dark"] .cr-court-date, html[data-theme="dark"] .cr-court-meta { color: #a0aec0; }
-html[data-theme="dark"] .cr-filter { background: #1f2733; border-color: #2d3748; }
-html[data-theme="dark"] .cr-filter label { color: #cbd5e0; }
-html[data-theme="dark"] .cr-filter input[type=text] { background: #2d3748; border-color: #4a5568; color: #e2e8f0; }
-html[data-theme="dark"] .cr-court { border-color: #2d3748; background: #1a202c; }
-html[data-theme="dark"] .cr-court:hover { border-color: #667eea; }
-html[data-theme="dark"] .cr-badge { background: #2a3656; color: #b9c6ff; }
-html[data-theme="dark"] .cr-empty { border-color: #2d3748; color: #a0aec0; }
+.cr-court-date { color: var(--ork-text-muted); font-size: var(--ork-font-size-base); white-space: nowrap; }
+.cr-court-meta { color: var(--ork-text-muted); font-size: var(--ork-font-size-base); margin-top: 4px; }
+.cr-badge { display: inline-block; background: var(--ork-alert-info-bg); color: var(--ork-text-info); border-radius: var(--ork-radius-2xl); padding: 2px 10px; font-size: var(--ork-font-size-sm); font-weight: 600; }
+.cr-empty { text-align: center; color: var(--ork-text-muted); padding: 40px 20px; border: 1px dashed var(--ork-border-dark); border-radius: var(--ork-radius-lg); }
+html[data-theme="dark"] .cr-sub, html[data-theme="dark"] .cr-court-date, html[data-theme="dark"] .cr-court-meta { color: var(--ork-text-muted); }
+html[data-theme="dark"] .cr-filter { background: var(--ork-bg-secondary); border-color: var(--ork-divider); }
+html[data-theme="dark"] .cr-filter label { color: var(--ork-text-secondary); }
+html[data-theme="dark"] .cr-filter input[type=text] { background: var(--ork-input-bg); border-color: var(--ork-input-border); color: var(--ork-text-strong); }
+html[data-theme="dark"] .cr-court { border-color: var(--ork-divider); background: var(--ork-card-bg); }
+html[data-theme="dark"] .cr-court:hover { border-color: var(--ork-link); }
+html[data-theme="dark"] .cr-badge { background: var(--ork-bg-tertiary); color: var(--ork-text-info); }
+html[data-theme="dark"] .cr-empty { border-color: var(--ork-divider); color: var(--ork-text-muted); }
 /* orkui.css ships html[data-theme="dark"] h1 (0,1,2) with a #374151 pill box, which
    outranks a plain .cr-head h1 (0,1,1) — so the reset has to be repeated here with the
    extra class component or the public title renders boxed in dark mode. */
-html[data-theme="dark"] .cr-head h1 { background: none; border: none; padding: 0; border-radius: 0; text-shadow: none; color: #e2e8f0; }
+html[data-theme="dark"] .cr-head h1 { background: none; border: none; padding: 0; border-radius: 0; text-shadow: none; color: var(--ork-text-strong); }
 
 /* Phones: the filter row's side-by-side fields and the court card's baseline-aligned
    name/date both overflow 390px. Stack them and give the controls a 44px hit area. */
@@ -56,7 +56,7 @@ html[data-theme="dark"] .cr-head h1 { background: none; border: none; padding: 0
 
 <div class="cr-wrap">
 	<div class="cr-head">
-		<h1><i class="fas fa-gavel" style="margin-right:8px;color:#4c51bf"></i>Court Report</h1>
+		<h1><i class="fas fa-gavel" style="margin-right:8px;color:var(--ork-link)"></i>Court Report</h1>
 		<div class="cr-sub"><?= htmlspecialchars($LocationName) ?> · confirmed awards given at court</div>
 	</div>
 
