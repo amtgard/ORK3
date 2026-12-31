@@ -35,6 +35,18 @@ player data. `config.dev.php` is tracked with every key blank; `config.php` and 
 files are ignored and stay that way. Do not describe production in commits, pull requests
 or issues.
 
+**Players' real names, emails and other personal details are private by default.** The
+player profile sets the rule: an anonymous visitor never sees them, a logged-in member
+sees only what the player turned on in the design modal (Show Mundane First Name, Show
+Mundane Last Name, Show Email), and officers with edit authority over the player's park or
+Kingdom, and ORK admins, see everything. The officer-set Restricted flag hides a player
+from members even when they opted in. Any list, feed, export or search that carries a real
+name must apply this rule for the viewer, not just check Restricted: use
+`ork_roster_name_visibility()` and `ork_roster_apply_name_visibility()` in
+`system/lib/ork3/common.php`, and apply them after any shared cache, since one cached
+payload serves every viewer. The 2026 roster leak (issue #634) came from checking the one
+flag the author knew about.
+
 **Conventions in what users see.**
 
 - Write "Kingdom" with a capital K in player-facing text, as the game does.
