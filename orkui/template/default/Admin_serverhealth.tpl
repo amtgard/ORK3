@@ -33,8 +33,8 @@
 	font-size: var(--ork-font-size-2xs); font-weight: 700; color: var(--ork-text-on-accent);
 	transition: background 0.3s;
 }
-.sh-worker.active  { background: #4f46e5; }
-.sh-worker.idle    { background: #16a34a; }
+.sh-worker.active  { background: var(--ork-btn-primary-bg); }
+.sh-worker.idle    { background: var(--ork-success-bright); }
 
 /* Metric rows */
 .sh-metric { display: flex; justify-content: space-between; align-items: baseline; padding: 4px 0; border-bottom: 1px solid var(--rp-divider); font-size: var(--ork-font-size-base); }
@@ -58,18 +58,17 @@
 .sh-workers-legend { display: flex; gap: 12px; margin-bottom: 10px; }
 .sh-legend-item { display: flex; align-items: center; gap: 5px; font-size: var(--ork-font-size-sm); color: var(--rp-text-muted, #6b7280); }
 .sh-legend-dot { width: 14px; height: 14px; border-radius: var(--ork-radius-xs); flex-shrink: 0; }
-.sh-legend-dot.active { background: #4f46e5; }
-.sh-legend-dot.idle   { background: #16a34a; }
+.sh-legend-dot.active { background: var(--ork-btn-primary-bg); }
+.sh-legend-dot.idle   { background: var(--ork-success-bright); }
 
 /* Status indicator */
 .sh-status-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 4px; }
-.sh-status-dot.live { background: #16a34a; animation: sh-pulse 2s infinite; }
+.sh-status-dot.live { background: var(--ork-success-bright); animation: sh-pulse 2s infinite; }
 @keyframes sh-pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
 .sh-last-updated { font-size: var(--ork-font-size-sm); color: var(--ork-text-on-accent); margin-left: auto; }
 
 /* Dark mode */
 html[data-theme="dark"] .sh-panel {
-	background: var(--ork-card-bg);
 	border-color: var(--ork-border);
 }
 html[data-theme="dark"] .sh-panel-hdr {
@@ -82,9 +81,6 @@ html[data-theme="dark"] .sh-metric {
 }
 html[data-theme="dark"] .sh-metric-label { color: var(--ork-text-muted); }
 html[data-theme="dark"] .sh-metric-val   { color: var(--ork-text-strong); }
-html[data-theme="dark"] .sh-worker        { background: var(--ork-bg-tertiary); }
-html[data-theme="dark"] .sh-worker.active { background: #4f46e5; }
-html[data-theme="dark"] .sh-worker.idle   { background: #16a34a; }
 html[data-theme="dark"] .sh-proc-table th {
 	color: var(--ork-text-lighter);
 	border-color: var(--ork-border);
@@ -118,7 +114,7 @@ html[data-theme="dark"] .sh-al-clear { border-color: var(--ork-border); color: v
 html[data-theme="dark"] .sh-al-clear:hover { background: var(--ork-bg-tertiary); }
 html[data-theme="dark"] .sh-al-entry { border-color: var(--ork-border); }
 html[data-theme="dark"] .sh-al-time  { color: var(--ork-text-strong); }
-html[data-theme="dark"] .sh-al-tag   { background: var(--ork-badge-gold-bg); border-color: var(--ork-alert-warning-border); color: var(--ork-badge-gold-text); }
+html[data-theme="dark"] .sh-al-tag   { background: var(--ork-badge-gold-bg); color: var(--ork-badge-gold-text); }
 html[data-theme="dark"] .sh-al-ctx   { color: var(--ork-text-lighter); }
 html[data-theme="dark"] .sh-al-rows  { border-color: var(--ork-border); }
 html[data-theme="dark"] .sh-al-state { color: var(--ork-text-lighter); }

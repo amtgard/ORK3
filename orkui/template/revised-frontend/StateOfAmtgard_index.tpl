@@ -789,8 +789,7 @@ html {
 #sor-classes-content .sor-table-wrap.sor-cmp { flex: 0 0 600px; max-width: 600px; }
 .sor-lon-legend-item { flex-wrap: wrap; }
 .sor-lon-cmp { flex-basis: 100%; padding-left: 24px; font-size: var(--ork-font-size-sm); line-height: 1.2; }
-html[data-theme="dark"] .sor-cmp-badge { background: var(--ork-card-bg); color: var(--ork-text-secondary); }
-html[data-theme="dark"] .sor-cmp-sub { color: var(--ork-text-muted); }
+html[data-theme="dark"] .sor-cmp-badge { background: var(--ork-card-bg); }
 .sor-type-note {
   margin: 0;
   max-width: 340px;
@@ -1138,18 +1137,13 @@ html[data-theme="dark"] .sor-cmp-sub { color: var(--ork-text-muted); }
 .sor-table tbody tr:hover { background: var(--ork-alert-danger-bg) !important; }
 
 /* Medal rows: top 3 */
-.sor-table tbody tr.sor-rank-1 { background: linear-gradient(90deg, #fffbec, #fff8dc) !important; }
-.sor-table tbody tr.sor-rank-2 { background: linear-gradient(90deg, #f8f8f5, #f0f0ea) !important; }
-.sor-table tbody tr.sor-rank-3 { background: linear-gradient(90deg, #fff4ef, #fde8df) !important; }
-.sor-table tbody tr.sor-rank-1:hover { background: #fef3c7 !important; }
-.sor-table tbody tr.sor-rank-2:hover { background: #e8e8e0 !important; }
-.sor-table tbody tr.sor-rank-3:hover { background: #fddfd4 !important; }
-
-/* Ranks 4-5: light blue */
-.sor-table tbody tr.sor-rank-4,
-.sor-table tbody tr.sor-rank-5 { background: linear-gradient(90deg, #ebf8ff, #e3f2fd) !important; }
-.sor-table tbody tr.sor-rank-4:hover,
-.sor-table tbody tr.sor-rank-5:hover { background: #d1ecf8 !important; }
+.sor-table tbody tr.sor-rank-1 { --sor-place: var(--ork-place-gold); }
+.sor-table tbody tr.sor-rank-2 { --sor-place: var(--ork-place-silver); }
+.sor-table tbody tr.sor-rank-3 { --sor-place: var(--ork-place-bronze); }
+.sor-table tbody tr:is(.sor-rank-4, .sor-rank-5) { --sor-place: var(--ork-link-bright); }
+html[data-theme="dark"] .sor-table tbody tr[class*="sor-rank-"] { --sor-on: var(--ork-bg); }
+.sor-table tbody tr:is(.sor-rank-1, .sor-rank-2, .sor-rank-3, .sor-rank-4, .sor-rank-5) { color: var(--ork-text); background: color-mix(in srgb, var(--sor-place) 18%, var(--sor-on, var(--ork-card-bg))) !important; }
+.sor-table tbody tr:is(.sor-rank-1, .sor-rank-2, .sor-rank-3, .sor-rank-4, .sor-rank-5):hover { background: color-mix(in srgb, var(--sor-place) 30%, var(--sor-on, var(--ork-card-bg))) !important; }
 
 .sor-table td {
   padding: 8px 12px;
@@ -1170,11 +1164,7 @@ html[data-theme="dark"] .sor-cmp-sub { color: var(--ork-text-muted); }
   color: var(--ork-text-secondary);
 }
 
-.sor-table tbody tr.sor-rank-1 .sor-rank-badge { background: #f6c90e; color: #5a4500; }
-.sor-table tbody tr.sor-rank-2 .sor-rank-badge { background: #b0bec5; color: #263238; }
-.sor-table tbody tr.sor-rank-3 .sor-rank-badge { background: #cd7f32; color: #fff; }
-.sor-table tbody tr.sor-rank-4 .sor-rank-badge,
-.sor-table tbody tr.sor-rank-5 .sor-rank-badge { background: #90caf9; color: #0d47a1; }
+.sor-table tbody tr:is(.sor-rank-1, .sor-rank-2, .sor-rank-3, .sor-rank-4, .sor-rank-5) .sor-rank-badge { background: var(--sor-place); color: var(--ork-place-ink); }
 
 /* Kingdom name */
 .sor-kingdom-name-cell {
@@ -1209,11 +1199,7 @@ html[data-theme="dark"] .sor-cmp-sub { color: var(--ork-text-muted); }
 }
 
 /* Override bar color per medal tier */
-.sor-table tbody tr.sor-rank-1 .sor-pct-bar-fill { background: #e6a817; }
-.sor-table tbody tr.sor-rank-2 .sor-pct-bar-fill { background: #90a4ae; }
-.sor-table tbody tr.sor-rank-3 .sor-pct-bar-fill { background: #cd7f32; }
-.sor-table tbody tr.sor-rank-4 .sor-pct-bar-fill,
-.sor-table tbody tr.sor-rank-5 .sor-pct-bar-fill { background: #42a5f5; }
+.sor-table tbody tr:is(.sor-rank-1, .sor-rank-2, .sor-rank-3, .sor-rank-4, .sor-rank-5) .sor-pct-bar-fill { background: var(--sor-place); }
 
 /* Sign-in count */
 .sor-count-cell {
@@ -1690,15 +1676,15 @@ html[data-theme="dark"] .sor-cmp-sub { color: var(--ork-text-muted); }
 }
 
 .sor-parks-pill-new {
-  background: #e8f5e9;
-  color: #2e7d32;
-  border: 1px solid #a5d6a7;
+  background: var(--ork-badge-green-bg);
+  color: var(--ork-badge-green-text);
+  border: 1px solid var(--ork-alert-success-border);
 }
 
 .sor-parks-pill-lost {
-  background: #ffebee;
-  color: #c62828;
-  border: 1px solid #ef9a9a;
+  background: var(--ork-bg-danger-soft);
+  color: var(--ork-badge-red-text);
+  border: 1px solid var(--ork-line-danger);
 }
 
 /* At-risk alert */
@@ -1769,13 +1755,13 @@ html[data-theme="dark"] .sor-cmp-sub { color: var(--ork-text-muted); }
 }
 
 .sor-parks-risk-high {
-  background: #ffcdd2;
-  color: #b71c1c;
+  background: var(--ork-badge-red-bg);
+  color: var(--ork-badge-red-text);
 }
 
 .sor-parks-risk-med {
-  background: #ffe0b2;
-  color: #bf360c;
+  background: var(--ork-badge-orange-bg);
+  color: var(--ork-badge-orange-text);
 }
 
 /* Kingdom table */
@@ -1844,12 +1830,12 @@ html[data-theme="dark"] .sor-cmp-sub { color: var(--ork-text-muted); }
 }
 
 .sor-parks-ratio-good {
-  color: #2e7d32;
+  color: var(--ork-badge-green-text);
   font-weight: 600;
 }
 
 .sor-parks-ratio-bad {
-  color: #c62828;
+  color: var(--ork-badge-red-text);
   font-weight: 600;
 }
 
@@ -2171,8 +2157,7 @@ html[data-theme="dark"] .sor-cmp-sub { color: var(--ork-text-muted); }
 .sor-ret-val { font-size:var(--ork-font-size-4xl); font-weight:700; color:var(--ork-link); }
 .sor-ret-lbl { font-size:var(--ork-font-size-xs); color:var(--ork-text-muted); margin-top:4px; line-height:1.3; }
 .sor-ret-sub { font-size:var(--ork-font-size-base); font-weight:600; color:var(--ork-text-secondary); margin-top:6px; }
-html[data-theme="dark"] .sor-ret-card { background:var(--ork-bg-tertiary); border-color:var(--ork-border); }
-html[data-theme="dark"] .sor-ret-val { color:var(--ork-link); }
+html[data-theme="dark"] .sor-ret-card { background:var(--ork-bg-tertiary); }
 html[data-theme="dark"] .sor-ret-lbl { color:var(--ork-text-muted,#a0aec0); }
 html[data-theme="dark"] .sor-ret-sub { color:var(--ork-text,#e2e8f0); }
 
@@ -2380,20 +2365,6 @@ html[data-theme="dark"] .sor-ret-sub { color:var(--ork-text,#e2e8f0); }
     text-shadow: none !important;
   }
 }
-</style>
-
-<style>
-/* ================================================================
-   DARK MODE OVERRIDES  — keyed off html[data-theme="dark"]
-   These rules apply ONLY in dark mode; light mode is untouched.
-   Inherits ORK3 vars from revised.css (--ork-card-bg, --ork-text, etc).
-   ================================================================ */
-
-/* ---- Filter Card ---- */
-html[data-theme="dark"] .sor-filter-card {
-  background: var(--ork-card-bg);
-  box-shadow: var(--ork-shadow-tile);
-}
 html[data-theme="dark"] .sor-filter-heading {
   color: var(--ork-text);
   border-bottom-color: var(--ork-border) !important;
@@ -2419,13 +2390,11 @@ html[data-theme="dark"] .sor-filter-kingdoms select option {
 html[data-theme="dark"] .sor-btn-sm {
   background: var(--ork-bg-tertiary);
   border-color: var(--ork-border);
-  color: var(--ork-text-secondary);
 }
 html[data-theme="dark"] .sor-btn-sm:hover {
   background: var(--ork-bg-secondary);
 }
 html[data-theme="dark"] .sor-btn-generate:disabled {
-  background: var(--ork-bg-tertiary);
   color: var(--ork-text-muted);
 }
 html[data-theme="dark"] .sor-help-text {
@@ -2438,10 +2407,6 @@ html[data-theme="dark"] .sor-section-heading {
 }
 html[data-theme="dark"] .sor-toc {
   background: var(--ork-card-bg);
-  border-color: var(--ork-border);
-}
-html[data-theme="dark"] .sor-toc-title {
-  color: var(--ork-text-secondary);
 }
 html[data-theme="dark"] .sor-toc-list a {
   background: var(--ork-bg, #1e2329);
@@ -2463,30 +2428,16 @@ html[data-theme="dark"] .sor-back-to-top a:hover {
   color: var(--ork-soa-accent);
   background: var(--ork-card-bg);
 }
-html[data-theme="dark"] .sor-section {
-  color: var(--ork-text);
-}
 html[data-theme="dark"] .sor-section-subtitle {
   color: var(--ork-text-muted);
 }
 
 /* ---- Executive Scorecard / KPI cards ---- */
-html[data-theme="dark"] .sor-kpi-card {
-  background: var(--ork-card-bg);
-  box-shadow: var(--ork-shadow-tile);
-}
-html[data-theme="dark"] .sor-kpi-label {
-  color: var(--ork-text-muted);
-}
 html[data-theme="dark"] .sor-kpi-sub {
   color: var(--ork-text-lighter);
 }
 
 /* ---- Cohort funnel wrap ---- */
-html[data-theme="dark"] .sor-players-funnel-wrap {
-  background: var(--ork-card-bg);
-  border-color: var(--ork-border);
-}
 
 /* ---- Parks net/health chart cards ---- */
 html[data-theme="dark"] #sor-parks-net-chart,
@@ -2497,8 +2448,6 @@ html[data-theme="dark"] #sor-parks-health-chart {
 /* ---- Diversity Index Card ---- */
 html[data-theme="dark"] .sor-diversity-card {
   background: var(--ork-bg-secondary);
-  border-color: var(--ork-border);
-  color: var(--ork-text);
 }
 
 /* ---- Kingdoms table (.sor-table) ---- */
@@ -2518,52 +2467,15 @@ html[data-theme="dark"] .sor-table tbody tr:nth-child(even) {
 html[data-theme="dark"] .sor-table tbody tr:hover {
   background: var(--ork-bg-tertiary) !important;
 }
-/* Medal rows: darken the soft pastel gradients for readability */
-html[data-theme="dark"] .sor-table tbody tr.sor-rank-1 {
-  background: linear-gradient(90deg, #5a4500, #6b5200) !important;
-  color: #fff8dc;
-}
-html[data-theme="dark"] .sor-table tbody tr.sor-rank-2 {
-  background: linear-gradient(90deg, #2d3748, #374151) !important;
-}
-html[data-theme="dark"] .sor-table tbody tr.sor-rank-3 {
-  background: linear-gradient(90deg, #6b3a1e, #7b4520) !important;
-  color: #fde8df;
-}
-html[data-theme="dark"] .sor-table tbody tr.sor-rank-1:hover {
-  background: #7a5e00 !important;
-}
-html[data-theme="dark"] .sor-table tbody tr.sor-rank-2:hover {
-  background: #455067 !important;
-}
-html[data-theme="dark"] .sor-table tbody tr.sor-rank-3:hover {
-  background: #8a4a22 !important;
-}
-html[data-theme="dark"] .sor-table tbody tr.sor-rank-4,
-html[data-theme="dark"] .sor-table tbody tr.sor-rank-5 {
-  background: linear-gradient(90deg, #1e3a52, #234a68) !important;
-  color: #d1ecf8;
-}
-html[data-theme="dark"] .sor-table tbody tr.sor-rank-4:hover,
-html[data-theme="dark"] .sor-table tbody tr.sor-rank-5:hover {
-  background: #2a557a !important;
-}
 html[data-theme="dark"] .sor-rank-badge {
   background: var(--ork-bg-tertiary);
   color: var(--ork-text);
-}
-html[data-theme="dark"] .sor-pct-bar-track {
-  background: var(--ork-bg-tertiary);
 }
 html[data-theme="dark"] .sor-count-cell {
   color: var(--ork-text-secondary);
 }
 
 /* ---- Chart card (.sor-chart-card) ---- */
-html[data-theme="dark"] .sor-chart-card {
-  background: var(--ork-card-bg);
-  box-shadow: var(--ork-shadow-tile);
-}
 
 /* ---- Class table (.sor-class-table) ---- */
 html[data-theme="dark"] .sor-class-table {
@@ -2583,16 +2495,9 @@ html[data-theme="dark"] .sor-class-table tbody td {
   color: var(--ork-text);
 }
 html[data-theme="dark"] .sor-class-table .sor-rank-badge {
-  background: var(--ork-bg-tertiary);
   color: var(--ork-text-secondary);
-}
-html[data-theme="dark"] .sor-pct-bar-bg {
-  background: var(--ork-bg-tertiary);
 }
 html[data-theme="dark"] .sor-pct-label {
-  color: var(--ork-text-secondary);
-}
-html[data-theme="dark"] .sor-chart-title {
   color: var(--ork-text-secondary);
 }
 html[data-theme="dark"] #sor-classes-chart {
@@ -2606,8 +2511,6 @@ html[data-theme="dark"] .sor-table-label {
 
 /* ---- Parks stat cards ---- */
 html[data-theme="dark"] .sor-parks-stat-card {
-  background: var(--ork-card-bg);
-  border-color: var(--ork-border);
   box-shadow: var(--ork-shadow-tile);
 }
 html[data-theme="dark"] .sor-parks-stat-card .sor-parks-stat-label {
@@ -2620,52 +2523,19 @@ html[data-theme="dark"] .sor-parks-narrative p {
 }
 
 /* ---- Parks expandable lists ---- */
-html[data-theme="dark"] .sor-parks-expandable {
-  border-color: var(--ork-border);
-}
-html[data-theme="dark"] .sor-parks-expandable-header {
-  background: var(--ork-bg-secondary);
-  color: var(--ork-text);
-}
 html[data-theme="dark"] .sor-parks-expandable-header:hover {
   background: var(--ork-bg-tertiary);
 }
-html[data-theme="dark"] .sor-parks-expandable-header .sor-parks-expand-icon {
-  color: var(--ork-text-muted);
-}
-html[data-theme="dark"] .sor-parks-expandable-body {
-  background: var(--ork-card-bg);
-}
 html[data-theme="dark"] .sor-parks-kingdom-label {
-  color: var(--ork-text-secondary);
   border-bottom-color: var(--ork-border);
 }
 /* Pills: darken pastel backgrounds */
-html[data-theme="dark"] .sor-parks-pill-new {
-  background: #22543d;
-  color: #9ae6b4;
-  border-color: #2f855a;
-}
-html[data-theme="dark"] .sor-parks-pill-lost {
-  background: #742a2a;
-  color: #feb2b2;
-  border-color: #c53030;
-}
 
 /* ---- At-risk alert ---- */
-html[data-theme="dark"] .sor-parks-risk-high {
-  background: #742a2a;
-  color: #fed7d7;
-}
-html[data-theme="dark"] .sor-parks-risk-med {
-  background: #7b341e;
-  color: #fbd38d;
-}
 
 /* ---- Parks kingdom table ---- */
 /* Light mode gives the wrap a card surface; keep dark's original transparent ground so row striping is unchanged. */
 html[data-theme="dark"] .sor-parks-table-wrap {
-  border-color: var(--ork-border);
   background: transparent;
 }
 html[data-theme="dark"] .sor-parks-table tbody tr:nth-child(even) {
@@ -2678,48 +2548,20 @@ html[data-theme="dark"] .sor-parks-table td {
   color: var(--ork-text);
   border-bottom-color: var(--ork-border);
 }
-html[data-theme="dark"] .sor-parks-ratio-good {
-  color: #68d391;
-}
-html[data-theme="dark"] .sor-parks-ratio-bad {
-  color: #fc8181;
-}
-html[data-theme="dark"] .sor-parks-ratio-neutral {
-  color: var(--ork-text-muted);
-}
 
 /* ---- Parks chart ---- */
 html[data-theme="dark"] .sor-parks-chart-title {
   color: var(--ork-text-secondary);
 }
-html[data-theme="dark"] .sor-parks-chart-outer {
-  background: var(--ork-card-bg);
-  border-color: var(--ork-border);
-}
 
 /* ---- Skeleton loaders (all variants) ---- */
 
 /* ---- Players stat cards ---- */
-html[data-theme="dark"] .sor-players-card {
-  background: var(--ork-card-bg);
-  box-shadow: var(--ork-shadow-tile);
-}
-html[data-theme="dark"] .sor-players-card:hover {
-  box-shadow: var(--ork-shadow-dropdown);
-}
 html[data-theme="dark"] .sor-players-card-value {
   color: var(--ork-text);
 }
-html[data-theme="dark"] .sor-players-card-label {
-  color: var(--ork-text-muted);
-}
 
 /* ---- Players prose cols ---- */
-html[data-theme="dark"] .sor-players-prose-col {
-  background: var(--ork-card-bg);
-  box-shadow: var(--ork-shadow-tile);
-  color: var(--ork-text);
-}
 html[data-theme="dark"] .sor-players-prose-col h4 {
   color: var(--ork-text);
   border-bottom-color: var(--ork-border) !important;
@@ -2731,10 +2573,6 @@ html[data-theme="dark"] .sor-players-prose-col strong {
 /* ---- Normal-player callout ---- */
 
 /* ---- Players chart wrap & title ---- */
-html[data-theme="dark"] .sor-players-chart-wrap {
-  background: var(--ork-card-bg);
-  box-shadow: var(--ork-shadow-tile);
-}
 html[data-theme="dark"] .sor-players-chart-title {
   color: var(--ork-text);
   border-bottom-color: var(--ork-border) !important;
@@ -2756,12 +2594,6 @@ html[data-theme="dark"] #sor-longevity-chart {
 }
 html[data-theme="dark"] .sor-lon-legend-item {
   border-bottom-color: var(--ork-border);
-}
-html[data-theme="dark"] .sor-lon-label {
-  color: var(--ork-text);
-}
-html[data-theme="dark"] .sor-lon-count {
-  color: var(--ork-text-muted);
 }
 html[data-theme="dark"] .sor-lon-pct {
   color: var(--ork-link-bright);
@@ -2870,9 +2702,9 @@ html[data-theme="dark"] .sor-lon-pct {
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
-.sor-awards-peerage-knight  { background: #fde2dc; color: #9c2a1a; }
-.sor-awards-peerage-paragon { background: #e7e0f5; color: #553c9a; }
-.sor-awards-peerage-master  { background: #d6ecf3; color: #1b5a73; }
+.sor-awards-peerage-knight  { background: var(--ork-badge-red-bg); color: var(--ork-badge-red-text); }
+.sor-awards-peerage-paragon { background: var(--ork-badge-purple-bg); color: var(--ork-badge-purple-text); }
+.sor-awards-peerage-master  { background: var(--ork-badge-blue-bg); color: var(--ork-badge-blue-text); }
 
 .sor-awards-skeleton-charts {
   display: grid;
@@ -2943,24 +2775,12 @@ html[data-theme="dark"] .sor-awards-chart-sub {
   color: var(--ork-text-muted);
 }
 html[data-theme="dark"] .sor-awards-data-note {
-  background: rgba(41, 128, 185, 0.10);
+  background: var(--ork-wash-blue);
   border-color: var(--ork-border);
   border-left-color: var(--ork-blue-link);
   color: var(--ork-text-secondary);
 }
-html[data-theme="dark"] .sor-awards-data-note-icon {
-  color: var(--ork-link);
-}
 html[data-theme="dark"] .sor-awards-data-note strong {
-  color: var(--ork-text);
-}
-html[data-theme="dark"] .sor-awards-chart-card,
-html[data-theme="dark"] .sor-awards-table-wrap {
-  background: var(--ork-card-bg);
-  box-shadow: var(--ork-shadow-tile);
-}
-html[data-theme="dark"] .sor-awards-chart-title,
-html[data-theme="dark"] .sor-awards-table-title {
   color: var(--ork-text);
 }
 html[data-theme="dark"] .sor-awards-table thead th {
@@ -2982,15 +2802,6 @@ html[data-theme="dark"] .sor-awards-recipient-link {
 }
 html[data-theme="dark"] .sor-awards-recipient-link:hover {
   color: var(--ork-link-bright, #7fd4e6);
-}
-html[data-theme="dark"] .sor-awards-peerage-knight {
-  background: #5a2a20; color: #fed7d7;
-}
-html[data-theme="dark"] .sor-awards-peerage-paragon {
-  background: #3c2f5e; color: #d6bcfa;
-}
-html[data-theme="dark"] .sor-awards-peerage-master {
-  background: #1e3a4d; color: #bee3f0;
 }
 
 </style>

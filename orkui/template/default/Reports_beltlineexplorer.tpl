@@ -178,7 +178,7 @@ if ($kingdom_id && !empty($knights)) {
 .be-node.be-node-selected {
 	background: var(--ork-report-tint);
 	border-color: var(--ork-report-accent);
-	box-shadow: 0 0 0 2px rgba(124,140,248,0.25);
+	box-shadow: 0 0 0 2px color-mix(in srgb, var(--ork-link) 25%, transparent);
 }
 .be-node.be-node-selected .be-persona {
 	font-weight: 700;
@@ -208,11 +208,11 @@ if ($kingdom_id && !empty($knights)) {
 	letter-spacing: 0.03em;
 	white-space: nowrap;
 }
-.be-badge-squire    { background: #fff3cd; color: #856404; border: 1px solid #ffc107; }
-.be-badge-manatarms { background: #cce5ff; color: #004085; border: 1px solid #7abaff; }
-.be-badge-page      { background: #d4edda; color: #155724; border: 1px solid #5cb85c; }
-.be-badge-lordspage  { background: #d1ecf1; color: #0c5460; border: 1px solid #5bc0de; }
-.be-badge-womanatarms { background: #f3e8ff; color: #5b2d8e; border: 1px solid #c084fc; }
+.be-badge-squire    { background: var(--ork-badge-gold-bg); color: var(--ork-badge-gold-text); border: 1px solid var(--ork-star); }
+.be-badge-manatarms { background: var(--ork-badge-blue-bg); color: var(--ork-badge-blue-text); border: 1px solid var(--ork-line-info); }
+.be-badge-page      { background: var(--ork-badge-green-bg); color: var(--ork-badge-green-text); border: 1px solid var(--ork-success-bright); }
+.be-badge-lordspage  { background: var(--ork-badge-teal-bg); color: var(--ork-badge-teal-text); border: 1px solid var(--ork-teal-accent); }
+.be-badge-womanatarms { background: var(--ork-badge-purple-bg); color: var(--ork-badge-purple-text); border: 1px solid var(--ork-line-purple); }
 
 .be-date {
 	font-size: var(--ork-font-size-xs);

@@ -97,7 +97,6 @@ html[data-theme="dark"] #theme_container input[type="text"].cp-rec-strip-input,
 html[data-theme="dark"] #theme_container select.cp-rec-strip-input,
 html[data-theme="dark"] .cp-rec-strip-field input,
 html[data-theme="dark"] .cp-rec-strip-field select { background: var(--ork-input-bg); border-color: var(--ork-input-border); color: var(--ork-text-strong); }
-html[data-theme="dark"] .cp-rec-strip-status { color: var(--ork-text-muted); }
 html[data-theme="dark"] .cp-rec-strip-status.cp-rec-strip-saved { color: var(--ork-success-bright); }
 
 /* ---- Drift warning banner (spec §5) — sits between .rp-context and
@@ -141,7 +140,6 @@ html[data-theme="dark"] .cp-rec-strip-status.cp-rec-strip-saved { color: var(--o
 @media (pointer: coarse) {
     .cp-rec-drift-dismiss { min-width: 44px; min-height: 44px; }
 }
-html[data-theme="dark"] .cp-rec-strip-status.cp-rec-strip-error { color: var(--ork-status-danger); }
 
 /* ---- Row list (spec §5.1) — per-row marks, same column order as the printed
    Sheet 2: # · Recipient · Award · Rank · [mark] · Given by · PTL. The paper's
@@ -212,8 +210,8 @@ html[data-theme="dark"] .cp-rec-empty { color: var(--ork-text-muted); border-col
    This is that counterpart — same flex-basis/min-width as .cp-rec-cite —
    used only by the header's new "Citation" label. */
 .cp-rec-c-cite { flex: 1 1 150px; min-width: 100px; }
-.cp-rec-row.cp-rec-row-given { background: #f0fff4; }
-.cp-rec-row.cp-rec-row-skipped { background: #fff5f5; opacity: .8; }
+.cp-rec-row.cp-rec-row-given { background: var(--ork-alert-success-bg); }
+.cp-rec-row.cp-rec-row-skipped { background: var(--ork-bg-danger-soft); opacity: .8; }
 
 /* ---- Citation (Task 9) — the public, permanent ork_awards.note-to-be. A truncated
    preview by default (zero clicks in the common case: it was written during
@@ -267,8 +265,8 @@ html[data-theme="dark"] .cp-rec-empty { color: var(--ork-text-muted); border-col
    as "there's nothing here") — this needs to read as real, legible content
    awaiting review, so a darker/warmer tone plus the "from recommendation" tag
    carries the distinction instead of italics-and-fade. */
-.cp-rec-cite-tag { flex: 0 0 auto; font-size: var(--ork-font-size-3xs); font-weight: 700; text-transform: uppercase; letter-spacing: .3px; color: #975a16; background: #fffaf0; border: 1px solid #f6e05e; border-radius: var(--ork-radius-xs); padding: 1px 5px; white-space: nowrap; }
-.cp-rec-cite-preview-text.cp-rec-cite-inherited { color: #744210; }
+.cp-rec-cite-tag { flex: 0 0 auto; font-size: var(--ork-font-size-3xs); font-weight: 700; text-transform: uppercase; letter-spacing: .3px; color: var(--ork-badge-orange-text); background: var(--ork-soft-orange); border: 1px solid var(--ork-line-orange); border-radius: var(--ork-radius-xs); padding: 1px 5px; white-space: nowrap; }
+.cp-rec-cite-preview-text.cp-rec-cite-inherited { color: var(--ork-badge-gold-text); }
 .cp-rec-cite-textarea { width: 100%; min-height: 64px; padding: 8px 10px; border: 1px solid var(--ork-input-focus); border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-base); font-family: inherit; line-height: 1.4; box-sizing: border-box; resize: vertical; }
 .cp-rec-cite-textarea:disabled,
 .cp-rec-cite-textarea[readonly] { background: var(--ork-bg-secondary); color: var(--ork-text-muted); cursor: not-allowed; }
@@ -288,8 +286,8 @@ html[data-theme="dark"] .cp-rec-empty { color: var(--ork-text-muted); border-col
    Unconditional >=44px hit areas throughout (not gated behind pointer:coarse
    or the 600px block), matching this file's own established convention for
    the giver/rank chips above. ---- */
-.cp-rec-row-walkon { background: #f7fafc; border-top: 2px dashed #cbd5e0; }
-html[data-theme="dark"] .cp-rec-row-walkon { background: #171e28; border-top-color: #2d3748; }
+.cp-rec-row-walkon { background: var(--ork-alert-info-bg); border-top: 2px dashed var(--ork-input-border); }
+html[data-theme="dark"] .cp-rec-row-walkon { border-top-color: var(--ork-input-border); }
 .cp-rec-walkon-input { width: 100%; padding: 8px 10px; border: 1px solid var(--ork-border-dark); border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-base); box-sizing: border-box; min-height: 44px; }
 /* #theme_container wraps every page and already carries orkui.css's broad dark-mode
    input rule (html[data-theme="dark"] #theme_container input[type="text"]) — an
@@ -305,7 +303,6 @@ html[data-theme="dark"] #theme_container input[type="text"].cp-rec-walkon-input:
 .cp-rec-walkon-add-btn { display: inline-flex; align-items: center; gap: 6px; background: var(--ork-btn-primary-bg); border: 1px solid var(--ork-btn-primary-bg); color: var(--ork-text-on-accent); padding: 0 14px; min-height: 44px; box-sizing: border-box; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-sm); font-weight: 700; cursor: pointer; white-space: nowrap; }
 .cp-rec-walkon-add-btn:hover:not(:disabled) { background: var(--ork-btn-primary-hover-bg); }
 .cp-rec-walkon-add-btn:disabled { opacity: .6; cursor: not-allowed; }
-html[data-theme="dark"] .cp-rec-walkon-add-btn { background: var(--ork-btn-primary-bg); border-color: var(--ork-btn-primary-bg); }
 .cp-rec-ptl-label { display: flex; align-items: center; gap: 6px; cursor: pointer; min-height: 44px; padding: 4px 2px; box-sizing: border-box; }
 .cp-rec-ptl-check { width: 18px; height: 18px; flex: 0 0 auto; }
 
@@ -318,8 +315,8 @@ html[data-theme="dark"] .cp-rec-walkon-add-btn { background: var(--ork-btn-prima
 .cp-rec-seg-btn:last-child { border-right: none; }
 .cp-rec-seg-btn:hover:not(:disabled) { background: var(--ork-bg-secondary); }
 .cp-rec-seg-btn:disabled { cursor: not-allowed; opacity: .5; }
-.cp-rec-row[data-mark="given"] .cp-rec-seg-given { background: #276749; color: #fff; }
-.cp-rec-row[data-mark="skipped"] .cp-rec-seg-skipped { background: #c53030; color: #fff; }
+.cp-rec-row[data-mark="given"] .cp-rec-seg-given { background: var(--ork-btn-success-bg); color: var(--ork-text-on-accent); }
+.cp-rec-row[data-mark="skipped"] .cp-rec-seg-skipped { background: var(--ork-btn-danger-hover-bg); color: var(--ork-text-on-accent); }
 .cp-rec-row[data-mark="none"] .cp-rec-seg-none { background: var(--ork-bg-tertiary); color: var(--ork-text); }
 
 /* ---- Given-by chip + rank chip (Task 8) — the row-level controls that open the
@@ -356,11 +353,9 @@ html[data-theme="dark"] .cp-rec-walkon-add-btn { background: var(--ork-btn-prima
 .cp-rec-pop-apply-btn:hover { background: var(--ork-btn-secondary-hover-bg); }
 .cp-rec-pop-apply-btn.show { display: flex; }
 
-html[data-theme="dark"] .cp-rec-list { background: var(--ork-card-bg); border-color: var(--ork-divider); }
 html[data-theme="dark"] .cp-rec-row { border-color: var(--ork-divider); }
-html[data-theme="dark"] .cp-rec-row-header { background: var(--ork-bg-secondary); color: var(--ork-text-muted); }
+html[data-theme="dark"] .cp-rec-row-header { color: var(--ork-text-muted); }
 html[data-theme="dark"] .cp-rec-c-num { color: var(--ork-text-muted); }
-html[data-theme="dark"] .cp-rec-c-recip { color: var(--ork-text-strong); }
 html[data-theme="dark"] .cp-rec-park,
 html[data-theme="dark"] .cp-rec-c-giver { color: var(--ork-text-muted); }
 /* .cp-rec-c-ptl carries its own explicit color (like -giver above), so it
@@ -369,31 +364,22 @@ html[data-theme="dark"] .cp-rec-c-giver { color: var(--ork-text-muted); }
    visible by eye: #718096 on the dark header background still reads, just
    the wrong, light-mode shade). Same target color as -giver/-park for
    consistency. */
-html[data-theme="dark"] .cp-rec-c-ptl { color: var(--ork-text-muted); }
-html[data-theme="dark"] .cp-rec-row.cp-rec-row-given { background: rgba(39,103,73,.18); }
-html[data-theme="dark"] .cp-rec-row.cp-rec-row-skipped { background: rgba(197,48,48,.14); }
 html[data-theme="dark"] .cp-rec-seg { border-color: var(--ork-divider); }
-html[data-theme="dark"] .cp-rec-seg-btn { background: var(--ork-bg-secondary); border-color: var(--ork-divider); color: var(--ork-text-secondary); }
+html[data-theme="dark"] .cp-rec-seg-btn { background: var(--ork-bg-secondary); border-color: var(--ork-divider); }
 html[data-theme="dark"] .cp-rec-seg-btn:hover:not(:disabled) { background: var(--ork-surface-hover); }
-html[data-theme="dark"] .cp-rec-row[data-mark="given"] .cp-rec-seg-given { background: #276749; color: #fff; }
-html[data-theme="dark"] .cp-rec-row[data-mark="skipped"] .cp-rec-seg-skipped { background: #9b2c2c; color: #fff; }
-html[data-theme="dark"] .cp-rec-row[data-mark="none"] .cp-rec-seg-none { background: var(--ork-bg-tertiary); color: var(--ork-text-strong); }
+html[data-theme="dark"] .cp-rec-row[data-mark="none"] .cp-rec-seg-none { color: var(--ork-text-strong); }
 
 html[data-theme="dark"] .cp-rec-giver-chip { background: var(--ork-bg-secondary); border-color: var(--ork-divider); color: var(--ork-text-strong); }
 html[data-theme="dark"] .cp-rec-giver-chip:hover:not(:disabled) { background: var(--ork-surface-hover); }
-html[data-theme="dark"] .cp-rec-giver-chip.cp-rec-chip-custom { background: rgba(43,108,176,.22); border-color: var(--ork-btn-primary-bg); color: var(--ork-link-bright); }
-html[data-theme="dark"] .cp-rec-pop { background: var(--ork-card-bg); border-color: var(--ork-divider); box-shadow: var(--ork-shadow-dropdown); }
-html[data-theme="dark"] .cp-rec-pop-title { color: var(--ork-text-muted); }
-html[data-theme="dark"] .cp-rec-pop-close { color: var(--ork-text-muted); }
+html[data-theme="dark"] .cp-rec-giver-chip.cp-rec-chip-custom { background: var(--ork-wash-strong-blue); border-color: var(--ork-btn-primary-bg); color: var(--ork-link-bright); }
+html[data-theme="dark"] .cp-rec-pop { border-color: var(--ork-divider); }
 html[data-theme="dark"] .cp-rec-pop-close:hover { color: var(--ork-text-strong); }
 html[data-theme="dark"] .cp-rec-pop-apply-btn { background: var(--ork-bg-secondary); border-color: var(--ork-divider); color: var(--ork-link-bright); }
 html[data-theme="dark"] .cp-rec-pop-apply-btn:hover { background: var(--ork-surface-hover); }
 
-html[data-theme="dark"] .cp-rec-cite-preview { color: var(--ork-text-muted); }
 html[data-theme="dark"] .cp-rec-cite-preview:hover { background: var(--ork-surface-hover); }
 html[data-theme="dark"] .cp-rec-cite-preview-text.cp-rec-cite-empty { color: var(--ork-text-muted); }
-html[data-theme="dark"] .cp-rec-cite-tag { color: #f6d78e; background: #2d2411; border-color: #6b5416; }
-html[data-theme="dark"] .cp-rec-cite-preview-text.cp-rec-cite-inherited { color: #ecc94b; }
+html[data-theme="dark"] .cp-rec-cite-tag { border-color: var(--ork-alert-warning-border); }
 /* #theme_container wraps every page and already carries a dark-mode rule for bare
    textareas (orkui.css: html[data-theme="dark"] #theme_container textarea) — an ID
    selector, so it beats a plain .cp-rec-cite-textarea override regardless of source
@@ -405,8 +391,6 @@ html[data-theme="dark"] .cp-rec-cite-preview-text.cp-rec-cite-inherited { color:
 html[data-theme="dark"] #theme_container .cp-rec-cite-textarea { border-color: var(--ork-input-focus); }
 html[data-theme="dark"] #theme_container .cp-rec-cite-textarea:disabled,
 html[data-theme="dark"] #theme_container .cp-rec-cite-textarea[readonly] { background-color: var(--ork-bg-secondary); color: var(--ork-text-muted); border-color: var(--ork-input-border); }
-html[data-theme="dark"] .cp-rec-cite-status { color: var(--ork-text-muted); }
-html[data-theme="dark"] .cp-rec-cite-status.cp-rec-cite-status-error { color: var(--ork-status-danger); }
 
 @media (max-width: 600px) {
     /* House rule: >=44px hit area via padding, not larger glyphs. .cp-field's base

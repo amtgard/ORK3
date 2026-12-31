@@ -110,8 +110,8 @@ $_show_claim    = !$_is_retired && $_logged_in && $_mgr_count === 0;
 	height: 110px;
 	border-radius: 8px;
 	overflow: hidden;
-	border: 3px solid rgba(255,255,255,0.8);
-	background: rgba(0,0,0,0.15);
+	border: 3px solid var(--ork-on-dark);
+	background: var(--ork-shade-strong);
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -135,7 +135,7 @@ $_show_claim    = !$_is_retired && $_logged_in && $_mgr_count === 0;
 	right: 4px;
 	width: 24px;
 	height: 24px;
-	background: rgba(0,0,0,0.6);
+	background: var(--ork-scrim);
 	border-radius: 50%;
 	border: none;
 	display: flex;
@@ -168,9 +168,9 @@ $_show_claim    = !$_is_retired && $_logged_in && $_mgr_count === 0;
 	font-weight: 700;
 	letter-spacing: 0.05em;
 	text-transform: uppercase;
-	color: rgba(255,255,255,0.9);
-	background: rgba(255,255,255,0.18);
-	border: 1px solid rgba(255,255,255,0.3);
+	color: var(--ork-on-dark);
+	background: var(--ork-glass);
+	border: 1px solid var(--ork-glass-line);
 	border-radius: var(--ork-radius-sm);
 	padding: 3px 8px;
 	margin-bottom: 8px;
@@ -403,10 +403,10 @@ html[data-theme="dark"] .kn-md-help-btn[data-tip]:hover::after {
 /* Suspended members: same light-red row treatment as the reports
    (reports.css .rp-row-suspended), restated here because this page does
    not load that stylesheet. */
-#un-roster-table tbody tr.un-row-suspended > td { background-color: #fff5f5; color: #742a2a; }
-#un-roster-table tbody tr.un-row-suspended:hover > td { background-color: #fed7d7; }
-html[data-theme="dark"] #un-roster-table tbody tr.un-row-suspended > td { background-color: #3b1515; color: #feb2b2; }
-html[data-theme="dark"] #un-roster-table tbody tr.un-row-suspended:hover > td { background-color: #4a1e1e; }
+#un-roster-table tbody tr.un-row-suspended > td { background-color: var(--ork-bg-danger-soft); color: var(--ork-badge-red-text); }
+#un-roster-table tbody tr.un-row-suspended:hover > td { background-color: var(--ork-badge-red-bg); }
+html[data-theme="dark"] #un-roster-table tbody tr.un-row-suspended > td { background-color: var(--ork-bg-danger-soft); color: var(--ork-badge-red-text); }
+html[data-theme="dark"] #un-roster-table tbody tr.un-row-suspended:hover > td { background-color: var(--ork-badge-red-bg); }
 
 /* Roster search box: wide enough to show its whole placeholder
    ("Persona, or park (3+ letters)"). DataTables' default is ~10em. */
@@ -437,14 +437,13 @@ html.un-jstip #un-roster-table [data-tip]:hover::after { display: none !importan
 }
 .un-jstip-bubble.un-jstip-above::before { top: 100%; border-top-color: var(--ork-tip-bg); }
 .un-jstip-bubble.un-jstip-below::before { bottom: 100%; border-bottom-color: var(--ork-tip-bg); }
-html[data-theme="dark"] .un-jstip-bubble { background: var(--ork-tip-bg); color: var(--ork-tip-text); }
 html[data-theme="dark"] .un-jstip-bubble.un-jstip-above::before { border-top-color: var(--ork-tip-bg); }
 html[data-theme="dark"] .un-jstip-bubble.un-jstip-below::before { border-bottom-color: var(--ork-tip-bg); }
 
 /* Destructive-action color preserved across themes. Inline color:#e53e3e on
    buttons gets stomped by a dark-mode rule in revised.css; this class wins. */
 .un-btn-danger { color: var(--ork-red-danger) !important; border-color: var(--ork-line-danger) !important; }
-html[data-theme="dark"] .un-btn-danger { color: var(--ork-status-danger) !important; border-color: var(--ork-line-danger) !important; }
+html[data-theme="dark"] .un-btn-danger { color: var(--ork-status-danger) !important; }
 </style>
 
 <?php if ($_err): ?>
@@ -1930,8 +1929,7 @@ html[data-theme="dark"] #un-roster-table_wrapper .dataTables_paginate .paginate_
 }
 .un-retired-card { border-left: 3px solid var(--ork-text-warn); }
 html[data-theme="dark"] .un-retire-note {
-  background: rgba(192, 86, 33, 0.12);
-  border-color: rgba(192, 86, 33, 0.45);
-  color: var(--ork-text-secondary);
+  background: var(--ork-wash-orange);
+  border-color: var(--ork-line-orange);
 }
 </style>

@@ -141,7 +141,6 @@ html[data-theme="dark"] .sv-scope {
     --sv-text-muted:  var(--ork-text-muted);
     --sv-warn-text:   #fbd38d;
     --sv-pw-0:        #f56565;
-    --sv-pw-1:        #ecc94b;
     --sv-pw-2:        #b5e48c;
     --sv-pw-3:        #68d391;
     --sv-pw-4:        #38a169;
@@ -1111,25 +1110,23 @@ html[data-theme="dark"] #theme_container :is(.sv-input, .sv-textarea, .sv-select
 /* ── Dark mode ────────────────────────────────────────────────────────── */
 
 html[data-theme="dark"] .sv-notice {
-    background: rgba(66, 153, 225, 0.12);
+    background: var(--ork-wash-blue);
     border-color: var(--ork-line-info);
     color: var(--ork-text-info);
 }
 
 html[data-theme="dark"] .sv-notice-warn {
-    background: rgba(214, 158, 46, 0.14);
-    border-color: var(--ork-alert-warning-border);
+    background: var(--ork-wash-gold);
     color: var(--ork-badge-orange-text);
 }
 
 html[data-theme="dark"] .sv-notice-error,
 html[data-theme="dark"] .sv-q-error {
-    background: rgba(229, 62, 62, 0.14);
+    background: var(--ork-wash-red);
     border-color: var(--ork-line-danger);
     color: var(--ork-badge-red-text);
 }
 
-html[data-theme="dark"] .sv-progress { background: var(--ork-bg-tertiary); }
 
 /* An uploaded figure is most often a transparent PNG of dark line art — a
    heraldic badge, a scroll — which disappears into the dark card. Give it a
@@ -1543,8 +1540,7 @@ html[data-theme="dark"] .sv-md h5, html[data-theme="dark"] .sv-md h6 {
 }
 
 html[data-theme="dark"] .sv-preview-strip {
-    background: rgba(214, 158, 46, 0.14);
-    border-color: var(--ork-alert-warning-border);
+    background: var(--ork-wash-gold);
     color: var(--ork-badge-orange-text);
 }
 /* default.theme's `html[data-theme="dark"] #theme_container a` (1,1,2) and its
@@ -1608,7 +1604,7 @@ html[data-theme="dark"] #theme_container a.sv-preview-link:hover {
    link-blue (#63b3ed) beside their white <button> siblings. Qualifying with
    #theme_container outranks it and restores reports.css's dark ghost colours. */
 html[data-theme="dark"] #theme_container .rp-header-actions a.rp-btn-ghost {
-    color: rgba(255,255,255,0.7);
+    color: var(--ork-on-dark-soft);
 }
 html[data-theme="dark"] #theme_container .rp-header-actions a.rp-btn-ghost:hover {
     color: var(--ork-text-on-accent);
@@ -1620,7 +1616,7 @@ html[data-theme="dark"] #theme_container .rp-header-actions a.rp-btn-ghost:hover
    panel (_survey_credit_modal.tpl) wears the same box. z-index comes from the
    shared --z-* scale in tokens.css, so these sit above the site-wide overlays
    (nav 9999, What's New 10000) like every other modal. */
-.sv-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: var(--z-modal-backdrop, 10040); align-items: center; justify-content: center; padding: 16px; }
+.sv-overlay { display: none; position: fixed; inset: 0; background: var(--ork-scrim); z-index: var(--z-modal-backdrop, 10040); align-items: center; justify-content: center; padding: 16px; }
 .sv-overlay.sv-open { display: flex; }
 .sv-modal { position: relative; z-index: var(--z-modal, 10100); background: var(--sv-l1); border-radius: var(--ork-radius-lg); padding: 18px 20px; box-sizing: border-box; max-width: 440px; width: 100%; box-shadow: var(--ork-shadow-dialog); max-height: 82vh; overflow-y: auto; }
 /* .sv-scope on the panel already resets the global h1–h6 pill box and
@@ -1676,7 +1672,7 @@ html[data-theme="dark"] .sv-modal-cancel:hover { background: var(--ork-btn-neutr
 .sv-credit-mode input { margin-top: 2px; flex: 0 0 auto; accent-color: var(--sv-accent); }
 .sv-credit-mode span { min-width: 0; }
 .sv-credit-warning { margin: 8px 0; padding: 8px 10px; border-left: 3px solid var(--ork-alert-warning-border); background: var(--ork-alert-warning-bg); font-size: var(--ork-font-size-sm); line-height: 1.5; }
-html[data-theme="dark"] .sv-credit-warning { background: rgba(214, 158, 46, 0.12); color: var(--ork-text); }
+html[data-theme="dark"] .sv-credit-warning { background: var(--ork-wash-gold); color: var(--ork-text); }
 @media (max-width: 700px), (pointer: coarse) {
     .sv-credit-mode { min-height: 44px; align-items: center; }
     .sv-credit-mode input { margin-top: 0; width: 20px; height: 20px; }
@@ -1775,7 +1771,7 @@ html[data-theme="dark"] .flatpickr-day:hover {
 html[data-theme="dark"] .flatpickr-day.today { border-color: var(--ork-input-focus); }
 
 html[data-theme="dark"] .flatpickr-day.today:hover {
-    background: rgba(99, 179, 237, 0.15);
+    background: var(--ork-wash-blue);
     border-color: var(--ork-input-focus);
     color: var(--ork-link);
 }

@@ -115,7 +115,7 @@ $_canRemoveMap = is_array($RosterCanRemoveMap ?? null) ? $RosterCanRemoveMap : [
 		</div>
 		<div class="rp-header-actions">
 <?php if ($_canRemoveAny && $_scopeType === 'kingdom') : ?>
-			<button class="rp-btn-ghost" id="rp-suspend-player-btn" style="color:#fc8181;border-color:#fc8181"><i class="fas fa-ban"></i> Suspend Player</button><?php /* color-ok: red on the dark report header */ ?>
+			<button class="rp-btn-ghost" id="rp-suspend-player-btn" style="color:#feb2b2;border-color:#feb2b2"><i class="fas fa-ban"></i> Suspend Player</button><?php /* color-ok: red on the dark report header */ ?>
 <?php endif; ?>
 			<button class="rp-btn-ghost rp-btn-export"><i class="fas fa-download"></i> Export CSV</button>
 			<button class="rp-btn-ghost rp-btn-print"><i class="fas fa-print"></i> Print</button>
@@ -455,7 +455,7 @@ $(function() {
 
 <?php if ($_canRemoveAny) : ?>
 <!-- Remove suspension overlay -->
-<div id="rm-susp-overlay" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,0.45);align-items:center;justify-content:center;">
+<div id="rm-susp-overlay" style="display:none;position:fixed;inset:0;z-index:9999;background:var(--ork-scrim);align-items:center;justify-content:center;">
 	<div id="rm-susp-box" style="background:var(--ork-card-bg);color:var(--ork-text);border-radius:var(--ork-radius-xl);box-shadow:var(--ork-shadow-dialog);max-width:440px;width:90%;padding:28px 28px 22px;">
 		<div style="font-size:1.08em;font-weight:600;color:var(--ork-text);margin-bottom:10px"><i class="fas fa-ban" style="color:var(--ork-red-danger);margin-right:7px"></i>Remove Suspension</div>
 		<div id="rm-susp-body" style="color:var(--ork-text-secondary);font-size:.97em;margin-bottom:20px">You are about to remove a suspension, this cannot be undone. Are you sure you want to proceed?</div>
@@ -508,7 +508,7 @@ $(function() {
 <!-- Edit suspension overlay -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
 <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
-<div id="es-overlay" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,0.45);align-items:center;justify-content:center;">
+<div id="es-overlay" style="display:none;position:fixed;inset:0;z-index:9999;background:var(--ork-scrim);align-items:center;justify-content:center;">
 	<div id="es-box" style="background:var(--ork-card-bg);color:var(--ork-text);border-radius:var(--ork-radius-xl);box-shadow:var(--ork-shadow-dialog);max-width:520px;width:95%;padding:28px 28px 22px;max-height:90vh;max-height:90dvh;overflow-y:auto;">
 		<div style="font-size:1.08em;font-weight:600;color:var(--ork-text);margin-bottom:18px"><i class="fas fa-pencil-alt" style="color:var(--ork-text-secondary);margin-right:7px"></i>Edit Suspension</div>
 
@@ -748,7 +748,7 @@ $(function() {
 <!-- Suspend Player overlay -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
 <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
-<div id="sp-overlay" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,0.45);align-items:center;justify-content:center;">
+<div id="sp-overlay" style="display:none;position:fixed;inset:0;z-index:9999;background:var(--ork-scrim);align-items:center;justify-content:center;">
 	<div id="sp-box" style="background:var(--ork-card-bg);color:var(--ork-text);border-radius:var(--ork-radius-xl);box-shadow:var(--ork-shadow-dialog);max-width:520px;width:95%;padding:28px 28px 22px;max-height:90vh;max-height:90dvh;overflow-y:auto;">
 		<div style="font-size:1.08em;font-weight:600;color:var(--ork-text);margin-bottom:18px"><i class="fas fa-ban" style="color:var(--ork-red-danger);margin-right:7px"></i>Suspend Player</div>
 

@@ -9,9 +9,8 @@
 include __DIR__ . '/_recs_hidden_notice.tpl';
 include_once __DIR__ . '/_monarchy_only_badge.tpl'; ?>
 			<style>
-			.rm-inline-passlocal { display:inline-block; margin-left:6px; font-size:var(--ork-font-size-xs); color:#2c5f8b; border:1px solid rgba(44,95,139,.4); border-radius:var(--ork-radius-xs); padding:0 5px; }
-			html[data-theme="dark"] .rm-inline-passlocal { color:#6fb0e6; }
-			</style>
+			.rm-inline-passlocal { display:inline-block; margin-left:6px; font-size:var(--ork-font-size-xs); color:var(--ork-badge-blue-text); border:1px solid var(--ork-line-info); border-radius:var(--ork-radius-xs); padding:0 5px; }
+						</style>
 			<?php if ($IsLoggedIn): ?>
 			<div class="pk-tab-toolbar">
 				<button class="kn-btn kn-btn-secondary" onclick="knOpenRecModal()">

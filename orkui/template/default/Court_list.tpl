@@ -50,8 +50,8 @@ $backUrl = $context === 'park'
 .cp-btn-link { background: none; border: 1px solid var(--ork-border-dark); color: var(--ork-text-secondary); padding: 5px 12px; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-sm); cursor: pointer; text-decoration: none; display: inline-block; }
 .cp-btn-link:hover { background: var(--ork-bg-secondary); color: var(--ork-text); }
 .cp-empty { text-align: center; padding: 48px 24px; color: var(--ork-text-muted); font-size: var(--ork-font-size-lg); border: 1px dashed var(--ork-divider); border-radius: var(--ork-radius-lg); }
-.cp-unrecorded-banner { display:flex; gap:10px; align-items:flex-start; background:#fffaf0; border:1px solid #dd6b20; border-radius:var(--ork-radius-md); padding:10px 14px; margin-bottom:14px; color:#7b341e; font-size:var(--ork-font-size-md); }
-.cp-unrecorded-banner i { margin-top:2px; color:#dd6b20; }
+.cp-unrecorded-banner { display:flex; gap:10px; align-items:flex-start; background:var(--ork-soft-orange); border:1px solid var(--ork-text-warn); border-radius:var(--ork-radius-md); padding:10px 14px; margin-bottom:14px; color:var(--ork-badge-orange-text); font-size:var(--ork-font-size-md); }
+.cp-unrecorded-banner i { margin-top:2px; color:var(--ork-text-warn); }
 .cp-unrec-line + .cp-unrec-line { margin-top:4px; }
 .cp-unrec-line a { color: inherit; font-weight: 700; text-decoration: underline; }
 
@@ -64,9 +64,9 @@ $backUrl = $context === 'park'
 .cp-error-box { margin-bottom: 16px; }
 
 /* Mode + staged badges (list-only; .cp-badge itself is shared) */
-.cp-badge-mode { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: var(--ork-radius-2xl); font-size: var(--ork-font-size-xs); font-weight: 700; background: #ebf8ff; color: #2b6cb0; }
-.cp-badge-mode-plan { background: #faf089; color: #744210; }
-.cp-badge-staged { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: var(--ork-radius-2xl); font-size: var(--ork-font-size-xs); font-weight: 700; background: #fefcbf; color: #975a16; box-shadow: inset 0 0 0 1px rgba(151,90,22,.25); }
+.cp-badge-mode { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: var(--ork-radius-2xl); font-size: var(--ork-font-size-xs); font-weight: 700; background: var(--ork-alert-info-bg); color: var(--ork-badge-blue-text); }
+.cp-badge-mode-plan { background: var(--ork-badge-gold-bg); color: var(--ork-badge-gold-text); }
+.cp-badge-staged { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: var(--ork-radius-2xl); font-size: var(--ork-font-size-xs); font-weight: 700; background: var(--ork-badge-gold-bg); color: var(--ork-badge-gold-text); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ork-star) 25%, transparent); }
 
 /* The badge row sits hard against the card's right edge, so its tooltips
    right-anchor (the shared block left-anchors by default and lists the other
@@ -93,24 +93,16 @@ html[data-theme="dark"] .cp-header h1 i { color: var(--ork-text-muted) !importan
 html[data-theme="dark"] .cp-h1-icon { color: var(--ork-text-muted); }
 html[data-theme="dark"] .cp-list-page .cp-back { color: var(--ork-text-muted); }
 html[data-theme="dark"] .cp-list-page .cp-back:hover { color: var(--ork-text-strong); }
-html[data-theme="dark"] .cp-court-card { background: var(--ork-card-bg); border-color: var(--ork-divider); }
-html[data-theme="dark"] .cp-court-card:hover { box-shadow: var(--ork-shadow-card-hover); border-color: var(--ork-border-strong); }
-html[data-theme="dark"] .cp-court-date { color: var(--ork-text-muted); }
+html[data-theme="dark"] .cp-court-card:hover { border-color: var(--ork-border-strong); }
 html[data-theme="dark"] .cp-court-name { color: var(--ork-text-strong); }
-html[data-theme="dark"] .cp-court-meta { color: var(--ork-text-muted); }
-html[data-theme="dark"] .cp-badge-count { background: var(--ork-bg-tertiary); color: var(--ork-text-secondary); }
-html[data-theme="dark"] .cp-btn-link { background: var(--ork-bg-secondary); border-color: var(--ork-divider); color: var(--ork-text-secondary); }
+html[data-theme="dark"] .cp-btn-link { background: var(--ork-bg-secondary); border-color: var(--ork-divider); }
 html[data-theme="dark"] .cp-btn-link:hover { background: var(--ork-surface-hover); color: var(--ork-text-strong); }
-html[data-theme="dark"] .cp-empty { color: var(--ork-text-muted); border-color: var(--ork-divider); }
-html[data-theme="dark"] .cp-unrecorded-banner { background:#2d1b0e; border-color:#dd6b20; color:#fbd38d; }
-html[data-theme="dark"] .cp-badge-mode { background: #1a2f45; color: #90cdf4; }
-html[data-theme="dark"] .cp-badge-mode-plan { background: #3d3512; color: #f6e05e; }
-html[data-theme="dark"] .cp-badge-staged { background: #3d3512; color: #f6e05e; box-shadow: inset 0 0 0 1px rgba(246,224,94,.3); }
+html[data-theme="dark"] .cp-unrecorded-banner { border-color:var(--ork-line-orange); }
 html[data-theme="dark"] .cp-mode-opt { border-color: var(--ork-divider); }
 html[data-theme="dark"] .cp-mode-title { color: var(--ork-text-strong); }
 html[data-theme="dark"] .cp-mode-desc { color: var(--ork-text-muted); }
 html[data-theme="dark"] .cp-mode-sel .cp-mode-desc { color: var(--ork-text-secondary); }
-html[data-theme="dark"] .cp-mode-opt.cp-mode-sel { border-color: var(--ork-link); background: var(--ork-alert-info-bg); box-shadow: 0 0 0 1px var(--ork-link); }
+html[data-theme="dark"] .cp-mode-opt.cp-mode-sel { border-color: var(--ork-link); box-shadow: 0 0 0 1px var(--ork-link); }
 /* Status badges carry inline pastel background/color — soften the edge only. */
 html[data-theme="dark"] .cp-badge { box-shadow: inset 0 0 0 1px rgba(255,255,255,.06); }
 

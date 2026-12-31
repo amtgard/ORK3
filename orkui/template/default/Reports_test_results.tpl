@@ -79,8 +79,8 @@ html[data-theme="dark"] .rp-expired-row td a {
 .rp-rev-empty { color: var(--ork-text-muted); font-size: var(--ork-font-size-md); padding: 6px 2px; }
 .rp-history-list { display: flex; flex-direction: column; gap: 8px; }
 .rp-history-row { border: 1px solid var(--ork-border); border-radius: var(--ork-radius-lg); overflow: hidden; }
-.rp-history-row.pass { border-left: 3px solid #48bb78; }
-.rp-history-row.fail { border-left: 3px solid #f56565; }
+.rp-history-row.pass { border-left: 3px solid var(--ork-success-bright); }
+.rp-history-row.fail { border-left: 3px solid var(--ork-line-danger); }
 .rp-attempt-toggle {
 	display: flex; align-items: center; gap: 14px; width: 100%;
 	padding: 9px 13px; background: var(--ork-bg-inset); border: 0; cursor: pointer;
@@ -98,8 +98,8 @@ html[data-theme="dark"] .rp-expired-row td a {
 .rp-rev-q.bad .rp-rev-qh { color: var(--ork-badge-red-text); }
 .rp-rev-qh { font-weight: 600; margin-bottom: 6px; font-size: var(--ork-font-size-md); }
 .rp-rev-opt { padding: 4px 8px; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-base); color: var(--ork-text-secondary); margin: 2px 0; }
-.rp-rev-opt.correct { background: #f0fff4; color: #276749; }
-.rp-rev-opt.wrong   { background: #fff5f5; color: #9b2c2c; }
+.rp-rev-opt.correct { background: var(--ork-alert-success-bg); color: var(--ork-badge-green-text); }
+.rp-rev-opt.wrong   { background: var(--ork-bg-danger-soft); color: var(--ork-badge-red-text); }
 .rp-rev-opt em { font-style: normal; font-size: var(--ork-font-size-sm); text-transform: uppercase; letter-spacing: .03em; opacity: .75; }
 html[data-theme="dark"] .rp-attempt-toggle,
 html[data-theme="dark"] .rp-rev-q { background: var(--ork-card-bg); }
@@ -107,14 +107,13 @@ html[data-theme="dark"] .rp-attempt-detail { background: var(--ork-card-bg); }
 html[data-theme="dark"] .rp-att-score { color: var(--ork-text-strong); }
 /* Attempt-row meta on the navy row: the #718096 timestamp and the light-mode
    green/red pass-fail badges are too dim — lift to readable brights. */
-html[data-theme="dark"] .rp-att-when { color: var(--ork-text-muted); }
 html[data-theme="dark"] .rp-history-row.pass .rp-att-badge { color: var(--ork-success-bright); }
 html[data-theme="dark"] .rp-history-row.fail .rp-att-badge { color: var(--ork-status-danger); }
 /* Dark: clearly-filled pills with near-white text — state stays obvious via the
    fill + left accent, and the answer/label text keeps high contrast. (A faint
    tint or a pale-on-saturated combo both read poorly here.) */
-html[data-theme="dark"] .rp-rev-opt.correct { background: #24503c; color: #eafff4; border-left: 3px solid #48bb78; }
-html[data-theme="dark"] .rp-rev-opt.wrong   { background: #532a2e; color: #ffe9e9; border-left: 3px solid #f56565; }
+html[data-theme="dark"] .rp-rev-opt.correct { color: var(--ork-badge-green-text); border-left: 3px solid var(--ork-alert-success-border); }
+html[data-theme="dark"] .rp-rev-opt.wrong   { color: var(--ork-badge-red-text); border-left: 3px solid var(--ork-line-danger); }
 /* The global .75 opacity on the (their pick)/(correct) labels washes them out on
    the fills; make them full-opacity and a light neutral so they stay legible. */
 html[data-theme="dark"] .rp-rev-opt em { opacity: 1; color: var(--ork-text-secondary); }

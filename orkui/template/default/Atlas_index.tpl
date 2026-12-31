@@ -166,14 +166,14 @@ html[data-theme="dark"] .at-header-title {
 .at-park-heraldry {
 	width:84px; height:84px; border-radius:8px;
 	object-fit:contain;
-	background:transparent; border:2px solid rgba(255,255,255,.5);
+	background:transparent; border:2px solid var(--ork-glass-line-strong);
 	box-shadow:0 2px 8px rgba(0,0,0,.18);
 }
 .at-park-heraldry-placeholder {
 	width:84px; height:84px; border-radius:8px;
-	background:rgba(255,255,255,.18); border:2px solid rgba(255,255,255,.4);
+	background:var(--ork-glass); border:2px solid var(--ork-glass-line-strong);
 	display:flex; align-items:center; justify-content:center;
-	font-size:var(--ork-font-size-5xl); color:rgba(255,255,255,.7);
+	font-size:var(--ork-font-size-5xl); color:var(--ork-on-dark-soft);
 }
 .at-park-hero-name {
 	font-size:var(--ork-font-size-xl); font-weight:700; color:var(--ork-text-on-accent); margin:0;
@@ -181,13 +181,13 @@ html[data-theme="dark"] .at-header-title {
 	line-height:1.3;
 }
 .at-park-hero-location {
-	font-size:var(--ork-font-size-sm); color:rgba(255,255,255,.85);
+	font-size:var(--ork-font-size-sm); color:var(--ork-on-dark);
 	display:flex; align-items:center; gap:4px; margin:0;
 }
 .at-park-kingdom-badge {
 	display:inline-flex; align-items:center; gap:5px;
-	background:rgba(255,255,255,.2); color:var(--ork-text-on-accent);
-	border:1px solid rgba(255,255,255,.35);
+	background:var(--ork-glass-strong); color:var(--ork-text-on-accent);
+	border:1px solid var(--ork-glass-line-strong);
 	font-size:var(--ork-font-size-xs); font-weight:600; padding:3px 9px;
 	border-radius:var(--ork-radius-pill); margin-top:2px;
 }

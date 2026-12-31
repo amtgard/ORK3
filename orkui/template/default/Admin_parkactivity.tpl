@@ -23,8 +23,8 @@ $_csv_name   = 'park-activity-' . ($_all_kd ? 'all' : preg_replace('/[^a-z0-9]+/
 .rp-btn-run:hover { background: var(--ork-report-fill-hover); }
 .pa-num { text-align: right; font-variant-numeric: tabular-nums; }
 .pa-muted { color: var(--rp-text-muted); }
-.pa-warn { color: #b45309; font-weight: 600; }
-.pa-never { color: #b91c1c; font-weight: 600; }
+.pa-warn { color: var(--ork-badge-gold-text); font-weight: 600; }
+.pa-never { color: var(--ork-badge-red-text); font-weight: 600; }
 .pa-retired { font-size: var(--ork-font-size-xs); padding: 1px 6px; border-radius: var(--ork-radius-xl); background: var(--rp-text-muted); color: var(--ork-text-on-accent); margin-left: 6px; vertical-align: middle; }
 details > summary { list-style: none; }
 details > summary::-webkit-details-marker { display: none; }

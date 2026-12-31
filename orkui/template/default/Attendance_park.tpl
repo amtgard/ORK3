@@ -156,7 +156,7 @@ $show_chart = $total > 0;
 /* ── Edit Attendance Modal ───────────────────────── */
 .att-edit-overlay {
 	display: none; position: fixed; inset: 0;
-	background: rgba(0,0,0,0.45); z-index: 9990;
+	background: var(--ork-scrim); z-index: 9990;
 	align-items: center; justify-content: center;
 }
 .att-edit-overlay.att-edit-open { display: flex; }
@@ -172,7 +172,7 @@ $show_chart = $total > 0;
 }
 .att-edit-modal-title { font-size: var(--ork-font-size-md); font-weight: 700; display: flex; align-items: center; gap: 8px; }
 .att-edit-modal-close {
-	background: none; border: none; color: rgba(255,255,255,0.7);
+	background: none; border: none; color: var(--ork-on-dark-soft);
 	font-size: var(--ork-font-size-3xl); cursor: pointer; padding: 0 2px; line-height: 1;
 }
 .att-edit-modal-close:hover { color: var(--ork-text-on-accent); }
@@ -267,7 +267,7 @@ $show_chart = $total > 0;
 	display: none;
 	position: fixed;
 	inset: 0;
-	background: rgba(0,0,0,0.45);
+	background: var(--ork-scrim);
 	z-index: 9990;
 	align-items: center;
 	justify-content: center;
@@ -309,16 +309,16 @@ $show_chart = $total > 0;
 }
 .att-qa-date-label {
 	font-size: var(--ork-font-size-sm);
-	color: rgba(255,255,255,0.7);
+	color: var(--ork-on-dark-soft);
 	display: flex;
 	align-items: center;
 	gap: 6px;
 }
 .att-qa-date-input {
 	padding: 4px 8px;
-	border: 1px solid rgba(255,255,255,0.3);
+	border: 1px solid var(--ork-glass-line);
 	border-radius: var(--ork-radius-md);
-	background: rgba(255,255,255,0.12);
+	background: var(--ork-glass);
 	color: var(--ork-text-on-accent);
 	font-size: var(--ork-font-size-base);
 	width: 120px;
@@ -326,7 +326,7 @@ $show_chart = $total > 0;
 .att-qa-close-btn {
 	background: none;
 	border: none;
-	color: rgba(255,255,255,0.7);
+	color: var(--ork-on-dark-soft);
 	font-size: var(--ork-font-size-3xl);
 	cursor: pointer;
 	line-height: 1;
@@ -408,28 +408,23 @@ $show_chart = $total > 0;
 /* =====================================================
    DARK MODE — Attendance form + edit modal (.att-*)
    ===================================================== */
-html[data-theme="dark"] .att-form-card { background: var(--ork-card-bg); border-color: var(--ork-border); }
 html[data-theme="dark"] .att-form-card-header { background: var(--ork-bg-secondary); color: var(--ork-text-secondary); border-bottom-color: var(--ork-border); }
 html[data-theme="dark"] .att-form-label { color: var(--ork-text-muted); }
 html[data-theme="dark"] .att-form-input, html[data-theme="dark"] .att-form-select { background: var(--ork-input-bg); border-color: var(--ork-input-border); color: var(--ork-text); }
 html[data-theme="dark"] .att-chart-card { background: var(--ork-card-bg); border-color: var(--ork-border); }
 html[data-theme="dark"] .att-chart-title { background: var(--ork-bg-secondary); color: var(--ork-text-secondary); border-bottom-color: var(--ork-border); }
 html[data-theme="dark"] .att-chart-title:hover { background: var(--ork-bg-tertiary); }
-html[data-theme="dark"] .att-edit-modal { background: var(--ork-card-bg); }
 html[data-theme="dark"] .att-edit-label { color: var(--ork-text-muted); }
 html[data-theme="dark"] .att-edit-input, html[data-theme="dark"] .att-edit-select { background: var(--ork-input-bg); border-color: var(--ork-input-border); color: var(--ork-text); }
-html[data-theme="dark"] .att-edit-feedback { background: var(--ork-alert-danger-bg); border-color: var(--ork-line-danger); color: var(--ork-badge-red-text); }
 html[data-theme="dark"] .att-edit-modal-footer { border-top-color: var(--ork-border); }
-html[data-theme="dark"] .att-edit-btn-cancel { background: var(--ork-bg-secondary); color: var(--ork-text); border-color: var(--ork-border); }
+html[data-theme="dark"] .att-edit-btn-cancel { border-color: var(--ork-border); }
 html[data-theme="dark"] .att-qa-open-btn { background: var(--ork-bg-secondary); color: var(--ork-link); border-color: var(--ork-border); }
-html[data-theme="dark"] .att-qa-feedback.att-qa-fb-err { background: var(--ork-alert-danger-bg); color: var(--ork-badge-red-text); border-color: var(--ork-line-danger); }
-html[data-theme="dark"] .att-qa-feedback.att-qa-fb-ok  { background: var(--ork-alert-success-bg); color: var(--ork-status-success); border-color: var(--ork-alert-success-border); }
-html[data-theme="dark"] .att-qa-modal { background: var(--ork-card-bg); }
+html[data-theme="dark"] .att-qa-feedback.att-qa-fb-err { color: var(--ork-badge-red-text); border-color: var(--ork-line-danger); }
+html[data-theme="dark"] .att-qa-feedback.att-qa-fb-ok  { border-color: var(--ork-alert-success-border); }
 html[data-theme="dark"] .att-qa-table th { color: var(--ork-text-secondary); border-bottom-color: var(--ork-border); }
 html[data-theme="dark"] .att-qa-table td { border-bottom-color: var(--ork-border); }
 html[data-theme="dark"] .att-qa-select,
-html[data-theme="dark"] .att-qa-credits-input { background: var(--ork-input-bg); border-color: var(--ork-input-border); color: var(--ork-text); }
-html[data-theme="dark"] .att-qa-empty { color: var(--ork-text-muted); }
+html[data-theme="dark"] .att-qa-credits-input { color: var(--ork-text); }
 </style>
 
 <div class="rp-root">

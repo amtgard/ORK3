@@ -1,22 +1,20 @@
 <?php include_once __DIR__ . '/_monarchy_only_badge.tpl'; ?>
 <style>
-.mo-badge { display:inline-flex; align-items:center; gap:4px; margin-left:6px; font-size:var(--ork-font-size-xs); font-weight:600; color:#6b46c1; background:rgba(107,70,193,.08); border:1px solid rgba(107,70,193,.45); border-radius:var(--ork-radius-xs); padding:0 5px; white-space:nowrap; position:relative; vertical-align:1px; }
-html[data-theme="dark"] .mo-badge { color:#c4b5fd; background:rgba(196,181,253,.10); border-color:rgba(196,181,253,.45); }
+.mo-badge { display:inline-flex; align-items:center; gap:4px; margin-left:6px; font-size:var(--ork-font-size-xs); font-weight:600; color:var(--ork-badge-purple-text); background:var(--ork-badge-purple-bg); border:1px solid var(--ork-mark-purple); border-radius:var(--ork-radius-xs); padding:0 5px; white-space:nowrap; position:relative; vertical-align:1px; }
+html[data-theme="dark"] .mo-badge { border-color:var(--ork-line-purple); }
 .mo-check-hint { font-size:var(--ork-font-size-xs); color:var(--ork-text-muted); margin-top:3px; padding-left:24px; }
-.mo-note-hint { margin-top:6px; font-size:var(--ork-font-size-sm); line-height:1.4; color:#553c9a; background:#faf5ff; border:1px solid #d6bcfa; border-radius:var(--ork-radius-md); padding:6px 8px; }
+.mo-note-hint { margin-top:6px; font-size:var(--ork-font-size-sm); line-height:1.4; color:var(--ork-badge-purple-text); background:var(--ork-soft-purple); border:1px solid var(--ork-line-purple); border-radius:var(--ork-radius-md); padding:6px 8px; }
 .mo-note-hint[hidden] { display:none; }
-.mo-note-hint i { margin-right:4px; color:#6b46c1; }
-html[data-theme="dark"] .mo-note-hint { color:#d6bcfa; background:rgba(196,181,253,.10); border-color:rgba(196,181,253,.4); }
-html[data-theme="dark"] .mo-note-hint i { color:#c4b5fd; }
+.mo-note-hint i { margin-right:4px; color:var(--ork-mark-purple); }
+html[data-theme="dark"] .mo-note-hint i { color:var(--ork-mark-purple); }
 .mo-check-ineligible { margin-top:4px; padding-left:24px; font-size:var(--ork-font-size-xs); line-height:1.4; color:var(--ork-badge-orange-text); }
 .mo-check-ineligible[hidden] { display:none; }
 .mo-check-ineligible i { margin-right:4px; }
 label.mo-check-off { cursor:not-allowed !important; opacity:.6; }
 label.mo-check-off input { cursor:not-allowed !important; }
-.mo-toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); z-index:100000; max-width:min(92vw,520px); padding:10px 14px; border-radius:var(--ork-radius-md); font-size:var(--ork-font-size-base); line-height:1.4; color:#553c9a; background:#faf5ff; border:1px solid #d6bcfa; box-shadow:var(--ork-shadow-float); cursor:pointer; }
-.mo-toast i { margin-right:6px; color:#6b46c1; }
-html[data-theme="dark"] .mo-toast { color:#e9d8fd; background:#2d2440; border-color:rgba(196,181,253,.45); box-shadow:var(--ork-shadow-float); }
-html[data-theme="dark"] .mo-toast i { color:#c4b5fd; }
+.mo-toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); z-index:100000; max-width:min(92vw,520px); padding:10px 14px; border-radius:var(--ork-radius-md); font-size:var(--ork-font-size-base); line-height:1.4; color:var(--ork-badge-purple-text); background:var(--ork-soft-purple); border:1px solid var(--ork-line-purple); box-shadow:var(--ork-shadow-float); cursor:pointer; }
+.mo-toast i { margin-right:6px; color:var(--ork-mark-purple); }
+html[data-theme="dark"] .mo-toast i { color:var(--ork-mark-purple); }
 </style>
 <script>
 window.orkMonarchyOnlyBadge = function (level) {

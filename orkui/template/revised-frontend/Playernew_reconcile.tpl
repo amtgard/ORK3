@@ -73,7 +73,7 @@
 
 /* Spinner */
 .rc-spinner { display: inline-block; width: 12px; height: 12px; vertical-align: middle;
-              border: 2px solid rgba(255,255,255,.35); border-top-color: var(--ork-text-on-accent);
+              border: 2px solid var(--ork-glass-line-strong); border-top-color: var(--ork-text-on-accent);
               border-radius: 50%; animation: rc-spin .6s linear infinite; }
 @keyframes rc-spin { to { transform: rotate(360deg); } }
 /* =====================================================
@@ -85,8 +85,7 @@ html[data-theme="dark"] .rc-table input[type="text"],
 html[data-theme="dark"] .rc-table input[type="number"],
 html[data-theme="dark"] .rc-table input[type="date"],
 html[data-theme="dark"] .rc-table select { background: var(--ork-input-bg); border-color: var(--ork-input-border); color: var(--ork-text); }
-html[data-theme="dark"] .rc-ac-results { background: var(--ork-card-bg); border-color: var(--ork-border); box-shadow: var(--ork-shadow-dropdown); }
-html[data-theme="dark"] .rc-ac-item { color: var(--ork-text); }
+html[data-theme="dark"] .rc-ac-results { border-color: var(--ork-border); }
 html[data-theme="dark"] .rc-ac-item:hover { background: var(--ork-bg-secondary); }
 html[data-theme="dark"] .rc-ac-item-sub { color: var(--ork-text-muted); }
 html[data-theme="dark"] .rc-row-error td { background: var(--ork-alert-danger-bg) !important; }

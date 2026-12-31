@@ -105,7 +105,7 @@ $version = $ork_version ?? '3.x';
 				<h1 class="rp-header-title">ORK Release Notes</h1>
 			</div>
 			<div class="rp-header-scope">
-				<span style="color:rgba(255,255,255,0.65);">ORK v<?=htmlspecialchars($version)?></span>
+				<span style="color:var(--ork-on-dark-muted);">ORK v<?=htmlspecialchars($version)?></span>
 			</div>
 		</div>
 	</div>

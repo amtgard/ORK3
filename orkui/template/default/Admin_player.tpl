@@ -125,7 +125,7 @@
 			</span>
 		</div>
 		<div class="unimplemented">
-			<span style="color:orange; text-align: center; display:inline-block !important;">Notice: Dues can now  <br>be found in their own section!</span>	
+			<span style="color:var(--ork-text-warn); text-align: center; display:inline-block !important;">Notice: Dues can now  <br>be found in their own section!</span>
 		</div>
 		<div class="unimplemented">
 			<span>Dues Paid:</span>
@@ -1105,7 +1105,7 @@ html {
 	width: 100%;
 }
 .popup_wrapper {
-	background: rgba(232,232,232,.8);
+	background: color-mix(in srgb, var(--ork-bg) 80%, transparent);
 	z-index: 9999;
 	overflow-y: scroll;
 	position: fixed;
@@ -1138,7 +1138,7 @@ html {
 	width: 400px;
 	border-radius: var(--ork-radius-xs);
 	box-shadow: var(--ork-shadow-panel);
-	border: 1px solid rgba(0,0,0,.03);
+	border: 1px solid var(--ork-shade);
 	background-clip: padding-box;
 	margin: 20px;
 	font-family: 'Roboto', sans-serif;

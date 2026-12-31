@@ -7,9 +7,9 @@ html[data-theme="dark"] .rkf-root { --rkf-accent:var(--ork-link-bright); --rkf-o
 .rkf-btn:hover { border-color:var(--ork-input-focus); color:var(--ork-link); }
 .rkf-btn.is-active { background:var(--rkf-accent); border-color:var(--rkf-accent); color:var(--rkf-on); }
 .rkf-btn:focus-visible { outline:2px solid var(--rkf-accent); outline-offset:2px; }
-html[data-theme="dark"] .rkf-btn { background:var(--ork-bg-secondary); border-color:var(--ork-border); color:var(--ork-text-secondary); }
+html[data-theme="dark"] .rkf-btn { background:var(--ork-bg-secondary); border-color:var(--ork-border); }
 html[data-theme="dark"] .rkf-btn:hover { border-color:var(--ork-link-bright); color:var(--ork-link-bright); }
-html[data-theme="dark"] .rkf-btn.is-active { background:var(--rkf-accent); border-color:var(--rkf-accent); color:var(--rkf-on); }
+html[data-theme="dark"] .rkf-btn.is-active { background:var(--rkf-accent); border-color:var(--rkf-accent); }
 .rkf-pop { position:fixed; z-index:1000; width:340px; max-width:calc(100vw - 16px); box-sizing:border-box; padding:12px; border:1px solid var(--ork-input-border); border-radius:var(--ork-radius-lg); background:var(--ork-card-bg); color:var(--ork-text); box-shadow:var(--ork-shadow-dropdown); font-size:var(--ork-font-size-base); font-weight:400; }
 .rkf-pop[hidden] { display:none; }
 .rkf-head { display:flex; align-items:baseline; justify-content:space-between; gap:8px; margin-bottom:10px; }
@@ -26,7 +26,7 @@ html[data-theme="dark"] .rkf-btn.is-active { background:var(--rkf-accent); borde
 .rkf-stop.is-end .rkf-num,
 .rkf-stop.is-anchor .rkf-num { box-shadow:inset 0 0 0 1.5px rgba(255,255,255,0.55); }
 html[data-theme="dark"] .rkf-stop.is-end .rkf-num,
-html[data-theme="dark"] .rkf-stop.is-anchor .rkf-num { box-shadow:inset 0 0 0 1.5px rgba(16,22,29,0.45); }
+html[data-theme="dark"] .rkf-stop.is-anchor .rkf-num { box-shadow:inset 0 0 0 1.5px color-mix(in srgb, var(--ork-bg-backdrop) 45%, transparent); }
 .rkf-stop:focus-visible { outline:none; }
 .rkf-stop:focus-visible .rkf-num { box-shadow:0 0 0 2px var(--ork-card-bg), 0 0 0 4px var(--rkf-accent); }
 .rkf-hint { margin:8px 0 10px; font-size:var(--ork-font-size-sm); color:var(--ork-text-muted); }

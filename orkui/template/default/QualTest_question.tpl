@@ -53,10 +53,8 @@ html:not([data-theme="dark"]) .rp-table-area {
 	font-size:var(--ork-font-size-md); color:var(--ork-alert-warning-text); line-height:1.55; }
 .qt-live-edit-warning i { color:var(--ork-text-warn); margin-top:2px; flex-shrink:0; }
 .qt-draft-target-note { display:flex; align-items:flex-start; gap:10px; margin:0 0 18px; padding:10px 14px;
-	background:#faf5ff; border:1px solid #e9d8fd; border-radius:var(--ork-radius-md); font-size:var(--ork-font-size-md); color:#553c9a; line-height:1.5; }
+	background:var(--ork-soft-purple); border:1px solid var(--ork-line-purple); border-radius:var(--ork-radius-md); font-size:var(--ork-font-size-md); color:var(--ork-badge-purple-text); line-height:1.5; }
 .qt-draft-target-note i { margin-top:2px; flex-shrink:0; }
-html[data-theme="dark"] .qt-live-edit-warning { color:var(--ork-alert-warning-text); }
-html[data-theme="dark"] .qt-draft-target-note { background:#322659; border-color:#553c9a; color:#e9d8fd; }
 .qt-submit-btn { padding: 8px 22px; background: var(--ork-btn-bright-hover-bg); color: var(--ork-text-on-accent); border: none; border-radius: var(--ork-radius-sm);
                  font-size: var(--ork-font-size-md); font-weight: 600; cursor: pointer; }
 .qt-submit-btn:hover { background: var(--ork-btn-primary-bg); }
@@ -110,12 +108,11 @@ html[data-theme="dark"] .qt-field textarea:focus,
 html[data-theme="dark"] .qt-field input[type=text]:focus { border-color: var(--ork-input-focus); box-shadow: var(--ork-shadow-focus-wide); }
 html[data-theme="dark"] .qt-remove-btn { color: var(--ork-badge-orange-text); }
 html[data-theme="dark"] .qt-remove-btn:hover { color: var(--ork-text-warn); }
-html[data-theme="dark"] .qt-add-answer-btn { color: var(--ork-link); }
-html[data-theme="dark"] .qt-submit-btn-ghost { color: var(--ork-link); border-color: var(--ork-input-focus); }
+html[data-theme="dark"] .qt-submit-btn-ghost { border-color: var(--ork-input-focus); }
 html[data-theme="dark"] .qt-submit-btn-ghost:hover { background: var(--ork-alert-info-bg); color: var(--ork-link-bright); }
 html[data-theme="dark"] .qt-cancel-btn { background: var(--ork-btn-neutral-bg); color: var(--ork-text-strong); }
 html[data-theme="dark"] .qt-cancel-btn:hover { background: var(--ork-btn-neutral-hover-bg); }
-html[data-theme="dark"] .qt-error-banner { background: var(--ork-alert-danger-bg); border-color: var(--ork-alert-danger-border); color: var(--ork-badge-red-text); }
+html[data-theme="dark"] .qt-error-banner { background: var(--ork-alert-danger-bg); }
 html[data-theme="dark"] .qt-quick-label { color: var(--ork-text-muted, #a0aec0); }
 html[data-theme="dark"] .qt-quick-pill {
 	background: var(--ork-bg-tertiary, #374151);

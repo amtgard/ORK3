@@ -20,24 +20,24 @@
 /* ---- Shell ---- */
 .cp-page { padding: 0 16px 24px; font-family: inherit; }
 
-.cp-back { color: rgba(255,255,255,.8); font-size: var(--ork-font-size-base); text-decoration: none; display: inline-flex; align-items: center; gap: 5px; }
+.cp-back { color: var(--ork-on-dark-soft); font-size: var(--ork-font-size-base); text-decoration: none; display: inline-flex; align-items: center; gap: 5px; }
 .cp-back:hover { color: var(--ork-text-on-accent); }
 
 /* ---- Hero ---- */
-.cp-hero { position: relative; background: #1a2744; min-height: 160px; display: flex; align-items: center; margin-top: 3px; margin-bottom: 20px; overflow: hidden; border-radius: var(--ork-radius-xl); }
+.cp-hero { position: relative; background: var(--ork-bg-navy); min-height: 160px; display: flex; align-items: center; margin-top: 3px; margin-bottom: 20px; overflow: hidden; border-radius: var(--ork-radius-xl); }
 .cp-hero-bg { position: absolute; top: -10px; left: -10px; right: -10px; bottom: -10px; background-size: cover; background-position: center; opacity: 0.14; filter: blur(6px); }
 .cp-hero-content { position: relative; z-index: 1; width: 100%; padding: 24px 30px; display: flex; align-items: center; gap: 24px; box-sizing: border-box; }
 .cp-heraldry-wrap { position: relative; flex-shrink: 0; }
-.cp-heraldry-frame { width: 110px; height: 110px; border-radius: 8px; border: 3px solid rgba(255,255,255,0.8); background: rgba(0,0,0,0.15); display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.cp-heraldry-frame { width: 110px; height: 110px; border-radius: 8px; border: 3px solid var(--ork-on-dark); background: var(--ork-shade-strong); display: flex; align-items: center; justify-content: center; overflow: hidden; }
 .cp-heraldry-frame img { width: 100%; height: 100%; object-fit: contain; margin: 0; padding: 0; border: none; border-radius: 0; }
-.cp-hero-heraldry-placeholder { width: 110px; height: 110px; border-radius: 8px; border: 3px solid rgba(255,255,255,0.4); background: rgba(0,0,0,0.15); flex-shrink: 0; display: flex; align-items: center; justify-content: center; color: rgba(255,255,255,.4); font-size: var(--ork-font-size-7xl); }
+.cp-hero-heraldry-placeholder { width: 110px; height: 110px; border-radius: 8px; border: 3px solid var(--ork-glass-line-strong); background: var(--ork-shade-strong); flex-shrink: 0; display: flex; align-items: center; justify-content: center; color: var(--ork-on-dark-faint); font-size: var(--ork-font-size-7xl); }
 .cp-hero-info { flex: 1; min-width: 0; }
-.cp-hero-supertitle { font-size: var(--ork-font-size-sm); color: rgba(255,255,255,.7); text-transform: uppercase; letter-spacing: .8px; margin-bottom: 4px; }
-.cp-hero-supertitle a { color: rgba(255,255,255,.7); text-decoration: none; }
+.cp-hero-supertitle { font-size: var(--ork-font-size-sm); color: var(--ork-on-dark-soft); text-transform: uppercase; letter-spacing: .8px; margin-bottom: 4px; }
+.cp-hero-supertitle a { color: var(--ork-on-dark-soft); text-decoration: none; }
 .cp-hero-supertitle a:hover { color: var(--ork-text-on-accent); }
 /* Promoted to <h1> (QW#8) — reset the global orkui heading pill box (bg/border/padding/radius). */
 .cp-hero-name { font-size: var(--ork-font-size-5xl); font-weight: 700; color: var(--ork-text-on-accent); margin: 0 0 6px; line-height: 1.2; background: none; border: none; padding: 0; border-radius: 0; text-shadow: 0 1px 4px rgba(0,0,0,.4); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cp-hero-meta { display: flex; gap: 14px; flex-wrap: wrap; font-size: var(--ork-font-size-base); color: rgba(255,255,255,.75); }
+.cp-hero-meta { display: flex; gap: 14px; flex-wrap: wrap; font-size: var(--ork-font-size-base); color: var(--ork-on-dark-soft); }
 .cp-hero-meta span { display: flex; align-items: center; gap: 5px; }
 .cp-hero-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; flex-direction: column; align-items: flex-end; }
 .cp-hero-back-row { padding: 10px 24px 0; }
@@ -45,16 +45,16 @@
 /* ---- Badges ---- */
 .cp-badge { display: inline-block; padding: 4px 11px; border-radius: var(--ork-radius-2xl); font-size: var(--ork-font-size-sm); font-weight: 700; }
 /* Court status modifiers — same palette the inline style used, now themeable. */
-.cp-badge-draft     { background: #edf2f7; color: #718096; }
-.cp-badge-published { background: #ebf8ff; color: #2b6cb0; }
-.cp-badge-complete  { background: #f0fff4; color: #276749; }
+.cp-badge-draft     { background: var(--ork-badge-gray-bg); color: var(--ork-badge-gray-text); }
+.cp-badge-published { background: var(--ork-alert-info-bg); color: var(--ork-badge-blue-text); }
+.cp-badge-complete  { background: var(--ork-alert-success-bg); color: var(--ork-badge-green-text); }
 /* Award status badge (small) */
 .cp-aw-badge { display: inline-block; padding: 2px 8px; border-radius: var(--ork-radius-xl); font-size: var(--ork-font-size-xs); font-weight: 700; }
 
 /* ---- Mode badge (Run at Court / Locked as Plan) ---- */
 .cp-mode-badge { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: var(--ork-radius-2xl); font-size: var(--ork-font-size-xs); font-weight: 700; letter-spacing: .02em; }
-.cp-mode-run  { background: rgba(255,255,255,.16); color: #fff; }
-.cp-mode-plan { background: rgba(214,158,46,.9); color: #1a2744; }
+.cp-mode-run  { background: var(--ork-glass); color: var(--ork-text-on-accent); }
+.cp-mode-plan { background: var(--ork-star); color: var(--ork-place-ink); }
 
 /* ---- Buttons ---- */
 .cp-btn-primary { background: var(--ork-btn-primary-bg); color: var(--ork-text-on-accent); border: none; padding: 8px 14px; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-base); font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
@@ -71,7 +71,7 @@ html[data-theme="dark"] #theme_container a.cp-btn-primary { color: var(--ork-tex
 .cp-btn-danger-sm { background: none; border: none; color: var(--ork-red-danger); cursor: pointer; font-size: var(--ork-font-size-md); padding: 2px 4px; }
 
 /* ---- Modals ---- */
-.cp-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 1000; align-items: center; justify-content: center; }
+.cp-overlay { display: none; position: fixed; inset: 0; background: var(--ork-scrim); z-index: 1000; align-items: center; justify-content: center; }
 .cp-modal { background: var(--ork-card-bg); border-radius: var(--ork-radius-xl); width: 100%; max-width: 600px; max-height: 90vh; display: flex; flex-direction: column; box-shadow: var(--ork-shadow-dialog); }
 .cp-modal-sm { max-width: 420px; }
 .cp-modal-header { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; border-bottom: 1px solid var(--ork-divider); flex-shrink: 0; }
@@ -96,21 +96,21 @@ html[data-theme="dark"] #theme_container a.cp-btn-primary { color: var(--ork-tex
 .cp-fieldbox > textarea { display: block; }
 .cp-fieldbox.cp-fieldbox-public > textarea,
 .cp-fieldbox.cp-fieldbox-internal > textarea { padding-right: 38px; }
-.cp-fieldbox.cp-fieldbox-public > textarea:not([readonly]):not(:disabled) { background-color: #f0fff4; }
-.cp-fieldbox.cp-fieldbox-internal > textarea:not([readonly]):not(:disabled) { background-color: #fefce8; }
+.cp-fieldbox.cp-fieldbox-public > textarea:not([readonly]):not(:disabled) { background-color: var(--ork-alert-success-bg); }
+.cp-fieldbox.cp-fieldbox-internal > textarea:not([readonly]):not(:disabled) { background-color: var(--ork-alert-warning-bg); }
 .cp-fieldbox-icon { position: absolute; right: 18px; bottom: 7px; font-size: var(--ork-font-size-base); pointer-events: none; }
-.cp-fieldbox-public > .cp-fieldbox-icon { color: #5a9e74; }
-.cp-fieldbox-internal > .cp-fieldbox-icon { color: #b7892b; }
+.cp-fieldbox-public > .cp-fieldbox-icon { color: var(--ork-success-bright); }
+.cp-fieldbox-internal > .cp-fieldbox-icon { color: var(--ork-badge-gold-text); }
 .cp-fieldbox > textarea:disabled ~ .cp-fieldbox-icon,
 .cp-fieldbox > textarea[readonly] ~ .cp-fieldbox-icon { opacity: .5; }
 /* #theme_container is named to outrank orkui.css's dark textarea rule; the shorter
    selector covers anything rendered outside it. */
 html[data-theme="dark"] .cp-fieldbox.cp-fieldbox-public > textarea:not([readonly]):not(:disabled),
-html[data-theme="dark"] #theme_container .cp-fieldbox.cp-fieldbox-public > textarea:not([readonly]):not(:disabled) { background-color: #1b2e27; }
+html[data-theme="dark"] #theme_container .cp-fieldbox.cp-fieldbox-public > textarea:not([readonly]):not(:disabled) { background-color: var(--ork-alert-success-bg); }
 html[data-theme="dark"] .cp-fieldbox.cp-fieldbox-internal > textarea:not([readonly]):not(:disabled),
-html[data-theme="dark"] #theme_container .cp-fieldbox.cp-fieldbox-internal > textarea:not([readonly]):not(:disabled) { background-color: #2e2a1a; }
-html[data-theme="dark"] .cp-fieldbox-public > .cp-fieldbox-icon { color: #6fbf8f; }
-html[data-theme="dark"] .cp-fieldbox-internal > .cp-fieldbox-icon { color: #c9a94f; }
+html[data-theme="dark"] #theme_container .cp-fieldbox.cp-fieldbox-internal > textarea:not([readonly]):not(:disabled) { background-color: var(--ork-alert-warning-bg); }
+html[data-theme="dark"] .cp-fieldbox-public > .cp-fieldbox-icon { color: var(--ork-success-bright); }
+html[data-theme="dark"] .cp-fieldbox-internal > .cp-fieldbox-icon { color: var(--ork-badge-gold-text); }
 
 /* ---- Tooltips (data-tip, never native title=) ---- */
 /* Generic data-tip tooltips (converted from native title=) — reuses the pattern above */
@@ -164,27 +164,27 @@ html[data-theme="dark"] .cp-fieldbox-internal > .cp-fieldbox-icon { color: #c9a9
     font-size   : var(--ork-font-size-sm);
     line-height : 1.45;
 }
-html[data-theme="dark"] .cp-grant-related { background: var(--ork-bg-secondary); border-color: var(--ork-divider); color: var(--ork-text-muted); }
+html[data-theme="dark"] .cp-grant-related { color: var(--ork-text-muted); }
 .cp-rank-pill { width: auto; padding: 3px 11px; font-size: var(--ork-font-size-sm); cursor: pointer; opacity: .5; transition: opacity .12s ease, box-shadow .12s ease; }
 .cp-rank-pill:hover { opacity: .85; }
 /* Held / planned marking on the ad-hoc rank picker. Informational only -- a
    court may record a rank out of order or backfill history, so neither state
    disables the pill. !important because .ladder-rank[data-lvl=N] sets a
    per-level background these must sit on top of. */
-.cp-rank-pills .cp-rank-pill.cp-rank-pill-held    { background: #48bb78 !important; color: #fff; opacity: 1; }
-.cp-rank-pills .cp-rank-pill.cp-rank-pill-planned { background: #ed8936 !important; color: #fff; opacity: 1; }
+.cp-rank-pills .cp-rank-pill.cp-rank-pill-held    { background: var(--ork-rank-held) !important; color: var(--ork-text-strong); opacity: 1; }
+.cp-rank-pills .cp-rank-pill.cp-rank-pill-planned { background: var(--ork-btn-warning-bg) !important; color: var(--ork-text-on-accent); opacity: 1; }
 .cp-rank-pill-selected { opacity: 1; box-shadow: 0 0 0 2px var(--ork-card-bg), 0 0 0 4px var(--ork-accent); }
 
 
 
 /* ---- Staged-not-finalized safeguard indicator (spec 5.3) ---- */
-.cp-staged-indicator { display: none; align-items: center; gap: 12px; background: #fffbeb; border: 1px solid #f6e05e; color: #744210; border-radius: var(--ork-radius-lg); padding: 11px 16px; margin-bottom: 14px; font-size: var(--ork-font-size-base); }
+.cp-staged-indicator { display: none; align-items: center; gap: 12px; background: var(--ork-alert-warning-bg); border: 1px solid var(--ork-alert-warning-border); color: var(--ork-badge-gold-text); border-radius: var(--ork-radius-lg); padding: 11px 16px; margin-bottom: 14px; font-size: var(--ork-font-size-base); }
 .cp-staged-indicator.show { display: flex; }
-.cp-staged-indicator i.cp-si-icon { font-size: var(--ork-font-size-2xl); color: #b7791f; flex-shrink: 0; }
+.cp-staged-indicator i.cp-si-icon { font-size: var(--ork-font-size-2xl); color: var(--ork-badge-gold-text); flex-shrink: 0; }
 .cp-staged-indicator .cp-si-text { flex: 1; min-width: 0; }
-.cp-staged-indicator .cp-si-text strong { color: #744210; }
-.cp-staged-indicator .cp-si-btn { background: #b7791f; color: #fff; border: none; padding: 7px 14px; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-base); font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
-.cp-staged-indicator .cp-si-btn:hover { background: #975a16; }
+.cp-staged-indicator .cp-si-text strong { color: var(--ork-badge-gold-text); }
+.cp-staged-indicator .cp-si-btn { background: var(--ork-fill-gold); color: var(--ork-text-on-accent); border: none; padding: 7px 14px; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-base); font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.cp-staged-indicator .cp-si-btn:hover { background: var(--ork-star); }
 
 /* ---- Complete-court three-option modal (spec 6.6); also the Publish choice's look ---- */
 .cp-complete-opts { display: flex; flex-direction: column; gap: 10px; }
@@ -205,7 +205,7 @@ html[data-theme="dark"] .cp-grant-related { background: var(--ork-bg-secondary);
 .cp-page :focus-visible,
 .cp-hero :focus-visible,
 .cp-overlay :focus-visible,
-#cp-note-popup :focus-visible { outline: 2px solid #4299e1; outline-offset: 2px; border-radius: var(--ork-radius-xs); }/* ============================================================
+#cp-note-popup :focus-visible { outline: 2px solid var(--ork-link); outline-offset: 2px; border-radius: var(--ork-radius-xs); }/* ============================================================
    Dark mode
    ============================================================ */
 
@@ -218,24 +218,18 @@ html[data-theme="dark"] .cp-grant-related { background: var(--ork-bg-secondary);
    missing this and showed the #374151 pill box until this pass). */
 html[data-theme="dark"] .cp-hero-name { background: none; border: none; padding: 0; border-radius: 0; color: var(--ork-text-on-accent); text-shadow: 0 1px 4px rgba(0,0,0,.4); }
 
-html[data-theme="dark"] .cp-badge-draft     { background: rgba(160,174,192,.15); color: #cbd5e0; }
-html[data-theme="dark"] .cp-badge-published { background: rgba(99,179,237,.18);  color: #90cdf4; }
-html[data-theme="dark"] .cp-badge-complete  { background: rgba(72,187,120,.18);  color: #9ae6b4; }
 
 html[data-theme="dark"] .cp-aw-badge { background: var(--ork-bg-tertiary) !important; color: var(--ork-text-secondary) !important; box-shadow: inset 0 0 0 1px var(--ork-divider); }
 
-html[data-theme="dark"] .cp-btn-outline { background: var(--ork-bg-secondary); border-color: var(--ork-divider); color: var(--ork-text-secondary); }
+html[data-theme="dark"] .cp-btn-outline { background: var(--ork-bg-secondary); border-color: var(--ork-divider); }
 html[data-theme="dark"] .cp-btn-outline:hover { background: var(--ork-surface-hover); }
 html[data-theme="dark"] .cp-btn-danger-sm { color: var(--ork-status-danger); }
 
 
-html[data-theme="dark"] .cp-overlay { background: rgba(0,0,0,.65); }
-html[data-theme="dark"] .cp-modal { background: var(--ork-card-bg); box-shadow: var(--ork-shadow-dialog); }
 html[data-theme="dark"] .cp-modal-header { border-bottom-color: var(--ork-divider); }
 /* Fixed here (was color-only): the plain .cp-modal-header h3 class reset in
    each template also loses to the global dark h1..h6 pill-box rule. */
 html[data-theme="dark"] .cp-modal-header h3 { color: var(--ork-text-strong); background: none; border: none; padding: 0; border-radius: 0; text-shadow: none; }
-html[data-theme="dark"] .cp-modal-close { color: var(--ork-text-muted); }
 html[data-theme="dark"] .cp-modal-close:hover { color: var(--ork-text-secondary); }
 html[data-theme="dark"] .cp-modal-footer { border-top-color: var(--ork-divider); }
 
@@ -253,25 +247,22 @@ html[data-theme="dark"] .cp-ac-dropdown { background: var(--ork-card-bg) !import
 html[data-theme="dark"] .cp-ac-item { color: var(--ork-text-secondary); }
 html[data-theme="dark"] .cp-ac-item:hover,
 html[data-theme="dark"] .cp-ac-item.cp-ac-active { background: var(--ork-surface-hover) !important; }
-html[data-theme="dark"] .cp-ac-group { color: var(--ork-text-muted); background: var(--ork-bg-tertiary) !important; border-bottom-color: var(--ork-divider) !important; }
+html[data-theme="dark"] .cp-ac-group { background: var(--ork-bg-tertiary) !important; border-bottom-color: var(--ork-divider) !important; }
 
-html[data-theme="dark"] .cp-giver-pill { background: var(--ork-bg-secondary); border-color: var(--ork-divider); color: var(--ork-text-secondary); }
+html[data-theme="dark"] .cp-giver-pill { background: var(--ork-bg-secondary); border-color: var(--ork-divider); }
 html[data-theme="dark"] .cp-giver-pill:hover { background: var(--ork-surface-hover); }
-html[data-theme="dark"] .cp-giver-pill.active { background: var(--ork-btn-primary-bg); border-color: var(--ork-btn-primary-bg); color: var(--ork-text-on-accent); }
+html[data-theme="dark"] .cp-giver-pill.active { background: var(--ork-btn-primary-bg); border-color: var(--ork-btn-primary-bg); }
 html[data-theme="dark"] .cp-rank-pill-selected { box-shadow: 0 0 0 2px var(--ork-card-bg), 0 0 0 4px var(--ork-link); }
 
-html[data-theme="dark"] .cp-error { color: var(--ork-status-danger); }
-html[data-theme="dark"] .cp-error-box { background: var(--ork-bg-danger-soft); border-color: var(--ork-line-danger); color: var(--ork-status-danger); }
+html[data-theme="dark"] .cp-error-box { background: var(--ork-bg-danger-soft); }
 
-html[data-theme="dark"] .cp-staged-indicator { background: rgba(214,158,46,.12); border-color: rgba(214,158,46,.4); color: #f6e05e; }
-html[data-theme="dark"] .cp-staged-indicator .cp-si-text strong { color: #f6e05e; }
-html[data-theme="dark"] .cp-staged-indicator i.cp-si-icon { color: #f6e05e; }
+html[data-theme="dark"] .cp-staged-indicator .cp-si-text strong { color: var(--ork-badge-gold-text); }
+html[data-theme="dark"] .cp-staged-indicator i.cp-si-icon { color: var(--ork-badge-gold-text); }
 
 html[data-theme="dark"] .cp-complete-opt { background: var(--ork-card-bg); border-color: var(--ork-divider); }
 html[data-theme="dark"] .cp-complete-opt:hover { border-color: var(--ork-btn-primary-bg); background: var(--ork-surface-hover); }
 html[data-theme="dark"] .cp-complete-opt .cp-co-title { color: var(--ork-text-strong); }
-html[data-theme="dark"] .cp-complete-opt .cp-co-desc { color: var(--ork-text-muted); }
-html[data-theme="dark"] .cp-complete-fail { background: var(--ork-bg-danger-soft); border-color: var(--ork-line-danger); color: var(--ork-status-danger); }
+html[data-theme="dark"] .cp-complete-fail { background: var(--ork-bg-danger-soft); }
 
 html[data-theme="dark"] .cp-modal-lead { color: var(--ork-text-muted); }
 
@@ -280,7 +271,6 @@ html[data-theme="dark"] .cp-modal-lead { color: var(--ork-text-muted); }
    there is no amend/void path yet — this is the last screen that can say so. */
 .cp-one-way-note { display: block; margin-top: 10px; padding: 8px 10px; border-radius: var(--ork-radius-md); background: var(--ork-alert-warning-bg); border: 1px solid var(--ork-alert-warning-border); color: var(--ork-alert-warning-text); font-size: var(--ork-font-size-sm); line-height: 1.45; }
 .cp-one-way-note i { margin-right: 5px; color: var(--ork-status-warning); }
-html[data-theme="dark"] .cp-one-way-note { background: var(--ork-alert-warning-bg); border-color: var(--ork-alert-warning-border); color: var(--ork-alert-warning-text); }
 html[data-theme="dark"] .cp-one-way-note i { color: var(--ork-alert-warning-text); }
 
 /* Complete-court modal: what each staged line is about to publish as its public
@@ -288,7 +278,7 @@ html[data-theme="dark"] .cp-one-way-note i { color: var(--ork-alert-warning-text
    ork_awards.note becomes permanent and public. */
 .cp-cite-note { display: block; margin-top: 10px; padding: 8px 10px; border-radius: var(--ork-radius-md); background: var(--ork-alert-info-bg); border: 1px solid var(--ork-line-info); color: var(--ork-blue-primary); font-size: var(--ork-font-size-sm); line-height: 1.45; }
 .cp-cite-note i { margin-right: 5px; color: var(--ork-link); }
-html[data-theme="dark"] .cp-cite-note { background: var(--ork-alert-info-bg); border-color: var(--ork-alert-info-border); color: var(--ork-alert-info-text); }
+html[data-theme="dark"] .cp-cite-note { border-color: var(--ork-alert-info-border); color: var(--ork-alert-info-text); }
 html[data-theme="dark"] .cp-cite-note i { color: var(--ork-alert-info-text); }
 
 /* ---- Rescued from light-mode section (dedup pass) ---- */

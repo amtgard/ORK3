@@ -48,7 +48,7 @@ html[data-theme="dark"] .pdm-table td.pdm-self { background: var(--ork-bg-tertia
 
 	<div class="rp-context">
 		<i class="fas fa-info-circle rp-context-icon"></i>
-		<span>Straight-line distance in miles between every pair of active parks with GPS coordinates on file. Color scale is relative to this kingdom's own min/max — <span style="background:hsl(120,70%,65%);color:rgba(0,0,0,0.8);padding:0 4px;border-radius:var(--ork-radius-xs);">green</span> = closest, <span style="background:hsl(55,95%,60%);color:rgba(0,0,0,0.8);padding:0 4px;border-radius:var(--ork-radius-xs);">yellow</span> = mid, <span style="background:hsl(25,90%,50%);color:var(--ork-text-on-accent);padding:0 4px;border-radius:var(--ork-radius-xs);">orange</span> = farthest. Does not account for roads or terrain.</span>
+		<span>Straight-line distance in miles between every pair of active parks with GPS coordinates on file. Color scale is relative to this kingdom's own min/max — <span style="background:hsl(120,70%,65%);color:rgba(0,0,0,0.8);padding:0 4px;border-radius:var(--ork-radius-xs);">green</span> = closest, <span style="background:hsl(55,95%,60%);color:rgba(0,0,0,0.8);padding:0 4px;border-radius:var(--ork-radius-xs);">yellow</span> = mid, <span style="background:hsl(25,90%,50%);color:var(--ork-text-on-accent);padding:0 4px;border-radius:var(--ork-radius-xs);">orange</span> = farthest. Does not account for roads or terrain.</span><?php /* color-ok: near-to-far colour scale */ ?>
 	</div>
 
 <?php if (!empty($error)): ?>
@@ -156,7 +156,7 @@ html[data-theme="dark"] .pdm-table td.pdm-self { background: var(--ork-bg-tertia
 				$miles = $_pdm_matrix[$row_id][$col_id];
 				if (isset($_pdm_outliers[$row_id]) || isset($_pdm_outliers[$col_id])):
 ?>
-					<td style="background:<?=$_pdm_outlier_bg?>;color:rgba(0,0,0,0.8)" title="<?=htmlspecialchars($row['Name'])?> → <?=htmlspecialchars($col['Name'])?>"><?=$miles?></td>
+					<td style="background:<?=$_pdm_outlier_bg?>;color:rgba(0,0,0,0.8)" title="<?=htmlspecialchars($row['Name'])?> → <?=htmlspecialchars($col['Name'])?>"><?=$miles?></td><?php /* color-ok: near-to-far colour scale */ ?>
 <?php 			else:
 					$t = ($miles - $min_miles) / $range;
 					$t = $t < 0 ? 0 : ($t > 1 ? 1 : $t);
@@ -168,7 +168,7 @@ html[data-theme="dark"] .pdm-table td.pdm-self { background: var(--ork-bg-tertia
 						$hue = round(55 - $tt * 30); $sat = round(95 - $tt * 5); $light = round(60 - $tt * 10);
 					}
 ?>
-					<td style="background:hsl(<?=$hue?>,<?=$sat?>%,<?=$light?>%);color:rgba(0,0,0,0.8)" title="<?=htmlspecialchars($row['Name'])?> → <?=htmlspecialchars($col['Name'])?>"><?=$miles?></td>
+					<td style="background:hsl(<?=$hue?>,<?=$sat?>%,<?=$light?>%);color:rgba(0,0,0,0.8)" title="<?=htmlspecialchars($row['Name'])?> → <?=htmlspecialchars($col['Name'])?>"><?=$miles?></td><?php /* color-ok: near-to-far colour scale */ ?>
 <?php 			endif;
 			else: ?>
 					<td>N/A</td>

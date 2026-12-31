@@ -46,17 +46,17 @@
     font-size     : var(--ork-font-size-sm);
     font-weight   : 600;
     white-space   : nowrap;
-    background    : rgba(255,255,255,0.15);
-    border        : 1px solid rgba(255,255,255,0.25);
-    color         : rgba(255,255,255,0.92);
+    background    : var(--ork-glass);
+    border        : 1px solid var(--ork-glass-line);
+    color         : var(--ork-on-dark);
 }
 
-.svr-status-open   { background: rgba(72,187,120,0.28); border-color: rgba(72,187,120,0.5); }
-.svr-status-closed { background: rgba(160,174,192,0.28); border-color: rgba(160,174,192,0.5); }
-.svr-status-draft  { background: rgba(237,137,54,0.28); border-color: rgba(237,137,54,0.5); }
+.svr-status-open   { background: var(--ork-wash-strong-green); border-color: var(--ork-alert-success-border); }
+.svr-status-closed { background: var(--ork-glass-strong); border-color: var(--ork-input-border); }
+.svr-status-draft  { background: var(--ork-wash-strong-orange); border-color: var(--ork-line-orange); }
 /* 'archived' is the fourth value Survey::set_status accepts; without its own
    rule it fell through to the bare pill and read identically to 'open'. */
-.svr-status-archived { background: rgba(113,128,150,0.34); border-color: rgba(113,128,150,0.55); }
+.svr-status-archived { background: var(--ork-glass-strong); border-color: var(--ork-input-border); }
 
 
 /* ── Shared-viewer lens strip (sharing-and-credits spec §5) ── */
@@ -417,7 +417,7 @@
 
 /* Pressed state of the header's Summary toggle (on the indigo header band). */
 .svr-root .rp-header-actions .rp-btn-ghost[aria-pressed="true"] {
-    background  : rgba(255,255,255,0.92);
+    background  : var(--ork-glass-solid);
     border-color: #fff; /* color-ok: on the dark page header */
     color       : #312e81; /* color-ok: on the dark page header */
 }
@@ -426,11 +426,11 @@
    text and edge; the solid red lives on the modal's confirm button). */
 .svr-root .rp-header-actions .rp-btn-ghost.svr-btn-danger {
     color       : #fecaca; /* color-ok: on the dark page header */
-    border-color: rgba(248, 113, 113, 0.6);
+    border-color: var(--ork-line-danger);
 }
 .svr-root .rp-header-actions .rp-btn-ghost.svr-btn-danger:hover,
 .svr-root .rp-header-actions .rp-btn-ghost.svr-btn-danger:focus-visible {
-    background  : rgba(220, 38, 38, 0.35);
+    background  : var(--ork-wash-strong-red);
     border-color: #f87171; /* color-ok: on the dark page header */
     color       : #fff; /* color-ok: on the dark page header */
 }
@@ -697,7 +697,7 @@
     border-radius  : var(--ork-radius-md, 6px);
     font-size      : var(--ork-font-size-base);
     font-weight    : 600;
-    color          : rgba(255, 255, 255, 0.88);
+    color          : var(--ork-on-dark);
     text-decoration: none;
 }
 .svr-hdr-link:hover { color: var(--ork-text-on-accent); text-decoration: underline; text-underline-offset: 3px; }
@@ -706,7 +706,7 @@
 /* Clear Results sits apart, behind a divider. */
 .svr-actions-danger {
     padding-left: 14px;
-    border-left : 1px solid rgba(255, 255, 255, 0.25);
+    border-left : 1px solid var(--ork-glass-line);
 }
 
 .svr-export-menu { position: relative; }
@@ -769,7 +769,7 @@
 
 /* default.theme's `html[data-theme="dark"] #theme_container a` (1,1,2)
    repaints every anchor link-blue; these are a link row and menu items. */
-html[data-theme="dark"] #theme_container .svr-actions a.svr-hdr-link { color: rgba(255, 255, 255, 0.88); }
+html[data-theme="dark"] #theme_container .svr-actions a.svr-hdr-link { color: var(--ork-on-dark); }
 html[data-theme="dark"] #theme_container .svr-actions a.svr-hdr-link:hover { color: var(--ork-text-on-accent); }
 html[data-theme="dark"] #theme_container .svr-actions a.svr-export-item { color: var(--svr-text); }
 
@@ -1086,26 +1086,26 @@ html[data-theme="dark"] .svr-consent-part b { color: var(--rp-accent-mid, #a5b4f
 html[data-theme="dark"] .svr-root { --svr-text-muted: var(--ork-text-muted, #a0aec0); }
 
 html[data-theme="dark"] .svr-status-pill { color: var(--ork-text-on-accent); }
-html[data-theme="dark"] .svr-empty-held { background: rgba(255,255,255,0.04); border-color: rgba(255,255,255,0.14); border-left-color: var(--svr-accent); }
+html[data-theme="dark"] .svr-empty-held { background: var(--ork-glass-faint); border-color: var(--ork-glass-line); border-left-color: var(--svr-accent); }
 
 /* reports.css's `html[data-theme="dark"] .rp-context { border-color }` (0,2,1)
    repaints all four sides grey; restate the accent edge above it (0,3,1).
    The wash is --rp-accent's dark value (#818cf8) at 10%. */
 html[data-theme="dark"] .rp-context.svr-lens {
     border-left-color: var(--svr-accent);
-    background       : rgba(129, 140, 248, 0.10);
+    background       : var(--ork-wash-blue);
 }
 
-html[data-theme="dark"] .svr-xt-btn[aria-pressed="true"] { background: var(--svr-accent); color: #1a202c; } /* color-ok: dark text on the survey accent */
+html[data-theme="dark"] .svr-xt-btn[aria-pressed="true"] { color: #1a202c; } /* color-ok: dark text on the survey accent */
 html[data-theme="dark"] .svr-root .rp-header-actions .rp-btn-ghost[aria-pressed="true"] {
     background  : #e2e8f0; /* color-ok: on the dark page header */
     border-color: #e2e8f0; /* color-ok: on the dark page header */
     color       : #1e1b4b; /* color-ok: on the dark page header */
 }
 html[data-theme="dark"] .svr-panel { box-shadow: -8px 0 24px rgba(0,0,0,0.5); }
-html[data-theme="dark"] .svr-root .rp-header-actions .rp-btn-ghost.svr-btn-danger { color: var(--ork-badge-red-text); border-color: rgba(248, 113, 113, 0.5); }
+html[data-theme="dark"] .svr-root .rp-header-actions .rp-btn-ghost.svr-btn-danger { color: var(--ork-badge-red-text); border-color: var(--ork-line-danger); }
 html[data-theme="dark"] .svr-root .rp-header-actions .rp-btn-ghost.svr-btn-danger:hover,
-html[data-theme="dark"] .svr-root .rp-header-actions .rp-btn-ghost.svr-btn-danger:focus-visible { background: rgba(220, 38, 38, 0.3); color: var(--ork-text-on-accent); }
+html[data-theme="dark"] .svr-root .rp-header-actions .rp-btn-ghost.svr-btn-danger:focus-visible { background: var(--ork-wash-strong-red); color: var(--ork-text-on-accent); }
 @media (prefers-reduced-motion: reduce) {
     .svr-root .rp-header-actions .rp-btn-ghost.svr-btn-danger { transition: none; }
 }

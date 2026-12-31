@@ -171,7 +171,7 @@ $_smartCourt = !empty($SmartCourt) && !empty($awardList);
 	text-align: center;
 	letter-spacing: 0.06em;
 	text-transform: uppercase;
-	border-bottom: 2px solid rgba(0,0,0,0.12);
+	border-bottom: 2px solid var(--ork-shade-strong);
 	white-space: nowrap;
 }
 /* Group header spanning cells — override the 36px award column sizing */
@@ -179,63 +179,29 @@ $_smartCourt = !empty($SmartCourt) && !empty($awardList);
 	width: auto; min-width: unset; max-width: unset;
 }
 
-/* ── Knight group colour palette (belt trim colours) ─────────── */
-/* Battle — blue trim */
-th.lg-group-battle  { background: #dbeafe !important; color: #1e40af; }
-th.lg-group-battle .lg-th-inner { color: #1e40af; }
-.lg-group-header-row th.lg-group-battle { border-left: 3px solid #93c5fd; }
-td.lg-group-battle  { background: #eff6ff !important; }
-.lg-table tbody tr:nth-child(even) td.lg-group-battle { background: #e5f0fe !important; }
+/* ── Neighborhoods (belt trim colours) ─────────────────────────
+   One colour each, in tokens.css. Every header, cell, hover and pill shade is
+   mixed from it, so light, dark and any other theme follow on their own. */
+.lg-group-battle, .lg-cell-knight-battle, .lg-award-pill-battle { --lg-nb: var(--ork-nb-battle); }
+.lg-group-sword, .lg-cell-knight-sword, .lg-award-pill-sword { --lg-nb: var(--ork-nb-sword); }
+.lg-group-crown, .lg-cell-knight-crown, .lg-award-pill-crown { --lg-nb: var(--ork-nb-crown); }
+.lg-group-flame, .lg-cell-knight-flame, .lg-award-pill-flame { --lg-nb: var(--ork-nb-flame); }
+.lg-group-serpent, .lg-cell-knight-serpent, .lg-award-pill-serpent { --lg-nb: var(--ork-nb-serpent); }
+/* Mixed into the darker page colour in dark mode, so gold and red stay clean */
+html[data-theme="dark"] .rp-root { --lg-nb-on: var(--ork-bg); }
+th:is(.lg-group-battle, .lg-group-sword, .lg-group-crown, .lg-group-flame, .lg-group-serpent) { background: color-mix(in srgb, var(--lg-nb) 20%, var(--lg-nb-on, var(--ork-card-bg))) !important; color: color-mix(in srgb, var(--lg-nb) 30%, var(--ork-text-strong)); }
+th:is(.lg-group-battle, .lg-group-sword, .lg-group-crown, .lg-group-flame, .lg-group-serpent) .lg-th-inner { color: inherit; }
+.lg-group-header-row th:is(.lg-group-battle, .lg-group-sword, .lg-group-crown, .lg-group-flame, .lg-group-serpent) { border-left: 3px solid color-mix(in srgb, var(--lg-nb) 55%, var(--lg-nb-on, var(--ork-card-bg))); }
+td:is(.lg-group-battle, .lg-group-sword, .lg-group-crown, .lg-group-flame, .lg-group-serpent) { background: color-mix(in srgb, var(--lg-nb) 6%, var(--lg-nb-on, var(--ork-card-bg))) !important; }
+.lg-table tbody tr:nth-child(even) td:is(.lg-group-battle, .lg-group-sword, .lg-group-crown, .lg-group-flame, .lg-group-serpent) { background: color-mix(in srgb, var(--lg-nb) 11%, var(--lg-nb-on, var(--ork-card-bg))) !important; }
 
-/* Sword — silver/grey trim */
-th.lg-group-sword  { background: #e2e8f0 !important; color: #334155; }
-th.lg-group-sword .lg-th-inner { color: #334155; }
-.lg-group-header-row th.lg-group-sword { border-left: 3px solid #94a3b8; }
-td.lg-group-sword  { background: #f8fafc !important; }
-.lg-table tbody tr:nth-child(even) td.lg-group-sword { background: #f0f3f7 !important; }
+/* Knighted in that neighborhood. :nth-child(n) matches every row and gives this
+   the same weight as the even-row rule above, so coming later is enough. */
+.lg-table tbody tr:nth-child(n) td:is(.lg-cell-knight-battle, .lg-cell-knight-sword, .lg-cell-knight-crown, .lg-cell-knight-flame, .lg-cell-knight-serpent) { background: color-mix(in srgb, var(--lg-nb) 42%, var(--lg-nb-on, var(--ork-card-bg))) !important; }
 
-/* Crown — gold trim */
-th.lg-group-crown  { background: #fef9c3 !important; color: #713f12; }
-th.lg-group-crown .lg-th-inner { color: #713f12; }
-.lg-group-header-row th.lg-group-crown { border-left: 3px solid #fbbf24; }
-td.lg-group-crown  { background: #fefce8 !important; }
-.lg-table tbody tr:nth-child(even) td.lg-group-crown { background: #fdf8d4 !important; }
-
-/* Flame — red trim */
-th.lg-group-flame  { background: #fee2e2 !important; color: #991b1b; }
-th.lg-group-flame .lg-th-inner { color: #991b1b; }
-.lg-group-header-row th.lg-group-flame { border-left: 3px solid #fca5a5; }
-td.lg-group-flame  { background: #fff5f5 !important; }
-.lg-table tbody tr:nth-child(even) td.lg-group-flame { background: #fef0f0 !important; }
-
-/* Serpent — green trim */
-th.lg-group-serpent { background: #dcfce7 !important; color: #14532d; }
-th.lg-group-serpent .lg-th-inner { color: #14532d; }
-.lg-group-header-row th.lg-group-serpent { border-left: 3px solid #86efac; }
-td.lg-group-serpent { background: #f0fdf5 !important; }
-.lg-table tbody tr:nth-child(even) td.lg-group-serpent { background: #e6fbee !important; }
-
-/* ── Knight highlight: player is a knight in that group ───────── */
-/* Uses :nth-child(n) (matches every row) to reach (0,3,3) specificity —
-   same level as the even-row group tint rules above, but declared after
-   so the cascade gives these priority on even DOM rows too. */
-.lg-table tbody tr:nth-child(n) td.lg-cell-knight-battle  { background: #93c5fd !important; }
-.lg-table tbody tr:nth-child(n) td.lg-cell-knight-sword   { background: #cbd5e1 !important; }
-.lg-table tbody tr:nth-child(n) td.lg-cell-knight-crown   { background: #fbbf24 !important; }
-.lg-table tbody tr:nth-child(n) td.lg-cell-knight-flame   { background: #fca5a5 !important; }
-.lg-table tbody tr:nth-child(n) td.lg-cell-knight-serpent { background: #86efac !important; }
-
-/* Hover overrides — keep group tint, intensify knight highlight */
-.lg-table tbody tr:hover td.lg-group-battle  { background: #dbeafe !important; }
-.lg-table tbody tr:hover td.lg-group-sword   { background: #d8e4ef !important; }
-.lg-table tbody tr:hover td.lg-group-crown   { background: #fdf4b8 !important; }
-.lg-table tbody tr:hover td.lg-group-flame   { background: #fde0e0 !important; }
-.lg-table tbody tr:hover td.lg-group-serpent { background: #d4f5e0 !important; }
-.lg-table tbody tr:hover td.lg-cell-knight-battle  { background: #60a5fa !important; }
-.lg-table tbody tr:hover td.lg-cell-knight-sword   { background: #94a3b8 !important; }
-.lg-table tbody tr:hover td.lg-cell-knight-crown   { background: #f59e0b !important; }
-.lg-table tbody tr:hover td.lg-cell-knight-flame   { background: #f87171 !important; }
-.lg-table tbody tr:hover td.lg-cell-knight-serpent { background: #4ade80 !important; }
+/* Hover */
+.lg-table tbody tr:hover td:is(.lg-group-battle, .lg-group-sword, .lg-group-crown, .lg-group-flame, .lg-group-serpent) { background: color-mix(in srgb, var(--lg-nb) 20%, var(--lg-nb-on, var(--ork-card-bg))) !important; }
+.lg-table tbody tr:hover td:is(.lg-cell-knight-battle, .lg-cell-knight-sword, .lg-cell-knight-crown, .lg-cell-knight-flame, .lg-cell-knight-serpent) { background: color-mix(in srgb, var(--lg-nb) 58%, var(--lg-nb-on, var(--ork-card-bg))) !important; }
 
 /* Keep DT sort arrow on the player and park columns */
 .lg-table th.lg-col-player,
@@ -299,7 +265,7 @@ td.lg-group-serpent { background: #f0fdf5 !important; }
 	min-width: 36px; max-width: 36px; width: 36px;
 }
 
-.lg-cell-master { font-weight: 700; color: #7c3aed; font-size: var(--ork-font-size-lg); }
+.lg-cell-master { font-weight: 700; color: var(--ork-badge-purple-text); font-size: var(--ork-font-size-lg); }
 .lg-cell-rank   { color: var(--rp-text-body); }
 .lg-cell-empty  { color: var(--rp-text-hint); font-size: var(--ork-font-size-xs); }
 
@@ -401,19 +367,9 @@ td.lg-group-serpent { background: #f0fdf5 !important; }
 .lg-award-pill:hover { border-color: var(--rp-accent-mid); color: var(--rp-accent); }
 .lg-award-pill.lg-award-pill-active { color: var(--ork-text-on-accent); border-color: transparent; }
 
-/* Group tints on inactive pills */
-.lg-award-pill-battle  { border-color: #93c5fd; color: #1e40af; }
-.lg-award-pill-sword   { border-color: #94a3b8; color: #334155; }
-.lg-award-pill-crown   { border-color: #fbbf24; color: #713f12; }
-.lg-award-pill-flame   { border-color: #fca5a5; color: #991b1b; }
-.lg-award-pill-serpent { border-color: #86efac; color: #14532d; }
-
-/* Active state uses the group's header colour as background */
-.lg-award-pill-battle.lg-award-pill-active  { background: #3b82f6; }
-.lg-award-pill-sword.lg-award-pill-active   { background: #64748b; }
-.lg-award-pill-crown.lg-award-pill-active   { background: #d97706; }
-.lg-award-pill-flame.lg-award-pill-active   { background: #ef4444; }
-.lg-award-pill-serpent.lg-award-pill-active { background: #22c55e; }
+/* Neighborhood tint on inactive pills, full colour on active ones */
+.lg-award-pill:is(.lg-award-pill-battle, .lg-award-pill-sword, .lg-award-pill-crown, .lg-award-pill-flame, .lg-award-pill-serpent) { border-color: color-mix(in srgb, var(--lg-nb) 55%, var(--lg-nb-on, var(--ork-card-bg))); color: color-mix(in srgb, var(--lg-nb) 30%, var(--ork-text-strong)); }
+.lg-award-pill:is(.lg-award-pill-battle, .lg-award-pill-sword, .lg-award-pill-crown, .lg-award-pill-flame, .lg-award-pill-serpent).lg-award-pill-active { background: color-mix(in srgb, var(--lg-nb) 58%, var(--ork-bg-backdrop)); color: var(--ork-text-on-accent); border-color: transparent; }
 .lg-award-pill.lg-award-pill-active:not([class*="lg-award-pill-battle"]):not([class*="lg-award-pill-sword"]):not([class*="lg-award-pill-crown"]):not([class*="lg-award-pill-flame"]):not([class*="lg-award-pill-serpent"]) {
 	background: var(--rp-accent);
 }
@@ -484,58 +440,7 @@ td.lg-group-serpent { background: #f0fdf5 !important; }
 	.lg-table th.lg-col-award { width: 28px; min-width: 28px; max-width: 28px; }
 	.lg-th-inner { font-size: 0.65rem; width: 70px; }
 }
-/* =====================================================
-   DARK MODE — Ladder grid knight group palette
-   ===================================================== */
-html[data-theme="dark"] th.lg-group-battle  { background: #1e3a5f !important; color: #90cdf4; }
-html[data-theme="dark"] th.lg-group-battle .lg-th-inner { color: #90cdf4; }
-html[data-theme="dark"] .lg-group-header-row th.lg-group-battle { border-left-color: #2a4a7f; }
-html[data-theme="dark"] td.lg-group-battle  { background: #1a2d45 !important; }
-html[data-theme="dark"] .lg-table tbody tr:nth-child(even) td.lg-group-battle { background: #172540 !important; }
-
-html[data-theme="dark"] th.lg-group-sword  { background: #2d3748 !important; color: #cbd5e0; }
-html[data-theme="dark"] th.lg-group-sword .lg-th-inner { color: #cbd5e0; }
-html[data-theme="dark"] .lg-group-header-row th.lg-group-sword { border-left-color: #4a5568; }
-html[data-theme="dark"] td.lg-group-sword  { background: #252f3d !important; }
-html[data-theme="dark"] .lg-table tbody tr:nth-child(even) td.lg-group-sword { background: #202838 !important; }
-
-html[data-theme="dark"] th.lg-group-crown  { background: #3d2b00 !important; color: #fbd38d; }
-html[data-theme="dark"] th.lg-group-crown .lg-th-inner { color: #fbd38d; }
-html[data-theme="dark"] .lg-group-header-row th.lg-group-crown { border-left-color: #975a16; }
-html[data-theme="dark"] td.lg-group-crown  { background: #2e2000 !important; }
-html[data-theme="dark"] .lg-table tbody tr:nth-child(even) td.lg-group-crown { background: #281c00 !important; }
-
-html[data-theme="dark"] th.lg-group-flame  { background: #3d1a1a !important; color: #fca5a5; }
-html[data-theme="dark"] th.lg-group-flame .lg-th-inner { color: #fca5a5; }
-html[data-theme="dark"] .lg-group-header-row th.lg-group-flame { border-left-color: #9b2c2c; }
-html[data-theme="dark"] td.lg-group-flame  { background: #2e1414 !important; }
-html[data-theme="dark"] .lg-table tbody tr:nth-child(even) td.lg-group-flame { background: #281010 !important; }
-
-html[data-theme="dark"] th.lg-group-serpent { background: #1a3a2a !important; color: #9ae6b4; }
-html[data-theme="dark"] th.lg-group-serpent .lg-th-inner { color: #9ae6b4; }
-html[data-theme="dark"] .lg-group-header-row th.lg-group-serpent { border-left-color: #276749; }
-html[data-theme="dark"] td.lg-group-serpent { background: #142e22 !important; }
-html[data-theme="dark"] .lg-table tbody tr:nth-child(even) td.lg-group-serpent { background: #10261c !important; }
-
-/* Knight cell highlights */
-html[data-theme="dark"] .lg-table tbody tr:nth-child(n) td.lg-cell-knight-battle  { background: #2a4a7f !important; }
-html[data-theme="dark"] .lg-table tbody tr:nth-child(n) td.lg-cell-knight-sword   { background: #4a5568 !important; }
-html[data-theme="dark"] .lg-table tbody tr:nth-child(n) td.lg-cell-knight-crown   { background: #7c4400 !important; }
-html[data-theme="dark"] .lg-table tbody tr:nth-child(n) td.lg-cell-knight-flame   { background: #7c2020 !important; }
-html[data-theme="dark"] .lg-table tbody tr:nth-child(n) td.lg-cell-knight-serpent { background: #1a5c3a !important; }
-
-/* Hover */
-html[data-theme="dark"] .lg-table tbody tr:hover td.lg-group-battle  { background: #1e3a5f !important; }
-html[data-theme="dark"] .lg-table tbody tr:hover td.lg-group-sword   { background: #2d3748 !important; }
-html[data-theme="dark"] .lg-table tbody tr:hover td.lg-group-crown   { background: #3d2b00 !important; }
-html[data-theme="dark"] .lg-table tbody tr:hover td.lg-group-flame   { background: #3d1a1a !important; }
-html[data-theme="dark"] .lg-table tbody tr:hover td.lg-group-serpent { background: #1a3a2a !important; }
-html[data-theme="dark"] .lg-table tbody tr:hover td.lg-cell-knight-battle  { background: #3a5f9f !important; }
-html[data-theme="dark"] .lg-table tbody tr:hover td.lg-cell-knight-sword   { background: #5a6a80 !important; }
-html[data-theme="dark"] .lg-table tbody tr:hover td.lg-cell-knight-crown   { background: #9c5800 !important; }
-html[data-theme="dark"] .lg-table tbody tr:hover td.lg-cell-knight-flame   { background: #9c3030 !important; }
-html[data-theme="dark"] .lg-table tbody tr:hover td.lg-cell-knight-serpent { background: #246b48 !important; }
-
+/* Dark mode */
 /* Sticky player column + misc */
 html[data-theme="dark"] .lg-table th.lg-col-player,
 html[data-theme="dark"] .lg-table td.lg-col-player { background: var(--ork-card-bg); }
@@ -546,22 +451,11 @@ html[data-theme="dark"] .lg-table td.lg-col-award { border-left-color: var(--ork
 html[data-theme="dark"] .lg-award-filter { background: var(--ork-bg-secondary); border-color: var(--ork-border); }
 html[data-theme="dark"] .lg-pill { background: var(--ork-bg-secondary); border-color: var(--ork-border); color: var(--ork-text-muted); }
 html[data-theme="dark"] .lg-award-pill { background: var(--ork-bg-secondary); }
-html[data-theme="dark"] .lg-award-pill-battle  { border-color: #2a4a7f; color: #90cdf4; }
-html[data-theme="dark"] .lg-award-pill-sword   { border-color: #4a5568; color: #cbd5e0; }
-html[data-theme="dark"] .lg-award-pill-crown   { border-color: #975a16; color: #fbd38d; }
-html[data-theme="dark"] .lg-award-pill-flame   { border-color: #9b2c2c; color: #fca5a5; }
-html[data-theme="dark"] .lg-award-pill-serpent { border-color: #276749; color: #9ae6b4; }
 /* Active state must out-rank the dark inactive tints above (same specificity, later wins) */
-html[data-theme="dark"] .lg-award-pill.lg-award-pill-active { color: var(--ork-text-on-accent); border-color: transparent; }
-html[data-theme="dark"] .lg-award-pill-battle.lg-award-pill-active  { background: #3b82f6; }
-html[data-theme="dark"] .lg-award-pill-sword.lg-award-pill-active   { background: #64748b; }
-html[data-theme="dark"] .lg-award-pill-crown.lg-award-pill-active   { background: #d97706; }
-html[data-theme="dark"] .lg-award-pill-flame.lg-award-pill-active   { background: #ef4444; }
-html[data-theme="dark"] .lg-award-pill-serpent.lg-award-pill-active { background: #22c55e; }
 html[data-theme="dark"] .lg-award-pill.lg-award-pill-active:not([class*="lg-award-pill-battle"]):not([class*="lg-award-pill-sword"]):not([class*="lg-award-pill-crown"]):not([class*="lg-award-pill-flame"]):not([class*="lg-award-pill-serpent"]) { background: var(--rp-accent); }
 html[data-theme="dark"] .lg-dual-range-track { background: var(--ork-border); }
 html[data-theme="dark"] .lg-showing-inactive tr[data-recent="0"] td.lg-col-player::after { background: var(--ork-bg-secondary); border-color: var(--ork-border); color: var(--ork-text-muted); }
-html[data-theme="dark"] .lg-cell-master { color: #c4b5fd; }
+html[data-theme="dark"] .lg-cell-master { color: var(--ork-badge-purple-text); }
 
 </style>
 

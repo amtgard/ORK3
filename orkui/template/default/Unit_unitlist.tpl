@@ -17,13 +17,12 @@ $_scope_pid  = (int)($ScopeParkId    ?? 0);
 	font-size: var(--ork-font-size-2xs); font-weight: 700; text-transform: uppercase;
 	letter-spacing: 0.04em; margin-left: 6px; vertical-align: middle;
 }
-.ul-badge-company   { background: #e0e7ff; color: #3730a3; }
-.ul-badge-household { background: #d1fae5; color: #065f46; }
-.ul-badge-event     { background: #fef3c7; color: #92400e; }
-.ul-badge-inactive  { background: #fee2e2; color: #991b1b; }
-html[data-theme="dark"] .ul-badge-inactive { background: #450a0a; color: #fca5a5; }
+.ul-badge-company   { background: var(--ork-badge-blue-bg); color: var(--ork-badge-blue-text); }
+.ul-badge-household { background: var(--ork-badge-green-bg); color: var(--ork-badge-green-text); }
+.ul-badge-event     { background: var(--ork-badge-gold-bg); color: var(--ork-badge-gold-text); }
+.ul-badge-inactive  { background: var(--ork-badge-red-bg); color: var(--ork-badge-red-text); }
 .ul-badge-retired  { background: var(--ork-badge-gray-bg); color: var(--ork-text-secondary); }
-html[data-theme="dark"] .ul-badge-retired { background: var(--ork-bg-tertiary); color: var(--ork-text-secondary); }
+html[data-theme="dark"] .ul-badge-retired { background: var(--ork-bg-tertiary); }
 .ul-name-link { font-weight: 600; color: var(--rp-accent); text-decoration: none; }
 .ul-name-link:hover { color: var(--rp-accent-mid); text-decoration: underline; }
 #ul-table td:first-child, #ul-table th:first-child { width: 50px; padding-right: 4px; }
@@ -76,7 +75,7 @@ html[data-theme="dark"] .ul-default-note i { color: var(--ork-link, #63b3ed); }
 
 /* Create Unit Modal */
 .uc-overlay {
-	position: fixed; inset: 0; background: rgba(0,0,0,0.45);
+	position: fixed; inset: 0; background: var(--ork-scrim);
 	display: flex; align-items: center; justify-content: center;
 	z-index: 1000; opacity: 0; pointer-events: none; transition: opacity 0.18s;
 }
@@ -99,13 +98,12 @@ html[data-theme="dark"] .ul-default-note i { color: var(--ork-link, #63b3ed); }
 html[data-theme="dark"] .uc-modal-title {
 	background: transparent !important; border: none !important; color: var(--ork-text-strong); text-shadow: none !important;
 }
-html[data-theme="dark"] .uc-modal { background: var(--ork-card-bg); }
 html[data-theme="dark"] .uc-modal-header { border-bottom-color: var(--ork-border); }
 html[data-theme="dark"] .uc-modal-footer { border-top-color: var(--ork-border); }
 html[data-theme="dark"] .uc-field label { color: var(--ork-text-muted); }
 html[data-theme="dark"] .uc-field input,
 html[data-theme="dark"] .uc-field select { background: var(--ork-bg-secondary); border-color: var(--ork-border); color: var(--ork-text); }
-html[data-theme="dark"] .uc-btn-secondary { background: var(--ork-bg-secondary); color: var(--ork-text-secondary); }
+html[data-theme="dark"] .uc-btn-secondary { background: var(--ork-bg-secondary); }
 html[data-theme="dark"] .uc-btn-secondary:hover { background: var(--ork-bg-tertiary); }
 .uc-close-btn { background: none; border: none; font-size: var(--ork-font-size-3xl); color: var(--ork-text-muted); cursor: pointer; line-height: 1; padding: 0 4px; }
 .uc-close-btn:hover { color: var(--ork-text); }

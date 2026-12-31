@@ -99,13 +99,13 @@ if (!empty($Players)) {
 <link rel="stylesheet" href="<?=HTTP_TEMPLATE?>default/style/reports.css?v=<?=filemtime(__DIR__.'/style/reports.css')?>">
 
 <style>
-.rp-table-area table.dataTable tbody tr.rp-row-eligible > td { background-color: #f0fff4; }
-.rp-table-area table.dataTable tbody tr.rp-row-eligible:hover > td { background-color: #e6ffed; }
-.rp-table-area table.dataTable tbody tr.rp-row-active-member > td { background-color: #ebf8ff; }
-.rp-table-area table.dataTable tbody tr.rp-row-active-member:hover > td { background-color: #dbeafe; }
-.rp-check { color: #276749; font-weight: 600; }
-.rp-cross { color: #c53030; font-weight: 600; }
-.rp-warn  { color: #c05621; font-weight: 600; }
+.rp-table-area table.dataTable tbody tr.rp-row-eligible > td { background-color: var(--ork-alert-success-bg); }
+.rp-table-area table.dataTable tbody tr.rp-row-eligible:hover > td { background-color: var(--ork-badge-green-bg); }
+.rp-table-area table.dataTable tbody tr.rp-row-active-member > td { background-color: var(--ork-alert-info-bg); }
+.rp-table-area table.dataTable tbody tr.rp-row-active-member:hover > td { background-color: var(--ork-badge-blue-bg); }
+.rp-check { color: var(--ork-badge-green-text); font-weight: 600; }
+.rp-cross { color: var(--ork-badge-red-text); font-weight: 600; }
+.rp-warn  { color: var(--ork-badge-orange-text); font-weight: 600; }
 .rp-not-supported {
 	background: var(--ork-card-bg); border: 1px solid var(--ork-border); border-radius: var(--ork-radius-lg); box-shadow: var(--ork-shadow-card);
 	padding: 40px 32px; text-align: center; color: var(--ork-text-muted); margin: 24px 0;
@@ -476,7 +476,7 @@ if (!empty($Players)) {
 			: '<span style="color:var(--ork-text-hint);"><i class="fas fa-times-circle"></i> No</span>';
 	} elseif ($ActiveMemberThreshold > 0) {
 		if (!empty($p['ActiveMember'])) {
-			$eligibleHtml = '<span class="rp-check" style="color:#2b6cb0;"><i class="fas fa-star"></i> Active</span>';
+			$eligibleHtml = '<span class="rp-check" style="color:var(--ork-badge-blue-text);"><i class="fas fa-star"></i> Active</span>';
 		} elseif (!empty($p['VotingEligible'])) {
 			$eligibleHtml = '<span class="rp-check"><i class="fas fa-check-circle"></i> Contributing</span>';
 		} else {

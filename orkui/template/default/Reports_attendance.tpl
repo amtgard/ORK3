@@ -245,9 +245,8 @@ if ($Type !== 'Event') {
 }
 .rp-view-btn-active { background: var(--ork-report-fill); color: var(--ork-text-on-accent); border-color: var(--ork-report-accent); }
 .rp-col-tip { margin-left: 3px; vertical-align: 1px; }
-.rp-att-key-ip { color: #4338ca; }
+.rp-att-key-ip { color: var(--ork-report-text); }
 .rp-att-key-on { color: #0369a1; }
-html[data-theme="dark"] .rp-att-key-ip { color: #a5b4fc; }
 html[data-theme="dark"] .rp-att-key-on { color: #7dd3fc; }
 </style>
 <link rel="stylesheet" href="https://cdn.datatables.net/1.13.8/css/jquery.dataTables.min.css">
@@ -263,7 +262,7 @@ html[data-theme="dark"] .rp-att-key-on { color: #7dd3fc; }
 				<i class="fas fa-users rp-header-icon"></i>
 				<h1 class="rp-header-title">Attendance</h1>
 <?php if ($_period_label): ?>
-				<span style="display:inline-flex;align-items:center;background:rgba(255,255,255,0.15);border:1px solid rgba(255,255,255,0.25);border-radius:var(--ork-radius-pill);padding:3px 11px;font-size:var(--ork-font-size-sm);font-weight:600;color:rgba(255,255,255,0.9);white-space:nowrap;"><?=htmlspecialchars($_period_label)?></span>
+				<span style="display:inline-flex;align-items:center;background:var(--ork-glass);border:1px solid var(--ork-glass-line);border-radius:var(--ork-radius-pill);padding:3px 11px;font-size:var(--ork-font-size-sm);font-weight:600;color:var(--ork-on-dark);white-space:nowrap;"><?=htmlspecialchars($_period_label)?></span>
 <?php endif; ?>
 			</div>
 <?php if ($scope_label): ?>

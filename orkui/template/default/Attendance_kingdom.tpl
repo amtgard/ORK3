@@ -152,7 +152,7 @@ $show_charts = $total > 0;
 /* ── Edit Attendance Modal ───────────────────────── */
 .att-edit-overlay {
 	display: none; position: fixed; inset: 0;
-	background: rgba(0,0,0,0.45); z-index: 9990;
+	background: var(--ork-scrim); z-index: 9990;
 	align-items: center; justify-content: center;
 }
 .att-edit-overlay.att-edit-open { display: flex; }
@@ -168,7 +168,7 @@ $show_charts = $total > 0;
 }
 .att-edit-modal-title { font-size: var(--ork-font-size-md); font-weight: 700; display: flex; align-items: center; gap: 8px; }
 .att-edit-modal-close {
-	background: none; border: none; color: rgba(255,255,255,0.7);
+	background: none; border: none; color: var(--ork-on-dark-soft);
 	font-size: var(--ork-font-size-3xl); cursor: pointer; padding: 0 2px; line-height: 1;
 }
 .att-edit-modal-close:hover { color: var(--ork-text-on-accent); }
@@ -237,19 +237,16 @@ $show_charts = $total > 0;
 /* =====================================================
    DARK MODE — Attendance form + edit modal (.att-*)
    ===================================================== */
-html[data-theme="dark"] .att-form-card { background: var(--ork-card-bg); border-color: var(--ork-border); }
 html[data-theme="dark"] .att-form-card-header { background: var(--ork-bg-secondary); color: var(--ork-text-secondary); border-bottom-color: var(--ork-border); }
 html[data-theme="dark"] .att-form-label { color: var(--ork-text-muted); }
 html[data-theme="dark"] .att-form-input, html[data-theme="dark"] .att-form-select { background: var(--ork-input-bg); border-color: var(--ork-input-border); color: var(--ork-text); }
 html[data-theme="dark"] .att-chart-card { background: var(--ork-card-bg); border-color: var(--ork-border); }
 html[data-theme="dark"] .att-chart-title { background: var(--ork-bg-secondary); color: var(--ork-text-secondary); border-bottom-color: var(--ork-border); }
 html[data-theme="dark"] .att-chart-title:hover { background: var(--ork-bg-tertiary); }
-html[data-theme="dark"] .att-edit-modal { background: var(--ork-card-bg); }
 html[data-theme="dark"] .att-edit-label { color: var(--ork-text-muted); }
 html[data-theme="dark"] .att-edit-input, html[data-theme="dark"] .att-edit-select { background: var(--ork-input-bg); border-color: var(--ork-input-border); color: var(--ork-text); }
-html[data-theme="dark"] .att-edit-feedback { background: var(--ork-alert-danger-bg); border-color: var(--ork-line-danger); color: var(--ork-badge-red-text); }
 html[data-theme="dark"] .att-edit-modal-footer { border-top-color: var(--ork-border); }
-html[data-theme="dark"] .att-edit-btn-cancel { background: var(--ork-bg-secondary); color: var(--ork-text); border-color: var(--ork-border); }
+html[data-theme="dark"] .att-edit-btn-cancel { border-color: var(--ork-border); }
 </style>
 
 <div class="rp-root">

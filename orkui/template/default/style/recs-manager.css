@@ -130,7 +130,7 @@ html[data-theme="dark"] .rm-modal-overlay {
     white-space: nowrap;
 }
 .rm-row:nth-child(even) { background: var(--rm-bg2); }
-.rm-row:hover { background: rgba(127, 127, 127, 0.10); }
+.rm-row:hover { background: var(--ork-glass-strong); }
 
 /* Sticky recipient column */
 .rm-col-recip { position: sticky; left: 0; z-index: 1; background: var(--rm-bg); }
@@ -186,39 +186,32 @@ a.rm-park:hover { color: var(--rm-accent); border-color: var(--rm-accent); }
     border-radius: var(--ork-radius-xs);
     border: 1px solid var(--rm-line);
 }
-.rm-badge-has { color: #8a6d00; background: rgba(240, 200, 0, 0.14); border-color: rgba(240, 200, 0, 0.4); }
+.rm-badge-has { color: var(--ork-badge-gold-text); background: var(--ork-badge-gold-bg); border-color: var(--ork-star); }
 /* Distinct from rm-badge-has on purpose: a Master peerage superseding the order
    is a different state from having been granted it, and green matches how the
    Court Planner already shows the same fact. */
-.rm-badge-master { color: #276749; background: rgba(72, 187, 120, 0.14); border-color: rgba(72, 187, 120, 0.45); }
-html[data-theme="dark"] .rm-badge-master { color: #9ae6b4; border-color: rgba(72,187,120,.4); }
-.rm-badge-below { color: var(--ork-badge-red-text); background: rgba(176, 48, 48, 0.10); border-color: rgba(176, 48, 48, 0.35); }
-html[data-theme="dark"] .rm-badge-has { color: #e0c860; }
+.rm-badge-master { color: var(--ork-badge-green-text); background: var(--ork-badge-green-bg); border-color: var(--ork-success-bright); }
+.rm-badge-below { color: var(--ork-badge-red-text); background: var(--ork-badge-red-bg); border-color: var(--ork-red-danger); }
 /* The dark block re-tuned every other badge but left this one on the light-mode
    --rm-danger: measured rgb(224,112,112) on rgb(30,33,39) = 2.03:1 at 11px.
    This is the badge that says the recipient has not reached the prerequisite
    rank, so it is the one that must not fade — lifted to the same treatment its
    siblings get. */
-html[data-theme="dark"] .rm-badge-below { color: var(--ork-badge-red-text); background: rgba(224, 112, 112, 0.14); border-color: rgba(224, 112, 112, 0.35); }
 /* Retired/deceased recipient. Distinct hue from "already has" (amber) and
    "dismissed" (grey) so three badges on one row stay tellable apart. */
-.rm-badge-retired { color: #6b4a9a; background: rgba(107, 74, 154, 0.12); border-color: rgba(107, 74, 154, 0.4); }
-html[data-theme="dark"] .rm-badge-retired { color: #c9b0f0; background: rgba(201, 176, 240, 0.14); border-color: rgba(201, 176, 240, 0.35); }
-.rm-badge-passlocal { color: #2c5f8b; background: rgba(44, 95, 139, 0.12); border-color: rgba(44, 95, 139, 0.4); }
-html[data-theme="dark"] .rm-badge-passlocal { color: #6fb0e6; }
+.rm-badge-retired { color: var(--ork-badge-purple-text); background: var(--ork-badge-purple-bg); border-color: var(--ork-mark-purple); }
+.rm-badge-passlocal { color: var(--ork-badge-blue-text); background: var(--ork-badge-blue-bg); border-color: var(--ork-link); }
 .rm-act-passlocal.rm-act-active, .rm-act-monarchy.rm-act-active { background: var(--rm-fill); color: var(--ork-text-on-accent); border-color: var(--rm-fill); }
 .rm-row[data-passlocal="1"] { box-shadow: inset 3px 0 0 var(--rm-accent); }
 /* A dismissed cluster is history, not a candidate: muted, with a neutral grey
    rule that cannot be confused with the blue pass-to-local one above. */
 .rm-row[data-dismissed="1"] { box-shadow: inset 3px 0 0 var(--ork-border-strong); opacity: 0.72; }
 .rm-row[data-dismissed="1"]:hover { opacity: 1; }
-.rm-badge-dismissed { color: var(--ork-badge-gray-text); background: rgba(90, 100, 114, 0.12); border-color: rgba(90, 100, 114, 0.4); }
-html[data-theme="dark"] .rm-badge-dismissed { color: var(--ork-badge-gray-text); background: rgba(183, 190, 201, 0.14); border-color: rgba(183, 190, 201, 0.35); }
+.rm-badge-dismissed { color: var(--ork-badge-gray-text); background: var(--ork-glass-strong); border-color: var(--ork-input-border); }
 /* A granted cluster is closed too, but because the award was given — green, so a
    grant never reads as a dismissal. Same muted row, green rule instead of grey. */
 .rm-row[data-granted="1"] { box-shadow: inset 3px 0 0 var(--ork-success-bright); }
-.rm-badge-granted { color: #276749; background: rgba(47, 133, 90, 0.12); border-color: rgba(47, 133, 90, 0.4); }
-html[data-theme="dark"] .rm-badge-granted { color: #9ae6b4; background: rgba(154, 230, 180, 0.14); border-color: rgba(154, 230, 180, 0.35); }
+.rm-badge-granted { color: var(--ork-badge-green-text); background: var(--ork-badge-green-bg); border-color: var(--ork-success-bright); }
 /* Two classes, not one: the base .rm-act rule below also sets color at (0,1,0)
    and comes later in source order, so a bare .rm-act-undelete silently loses. */
 .rm-act.rm-act-undelete { color: var(--ork-status-success); }
@@ -303,13 +296,10 @@ html[data-theme="dark"] .rm-badge-granted { color: #9ae6b4; background: rgba(154
     vertical-align: middle;
     box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.85);
 }
-.rm-trk-pending { background: #f6ad55; }
-.rm-trk-working { background: #faf089; }
-.rm-trk-done    { background: #68d391; }
-html[data-theme="dark"] .rm-trk-dot { box-shadow: 0 0 0 1.5px rgba(16, 22, 29, 0.7); }
-html[data-theme="dark"] .rm-trk-pending { background: #ed8936; }
-html[data-theme="dark"] .rm-trk-working { background: #ecc94b; }
-html[data-theme="dark"] .rm-trk-done    { background: #48bb78; }
+.rm-trk-pending { background: var(--ork-text-warn); }
+.rm-trk-working { background: var(--ork-badge-gold-bg); }
+.rm-trk-done    { background: var(--ork-success-bright); }
+html[data-theme="dark"] .rm-trk-dot { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--ork-bg-backdrop) 70%, transparent); }
 
 /* Action buttons */
 .rm-act {
@@ -421,17 +411,17 @@ html[data-theme="dark"] .rm-trk-done    { background: #48bb78; }
     cursor: pointer;
     font-size: var(--ork-font-size-base);
     padding: 5px 10px;
-    border: 1px solid rgba(255, 255, 255, 0.55);
+    border: 1px solid var(--ork-glass-line-strong);
     border-radius: var(--ork-radius-sm);
-    background: rgba(255, 255, 255, 0.12);
+    background: var(--ork-glass);
     color: var(--ork-text-on-accent);
 }
-.rm-bulk:hover { border-color: var(--ork-text-on-accent); background: rgba(255, 255, 255, 0.24); }
-.rm-bulk-dismiss:hover { border-color: var(--ork-line-danger); background: rgba(176, 48, 48, 0.55); color: var(--ork-text-on-accent); }
+.rm-bulk:hover { border-color: var(--ork-text-on-accent); background: var(--ork-glass-strong); }
+.rm-bulk-dismiss:hover { border-color: var(--ork-line-danger); background: var(--ork-btn-danger-bg); color: var(--ork-text-on-accent); }
 /* Disabled while a bulk batch is in flight (same in light and dark: the bar is navy). */
-.rm-bulk:disabled, .rm-bulk:disabled:hover { opacity: 0.5; cursor: default; border-color: rgba(255, 255, 255, 0.55); background: rgba(255, 255, 255, 0.12); }
+.rm-bulk:disabled, .rm-bulk:disabled:hover { opacity: 0.5; cursor: default; border-color: var(--ork-glass-line-strong); background: var(--ork-glass); }
 /* Locked by rights (see .rm-act-locked): hoverable for the tip, refused on click. */
-.rm-bulk.rm-bulk-locked, .rm-bulk.rm-bulk-locked:hover { opacity: 0.5; cursor: not-allowed; border-color: rgba(255, 255, 255, 0.55); background: rgba(255, 255, 255, 0.12); color: var(--ork-text-on-accent); }
+.rm-bulk.rm-bulk-locked, .rm-bulk.rm-bulk-locked:hover { opacity: 0.5; cursor: not-allowed; border-color: var(--ork-glass-line-strong); background: var(--ork-glass); color: var(--ork-text-on-accent); }
 
 /* Empty / error state row (a blank tbody is indistinguishable from a failed load) */
 .rm-staterow td {
@@ -465,7 +455,7 @@ html[data-theme="dark"] .rm-trk-done    { background: #48bb78; }
     font-size: var(--ork-font-size-base);
     color: var(--ork-text-on-accent);
     background: var(--ork-bg-dark);
-    border: 1px solid rgba(255, 255, 255, 0.12);
+    border: 1px solid var(--ork-glass-line);
     border-left: 4px solid var(--rm-accent);
     border-radius: var(--ork-radius-md);
     box-shadow: var(--ork-shadow-float);
@@ -498,7 +488,7 @@ html[data-theme="dark"] .rm-trk-done    { background: #48bb78; }
     border: 1px solid var(--rm-danger);
     border-radius: var(--ork-radius-md);
     color: var(--rm-danger);
-    background: rgba(176, 48, 48, 0.08);
+    background: var(--ork-wash-red);
     text-align: center;
 }
 
@@ -511,7 +501,7 @@ html[data-theme="dark"] .rm-trk-done    { background: #48bb78; }
     align-items: center;
     justify-content: center;
     padding: 20px;
-    background: rgba(0, 0, 0, 0.45);
+    background: var(--ork-scrim);
 }
 .rm-modal-overlay[hidden] { display: none; }
 .rm-modal {
@@ -623,7 +613,7 @@ html[data-theme="dark"] .rm-modal-title {
 .rm-field .rm-input, .rm-field textarea.rm-input { margin-bottom: 0; }
 .rm-field textarea.rm-input { resize: vertical; min-height: 56px; font-family: inherit; }
 .rm-field-hint { font-size: var(--ork-font-size-xs); color: var(--rm-muted); margin-top: 4px; line-height: 1.4; }
-.rm-form-error { background: rgba(176, 48, 48, 0.12); border: 1px solid var(--rm-danger); color: var(--rm-danger); font-size: var(--ork-font-size-base); padding: 7px 10px; border-radius: var(--ork-radius-md); margin-bottom: 12px; }
+.rm-form-error { background: var(--ork-wash-red); border: 1px solid var(--rm-danger); color: var(--rm-danger); font-size: var(--ork-font-size-base); padding: 7px 10px; border-radius: var(--ork-radius-md); margin-bottom: 12px; }
 .rm-form-error[hidden] { display: none; }
 .rm-radio-row { display: flex; align-items: center; gap: 7px; font-size: var(--ork-font-size-base); font-weight: 400; color: var(--rm-fg); margin: 4px 0; cursor: pointer; }
 .rm-radio-row input { margin: 0; }
@@ -640,17 +630,16 @@ html[data-theme="dark"] .rm-modal-title {
 .rm-officer-chip span { color: var(--rm-muted); }
 .rm-officer-chip:hover { border-color: var(--rm-accent); }
 .rm-officer-chip.rm-selected { background: var(--rm-fill); border-color: var(--rm-fill); color: var(--ork-text-on-accent); }
-.rm-officer-chip.rm-selected span { color: rgba(255, 255, 255, 0.85); }
+.rm-officer-chip.rm-selected span { color: var(--ork-on-dark); }
 /* Inline field hints */
 .rm-field-hint-inline { color: var(--rm-muted); font-weight: 400; font-size: var(--ork-font-size-xs); }
 /* Rank pills (select the rank being granted; green = already held) */
 .rm-rank-pills { display: flex; flex-wrap: wrap; gap: 5px; }
 .rm-rank-pill { width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; font-size: var(--ork-font-size-base); font-weight: 600; border: 1px solid var(--rm-line); border-radius: var(--ork-radius-md); background: var(--rm-bg); color: var(--rm-fg); cursor: pointer; user-select: none; }
 .rm-rank-pill:hover { border-color: var(--rm-accent); }
-.rm-rank-pill.rm-rank-held { background: #2f855a; border-color: #2f855a; color: var(--ork-text-on-accent); }
-.rm-rank-pill.rm-rank-forward { background: rgba(44, 95, 139, 0.14); border-color: var(--rm-accent); }
+.rm-rank-pill.rm-rank-held { background: var(--ork-rank-held); border-color: var(--ork-success-bright); color: var(--ork-text-strong); }
+.rm-rank-pill.rm-rank-forward { background: var(--ork-rank-next); color: var(--ork-text-strong); border-color: var(--rm-accent); }
 .rm-rank-pill.rm-rank-selected { outline: 2px solid var(--rm-accent); outline-offset: 1px; }
-html[data-theme="dark"] .rm-rank-pill.rm-rank-held { background: #38a169; border-color: #38a169; }
 
 /* Responsive card collapse (spec 0.8) — below 1250px the grid becomes stacked
    cards; threads 3, 4 and 6 extend this rather than owning it.

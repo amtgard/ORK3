@@ -494,31 +494,31 @@ html[data-theme="dark"] .hm-stat-value {
   text-shadow: 0 1px 3px rgba(0,0,0,0.3);
 }
 html[data-theme="dark"] .hm-stat-label {
-  color: rgba(255,255,255,0.6);
+  color: var(--ork-on-dark-muted);
 }
 html[data-theme="dark"] .hm-card-name {
   color: var(--ork-text-on-accent);
   text-shadow: 0 1px 3px rgba(0,0,0,0.3);
 }
 html[data-theme="dark"] .hm-card-stat {
-  color: rgba(255,255,255,0.6);
+  color: var(--ork-on-dark-muted);
 }
 html[data-theme="dark"] .hm-prinz-name {
   color: var(--ork-text-on-accent);
   text-shadow: 0 1px 2px rgba(0,0,0,0.3);
 }
 html[data-theme="dark"] .hm-prinz-stat {
-  color: rgba(255,255,255,0.55);
+  color: var(--ork-on-dark-muted);
 }
 html[data-theme="dark"] .hm-section-title {
   color: var(--ork-text-on-accent);
   text-shadow: 0 1px 2px rgba(0,0,0,0.2);
 }
 html[data-theme="dark"] .hm-section-title i {
-  color: rgba(255,255,255,0.7);
+  color: var(--ork-on-dark-soft);
 }
 html[data-theme="dark"] .hm-card-heraldry-wrap::after {
-  background: linear-gradient(to bottom, rgba(45,55,72,0) 0%, rgba(45,55,72,0.6) 40%, var(--ork-card-bg) 100%);
+  background: linear-gradient(to bottom, transparent 0%, var(--ork-scrim) 40%, var(--ork-card-bg) 100%);
 }
 html[data-theme="dark"] .hm-kingdom-card:hover {
   border-color: var(--ork-border-dark);

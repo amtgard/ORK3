@@ -189,12 +189,12 @@
 	border-radius: var(--ork-radius-md);
 }
 .sr-timer.sr-timer-warning {
-	background: #fffbeb;
-	color: #c05621;
+	background: var(--ork-alert-warning-bg);
+	color: var(--ork-badge-gold-text);
 }
 .sr-timer.sr-timer-expired {
-	background: #fff5f5;
-	color: #c53030;
+	background: var(--ork-bg-danger-soft);
+	color: var(--ork-badge-red-text);
 }
 /* A15: Inline password mismatch error */
 .sr-inline-error {
@@ -247,7 +247,7 @@ html[data-theme="dark"] .sr-btn-primary:disabled { background: var(--ork-bg-tert
 html[data-theme="dark"] .sr-expired-wrap h3 { color: var(--ork-text, #e2e8f0) !important; }
 html[data-theme="dark"] .sr-expired-wrap p { color: var(--ork-text-muted, #a0aec0); }
 html[data-theme="dark"] .sr-timer { background: var(--ork-bg-tertiary, #374151); color: var(--ork-text, #e2e8f0); }
-html[data-theme="dark"] .sr-timer.sr-timer-warning { background: #744210; color: #fbd38d; }
+html[data-theme="dark"] .sr-timer.sr-timer-warning { background: var(--ork-alert-warning-bg); color: var(--ork-badge-gold-text); }
 html[data-theme="dark"] .sr-timer.sr-timer-expired { background: var(--ork-alert-danger-bg, #742a2a); color: var(--ork-alert-danger-text, #feb2b2); }
 
 </style>

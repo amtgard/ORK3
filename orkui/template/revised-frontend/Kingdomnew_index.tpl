@@ -620,9 +620,8 @@
 			.kn-sub-gcal-btn:hover{background:#3367d6;color:#fff}
 			.kn-sub-webcal-btn{display:block;margin-top:6px;font-size:var(--ork-font-size-xs);color:var(--ork-text-muted);text-align:center;text-decoration:none}
 			.kn-sub-webcal-btn:hover{color:var(--ork-text-body)}
-			html[data-theme="dark"] .kn-sub-pop-title{color:var(--ork-text)}
-			html[data-theme="dark"] .kn-sub-url-input{background:var(--ork-input-bg);border-color:var(--ork-input-border);color:var(--ork-text)}
-			html[data-theme="dark"] .kn-sub-copy-btn{background:var(--ork-bg-tertiary);border-color:var(--ork-border);color:var(--ork-text-secondary)}
+						html[data-theme="dark"] .kn-sub-url-input{background:var(--ork-input-bg);border-color:var(--ork-input-border);color:var(--ork-text)}
+			html[data-theme="dark"] .kn-sub-copy-btn{background:var(--ork-bg-tertiary);color:var(--ork-text-secondary)}
 			html[data-theme="dark"] .kn-sub-copy-btn:hover{background:var(--ork-bg-secondary)}
 			html[data-theme="dark"] .kn-sub-webcal-btn{color:var(--ork-text-muted)}
 			html[data-theme="dark"] .kn-sub-webcal-btn:hover{color:var(--ork-text)}
@@ -1040,23 +1039,15 @@
 			html[data-theme="dark"] .kn-cp-header { color:var(--ork-text-strong); }
 			html[data-theme="dark"] .kn-cp-header:hover { color:var(--ork-text-on-accent); }
 			html[data-theme="dark"] .kn-cp-header-title i.fa-gavel { color:var(--ork-text-muted); }
-			html[data-theme="dark"] .kn-cp-court-card { background:var(--ork-card-bg); border-color:var(--ork-divider); }
-			html[data-theme="dark"] .kn-cp-court-name { color:var(--ork-text-strong); }
-			html[data-theme="dark"] .kn-cp-court-meta { color:var(--ork-text-muted); }
-			html[data-theme="dark"] .kn-cp-court-date { color:var(--ork-text-muted); }
-			html[data-theme="dark"] .kn-cp-badge-count { background:var(--ork-bg-tertiary); color:var(--ork-text-secondary); }
-			html[data-theme="dark"] .kn-cp-btn-link { border-color:var(--ork-divider); color:var(--ork-text-secondary); }
+						html[data-theme="dark"] .kn-cp-court-name { color:var(--ork-text-strong); }
+												html[data-theme="dark"] .kn-cp-btn-link { border-color:var(--ork-divider); color:var(--ork-text-secondary); }
 			html[data-theme="dark"] .kn-cp-btn-link:hover { background:var(--ork-surface-hover); color:var(--ork-text-on-accent); }
-			html[data-theme="dark"] .kn-cp-empty { border-color:var(--ork-divider); color:var(--ork-text-muted); }
-			/* Mode + staged badges */
-			.kn-cp-badge-mode { display:inline-flex; align-items:center; gap:4px; padding:3px 9px; border-radius:var(--ork-radius-2xl); font-size:var(--ork-font-size-xs); font-weight:700; background:#ebf8ff; color:#2b6cb0; }
-			.kn-cp-badge-mode-plan { background:#faf089; color:#744210; }
-			.kn-cp-badge-staged { display:inline-flex; align-items:center; gap:4px; padding:3px 9px; border-radius:var(--ork-radius-2xl); font-size:var(--ork-font-size-xs); font-weight:700; background:#fefcbf; color:#975a16; box-shadow:inset 0 0 0 1px rgba(151,90,22,.25); }
+						/* Mode + staged badges */
+			.kn-cp-badge-mode { display:inline-flex; align-items:center; gap:4px; padding:3px 9px; border-radius:var(--ork-radius-2xl); font-size:var(--ork-font-size-xs); font-weight:700; background:var(--ork-alert-info-bg); color:var(--ork-badge-blue-text); }
+			.kn-cp-badge-mode-plan { background:var(--ork-badge-gold-bg); color:var(--ork-badge-gold-text); }
+			.kn-cp-badge-staged { display:inline-flex; align-items:center; gap:4px; padding:3px 9px; border-radius:var(--ork-radius-2xl); font-size:var(--ork-font-size-xs); font-weight:700; background:var(--ork-badge-gold-bg); color:var(--ork-badge-gold-text); box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--ork-star) 25%, transparent); }
 			.kn-cp-badge-mode[data-tip]::after, .kn-cp-badge-staged[data-tip]::after { white-space:normal; width:max-content; max-width:240px; }
-			html[data-theme="dark"] .kn-cp-badge-mode { background:#1a2f45; color:#90cdf4; }
-			html[data-theme="dark"] .kn-cp-badge-mode-plan { background:#3d3512; color:#f6e05e; }
-			html[data-theme="dark"] .kn-cp-badge-staged { background:#3d3512; color:#f6e05e; box-shadow:inset 0 0 0 1px rgba(246,224,94,.3); }
-			/* Mode selector (create-court modal) */
+												/* Mode selector (create-court modal) */
 			.kn-cp-mode-opts { display:flex; gap:10px; }
 			.kn-cp-mode-opt { flex:1; border:1px solid var(--ork-border-dark); border-radius:var(--ork-radius-md); padding:10px 12px; cursor:pointer; display:block; transition:border-color .12s,background .12s,box-shadow .12s; }
 			.kn-cp-mode-opt input { position:absolute; opacity:0; pointer-events:none; }
@@ -1067,15 +1058,12 @@
 			html[data-theme="dark"] .kn-cp-mode-title { color:var(--ork-text-strong); }
 			html[data-theme="dark"] .kn-cp-mode-desc { color:var(--ork-text-muted); }
 			html[data-theme="dark"] .kn-cp-mode-sel .kn-cp-mode-desc { color: var(--ork-text-secondary); }
-			html[data-theme="dark"] .kn-cp-mode-opt.kn-cp-mode-sel { border-color:var(--ork-link); background:var(--ork-alert-info-bg); box-shadow:0 0 0 1px var(--ork-link); }
+			html[data-theme="dark"] .kn-cp-mode-opt.kn-cp-mode-sel { border-color:var(--ork-link); box-shadow:0 0 0 1px var(--ork-link); }
 			/* Status badge (class-driven so dark mode can re-tone it) */
-			.kn-cp-badge-draft     { background:#edf2f7; color:#718096; }
-			.kn-cp-badge-published { background:#ebf8ff; color:#2b6cb0; }
-			.kn-cp-badge-complete  { background:#f0fff4; color:#276749; }
-			html[data-theme="dark"] .kn-cp-badge-draft     { background:#2d3748; color:#cbd5e0; }
-			html[data-theme="dark"] .kn-cp-badge-published { background:#1a2f45; color:#90cdf4; }
-			html[data-theme="dark"] .kn-cp-badge-complete  { background:#1c3a2a; color:#9ae6b4; }
-			/* Mobile: court card stacks, Open becomes a full-width row action */
+			.kn-cp-badge-draft     { background:var(--ork-badge-gray-bg); color:var(--ork-badge-gray-text); }
+			.kn-cp-badge-published { background:var(--ork-alert-info-bg); color:var(--ork-badge-blue-text); }
+			.kn-cp-badge-complete  { background:var(--ork-alert-success-bg); color:var(--ork-badge-green-text); }
+												/* Mobile: court card stacks, Open becomes a full-width row action */
 			@media (max-width:600px) {
 				.kn-cp-court-card { flex-wrap:wrap; align-items:flex-start; }
 				.kn-cp-court-badges { flex-wrap:wrap; flex-shrink:1; }
@@ -2583,13 +2571,13 @@ var KnBannerConfig = {
 	margin-left: 4px; font-size: var(--ork-font-size-xs); cursor: default;
 	position: relative; top: -1px;
 }
-.kn-royal-monarch { color: #b7791f; }
-.kn-royal-regent  { color: #718096; }
+.kn-royal-monarch { color: var(--ork-badge-gold-text); }
+.kn-royal-regent  { color: var(--ork-text-muted); }
 
 /* Calendar royal-presence crowns — distinct per level (kingdom vs principality) and role */
 .kn-cal-royal-crown { font-size: 0.85em; }
-.kn-cal-royal-crown.kn-crown-km { color: #b7791f; }  /* kingdom monarch — gold */
-.kn-cal-royal-crown.kn-crown-kr { color: #a0aec0; }  /* kingdom regent — silver */
+.kn-cal-royal-crown.kn-crown-km { color: var(--ork-badge-gold-text); }  /* kingdom monarch — gold */
+.kn-cal-royal-crown.kn-crown-kr { color: var(--ork-text-hint); }  /* kingdom regent — silver */
 .kn-cal-royal-crown.kn-crown-pm { color: #2c5f8b; }  /* principality monarch — steel blue (matches Pr map pins) */
 .kn-cal-royal-crown.kn-crown-pr { color: #7ba0c4; }  /* principality regent — light steel */
 
@@ -2685,10 +2673,9 @@ html[data-theme="dark"] .kn-table { background: var(--ork-card-bg); border-color
 html[data-theme="dark"] .kn-table th { background: var(--ork-bg-secondary); color: var(--ork-text-secondary); border-color: var(--ork-border); text-shadow: none; }
 html[data-theme="dark"] .kn-table td { color: var(--ork-text-secondary); border-color: var(--ork-border); }
 html[data-theme="dark"] .kn-row-link:hover { background: var(--ork-bg-tertiary); }
-html[data-theme="dark"] .kn-sub-pop { background: var(--ork-card-bg); border-color: var(--ork-border); }
-html[data-theme="dark"] .kn-sub-pop-title { color: var(--ork-text); }
+html[data-theme="dark"] .kn-sub-pop { border-color: var(--ork-border); }
 html[data-theme="dark"] .kn-sub-url-input { background: var(--ork-input-bg); border-color: var(--ork-input-border); color: var(--ork-text); }
-html[data-theme="dark"] .kn-sub-copy-btn { background: var(--ork-bg-secondary); border-color: var(--ork-border); color: var(--ork-text-secondary); }
+html[data-theme="dark"] .kn-sub-copy-btn { background: var(--ork-bg-secondary); color: var(--ork-text-secondary); }
 html[data-theme="dark"] .kn-sub-copy-btn:hover { background: var(--ork-bg-tertiary); }
 html[data-theme="dark"] .kn-sub-webcal-btn { color: var(--ork-text-muted); }
 html[data-theme="dark"] .kn-sub-webcal-btn:hover { color: var(--ork-text-secondary); }
@@ -2722,15 +2709,11 @@ html[data-theme="dark"] .kn-sidebar { background: var(--ork-bg-secondary); borde
 /* Royal crowns / copy-link / data-tip — dark mode */
 html[data-theme="dark"] [data-tip]::after { background: var(--ork-tip-bg); color: var(--ork-tip-text); box-shadow: 0 0 0 1px var(--ork-border); }
 html[data-theme="dark"] [data-tip]::before { border-top-color: var(--ork-tip-bg); }
-html[data-theme="dark"] .kn-royal-monarch { color: #f6ad55; }
-html[data-theme="dark"] .kn-royal-regent  { color: #cbd5e0; }
-html[data-theme="dark"] .kn-cal-royal-crown.kn-crown-km { color: #f6ad55; }
-html[data-theme="dark"] .kn-cal-royal-crown.kn-crown-kr { color: #cbd5e0; }
 html[data-theme="dark"] .kn-cal-royal-crown.kn-crown-pm { color: #63b3ed; }
 html[data-theme="dark"] .kn-cal-royal-crown.kn-crown-pr { color: #90cdf4; }
 html[data-theme="dark"] .kn-copy-link { color: var(--ork-text-muted); }
 html[data-theme="dark"] .kn-copy-link:hover { color: var(--ork-link); }
-html[data-theme="dark"] .kn-copy-link.kn-copied::after { background: var(--ork-tip-bg); color: var(--ork-tip-text); box-shadow: 0 0 0 1px var(--ork-border); }
+html[data-theme="dark"] .kn-copy-link.kn-copied::after { color: var(--ork-tip-text); box-shadow: 0 0 0 1px var(--ork-border); }
 
 /* ============================================================
 
@@ -2758,22 +2741,17 @@ html[data-theme="dark"] .kn-copy-link.kn-copied::after { background: var(--ork-t
 #kn-cfe-results .kn-ac-row-meta { font-size: var(--ork-font-size-xs); color: var(--ork-text-muted); margin-top: 1px; }
 #kn-cfe-results .kn-ac-empty { padding: 10px; color: var(--ork-text-hint); font-style: italic; font-size: var(--ork-font-size-sm); }
 
-html[data-theme="dark"] .kn-cfe-wrap { background: var(--ork-bg-secondary); border-color: var(--ork-border); }
-html[data-theme="dark"] .kn-cfe-toggle { color: var(--ork-text); }
+html[data-theme="dark"] .kn-cfe-wrap { background: var(--ork-bg-secondary); }
 html[data-theme="dark"] .kn-cfe-toggle:hover { background: var(--ork-bg-tertiary); }
 html[data-theme="dark"] .kn-cfe-chev { color: var(--ork-text-muted); }
-html[data-theme="dark"] .kn-cfe-body { background: var(--ork-card-bg); border-top-color: var(--ork-border); }
+html[data-theme="dark"] .kn-cfe-body { border-top-color: var(--ork-border); }
 html[data-theme="dark"] .kn-cfe-chip { background: var(--ork-bg-navy); border-color: var(--ork-line-info); color: var(--ork-link-bright); }
 html[data-theme="dark"] .kn-cfe-chip-clear { color: var(--ork-link-bright); }
 html[data-theme="dark"] .kn-cfe-chip-clear:hover { color: var(--ork-alert-info-text); }
 html[data-theme="dark"] .kn-cfe-mod-title { color: var(--ork-text-secondary); }
-html[data-theme="dark"] .kn-cfe-mod-row { color: var(--ork-text); }
-html[data-theme="dark"] .kn-cfe-mod-hint { color: var(--ork-text-muted); }
 html[data-theme="dark"] .kn-cfe-mod-all { border-bottom-color: var(--ork-border); }
 html[data-theme="dark"] #kn-cfe-results .kn-ac-row { border-bottom-color: var(--ork-border); }
 html[data-theme="dark"] #kn-cfe-results .kn-ac-row:hover, html[data-theme="dark"] #kn-cfe-results .kn-ac-row.kn-ac-active { background: var(--ork-bg-tertiary); }
-html[data-theme="dark"] #kn-cfe-results .kn-ac-row-title { color: var(--ork-text); }
-html[data-theme="dark"] #kn-cfe-results .kn-ac-row-meta { color: var(--ork-text-muted); }
 html[data-theme="dark"] #kn-cfe-results .kn-ac-empty { color: var(--ork-text-muted); }
 
 </style>
@@ -2894,7 +2872,7 @@ html[data-theme="dark"] #kn-cfe-results .kn-ac-empty { color: var(--ork-text-mut
 <!-- [TOURNAMENTS HIDDEN] add-tournament modal -->
 
 <!-- QR Code Modal -->
-<div id="kn-qr-overlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:var(--z-modal-top)" onclick="if(event.target===this)knCloseQrModal()">
+<div id="kn-qr-overlay" style="display:none;position:fixed;inset:0;background:var(--ork-scrim);z-index:var(--z-modal-top)" onclick="if(event.target===this)knCloseQrModal()">
 	<div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:var(--ork-card-bg);color:var(--ork-text);border-radius:var(--ork-radius-2xl);padding:28px 28px 20px;box-shadow:var(--ork-shadow-dialog);max-width:320px;width:calc(100vw - 40px);text-align:center">
 		<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
 			<span style="font-weight:700;font-size:var(--ork-font-size-lg);color:var(--ork-text,#2d3748)"><i class="fas fa-qrcode" style="margin-right:8px;color:var(--ork-link,#2b6cb0)"></i>Scan to Sign In</span>

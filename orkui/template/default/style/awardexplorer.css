@@ -210,7 +210,7 @@ html.ae-help-lock #newmenu { border-right: var(--ae-help-gutter, 0px) solid tran
     justify-content    : center;
     padding            : 16px;
     box-sizing         : border-box;
-    background         : rgba(0, 0, 0, 0.5);
+    background         : var(--ork-scrim);
     opacity            : 0;
     transition         : opacity 0.2s ease;
     overscroll-behavior: contain;

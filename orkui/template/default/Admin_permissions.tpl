@@ -56,8 +56,8 @@
 .ap-section i { color:var(--rp-text-muted); }
 
 /* Explainer box */
-.ap-explainer { background:#f0faf4; border:1px solid #c6e8d4; border-radius:var(--ork-radius-lg); padding:14px 16px; margin-bottom:14px; font-size:var(--ork-font-size-base); color:var(--rp-text-body); }
-.ap-explainer-title { font-size:var(--ork-font-size-xs); font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:#276749; margin-bottom:10px; display:flex; align-items:center; gap:6px; }
+.ap-explainer { background:var(--ork-alert-success-bg); border:1px solid var(--ork-alert-success-border); border-radius:var(--ork-radius-lg); padding:14px 16px; margin-bottom:14px; font-size:var(--ork-font-size-base); color:var(--rp-text-body); }
+.ap-explainer-title { font-size:var(--ork-font-size-xs); font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--ork-badge-green-text); margin-bottom:10px; display:flex; align-items:center; gap:6px; }
 .ap-roles { display:flex; gap:10px; flex-wrap:wrap; }
 .ap-role-block { flex:1; min-width:160px; background:var(--ork-card-bg); border:1px solid var(--ork-line-success); border-radius:var(--ork-radius-md); padding:10px 12px; }
 .ap-role-block-title { display:flex; align-items:center; gap:7px; margin-bottom:6px; }
@@ -77,9 +77,9 @@
 
 /* Role badges */
 .ap-role { display:inline-block; padding:2px 8px; border-radius:var(--ork-radius-xl); font-size:var(--ork-font-size-xs); font-weight:700; letter-spacing:.04em; text-transform:uppercase; }
-.ap-role-create { background:#ebf8f3; color:#276749; }
-.ap-role-edit   { background:#ebf4ff; color:#2b6cb0; }
-.ap-role-admin  { background:#fff5f5; color:#c53030; }
+.ap-role-create { background:var(--ork-badge-green-bg); color:var(--ork-badge-green-text); }
+.ap-role-edit   { background:var(--ork-alert-info-bg); color:var(--ork-badge-blue-text); }
+.ap-role-admin  { background:var(--ork-bg-danger-soft); color:var(--ork-badge-red-text); }
 
 /* Officer role pill */
 .ap-officer { display:inline-block; padding:2px 7px; border-radius:var(--ork-radius-xl); font-size:var(--ork-font-size-2xs); font-weight:600; background:var(--ork-badge-orange-bg); color:var(--ork-badge-yellow-text); letter-spacing:.03em; margin-left:5px; }
@@ -104,21 +104,20 @@
 .kn-ac-item:last-child { border-bottom:none; }
 .kn-ac-item:hover, .kn-ac-item:focus, .kn-ac-item.kn-ac-focused { background:var(--ork-alert-info-bg); color:var(--ork-text-info); outline:none; }
 
-html[data-theme="dark"] .kn-ac-results { background:var(--ork-card-bg); border-color:var(--ork-border); box-shadow:var(--ork-shadow-dropdown); }
-html[data-theme="dark"] .kn-ac-item { color:var(--ork-text); border-bottom-color:var(--ork-border); }
+html[data-theme="dark"] .kn-ac-results { border-color:var(--ork-border); }
+html[data-theme="dark"] .kn-ac-item { border-bottom-color:var(--ork-border); }
 html[data-theme="dark"] .kn-ac-item:hover,
 html[data-theme="dark"] .kn-ac-item:focus,
-html[data-theme="dark"] .kn-ac-item.kn-ac-focused { background:var(--ork-bg-tertiary); color:var(--ork-link-bright); outline:none; }
+html[data-theme="dark"] .kn-ac-item.kn-ac-focused { background:var(--ork-bg-tertiary); color:var(--ork-link-bright); }
 
-html[data-theme="dark"] .ap-card { background:var(--ork-card-bg); border-color:var(--ork-border); }
 html[data-theme="dark"] .ap-field input,
 html[data-theme="dark"] .ap-field select { background:var(--ork-input-bg); border-color:var(--ork-input-border); color:var(--ork-text); }
 html[data-theme="dark"] .ap-table td { color:var(--ork-text-secondary); border-bottom-color:var(--ork-border); }
 html[data-theme="dark"] .ap-table tr:hover td { background:var(--ork-bg-tertiary); }
 html[data-theme="dark"] .ap-role-block { background:var(--ork-bg-secondary); border-color:var(--ork-border); }
-html[data-theme="dark"] .ap-explainer { background:rgba(56,161,105,0.1); border-color:rgba(56,161,105,0.3); color:var(--ork-text-secondary); }
-html[data-theme="dark"] .ap-del { border-color:rgba(197,48,48,0.4); color:var(--ork-status-danger); }
-html[data-theme="dark"] .ap-del:hover { background:rgba(197,48,48,0.15); }
+html[data-theme="dark"] .ap-explainer { background:var(--ork-alert-success-bg); border-color:var(--ork-alert-success-border); color:var(--ork-text-secondary); }
+html[data-theme="dark"] .ap-del { border-color:var(--ork-line-danger); color:var(--ork-status-danger); }
+html[data-theme="dark"] .ap-del:hover { background:var(--ork-wash-red); }
 html[data-theme="dark"] .ap-del.ap-del-confirm { background:var(--ork-btn-danger-bg); border-color:var(--ork-btn-danger-bg); color:var(--ork-text-on-accent); }
 
 </style>

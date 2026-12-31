@@ -79,8 +79,8 @@ $_hr_label = match($_hr_type) {
 	background: linear-gradient(
 		to bottom,
 		transparent 35%,
-		rgba(15, 23, 42, 0.55) 65%,
-		rgba(15, 23, 42, 0.85) 100%
+		var(--ork-scrim) 65%,
+		var(--ork-scrim-strong) 100%
 	);
 	display: flex;
 	flex-direction: column;
@@ -104,7 +104,7 @@ $_hr_label = match($_hr_type) {
 	word-break: break-word;
 }
 .hw-card-meta {
-	color: rgba(255,255,255,0.72);
+	color: var(--ork-on-dark-soft);
 	font-size: var(--ork-font-size-2xs);
 	margin-top: 2px;
 	text-shadow: 0 1px 2px rgba(0,0,0,0.5);

@@ -147,17 +147,9 @@ $rfu_fmt_date = static function ($d) {
 	/* defeat any inherited heading styling */
 	border: 1px solid transparent; text-shadow: none;
 }
-.rfu-delta-up   { background: #dcfce7; color: #15803d; border-color: #bbf7d0; }
-.rfu-delta-down { background: #fee2e2; color: #b91c1c; border-color: #fecaca; }
+.rfu-delta-up   { background: var(--ork-badge-green-bg); color: var(--ork-badge-green-text); border-color: var(--ork-alert-success-border); }
+.rfu-delta-down { background: var(--ork-badge-red-bg); color: var(--ork-badge-red-text); border-color: var(--ork-line-danger); }
 .rfu-delta-flat { background: var(--rp-bg-light); color: var(--rp-text-muted); border-color: var(--rp-border); }
-[data-theme="dark"] .rfu-delta-up   { background: rgba(16,185,129,.16);  color: #6ee7b7; border-color: rgba(16,185,129,.35); }
-[data-theme="dark"] .rfu-delta-down { background: rgba(239,68,68,.16);   color: #fca5a5; border-color: rgba(239,68,68,.35); }
-[data-theme="dark"] .rfu-delta-flat { background: rgba(148,163,184,.14); color: #cbd5e0; border-color: rgba(148,163,184,.3); }
-@media (prefers-color-scheme: dark) {
-	:root:not([data-theme="light"]) .rfu-delta-up   { background: rgba(16,185,129,.16);  color: #6ee7b7; border-color: rgba(16,185,129,.35); }
-	:root:not([data-theme="light"]) .rfu-delta-down { background: rgba(239,68,68,.16);   color: #fca5a5; border-color: rgba(239,68,68,.35); }
-	:root:not([data-theme="light"]) .rfu-delta-flat { background: rgba(148,163,184,.14); color: #cbd5e0; border-color: rgba(148,163,184,.3); }
-}
 
 /* ── Hint (CSS data-tip, no native title) ── */
 .rfu-hint {

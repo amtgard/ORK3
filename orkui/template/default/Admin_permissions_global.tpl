@@ -26,22 +26,22 @@
 .ap-section { font-size:var(--ork-font-size-base); font-weight:700; color:var(--rp-text-body); margin:24px 0 10px; display:flex; align-items:center; gap:7px; padding-bottom:7px; border-bottom:1px solid var(--rp-border); }
 .ap-section i { color:var(--rp-text-muted); }
 
-.ap-explainer { background:#f0faf4; border:1px solid #c6e8d4; border-radius:var(--ork-radius-lg); padding:14px 16px; margin-bottom:14px; font-size:var(--ork-font-size-base); color:var(--rp-text-body); }
-.ap-explainer-title { font-size:var(--ork-font-size-xs); font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:#276749; margin-bottom:8px; display:flex; align-items:center; gap:6px; }
+.ap-explainer { background:var(--ork-alert-success-bg); border:1px solid var(--ork-alert-success-border); border-radius:var(--ork-radius-lg); padding:14px 16px; margin-bottom:14px; font-size:var(--ork-font-size-base); color:var(--rp-text-body); }
+.ap-explainer-title { font-size:var(--ork-font-size-xs); font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--ork-badge-green-text); margin-bottom:8px; display:flex; align-items:center; gap:6px; }
 /* Guide pointer inside the notice: a button in the box's own green, with a
    three-beat ring pulse on load so the eye lands on it, then still. */
 .ap-guide-row { display:flex; align-items:center; flex-wrap:wrap; gap:8px 12px; margin-top:12px; }
-.ap-guide-link { display:inline-flex; align-items:center; gap:8px; padding:8px 14px; border-radius:var(--ork-radius-lg); background:#276749; color:#fff; font-size:var(--ork-font-size-base); font-weight:600; text-decoration:none; box-shadow:0 0 0 0 rgba(39,103,73,0.45); animation:ap-guide-pulse 1.6s ease-out 0.6s 3; }
-.ap-guide-link strong { font-weight:800; color:#fff; }
-.ap-guide-link:hover { background:#22543d; color:#fff; text-decoration:none; animation:none; }
-.ap-guide-link:focus-visible { outline:2px solid #276749; outline-offset:2px; }
+.ap-guide-link { display:inline-flex; align-items:center; gap:8px; padding:8px 14px; border-radius:var(--ork-radius-lg); background:var(--ork-btn-success-bg); color:var(--ork-text-on-accent); font-size:var(--ork-font-size-base); font-weight:600; text-decoration:none; box-shadow:0 0 0 0 color-mix(in srgb, var(--ork-success-bright) 50%, transparent); animation:ap-guide-pulse 1.6s ease-out 0.6s 3; }
+.ap-guide-link strong { font-weight:800; color:var(--ork-text-on-accent); }
+.ap-guide-link:hover { background:var(--ork-btn-success-hover-bg); color:var(--ork-text-on-accent); text-decoration:none; animation:none; }
+.ap-guide-link:focus-visible { outline:2px solid var(--ork-success-bright); outline-offset:2px; }
 .ap-guide-note { font-size:var(--ork-font-size-base); color:var(--rp-text-body); }
 /* !important answers orkui.css's global dark link tint, as .pn-crumb does (project pattern). */
-html[data-theme="dark"] .ap-guide-link { background:#38a169; color:#0b1f14 !important; box-shadow:0 0 0 0 rgba(154,230,180,0.5); }
-html[data-theme="dark"] .ap-guide-link strong { color:#0b1f14; }
-html[data-theme="dark"] .ap-guide-link:hover { background:#48bb78; color:#0b1f14 !important; }
+html[data-theme="dark"] .ap-guide-link { background:var(--ork-btn-success-bg); color:var(--ork-text-on-accent) !important; box-shadow:0 0 0 0 color-mix(in srgb, var(--ork-success-bright) 50%, transparent); }
+html[data-theme="dark"] .ap-guide-link strong { color:var(--ork-text-on-accent); }
+html[data-theme="dark"] .ap-guide-link:hover { background:var(--ork-btn-success-hover-bg); color:var(--ork-text-on-accent) !important; }
 html[data-theme="dark"] .ap-guide-note { color:var(--ork-text-secondary); }
-@keyframes ap-guide-pulse { 0% { box-shadow:0 0 0 0 rgba(39,103,73,0.45); } 70% { box-shadow:0 0 0 12px rgba(39,103,73,0); } 100% { box-shadow:0 0 0 0 rgba(39,103,73,0); } }
+@keyframes ap-guide-pulse { 0% { box-shadow:0 0 0 0 color-mix(in srgb, var(--ork-success-bright) 50%, transparent); } 70% { box-shadow:0 0 0 12px transparent; } 100% { box-shadow:0 0 0 0 transparent; } }
 @media (prefers-reduced-motion: reduce) { .ap-guide-link { animation:none; } }
 @media (max-width:600px) { .ap-guide-link { width:100%; justify-content:center; min-height:44px; } }
 
@@ -53,7 +53,7 @@ html[data-theme="dark"] .ap-guide-note { color:var(--ork-text-secondary); }
 .ap-table tr:hover td { background:var(--ork-bg-secondary); }
 
 .ap-role { display:inline-block; padding:2px 8px; border-radius:var(--ork-radius-xl); font-size:var(--ork-font-size-xs); font-weight:700; letter-spacing:.04em; text-transform:uppercase; }
-.ap-role-admin { background:#fff5f5; color:#c53030; }
+.ap-role-admin { background:var(--ork-bg-danger-soft); color:var(--ork-badge-red-text); }
 
 .ap-del { background:none; border:1px solid var(--ork-line-danger-soft); color:var(--ork-red-danger); border-radius:var(--ork-radius-sm); padding:3px 10px; font-size:var(--ork-font-size-sm); cursor:pointer; font-family:inherit; }
 .ap-del:hover { background:var(--ork-alert-danger-bg); }
@@ -81,22 +81,20 @@ html[data-theme="dark"] .ap-guide-note { color:var(--ork-text-secondary); }
 /* =====================================================
    DARK MODE
    ===================================================== */
-html[data-theme="dark"] .ap-card { background:var(--ork-card-bg); border-color:var(--ork-border); }
 html[data-theme="dark"] .ap-card-header { background:var(--ork-bg-secondary); border-bottom-color:var(--ork-border); color:var(--ork-text-muted); }
 html[data-theme="dark"] .ap-field input { background:var(--ork-input-bg); border-color:var(--ork-input-border); color:var(--ork-text); }
 html[data-theme="dark"] .ap-section { color:var(--ork-text-secondary); border-bottom-color:var(--ork-border); }
-html[data-theme="dark"] .ap-explainer { background:rgba(56,161,105,0.1); border-color:rgba(56,161,105,0.3); color:var(--ork-text-secondary); }
-html[data-theme="dark"] .ap-explainer-title { color:#9ae6b4; }
+html[data-theme="dark"] .ap-explainer { background:var(--ork-alert-success-bg); border-color:var(--ork-alert-success-border); color:var(--ork-text-secondary); }
 html[data-theme="dark"] .ap-table th { background:var(--ork-bg-secondary); border-bottom-color:var(--ork-border); color:var(--ork-text-muted); text-shadow:none; }
 html[data-theme="dark"] .ap-table td { border-bottom-color:var(--ork-border); color:var(--ork-text-secondary); }
 html[data-theme="dark"] .ap-table tr:hover td { background:var(--ork-bg-tertiary); }
-html[data-theme="dark"] .ap-role-admin { background:rgba(197,48,48,0.15); color:#feb2b2; }
-html[data-theme="dark"] .ap-del { border-color:rgba(197,48,48,0.4); color:var(--ork-status-danger); }
-html[data-theme="dark"] .ap-del:hover { background:rgba(197,48,48,0.15); }
+html[data-theme="dark"] .ap-role-admin { background:var(--ork-bg-danger-soft); }
+html[data-theme="dark"] .ap-del { border-color:var(--ork-line-danger); color:var(--ork-status-danger); }
+html[data-theme="dark"] .ap-del:hover { background:var(--ork-wash-red); }
 html[data-theme="dark"] .ap-del.ap-del-confirm { background:var(--ork-btn-danger-bg); border-color:var(--ork-btn-danger-bg); color:var(--ork-text-on-accent); }
 html[data-theme="dark"] .ap-empty { color:var(--ork-text-muted); }
-html[data-theme="dark"] .kn-ac-results { background:var(--ork-card-bg); border-color:var(--ork-border); box-shadow:var(--ork-shadow-dropdown); }
-html[data-theme="dark"] .kn-ac-item { color:var(--ork-text); border-bottom-color:var(--ork-border); }
+html[data-theme="dark"] .kn-ac-results { border-color:var(--ork-border); }
+html[data-theme="dark"] .kn-ac-item { border-bottom-color:var(--ork-border); }
 html[data-theme="dark"] .kn-ac-item:hover, html[data-theme="dark"] .kn-ac-item.kn-ac-focused { background:var(--ork-bg-tertiary); color:var(--ork-link-bright); }
 html[data-theme="dark"] .gp-kd-tile { background:var(--ork-card-bg); border-color:var(--ork-border); color:var(--ork-text-secondary); }
 html[data-theme="dark"] .gp-kd-tile:hover { border-color:var(--rp-accent); box-shadow:var(--ork-shadow-card-hover); color:var(--ork-text); }

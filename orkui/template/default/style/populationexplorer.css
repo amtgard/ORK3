@@ -150,7 +150,7 @@ html[data-theme="dark"] .pe-root h3.pe-empty-title {
     color          : inherit;
     cursor         : pointer;
 }
-.pe-banner-dismiss:hover { background: rgba(0,0,0,0.06); }
+.pe-banner-dismiss:hover { background: var(--ork-shade); }
 .pe-banner-dismiss:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
 
 .pe-toast {
@@ -385,7 +385,7 @@ html[data-theme="dark"] .pe-root h3.pe-empty-title {
     border-radius        : var(--ork-radius-md);
     min-width            : 0;
 }
-.pe-rule:hover { background: rgba(67,56,202,0.035); }
+.pe-rule:hover { background: var(--ork-wash-blue); }
 .pe-rule.pe-invalid { border-color: var(--pe-danger); background: var(--pe-danger-soft); }
 .pe-rule-crit { grid-area: crit; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .pe-rule-op   { grid-area: op; min-width: 0; }
@@ -464,7 +464,7 @@ html[data-theme="dark"] .pe-root h3.pe-empty-title {
     cursor         : pointer;
     flex-shrink    : 0;
 }
-.pe-chip-x:hover { background: rgba(67,56,202,0.15); }
+.pe-chip-x:hover { background: var(--ork-wash-blue); }
 .pe-chips input.pe-chip-input {
     flex       : 1 1 80px;
     min-width  : 60px;
@@ -768,20 +768,14 @@ html[data-theme="dark"] .pe-root h3.pe-empty-title {
 /* =====================================================
    DARK MODE — html[data-theme="dark"]
    ===================================================== */
-html[data-theme="dark"] .pe-empty-page { background: var(--ork-card-bg); border-color: var(--ork-border); }
-html[data-theme="dark"] .pe-group { background: var(--ork-card-bg); border-color: var(--ork-border); border-left-color: var(--pe-accent); }
-html[data-theme="dark"] .pe-group-root { background: transparent; }
+html[data-theme="dark"] .pe-group { border-left-color: var(--pe-accent); }
 html[data-theme="dark"] .pe-depth-2 { background: var(--ork-bg); }
-html[data-theme="dark"] .pe-depth-3 { background: var(--ork-card-bg); border-left-color: var(--pe-or); }
 html[data-theme="dark"] .pe-group.pe-invalid { border-color: var(--pe-danger); }
-html[data-theme="dark"] .pe-seg { background: var(--ork-input-bg); border-color: var(--ork-input-border); }
 html[data-theme="dark"] .pe-seg-btn { color: var(--ork-text-secondary); }
 html[data-theme="dark"] .pe-seg-btn.is-active { color: var(--ork-text-on-accent); }
-html[data-theme="dark"] .pe-rule:hover { background: rgba(255,255,255,0.03); }
-html[data-theme="dark"] .pe-rule.pe-invalid { border-color: var(--pe-danger); background: var(--pe-danger-soft); }
+html[data-theme="dark"] .pe-rule:hover { background: var(--ork-wash-blue); }
 html[data-theme="dark"] .pe-rule-error { color: var(--ork-badge-red-text); } /* readable on the invalid tint */
-html[data-theme="dark"] .pe-chip-x:hover { background: rgba(255,255,255,0.15); }
-html[data-theme="dark"] .pe-chip-list { background: var(--ork-card-bg); border-color: var(--ork-border); }
+html[data-theme="dark"] .pe-chip-x:hover { background: var(--ork-wash-blue); }
 html[data-theme="dark"] .pe-chip-opt { color: var(--ork-text-strong); }
 html[data-theme="dark"] .pe-chip-opt:hover,
 html[data-theme="dark"] .pe-chip-opt.is-active { background: var(--ork-report-tint); color: var(--ork-text-strong); }
@@ -806,7 +800,7 @@ html[data-theme="dark"] .pe-chips input.pe-chip-input::placeholder { color: var(
 html[data-theme="dark"] #theme_container .pe-root .pe-input:focus,
 html[data-theme="dark"] .pe-root .pe-input:focus { border-color: var(--ork-report-accent); box-shadow: var(--ork-shadow-focus-indigo); }
 html[data-theme="dark"] .pe-chips.is-open,
-html[data-theme="dark"] .pe-chips:focus-within { border-color: var(--ork-report-accent); box-shadow: var(--ork-shadow-focus-indigo); }
+html[data-theme="dark"] .pe-chips:focus-within { border-color: var(--ork-report-accent); }
 html[data-theme="dark"] .pe-btn-add { color: var(--ork-report-accent-mid); border-color: var(--ork-border); }
 html[data-theme="dark"] .pe-btn-add:hover:not(.is-disabled) { border-color: var(--ork-report-accent); background: var(--ork-report-tint); }
 html[data-theme="dark"] .pe-btn-link,
@@ -816,7 +810,7 @@ html[data-theme="dark"] .pe-btn-action { background: var(--ork-bg-tertiary); bor
 html[data-theme="dark"] .pe-btn-action:hover:not(.is-disabled) { background: var(--ork-report-tint); border-color: var(--ork-report-accent); color: var(--ork-report-text); }
 html[data-theme="dark"] .pe-btn-action:focus-visible { outline-color: var(--ork-report-accent); }
 html[data-theme="dark"] .pe-btn-remove:hover { border-color: var(--ork-line-danger); }
-html[data-theme="dark"] .pe-banner-dismiss:hover { background: rgba(255,255,255,0.08); }
+html[data-theme="dark"] .pe-banner-dismiss:hover { background: var(--ork-shade); }
 html[data-theme="dark"] .pe-col-check { color: var(--ork-text-secondary); }
 html[data-theme="dark"] .pe-card-summary { color: var(--ork-text-strong); }
 html[data-theme="dark"] .pe-stale-note { color: var(--ork-text-muted); }
@@ -870,7 +864,7 @@ html.pe-help-lock #newmenu { border-right: var(--pe-help-gutter, 0px) solid tran
     justify-content: center;
     padding        : 16px;
     box-sizing     : border-box;
-    background     : rgba(0,0,0,0.5);
+    background     : var(--ork-scrim);
     opacity        : 0;
     transition     : opacity 0.2s ease;
     overscroll-behavior: contain;
@@ -1117,12 +1111,11 @@ html[data-theme="dark"] .pe-help-overlay h4.pe-help-h4 {
     .pe-help-box { transition: none; }
 }
 
-html[data-theme="dark"] .pe-help-box { background: var(--ork-card-bg); box-shadow: var(--ork-shadow-modal); color-scheme: dark; } /* dark scrollbar */
+html[data-theme="dark"] .pe-help-box { color-scheme: dark; } /* dark scrollbar */
 html[data-theme="dark"] .pe-help-close:hover { background: var(--ork-surface-hover); color: var(--ork-text-strong); }
 html[data-theme="dark"] .pe-help-toc { background: var(--ork-bg); }
 html[data-theme="dark"] .pe-help-rule { background: var(--ork-bg-tertiary); border-color: var(--ork-border); }
 html[data-theme="dark"] .pe-help-btn { border-color: var(--ork-border); color: var(--ork-report-accent-mid); }
-html[data-theme="dark"] .pe-help-group { border-color: var(--ork-border); border-left-color: var(--pe-accent); }
-html[data-theme="dark"] .pe-help-group-or { background: var(--ork-bg); border-left-color: var(--pe-or); }
-html[data-theme="dark"] .pe-help-tag { background: var(--ork-bg); color: var(--ork-text-secondary); }
-html[data-theme="dark"] .pe-help-op { border-color: var(--ork-border); color: var(--ork-text-secondary); }
+html[data-theme="dark"] .pe-help-group { border-left-color: var(--pe-accent); }
+html[data-theme="dark"] .pe-help-group-or { background: var(--ork-bg); }
+html[data-theme="dark"] .pe-help-tag { background: var(--ork-bg); }

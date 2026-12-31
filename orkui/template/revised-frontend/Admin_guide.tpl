@@ -64,7 +64,7 @@ html[data-theme="dark"] .adg-md a { color: var(--ork-link-bright); }
 .adg-md .adg-anchor { margin-left: 8px; font-size: .75em; color: var(--ork-text-hint); text-decoration: none; opacity: 0; transition: opacity .15s; }
 .adg-md h2:hover .adg-anchor, .adg-md h3:hover .adg-anchor, .adg-md .adg-anchor:focus { opacity: 1; }
 .adg-md h2:target, .adg-md h3:target { animation: adg-flash 1.6s ease-out; }
-@keyframes adg-flash { from { background: rgba(66,153,225,0.25); } to { background: transparent; } }
+@keyframes adg-flash { from { background: var(--ork-wash-strong-blue); } to { background: transparent; } }
 
 /* Wide tables scroll on their own rather than the page. */
 .adg-md .adg-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }

@@ -225,7 +225,7 @@
 	top: -60px; right: -60px;
 	width: 280px; height: 280px;
 	border-radius: 50%;
-	background: rgba(255,255,255,0.04);
+	background: var(--ork-glass-faint);
 }
 .lg-features-panel::after {
 	content: '';
@@ -233,7 +233,7 @@
 	bottom: -80px; left: -40px;
 	width: 220px; height: 220px;
 	border-radius: 50%;
-	background: rgba(255,255,255,0.04);
+	background: var(--ork-glass-faint);
 }
 .lg-features-heading {
 	font-size: var(--ork-font-size-3xl);
@@ -250,7 +250,7 @@
 }
 .lg-features-sub {
 	font-size: var(--ork-font-size-base);
-	color: rgba(255,255,255,0.65);
+	color: var(--ork-on-dark-muted);
 	margin: 0 0 28px 0;
 	position: relative;
 	z-index: 1;
@@ -275,7 +275,7 @@
 	width: 36px;
 	height: 36px;
 	border-radius: var(--ork-radius-lg);
-	background: rgba(255,255,255,0.12);
+	background: var(--ork-glass);
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -291,7 +291,7 @@
 }
 .lg-feature-text span {
 	font-size: var(--ork-font-size-sm);
-	color: rgba(255,255,255,0.6);
+	color: var(--ork-on-dark-muted);
 	line-height: 1.4;
 }
 .lg-benefits-heading {
@@ -299,7 +299,7 @@
 	font-weight: 700;
 	text-transform: uppercase;
 	letter-spacing: 0.8px;
-	color: rgba(255,255,255,0.5);
+	color: var(--ork-on-dark-faint);
 	margin: 0 0 12px 0;
 	position: relative;
 	z-index: 1;
@@ -314,10 +314,10 @@
 .lg-benefit-tag {
 	padding: 7px 11px;
 	border-radius: var(--ork-radius-lg);
-	background: rgba(255,255,255,0.1);
-	border: 1px solid rgba(255,255,255,0.18);
+	background: var(--ork-glass);
+	border: 1px solid var(--ork-glass-line);
 	font-size: var(--ork-font-size-sm);
-	color: rgba(255,255,255,0.85);
+	color: var(--ork-on-dark);
 	display: flex;
 	align-items: center;
 	gap: 7px;
@@ -346,21 +346,18 @@
    DARK MODE — Login page (.lg-*)
    Left panel (form) goes dark; right panel already dark.
    ===================================================== */
-html[data-theme="dark"] .lg-form-panel { background: var(--ork-card-bg); }
 html[data-theme="dark"] .lg-logo-sword { color: var(--ork-link-bright); }
 html[data-theme="dark"] .lg-logo-text { color: var(--ork-text); }
 html[data-theme="dark"] .lg-logo-text span { color: var(--ork-link-bright); }
 html[data-theme="dark"] .lg-heading { color: var(--ork-text) !important; }
-html[data-theme="dark"] .lg-subheading { color: var(--ork-text-muted); }
 html[data-theme="dark"] .lg-label { color: var(--ork-text-secondary); }
 html[data-theme="dark"] .lg-input { background: var(--ork-input-bg); border-color: var(--ork-input-border); color: var(--ork-text); }
 html[data-theme="dark"] .lg-input:focus { background: var(--ork-input-bg); border-color: var(--ork-link); }
 html[data-theme="dark"] .lg-divider { color: var(--ork-text-muted); }
 html[data-theme="dark"] .lg-divider::before,
 html[data-theme="dark"] .lg-divider::after { background: var(--ork-border); }
-html[data-theme="dark"] .lg-btn-oauth { background: var(--ork-bg-secondary); border-color: var(--ork-border); color: var(--ork-text); }
+html[data-theme="dark"] .lg-btn-oauth { background: var(--ork-bg-secondary); border-color: var(--ork-border); }
 html[data-theme="dark"] .lg-btn-oauth:hover { background: var(--ork-bg-tertiary); border-color: var(--ork-border); }
-html[data-theme="dark"] .lg-links { color: var(--ork-text-muted); }
 html[data-theme="dark"] .lg-links a { color: var(--ork-link); }
 </style>
 

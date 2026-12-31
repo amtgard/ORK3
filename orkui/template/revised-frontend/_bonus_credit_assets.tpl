@@ -27,7 +27,7 @@
 ?>
 <style>
 /* --z-modal, like Enter Attendance: the page's confirm dialogs sit at --z-modal-top, above this. */
-#bc-overlay { position:fixed; inset:0; z-index:var(--z-modal, 10100); background:rgba(0,0,0,.5); display:none; align-items:flex-start; justify-content:center; padding:40px 16px; overflow:auto; }
+#bc-overlay { position:fixed; inset:0; z-index:var(--z-modal, 10100); background:var(--ork-scrim); display:none; align-items:flex-start; justify-content:center; padding:40px 16px; overflow:auto; }
 #bc-overlay.bc-open { display:flex; }
 .bc-box { width:100%; max-width:760px; background:var(--ork-card-bg,#fff); color:var(--ork-text,#1a202c); border-radius:var(--ork-radius-2xl); box-shadow:var(--ork-shadow-modal); display:flex; flex-direction:column; max-height:calc(100vh - 80px); }
 .bc-head { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; padding:16px 20px 12px; border-bottom:1px solid var(--ork-divider,#e2e8f0); }

@@ -28,7 +28,6 @@
 .qt-derived-empty { font-weight:400; font-style:italic; color:var(--ork-text-hint); }
 html[data-theme="dark"] .qt-derived-value { color:var(--ork-text-strong); }
 html[data-theme="dark"] .qt-derived-empty { color:var(--ork-text-lighter); }
-html[data-theme="dark"] .qt-unsaved-warning { color:var(--ork-alert-warning-text); }
 .qt-config-card { background: var(--ork-bg-inset); border: 1px solid var(--ork-border); border-radius: var(--ork-radius-lg); padding: 20px 22px; margin-bottom: 20px; display: flex; flex-direction: column; }
 /* Was an inline style on the wrapper div — inline, no media query could reach it, so the two
    cards stayed on fixed min-content tracks and the second one sat off a phone screen. */
@@ -82,7 +81,7 @@ html[data-theme="dark"] .qt-unsaved-warning { color:var(--ork-alert-warning-text
 .qt-switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; background: var(--ork-toggle-knob); border-radius: 50%; transition: transform 0.18s; box-shadow: var(--ork-shadow-knob); }
 .qt-switch:checked { background: var(--ork-btn-bright-hover-bg); }
 .qt-switch:checked::after { transform: translateX(16px); }
-.qt-switch:focus-visible { box-shadow: 0 0 0 3px rgba(43,108,176,0.25); }
+.qt-switch:focus-visible { box-shadow: 0 0 0 3px color-mix(in srgb, var(--ork-link) 25%, transparent); }
 .qt-switch-help { margin-left: 6px; }
 /* The help icon is now a sibling of the label (it must not live inside label[for=…]), so the
    free space has to be absorbed here instead of by the label — otherwise the "?" is flung to
@@ -162,7 +161,6 @@ html[data-theme="dark"] .qt-text-input::placeholder,
 html[data-theme="dark"] .qt-textarea::placeholder { color: var(--ork-text-muted, #a0aec0); }
 html[data-theme="dark"] .qt-hint-inline,
 html[data-theme="dark"] .qt-help-text { color: var(--ork-text-muted, #a0aec0); }
-html[data-theme="dark"] .qt-validity-warn { color: var(--ork-alert-warning-text); }
 html[data-theme="dark"] .qt-section { border-top-color: var(--ork-border, #4a5568); }
 html[data-theme="dark"] .qt-save-row,
 html[data-theme="dark"] .qt-link-row { border-top-color: var(--ork-border, #4a5568); }
@@ -171,7 +169,6 @@ html[data-theme="dark"] .qt-link-btn-ghost {
 	border-color: var(--ork-input-focus);
 }
 html[data-theme="dark"] .qt-link-btn-ghost:hover { background: var(--ork-alert-info-bg); color: var(--ork-link-bright); }
-html[data-theme="dark"] .qt-saved-msg { color: var(--ork-status-success); }
 html[data-theme="dark"] .qt-tooltip-icon { color: var(--ork-text-muted, #a0aec0); }
 html[data-theme="dark"] .qt-required { color: var(--ork-status-danger); }
 /* Test Managers card — autocomplete + manager rows + reset retakes */
@@ -199,7 +196,7 @@ html[data-theme="dark"] .qt-reset-retakes-btn {
 }
 html[data-theme="dark"] #qt-manager-error { color: var(--ork-status-danger) !important; }
 /* ── In-product confirm/alert modal (replaces native confirm/alert) ── */
-.qt-confirm-overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.45); z-index:9500; align-items:center; justify-content:center; }
+.qt-confirm-overlay { display:none; position:fixed; inset:0; background:var(--ork-scrim); z-index:9500; align-items:center; justify-content:center; }
 .qt-confirm-overlay.qt-open { display:flex; }
 .qt-confirm-modal { background:var(--ork-card-bg); border-radius:var(--ork-radius-lg); padding:22px 24px; box-sizing:border-box; min-width:0; max-width:420px; width:100%; box-shadow:var(--ork-shadow-dialog); }
 .qt-confirm-title { margin:0 0 10px; font-size:var(--ork-font-size-xl); font-weight:700; color:var(--ork-text); }
@@ -222,7 +219,7 @@ html[data-theme="dark"] #qt-manager-error { color: var(--ork-status-danger) !imp
 html[data-theme="dark"] .qt-confirm-modal { background: var(--ork-bg-secondary, #2d3748); }
 html[data-theme="dark"] .qt-confirm-title { color: var(--ork-text, #e2e8f0); }
 html[data-theme="dark"] .qt-confirm-body { color: var(--ork-text-secondary, #cbd5e0); }
-html[data-theme="dark"] .qt-confirm-cancel { background: var(--ork-btn-neutral-bg); color: var(--ork-text-strong); }
+html[data-theme="dark"] .qt-confirm-cancel { color: var(--ork-text-strong); }
 html[data-theme="dark"] .qt-confirm-cancel:hover { background: var(--ork-btn-neutral-hover-bg); }
 
 /* ── Press / keyboard feedback ─────────────────────────── */

@@ -20,9 +20,9 @@ if ($_su_park_id)    $_su_ajax_params .= '&ParkId='    . $_su_park_id;
 	font-size: var(--ork-font-size-2xs); font-weight: 700; text-transform: uppercase;
 	letter-spacing: 0.04em; margin-left: 6px; vertical-align: middle;
 }
-.su-badge-company   { background: #e0e7ff; color: #3730a3; }
-.su-badge-household { background: #d1fae5; color: #065f46; }
-.su-badge-event     { background: #fef3c7; color: #92400e; }
+.su-badge-company   { background: var(--ork-badge-blue-bg); color: var(--ork-badge-blue-text); }
+.su-badge-household { background: var(--ork-badge-green-bg); color: var(--ork-badge-green-text); }
+.su-badge-event     { background: var(--ork-badge-gold-bg); color: var(--ork-badge-gold-text); }
 .su-name-link { font-weight: 600; color: var(--rp-accent); text-decoration: none; }
 .su-name-link:hover { color: var(--rp-accent-mid); text-decoration: underline; }
 #su-table td:first-child, #su-table th:first-child { width: 50px; padding-right: 4px; }
@@ -55,13 +55,12 @@ if ($_su_park_id)    $_su_ajax_params .= '&ParkId='    . $_su_park_id;
 .su-retired-header i { color: var(--ork-text-warn); }
 .su-retired-count { font-size: var(--ork-font-size-base); font-weight: 600; color: var(--rp-text-muted, #718096); }
 .su-retired-note { font-size: var(--ork-font-size-sm); color: var(--rp-text-muted, #718096); margin: 0 0 12px; max-width: 70ch; }
-.su-retired-badge { display: inline-block; padding: 2px 8px; border-radius: var(--ork-radius-xl); font-size: var(--ork-font-size-2xs); font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; margin-left: 6px; vertical-align: middle; background: #feebc8; color: #9c4221; }
+.su-retired-badge { display: inline-block; padding: 2px 8px; border-radius: var(--ork-radius-xl); font-size: var(--ork-font-size-2xs); font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; margin-left: 6px; vertical-align: middle; background: var(--ork-badge-orange-bg); color: var(--ork-badge-orange-text); }
 .su-thumb-retired { opacity: 0.55; filter: grayscale(0.5); }
 #su-retired-table { width: 100%; border-collapse: collapse; }
 #su-retired-table th, #su-retired-table td { padding: 8px 10px; border-bottom: 1px solid var(--rp-divider); font-size: var(--ork-font-size-base); text-align: left; vertical-align: middle; }
 #su-retired-table th { font-size: var(--ork-font-size-xs); text-transform: uppercase; letter-spacing: 0.04em; color: var(--rp-text-muted, #718096); }
 #su-retired-table td:first-child, #su-retired-table th:first-child { width: 50px; padding-right: 4px; }
-html[data-theme="dark"] .su-retired-badge { background: rgba(192,86,33,0.25); color: #f6ad55; }
 
 /* Mobile */
 .rp-table-area { overflow-x: auto; -webkit-overflow-scrolling: touch; }
@@ -74,7 +73,7 @@ html[data-theme="dark"] .su-retired-badge { background: rgba(192,86,33,0.25); co
 
 /* Create Unit Modal */
 .uc-overlay {
-	position: fixed; inset: 0; background: rgba(0,0,0,0.45);
+	position: fixed; inset: 0; background: var(--ork-scrim);
 	display: flex; align-items: center; justify-content: center;
 	z-index: 1000; opacity: 0; pointer-events: none; transition: opacity 0.18s;
 }
@@ -97,13 +96,12 @@ html[data-theme="dark"] .su-retired-badge { background: rgba(192,86,33,0.25); co
 html[data-theme="dark"] .uc-modal-title {
 	background: transparent !important; border: none !important; color: var(--ork-text-strong); text-shadow: none !important;
 }
-html[data-theme="dark"] .uc-modal { background: var(--ork-card-bg); }
 html[data-theme="dark"] .uc-modal-header { border-bottom-color: var(--ork-border); }
 html[data-theme="dark"] .uc-modal-footer { border-top-color: var(--ork-border); }
 html[data-theme="dark"] .uc-field label { color: var(--ork-text-muted); }
 html[data-theme="dark"] .uc-field input,
 html[data-theme="dark"] .uc-field select { background: var(--ork-bg-secondary); border-color: var(--ork-border); color: var(--ork-text); }
-html[data-theme="dark"] .uc-btn-secondary { background: var(--ork-bg-secondary); color: var(--ork-text-secondary); }
+html[data-theme="dark"] .uc-btn-secondary { background: var(--ork-bg-secondary); }
 html[data-theme="dark"] .uc-btn-secondary:hover { background: var(--ork-bg-tertiary); }
 .uc-close-btn { background: none; border: none; font-size: var(--ork-font-size-3xl); color: var(--ork-text-muted); cursor: pointer; line-height: 1; padding: 0 4px; }
 .uc-close-btn:hover { color: var(--ork-text); }

@@ -56,7 +56,7 @@
 <style>
 #vacate-confirm-overlay {
 	display: none; position: fixed; inset: 0; z-index: 9999;
-	background: rgba(0,0,0,0.5); align-items: center; justify-content: center;
+	background: var(--ork-scrim); align-items: center; justify-content: center;
 }
 #vacate-confirm-box {
 	background: var(--ork-card-bg); border-radius: var(--ork-radius-lg); padding: 28px 32px; max-width: 380px; width: 90%;

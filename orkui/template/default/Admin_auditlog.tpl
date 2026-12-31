@@ -550,7 +550,7 @@ function _auditDetail($method, $params, $prior, $post, $parkMap, $kingdomMap, $m
 					$rows .= '<tr class="al-diff-changed">'
 					       . '<td class="al-diff-field">Password</td>'
 					       . '<td class="al-diff-old">—</td>'
-					       . '<td class="al-diff-new" style="color:#276749">Changed</td>'
+					       . '<td class="al-diff-new" style="color:var(--ork-badge-green-text)">Changed</td>'
 					       . '</tr>';
 					continue;
 				}
@@ -1544,22 +1544,14 @@ html:not([data-theme="dark"]) .al-table-wrap { background:var(--ork-card-bg); bo
 .al-table tbody tr:hover { background:var(--ork-bg-secondary); }
 .al-action-badge  { display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:var(--ork-radius-2xl);
                     font-size:var(--ork-font-size-xs); font-weight:600; white-space:nowrap; }
-.al-badge-update  { background:#ebf8ff; color:#2b6cb0; }
-.al-badge-award   { background:#f0fff4; color:#276749; }
-.al-badge-remove  { background:#fff5f5; color:#c53030; }
-.al-badge-move    { background:#fffff0; color:#744210; }
-.al-badge-merge   { background:#faf5ff; color:#6b46c1; }
-.al-badge-suspend { background:#fff5f5; color:#c53030; }
-.al-badge-attend  { background:#e8f4fd; color:#2c5282; }
-.al-badge-default { background:#f7fafc; color:#4a5568; }
-html[data-theme="dark"] .al-badge-update  { background:#1e3a5f; color:#90cdf4; }
-html[data-theme="dark"] .al-badge-award   { background:#1a3a2a; color:#68d391; }
-html[data-theme="dark"] .al-badge-remove  { background:#3b1a1a; color:#fc8181; }
-html[data-theme="dark"] .al-badge-move    { background:#3b2f0f; color:#f6e05e; }
-html[data-theme="dark"] .al-badge-merge   { background:#2d1f47; color:#b794f4; }
-html[data-theme="dark"] .al-badge-suspend { background:#3b1a1a; color:#fc8181; }
-html[data-theme="dark"] .al-badge-attend  { background:#1a2f4a; color:#76c7f0; }
-html[data-theme="dark"] .al-badge-default { background:#2d3748; color:#a0aec0; }
+.al-badge-update  { background:var(--ork-alert-info-bg); color:var(--ork-badge-blue-text); }
+.al-badge-award   { background:var(--ork-alert-success-bg); color:var(--ork-badge-green-text); }
+.al-badge-remove  { background:var(--ork-bg-danger-soft); color:var(--ork-badge-red-text); }
+.al-badge-move    { background:var(--ork-alert-warning-bg); color:var(--ork-badge-gold-text); }
+.al-badge-merge   { background:var(--ork-soft-purple); color:var(--ork-badge-purple-text); }
+.al-badge-suspend { background:var(--ork-bg-danger-soft); color:var(--ork-badge-red-text); }
+.al-badge-attend  { background:var(--ork-badge-blue-bg); color:var(--ork-badge-blue-text); }
+.al-badge-default { background:var(--ork-alert-info-bg); color:var(--ork-text-secondary); }
 .al-expand-btn    { background:none; border:none; cursor:pointer; color:var(--rp-accent); font-size:var(--ork-font-size-md);
                     padding:2px 6px; border-radius:var(--ork-radius-sm); }
 .al-expand-btn:hover { background:var(--ork-report-tint); }
@@ -1568,10 +1560,10 @@ html[data-theme="dark"] .al-badge-default { background:#2d3748; color:#a0aec0; }
 .al-diff-table th { background:var(--ork-bg-tertiary); padding:5px 8px; text-align:left; font-weight:700; color:var(--ork-text-secondary); }
 .al-diff-table td { padding:5px 8px; border-top:1px solid var(--ork-divider); }
 .al-diff-field    { font-weight:600; color:var(--ork-text-secondary); width:130px; }
-.al-diff-old      { color:#c53030; text-decoration:line-through; max-width:220px; word-break:break-all; }
-.al-diff-new      { color:#276749; max-width:220px; word-break:break-all; }
+.al-diff-old      { color:var(--ork-badge-red-text); text-decoration:line-through; max-width:220px; word-break:break-all; }
+.al-diff-new      { color:var(--ork-badge-green-text); max-width:220px; word-break:break-all; }
 .al-diff-val      { color:var(--ork-text-secondary); max-width:220px; word-break:break-all; }
-.al-diff-changed  { background:#fffbeb; }
+.al-diff-changed  { background:var(--ork-alert-warning-bg); }
 .al-raw-json      { font-size:var(--ork-font-size-xs); background:var(--ork-bg-dark); color:var(--ork-text-light); padding:8px; border-radius:var(--ork-radius-sm);
                     overflow-x:auto; max-height:200px; white-space:pre-wrap; word-break:break-all; }
 .al-note-text     { font-size:var(--ork-font-size-base); line-height:1.6; color:var(--rp-text-body); padding:4px 0; }
@@ -1588,7 +1580,6 @@ html[data-theme="dark"] .al-badge-default { background:#2d3748; color:#a0aec0; }
 .al-entity-note   { font-size:var(--ork-font-size-2xs); color:var(--rp-text-hint); display:block; }
 
 /* dark mode */
-html[data-theme="dark"] .al-filter-card  { background:var(--ork-card-bg); border-color:var(--ork-border); }
 html[data-theme="dark"] .al-filter-card h3 { color:var(--ork-text-muted); background:transparent; border:none; text-shadow:none; }
 html[data-theme="dark"] .al-form-group label { color:var(--ork-text-muted); }
 html[data-theme="dark"] .al-form-input   { background:var(--ork-bg); border-color:var(--ork-border); color:var(--ork-text-strong); }
@@ -1599,9 +1590,9 @@ html[data-theme="dark"] .al-diff-table th { background:var(--ork-bg-tertiary); c
 html[data-theme="dark"] .al-diff-table td { border-color:var(--ork-border); color:var(--ork-text-strong); }
 html[data-theme="dark"] .al-diff-field   { color:var(--ork-text-muted); }
 html[data-theme="dark"] .al-diff-val     { color:var(--ork-text-strong); }
-html[data-theme="dark"] .al-diff-old     { color:#fc8181; }
-html[data-theme="dark"] .al-diff-new     { color:#68d391; }
-html[data-theme="dark"] .al-diff-changed  { background:rgba(255,237,153,0.08); }
+html[data-theme="dark"] .al-diff-old     { color:var(--ork-badge-red-text); }
+html[data-theme="dark"] .al-diff-new     { color:var(--ork-badge-green-text); }
+html[data-theme="dark"] .al-diff-changed  { background:var(--ork-alert-warning-bg); }
 html[data-theme="dark"] .al-page-link     { border-color:var(--ork-border); color:var(--ork-link-bright); }
 html[data-theme="dark"] .al-page-link:hover { background:var(--ork-bg-tertiary); }
 html[data-theme="dark"] .al-btn-clear     { border-color:var(--ork-border); color:var(--ork-text-muted); }

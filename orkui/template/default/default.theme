@@ -101,7 +101,7 @@ if (($_SERVER['HTTP_HOST'] ?? '') === 'staging.amtgard.com') {
 	.ork-dues-banner-close:hover { opacity:1; }
 
 	/* What's New modal */
-	.wn-overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.55); z-index:10000; align-items:center; justify-content:center; }
+	.wn-overlay { display:none; position:fixed; inset:0; background:var(--ork-scrim); z-index:10000; align-items:center; justify-content:center; }
 	.wn-overlay.wn-open { display:flex; }
 	/* max-height ordering: vh fallback FIRST so browsers that support dvh
 	   override with the dynamic value. dvh handles iOS Safari's shrinking
@@ -127,18 +127,18 @@ if (($_SERVER['HTTP_HOST'] ?? '') === 'staging.amtgard.com') {
 	.wn-footer { display:flex; align-items:center; justify-content:center; gap:12px; }
 	.wn-all-versions { background:var(--ork-btn-green-bg); color:var(--ork-text-on-accent); border:1px solid var(--ork-btn-green-bg); border-radius:var(--ork-radius-lg); padding:10px 20px; font-size:var(--ork-font-size-lg); cursor:pointer; font-family:inherit; text-decoration:none; display:inline-flex; align-items:center; animation:wnGlowPulse 2.2s ease-in-out infinite; }
 	.wn-all-versions:hover { background:var(--ork-btn-green-hover-bg); border-color:var(--ork-btn-green-hover-bg); }
-	@keyframes wnGlowPulse { 0%, 100% { box-shadow:0 0 0 0 rgba(56,161,105,0.40); } 50% { box-shadow:0 0 14px 3px rgba(56,161,105,0.55); } }
+	@keyframes wnGlowPulse { 0%, 100% { box-shadow:0 0 0 0 color-mix(in srgb, var(--ork-success-bright) 50%, transparent); } 50% { box-shadow:0 0 14px 3px color-mix(in srgb, var(--ork-success-bright) 50%, transparent); } }
 	@media (prefers-reduced-motion: reduce) { .wn-all-versions { animation:none; } }
 	.wn-dismiss { background:var(--ork-btn-bright-bg); color:var(--ork-text-on-accent); border:none; border-radius:var(--ork-radius-lg); padding:10px 32px; font-size:var(--ork-font-size-lg); cursor:pointer; font-family:inherit; }
 	.wn-dismiss:hover { background:var(--ork-btn-bright-hover-bg); }
 
 	/* What's New dark mode */
-	html[data-theme="dark"] .wn-overlay { background: rgba(0,0,0,0.7); }
+	html[data-theme="dark"] .wn-overlay { background: var(--ork-scrim); }
 	/* Never print the What's New modal over report/page content. */
 	@media print { .wn-overlay { display: none !important; } }
 	html[data-theme="dark"] .wn-modal { background: var(--ork-card-bg); color: var(--ork-text-strong); }
 	html[data-theme="dark"] .wn-all-versions { color:var(--ork-text-on-accent); animation:wnGlowPulseDark 2.2s ease-in-out infinite; }
-	@keyframes wnGlowPulseDark { 0%, 100% { box-shadow:0 0 0 0 rgba(72,187,120,0.45); } 50% { box-shadow:0 0 16px 4px rgba(72,187,120,0.65); } }
+	@keyframes wnGlowPulseDark { 0%, 100% { box-shadow:0 0 0 0 color-mix(in srgb, var(--ork-success-bright) 50%, transparent); } 50% { box-shadow:0 0 16px 4px color-mix(in srgb, var(--ork-success-bright) 50%, transparent); } }
 	
 	/* Dark mode toggle button */
 	.nav-theme-toggle {
@@ -155,7 +155,7 @@ if (($_SERVER['HTTP_HOST'] ?? '') === 'staging.amtgard.com') {
 		vertical-align: middle;
 	}
 	.nav-theme-toggle:hover {
-		background: rgba(255,255,255,0.1);
+		background: var(--ork-glass);
 	}
 
 	/* Dark mode global overrides */
@@ -261,7 +261,7 @@ $downtime_note  = 'ORK Down Briefly for an update';
 <?php if (!empty($downtime_start)): ?>
 		<div id="nav-maintenance-mobile" style="display:none;background:#92400e;color:#fff;text-align:center;padding:6px 12px;font-size:var(--ork-font-size-base);font-weight:600;cursor:pointer;" onclick="(function(){var d=document.getElementById('nm-mobile-detail');d.style.display=d.style.display==='none'?'block':'none';})()" ><?php /* color-ok: maintenance amber */ ?>
 			<i class="fas fa-tools" style="margin-right:5px"></i>Scheduled Maintenance &nbsp;<i class="fas fa-info-circle" style="opacity:0.8"></i>
-			<div id="nm-mobile-detail" style="display:none;font-weight:400;font-size:var(--ork-font-size-sm);padding-top:5px;border-top:1px solid rgba(255,255,255,0.3);margin-top:5px;">
+			<div id="nm-mobile-detail" style="display:none;font-weight:400;font-size:var(--ork-font-size-sm);padding-top:5px;border-top:1px solid var(--ork-glass-line);margin-top:5px;">
 				<span class="nm-time"></span>
 <?php if (!empty($downtime_note)): ?>
 				<span style="display:block;margin-top:3px;opacity:0.9;"><?= htmlspecialchars($downtime_note) ?></span>
@@ -335,7 +335,7 @@ if (!function_exists('nav_session_ago')) {
 // Computed here (renders before the nav); the nav dropdown reuses it.
 $__laSessions = Ork3::$Lib->authorization->ListSessionsForToken((string)($this->__session->token ?? ''));
 if (count($__laSessions) > 1) : ?>
-<div id="logout-all-overlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:9999;align-items:center;justify-content:center;" onclick="if(event.target===this)closeLogoutAllDialog();">
+<div id="logout-all-overlay" style="display:none;position:fixed;inset:0;background:var(--ork-scrim);z-index:9999;align-items:center;justify-content:center;" onclick="if(event.target===this)closeLogoutAllDialog();">
 	<div style="background:var(--ork-card-bg,#fff);border-radius:var(--ork-radius-xl);padding:28px 26px 24px;max-width:440px;width:90%;box-shadow:var(--ork-shadow-dialog);font-family:inherit;color:var(--ork-text,#2d3748);">
 		<div style="font-size:var(--ork-font-size-7xl);text-align:center;margin-bottom:6px;line-height:1;color:var(--ork-status-danger);"><i class="fas fa-power-off"></i></div>
 		<div style="font-size:var(--ork-font-size-xl);font-weight:700;text-align:center;margin-bottom:12px;color:var(--ork-text,#2d3748);">Log Out Everywhere?</div>
@@ -377,7 +377,7 @@ document.addEventListener('keydown', function (e) {
 </script>
 <?php endif; ?>
 
-<div id="wx-safety-overlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:9999;align-items:center;justify-content:center;">
+<div id="wx-safety-overlay" style="display:none;position:fixed;inset:0;background:var(--ork-scrim);z-index:9999;align-items:center;justify-content:center;">
 	<div style="background:var(--ork-card-bg,#fff);border-radius:var(--ork-radius-xl);padding:28px 26px 24px;max-width:440px;width:90%;box-shadow:var(--ork-shadow-dialog);font-family:inherit;color:var(--ork-text,#2d3748);">
 		<div id="wx-safety-icon" style="font-size:var(--ork-font-size-7xl);text-align:center;margin-bottom:6px;line-height:1"></div>
 		<div id="wx-safety-title" style="font-size:var(--ork-font-size-xl);font-weight:700;text-align:center;margin-bottom:12px;color:var(--ork-text,#2d3748);"></div>
@@ -853,7 +853,7 @@ if (is_array($__dn) && empty($this->__data['DuesNoticeDismissed'])): ?>
 	</script>
 
 	<!-- Simple info dialog -->
-	<div id="nav-info-overlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:9999;align-items:center;justify-content:center;">
+	<div id="nav-info-overlay" style="display:none;position:fixed;inset:0;background:var(--ork-scrim);z-index:9999;align-items:center;justify-content:center;">
 		<div style="background:var(--ork-card-bg,#fff);border-radius:var(--ork-radius-xl);padding:32px 28px;max-width:360px;width:90%;box-shadow:var(--ork-shadow-dialog);text-align:center;font-family:inherit;color:var(--ork-text,#2d3748);">
 			<div style="font-size:var(--ork-font-size-6xl);margin-bottom:12px;color:var(--ork-text-secondary,#4a5568);"><i class="fas fa-book"></i></div>
 			<div id="nav-info-msg" style="font-size:var(--ork-font-size-lg);color:var(--ork-text,#2d3748);line-height:1.5;margin-bottom:12px;"></div>
@@ -947,7 +947,7 @@ endif;
 ?>
 <?php if (!empty($__showEmailPrompt)): ?>
 <style>
-.emp-overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.55); z-index:10100; align-items:center; justify-content:center; }
+.emp-overlay { display:none; position:fixed; inset:0; background:var(--ork-scrim); z-index:10100; align-items:center; justify-content:center; }
 .emp-overlay.emp-open { display:flex; }
 .emp-modal { background:var(--ork-card-bg); border-radius:var(--ork-radius-2xl); padding:28px 28px 22px; max-width:440px; width:92%; box-shadow:var(--ork-shadow-dialog); font-family:inherit; }
 .emp-header { display:flex; align-items:center; gap:10px; margin-bottom:14px; }
@@ -1111,7 +1111,7 @@ html[data-theme="dark"] .emp-title { background:transparent; }
 <!-- Era Phoenice popover — mirrors electricsamurai.com/ad -->
 <div id="ork-ep-overlay"
      onclick="if(event.target===this)orkCloseEpPopover()"
-     style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:9998;align-items:center;justify-content:center;padding:20px;">
+     style="display:none;position:fixed;inset:0;background:var(--ork-scrim);z-index:9998;align-items:center;justify-content:center;padding:20px;">
   <div style="background:var(--ork-card-bg,#fff);color:var(--ork-text,#2d3748);border-radius:var(--ork-radius-2xl);padding:28px 32px 24px;max-width:520px;width:100%;box-shadow:var(--ork-shadow-dialog);text-align:center;font-family:inherit;">
     <button type="button" onclick="orkCloseEpPopover()" aria-label="Close"
             style="float:right;background:none;border:none;font-size:var(--ork-font-size-4xl);line-height:1;cursor:pointer;color:var(--ork-text-muted,#a0aec0);padding:0 4px;">&times;</button>

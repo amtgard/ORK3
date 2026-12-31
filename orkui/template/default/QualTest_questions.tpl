@@ -39,11 +39,11 @@
    light chip beside its correctly-dark siblings. */
 .qt-action-btn-clear { background: var(--ork-alert-danger-bg); color: var(--ork-status-danger); border: 1px solid var(--ork-line-danger); }
 .qt-action-btn-clear:hover { background: var(--ork-badge-red-bg); }
-.qt-correct-answer { font-size: var(--ork-font-size-sm); color: #276749; margin-top: 3px; font-style: italic; }
+.qt-correct-answer { font-size: var(--ork-font-size-sm); color: var(--ork-badge-green-text); margin-top: 3px; font-style: italic; }
 .qt-success-badge { display: inline-block; padding: 2px 8px; border-radius: var(--ork-radius-xl); font-size: var(--ork-font-size-sm); font-weight: 600; }
-.qt-success-green  { background: #c6f6d5; color: #276749; }
-.qt-success-yellow { background: #fefcbf; color: #744210; }
-.qt-success-red    { background: #fed7d7; color: #9b2c2c; }
+.qt-success-green  { background: var(--ork-badge-green-bg); color: var(--ork-badge-green-text); }
+.qt-success-yellow { background: var(--ork-badge-gold-bg); color: var(--ork-badge-gold-text); }
+.qt-success-red    { background: var(--ork-badge-red-bg); color: var(--ork-badge-red-text); }
 .qt-success-none   { background: var(--ork-bg-tertiary); color: var(--ork-text-muted); }
 .qt-flag-btn { background: none; border: none; cursor: pointer; color: var(--ork-red-danger); font-size: var(--ork-font-size-xl); padding: 0 2px; line-height: 1; }
 .qt-flag-btn:hover { color: var(--ork-badge-red-text); }
@@ -57,12 +57,12 @@
 .qt-ver-row { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
 .qt-ver-row + .qt-ver-row { margin-top:10px; padding-top:10px; border-top:1px dashed var(--ork-divider); }
 .qt-ver-chip { display:inline-flex; align-items:center; gap:5px; padding:2px 9px; border-radius:var(--ork-radius-pill); font-size:var(--ork-font-size-sm); font-weight:700; text-transform:uppercase; letter-spacing:.04em; }
-.qt-ver-live  { background:#c6f6d5; color:#22543d; }
+.qt-ver-live  { background:var(--ork-badge-green-bg); color:var(--ork-badge-green-text); }
 .qt-ver-off   { background:var(--ork-bg-tertiary); color:var(--ork-text-secondary); }
-.qt-ver-warn  { background:#fef3c7; color:#78350f; }
-.qt-ver-draft { background:#e9d8fd; color:#44337a; }
+.qt-ver-warn  { background:var(--ork-badge-gold-bg); color:var(--ork-badge-gold-text); }
+.qt-ver-draft { background:var(--ork-badge-purple-bg); color:var(--ork-badge-purple-text); }
 /* Published, but holding fewer questions than the test draws — so it cannot be taken at all. */
-.qt-ver-short { display:inline-flex; align-items:center; gap:5px; font-size:var(--ork-font-size-base); font-weight:600; color:#b45309; }
+.qt-ver-short { display:inline-flex; align-items:center; gap:5px; font-size:var(--ork-font-size-base); font-weight:600; color:var(--ork-badge-gold-text); }
 /* Publish stays disabled until the draft can actually pass publishSet()'s guards. */
 .qt-ver-btn:disabled { opacity:.5; cursor:not-allowed; }
 /* Rename a version in place. Subtle until hovered — it is metadata, not a primary action. */
@@ -90,33 +90,29 @@
 .qt-vq { padding:10px 12px; border:1px solid var(--ork-border); border-radius:var(--ork-radius-md); margin-bottom:8px; background:var(--ork-bg-inset); }
 .qt-vq-text { font-weight:600; color:var(--ork-text); margin-bottom:6px; }
 .qt-vq-ans { font-size:var(--ork-font-size-md); color:var(--ork-text-secondary); padding:2px 0 2px 18px; position:relative; }
-.qt-vq-ans.qt-vq-correct { color:#22543d; font-weight:600; }
+.qt-vq-ans.qt-vq-correct { color:var(--ork-badge-green-text); font-weight:600; }
 .qt-vq-ans.qt-vq-correct::before { content:"\f00c"; font-family:"Font Awesome 7 Free"; font-weight:900;
-	position:absolute; left:0; color:#38a169; }
+	position:absolute; left:0; color:var(--ork-success-bright); }
 .qt-vq-archived { display:inline-block; margin-left:6px; padding:1px 7px; border-radius:var(--ork-radius-pill); font-size:var(--ork-font-size-xs);
 	font-weight:700; text-transform:uppercase; background:var(--ork-badge-red-bg); color:var(--ork-alert-danger-text); }
-html[data-theme="dark"] .qt-ver-warn  { background:#3b2f14; color:#fde68a; }
-html[data-theme="dark"] .qt-ver-short { color:#fbbf24; }
 /* Retired-version rows and the read-only question cards in the Version Contents modal both
    defaulted to #fff — a wall of white slabs inside a dark card. */
 html[data-theme="dark"] .qt-ver-past { background:var(--ork-bg-tertiary, #374151); border-color:var(--ork-border, #4a5568); color:var(--ork-text, #e2e8f0); }
 html[data-theme="dark"] .qt-ver-past:hover { background:var(--ork-surface-hover); border-color:var(--ork-input-focus); }
 html[data-theme="dark"] .qt-ver-past-wrap { border-top-color:var(--ork-border, #4a5568); }
 html[data-theme="dark"] .qt-ver-pasthdr { color:var(--ork-text-muted, #a0aec0); }
-html[data-theme="dark"] .qt-ver-view { color:var(--ork-link); }
 html[data-theme="dark"] .qt-ver-meta { color:var(--ork-text-muted, #a0aec0); }
 html[data-theme="dark"] .qt-vq { background:var(--ork-bg-tertiary, #374151); border-color:var(--ork-border, #4a5568); }
 html[data-theme="dark"] .qt-vq-text { color:var(--ork-text, #e2e8f0); }
 html[data-theme="dark"] .qt-vq-ans { color:var(--ork-text-secondary, #cbd5e0); }
-html[data-theme="dark"] .qt-vq-ans.qt-vq-correct { color:#9ae6b4; }
-html[data-theme="dark"] .qt-vq-ans.qt-vq-correct::before { color:#68d391; }
+html[data-theme="dark"] .qt-vq-ans.qt-vq-correct { color:var(--ork-badge-green-text); }
+html[data-theme="dark"] .qt-vq-ans.qt-vq-correct::before { color:var(--ork-success-bright); }
 html[data-theme="dark"] .qt-vq-archived { background:var(--ork-alert-danger-bg); color:var(--ork-badge-red-text); }
 /* The kingdom hasn't switched the test on — a published version still reaches nobody. */
 .qt-notlive-warning { display:flex; align-items:flex-start; gap:10px; margin:0 0 12px; padding:11px 14px;
 	background:var(--ork-alert-warning-bg); border:1px solid var(--ork-alert-warning-border); border-left:4px solid var(--ork-star); border-radius:var(--ork-radius-md);
 	font-size:var(--ork-font-size-md); color:var(--ork-alert-warning-text); line-height:1.55; }
 .qt-notlive-warning i { color:var(--ork-text-warn); margin-top:3px; flex-shrink:0; }
-html[data-theme="dark"] .qt-notlive-warning { color:var(--ork-alert-warning-text); }
 .qt-ver-meta  { font-size:var(--ork-font-size-base); color:var(--ork-text-muted); }
 .qt-ver-input { padding:5px 9px; border:1px solid var(--ork-input-border); background:var(--ork-input-bg); border-radius:var(--ork-radius-md); font-size:var(--ork-font-size-base); min-width:230px; }
 .qt-ver-input:focus { background:var(--ork-card-bg); }
@@ -126,45 +122,34 @@ html[data-theme="dark"] .qt-notlive-warning { color:var(--ork-alert-warning-text
 .qt-ver-publish:hover { background:var(--ork-btn-primary-bg); }
 .qt-ver-discard { margin-left:0; color:var(--ork-badge-red-text); border-color:var(--ork-line-danger); }
 .qt-ver-discard:hover { background:var(--ork-bg-danger-soft); }
-.qt-ver-note { margin-top:10px; font-size:var(--ork-font-size-base); color:#553c9a; background:#faf5ff; border:1px solid #e9d8fd; border-radius:var(--ork-radius-md); padding:8px 11px; line-height:1.5; }
+.qt-ver-note { margin-top:10px; font-size:var(--ork-font-size-base); color:var(--ork-badge-purple-text); background:var(--ork-soft-purple); border:1px solid var(--ork-line-purple); border-radius:var(--ork-radius-md); padding:8px 11px; line-height:1.5; }
 /* membership chips on question rows */
 .qt-mem { display:inline-flex; align-items:center; gap:4px; font-size:var(--ork-font-size-xs); font-weight:700; text-transform:uppercase; letter-spacing:.03em; padding:1px 6px; border-radius:var(--ork-radius-sm); margin-left:5px; white-space:nowrap; }
-.qt-mem-live   { background:#c6f6d5; color:#22543d; }
-.qt-mem-draft  { background:#e9d8fd; color:#44337a; }
-.qt-mem-unused { background:#edf2f7; color:#718096; }
+.qt-mem-live   { background:var(--ork-badge-green-bg); color:var(--ork-badge-green-text); }
+.qt-mem-draft  { background:var(--ork-badge-purple-bg); color:var(--ork-badge-purple-text); }
+.qt-mem-unused { background:var(--ork-badge-gray-bg); color:var(--ork-badge-gray-text); }
 /* Imported from another kingdom via the Global Question Library. Deliberately NOT uppercased —
    it carries a kingdom's name, and shouting it looks wrong. */
 .qt-mem-lib    { background:var(--ork-badge-blue-bg); color:var(--ork-badge-blue-text); text-transform:none; letter-spacing:0; font-weight:600; }
 .qt-mem-btn { padding:3px 9px; font-size:var(--ork-font-size-sm); font-weight:600; border-radius:var(--ork-radius-md); border:1px solid var(--ork-border-dark); background:var(--ork-card-bg); cursor:pointer; white-space:nowrap; }
 .qt-mem-btn:hover { background:var(--ork-bg-tertiary); }
-.qt-mem-btn.qt-mem-in { background:#e9d8fd; border-color:#d6bcfa; color:#44337a; }
+.qt-mem-btn.qt-mem-in { background:var(--ork-badge-purple-bg); border-color:var(--ork-line-purple); color:var(--ork-badge-purple-text); }
 /* ── Dark theme: the status colours ──────────────────────────────────────────
    The light-mode chips are pale tints (#e9d8fd lavender, #c6f6d5 mint) meant to sit on
    white. Rendered unchanged on a dark page they are the BRIGHTEST thing on screen — the
    draft purple in particular glared. Invert the pairing instead: deep background, light
    text, so a chip still reads as purple-means-draft without shouting. */
-html[data-theme="dark"] .qt-ver-draft,
-html[data-theme="dark"] .qt-mem-draft,
-html[data-theme="dark"] .qt-preview-setchip-draft { background:#3c366b; color:#d6bcfa; }
-html[data-theme="dark"] .qt-ver-live,
-html[data-theme="dark"] .qt-mem-live,
-html[data-theme="dark"] .qt-preview-setchip-live  { background:#22543d; color:#9ae6b4; }
-html[data-theme="dark"] .qt-mem-unused { background:var(--ork-bg-tertiary); color:#a0aec0; }
+html[data-theme="dark"] .qt-mem-unused { background:var(--ork-bg-tertiary); }
 html[data-theme="dark"] .qt-mem-lib    { background:var(--ork-alert-info-bg); color:var(--ork-text-info); }
-html[data-theme="dark"] .qt-preview-btn-draft { background:#3c366b; color:#d6bcfa; }
-html[data-theme="dark"] .qt-preview-btn-draft:hover { background:#4c4285; }
+html[data-theme="dark"] .qt-preview-btn-draft { background:var(--ork-badge-purple-bg); color:var(--ork-badge-purple-text); }
+html[data-theme="dark"] .qt-preview-btn-draft:hover { background:var(--ork-badge-purple-bg); }
 html[data-theme="dark"] .qt-mem-btn { background:var(--ork-bg-tertiary); border-color:var(--ork-border); color:var(--ork-text-strong); }
 html[data-theme="dark"] .qt-mem-btn:hover { background:var(--ork-surface-hover); }
-html[data-theme="dark"] .qt-mem-btn.qt-mem-in { background:#3c366b; border-color:#553c9a; color:#d6bcfa; }
-html[data-theme="dark"] .qt-ver-label { color:var(--ork-text-muted); }
-html[data-theme="dark"] .qt-ver-off { background:var(--ork-bg-tertiary); color:var(--ork-text-secondary); }
-html[data-theme="dark"] .qt-lib-ver-none { background:var(--ork-bg-tertiary); color:var(--ork-text-lighter); }
+html[data-theme="dark"] .qt-mem-btn.qt-mem-in { background:var(--ork-badge-purple-bg); border-color:var(--ork-line-purple); color:var(--ork-badge-purple-text); }
+html[data-theme="dark"] .qt-lib-ver-none { color:var(--ork-text-lighter); }
 /* The "multi" / "select all that apply" badge — was inline-styled, now a class so dark works. */
-.qt-multi-badge { background:#e6fffa; color:#234e52; font-size:var(--ork-font-size-xs); padding:1px 6px; border-radius:var(--ork-radius-xs); font-weight:600; margin-left:6px; }
-html[data-theme="dark"] .qt-multi-badge { background:#234e52; color:#9decdb; }
+.qt-multi-badge { background:var(--ork-badge-teal-bg); color:var(--ork-badge-teal-text); font-size:var(--ork-font-size-xs); padding:1px 6px; border-radius:var(--ork-radius-xs); font-weight:600; margin-left:6px; }
 
-html[data-theme="dark"] .qt-versions { background:var(--ork-card-bg); border-color:var(--ork-border); }
-html[data-theme="dark"] .qt-ver-note { background:#322659; border-color:#553c9a; color:#e9d8fd; }
 html[data-theme="dark"] .qt-ver-btn { background:var(--ork-bg-tertiary); border-color:var(--ork-border); color:var(--ork-text-strong); }
 html[data-theme="dark"] .qt-ver-input { background:var(--ork-bg-tertiary); border-color:var(--ork-border); color:var(--ork-text-strong); }
 
@@ -177,7 +162,6 @@ html[data-theme="dark"] .qt-ver-input { background:var(--ork-bg-tertiary); borde
 }
 .qt-unsaved-warning i { color:var(--ork-text-warn); margin-top:2px; flex-shrink:0; }
 .qt-unsaved-warning a { color:var(--ork-badge-yellow-text); font-weight:700; text-decoration:underline; }
-html[data-theme="dark"] .qt-unsaved-warning { color:var(--ork-alert-warning-text); }
 html[data-theme="dark"] .qt-unsaved-warning a { color:var(--ork-badge-orange-text); }
 .qt-lib-question { border:1px solid var(--ork-border); background:var(--ork-bg-inset); border-radius:var(--ork-radius-md); padding:12px 14px; margin-bottom:10px; }
 .qt-lib-question-hdr { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; }
@@ -185,7 +169,7 @@ html[data-theme="dark"] .qt-unsaved-warning a { color:var(--ork-badge-orange-tex
 .qt-lib-kingdom { font-size:var(--ork-font-size-sm); color:var(--ork-text-muted); margin-top:2px; }
 .qt-lib-answers { margin-top:8px; padding-left:14px; }
 .qt-lib-answer { font-size:var(--ork-font-size-base); color:var(--ork-text-secondary); line-height:1.6; }
-.qt-lib-answer.qt-lib-correct { color:#276749; font-weight:600; }
+.qt-lib-answer.qt-lib-correct { color:var(--ork-badge-green-text); font-weight:600; }
 .qt-lib-add-btn { white-space:nowrap; padding:4px 12px; background:var(--ork-btn-bright-hover-bg); color:var(--ork-text-on-accent); border:none; border-radius:var(--ork-radius-sm); font-size:var(--ork-font-size-base); font-weight:600; cursor:pointer; }
 .qt-lib-add-btn:hover { background:var(--ork-btn-primary-bg); }
 .qt-lib-add-btn:disabled { background:var(--ork-border-strong); cursor:default; }
@@ -196,8 +180,8 @@ html[data-theme="dark"] .qt-unsaved-warning a { color:var(--ork-badge-orange-tex
 	font-weight:600; background:var(--ork-bg-tertiary); color:var(--ork-text-secondary); vertical-align:middle; }
 .qt-lib-ver-diff { background:var(--ork-badge-orange-bg); color:var(--ork-alert-warning-text); }
 .qt-lib-ver-none { background:var(--ork-bg-tertiary); color:var(--ork-text-hint); font-style:italic; font-weight:400; }
-html[data-theme="dark"] .qt-lib-ver { background:var(--ork-card-bg); color:var(--ork-text-secondary); }
-html[data-theme="dark"] .qt-lib-ver-diff { background:var(--ork-badge-orange-bg); color:var(--ork-badge-orange-text); }
+html[data-theme="dark"] .qt-lib-ver { background:var(--ork-card-bg); }
+html[data-theme="dark"] .qt-lib-ver-diff { color:var(--ork-badge-orange-text); }
 #qt-library-search:focus { border-color:var(--ork-accent); box-shadow:var(--ork-shadow-focus-wide); }
 /* Fixed height (not max-height) so the modal does NOT resize as the filter narrows results —
    the list area stays constant and just scrolls. dvh line is additive: identical on desktop,
@@ -210,7 +194,7 @@ html[data-theme="dark"] .qt-lib-ver-diff { background:var(--ork-badge-orange-bg)
 .qt-modal-muted { color:var(--ork-text-muted); }
 html[data-theme="dark"] .qt-modal-close,
 html[data-theme="dark"] .qt-modal-muted { color:var(--ork-text-muted, #a0aec0); }
-.qt-report-overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.45); z-index:9000; align-items:center; justify-content:center; }
+.qt-report-overlay { display:none; position:fixed; inset:0; background:var(--ork-scrim); z-index:9000; align-items:center; justify-content:center; }
 .qt-report-overlay.qt-open { display:flex; }
 /* box-sizing + no min-width floor: padding must live INSIDE the width, or the modal is
    wider than a 320px phone and the corners shear off both edges. max-width still governs
@@ -272,11 +256,11 @@ html[data-theme="dark"] .qt-bulk-help > summary { color:var(--ork-text-secondary
 .qt-bulk-import-preview-q { border:1px solid var(--ork-border); background:var(--ork-bg-inset); border-radius:var(--ork-radius-md); padding:10px 12px; margin-bottom:8px; }
 .qt-bulk-import-preview-q-text { font-weight:600; font-size:var(--ork-font-size-md); color:var(--ork-text); margin-bottom:6px; }
 .qt-bulk-import-preview-a { font-size:var(--ork-font-size-base); color:var(--ork-text-secondary); line-height:1.5; padding-left:12px; }
-.qt-bulk-import-preview-a.qt-correct { color:#276749; font-weight:600; }
+.qt-bulk-import-preview-a.qt-correct { color:var(--ork-badge-green-text); font-weight:600; }
 .qt-bulk-import-error { background:var(--ork-badge-red-bg); border:1px solid var(--ork-alert-danger-border); color:var(--ork-badge-red-text); padding:6px 10px; border-radius:var(--ork-radius-sm); font-size:var(--ork-font-size-base); margin-bottom:6px; }
 .qt-bulk-import-success { color:var(--ork-status-success); font-weight:600; font-size:var(--ork-font-size-md); margin-bottom:8px; }
 /* Test preview modal */
-.qt-preview-overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.5); z-index:9100; align-items:center; justify-content:center; }
+.qt-preview-overlay { display:none; position:fixed; inset:0; background:var(--ork-scrim); z-index:9100; align-items:center; justify-content:center; }
 .qt-preview-overlay.qt-open { display:flex; }
 .qt-preview-modal { background:var(--ork-card-bg); border-radius:var(--ork-radius-lg); padding:24px 26px; box-sizing:border-box; max-width:720px; width:95%; max-height:85vh; max-height:85dvh; display:flex; flex-direction:column; box-shadow:var(--ork-shadow-dialog); }
 .qt-preview-info { background:var(--ork-alert-info-bg); border:1px solid var(--ork-line-info); border-radius:var(--ork-radius-md); padding:8px 14px; font-size:var(--ork-font-size-md); color:var(--ork-link); font-weight:600; margin-bottom:14px; flex-shrink:0; }
@@ -284,29 +268,28 @@ html[data-theme="dark"] .qt-bulk-help > summary { color:var(--ork-text-secondary
    the one they are building, or vice versa. */
 .qt-preview-setchip { display:inline-block; margin-right:8px; padding:1px 9px; border-radius:var(--ork-radius-pill); font-size:var(--ork-font-size-xs);
 	font-weight:700; text-transform:uppercase; letter-spacing:.04em; vertical-align:middle; }
-.qt-preview-setchip-draft { background:#e9d8fd; color:#44337a; }
-.qt-preview-setchip-live  { background:#c6f6d5; color:#22543d; }
+.qt-preview-setchip-draft { background:var(--ork-badge-purple-bg); color:var(--ork-badge-purple-text); }
+.qt-preview-setchip-live  { background:var(--ork-badge-green-bg); color:var(--ork-badge-green-text); }
 .qt-preview-setmeta { font-weight:400; color:var(--ork-text-secondary); margin-left:6px; }
 .qt-preview-setnote { margin-top:6px; font-weight:400; font-size:var(--ork-font-size-base); color:var(--ork-badge-purple-text); }
 html[data-theme="dark"] .qt-preview-setmeta { color:var(--ork-text-muted); }
-html[data-theme="dark"] .qt-preview-setnote { color:var(--ork-badge-purple-text); }
 .qt-preview-body { overflow-y:auto; flex:1; }
 .qt-preview-q { background:var(--ork-bg-inset); border:1px solid var(--ork-border); border-radius:var(--ork-radius-lg); padding:14px 16px; margin-bottom:12px; }
 .qt-preview-q-text { font-weight:700; font-size:var(--ork-font-size-lg); color:var(--ork-text); margin-bottom:10px; }
 .qt-preview-answer { padding:5px 10px; border-radius:var(--ork-radius-sm); font-size:var(--ork-font-size-md); color:var(--ork-text-secondary); margin-bottom:4px; }
-.qt-preview-correct { background:#c6f6d5; color:#276749; font-weight:600; }
+.qt-preview-correct { background:var(--ork-alert-success-bg); color:var(--ork-badge-green-text); font-weight:600; }
 .qt-preview-btn { padding:6px 14px; border-radius:var(--ork-radius-md); font-size:var(--ork-font-size-md); font-weight:600; cursor:pointer; border:none; }
 .qt-preview-btn-secondary { background:var(--ork-bg-tertiary); color:var(--ork-text); }
 .qt-preview-btn-secondary:hover { background:var(--ork-btn-secondary-hover-bg); }
 /* Preview Draft is tinted like the Draft chip, so the two buttons are never confused at a glance. */
-.qt-preview-btn-draft { background:#e9d8fd; color:#44337a; }
-.qt-preview-btn-draft:hover { background:#d6bcfa; }
+.qt-preview-btn-draft { background:var(--ork-badge-purple-bg); color:var(--ork-badge-purple-text); }
+.qt-preview-btn-draft:hover { background:var(--ork-badge-purple-bg); }
 .qt-preview-btn-sub { display:block; font-weight:400; font-size:var(--ork-font-size-sm); opacity:.75; margin-top:1px; margin-left:18px; }
 .qt-preview-btn-draw { background:var(--ork-btn-bright-hover-bg); color:var(--ork-text-on-accent); }
 .qt-preview-btn-draw:hover { background:var(--ork-btn-primary-bg); }
 
 /* ── In-product confirm/alert modal (replaces native confirm/alert) ── */
-.qt-confirm-overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.45); z-index:9500; align-items:center; justify-content:center; }
+.qt-confirm-overlay { display:none; position:fixed; inset:0; background:var(--ork-scrim); z-index:9500; align-items:center; justify-content:center; }
 .qt-confirm-overlay.qt-open { display:flex; }
 .qt-confirm-modal { background:var(--ork-card-bg); border-radius:var(--ork-radius-lg); padding:22px 24px; box-sizing:border-box; min-width:0; max-width:420px; width:100%; box-shadow:var(--ork-shadow-dialog); }
 .qt-confirm-title { margin:0 0 10px; font-size:var(--ork-font-size-xl); font-weight:700; color:var(--ork-text); }
@@ -328,19 +311,13 @@ html[data-theme="dark"] .qt-nav-link {
 }
 html[data-theme="dark"] .qt-nav-link:hover { background: var(--ork-surface-hover); border-color: var(--ork-border-strong); color: var(--ork-link-bright); }
 /* Status badges */
-html[data-theme="dark"] .qt-badge-green { background: var(--ork-badge-green-bg); color: var(--ork-status-success); }
-html[data-theme="dark"] .qt-badge-gray  { background: var(--ork-badge-gray-bg); color: var(--ork-text-secondary); }
-html[data-theme="dark"] .qt-badge-red   { background: var(--ork-alert-danger-bg); color: var(--ork-badge-red-text); }
+html[data-theme="dark"] .qt-badge-red   { background: var(--ork-alert-danger-bg); }
 /* Action buttons */
 html[data-theme="dark"] .qt-action-btn-edit    { background: var(--ork-btn-neutral-bg); color: var(--ork-text-strong); }
 html[data-theme="dark"] .qt-action-btn-edit:hover { background: var(--ork-btn-neutral-hover-bg); }
-html[data-theme="dark"] .qt-action-btn-clear   { background: var(--ork-bg-danger-soft); color: var(--ork-badge-red-text); border-color: var(--ork-line-danger); }
+html[data-theme="dark"] .qt-action-btn-clear   { background: var(--ork-bg-danger-soft); color: var(--ork-badge-red-text); }
 html[data-theme="dark"] .qt-action-btn-clear:hover { background: var(--ork-alert-danger-bg); }
-html[data-theme="dark"] .qt-correct-answer     { color: #9ae6b4; }
 /* Success-rate cells */
-html[data-theme="dark"] .qt-success-green  { background: #22543d; color: #9ae6b4; }
-html[data-theme="dark"] .qt-success-yellow { background: #744210; color: #fefcbf; }
-html[data-theme="dark"] .qt-success-red    { background: #742a2a; color: #feb2b2; }
 html[data-theme="dark"] .qt-success-none   { background: var(--ork-badge-gray-bg); color: var(--ork-text-secondary); }
 html[data-theme="dark"] .qt-flag-btn       { color: var(--ork-status-danger); }
 html[data-theme="dark"] .qt-flag-btn:hover { color: var(--ork-badge-red-text); }
@@ -348,14 +325,13 @@ html[data-theme="dark"] .qt-flag-btn:hover { color: var(--ork-badge-red-text); }
 html[data-theme="dark"] .qt-lib-question-text { color: var(--ork-text, #e2e8f0); }
 html[data-theme="dark"] .qt-lib-kingdom { color: var(--ork-text-muted, #a0aec0); }
 html[data-theme="dark"] .qt-lib-answer  { color: var(--ork-text-secondary, #cbd5e0); }
-html[data-theme="dark"] .qt-lib-answer.qt-lib-correct { color: #9ae6b4; }
+html[data-theme="dark"] .qt-lib-answer.qt-lib-correct { color: var(--ork-badge-green-text); }
 html[data-theme="dark"] .qt-lib-flag { color: var(--ork-status-danger); }
 html[data-theme="dark"] .qt-lib-add-btn:disabled { background: var(--ork-badge-gray-bg); color: var(--ork-text-muted); }
 html[data-theme="dark"] #qt-library-search:focus { border-color: var(--ork-input-focus); box-shadow: var(--ork-shadow-focus-wide); }
 /* "N shared questions already in your bank are hidden" note — color moved off the
    inline style so dark mode can lift it off the too-dim #718096. */
 .qt-lib-note { color: var(--ork-text-muted); }
-html[data-theme="dark"] .qt-lib-note { color: var(--ork-text-muted); }
 /* Report-question modal */
 html[data-theme="dark"] .qt-report-modal {
 	background: var(--ork-card-bg, #2d3748);
@@ -389,16 +365,14 @@ html[data-theme="dark"] .qt-bulk-import-preview-q {
 }
 html[data-theme="dark"] .qt-bulk-import-preview-q-text { color: var(--ork-text, #e2e8f0); }
 html[data-theme="dark"] .qt-bulk-import-preview-a { color: var(--ork-text-secondary, #cbd5e0); }
-html[data-theme="dark"] .qt-bulk-import-preview-a.qt-correct { color: #9ae6b4; }
-html[data-theme="dark"] .qt-bulk-import-error { background: var(--ork-alert-danger-bg); border-color: var(--ork-alert-danger-border); color: var(--ork-badge-red-text); }
-html[data-theme="dark"] .qt-bulk-import-success { color: var(--ork-status-success); }
+html[data-theme="dark"] .qt-bulk-import-preview-a.qt-correct { color: var(--ork-badge-green-text); }
+html[data-theme="dark"] .qt-bulk-import-error { background: var(--ork-alert-danger-bg); }
 /* Test preview modal */
 html[data-theme="dark"] .qt-preview-modal {
 	background: var(--ork-card-bg, #2d3748);
 	color: var(--ork-text, #e2e8f0);
 }
 html[data-theme="dark"] .qt-preview-info {
-	background: var(--ork-alert-info-bg);
 	border-color: var(--ork-input-focus);
 	color: var(--ork-link-bright);
 }
@@ -408,13 +382,12 @@ html[data-theme="dark"] .qt-preview-q {
 }
 html[data-theme="dark"] .qt-preview-q-text { color: var(--ork-text, #e2e8f0); }
 html[data-theme="dark"] .qt-preview-answer { color: var(--ork-text-secondary, #cbd5e0); }
-html[data-theme="dark"] .qt-preview-correct { background: #22543d; color: #9ae6b4; }
 html[data-theme="dark"] .qt-preview-btn-secondary { background: var(--ork-btn-neutral-bg); color: var(--ork-text-strong); }
 html[data-theme="dark"] .qt-preview-btn-secondary:hover { background: var(--ork-btn-neutral-hover-bg); }
 html[data-theme="dark"] .qt-confirm-modal { background: var(--ork-bg-secondary, #2d3748); }
 html[data-theme="dark"] .qt-confirm-title { color: var(--ork-text, #e2e8f0); }
 html[data-theme="dark"] .qt-confirm-body { color: var(--ork-text-secondary, #cbd5e0); }
-html[data-theme="dark"] .qt-confirm-cancel { background: var(--ork-btn-neutral-bg); color: var(--ork-text-strong); }
+html[data-theme="dark"] .qt-confirm-cancel { color: var(--ork-text-strong); }
 html[data-theme="dark"] .qt-confirm-cancel:hover { background: var(--ork-btn-neutral-hover-bg); }
 
 /* ── Report modal: bound its height ───────────────────────

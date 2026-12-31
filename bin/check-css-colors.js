@@ -26,6 +26,8 @@
  *   - rules listed in docs/css-intentional-colors.json
  *   - @media print (ink on paper is never themed)
  *   - black or white with alpha in shadows
+ *   - masks (only their opacity shows)
+ *   - the Orkremental game page
  *   - a line, or a rule whose opening line is, marked: color-ok: <reason>
  *     in a CSS comment. The reason is required.
  *
@@ -46,13 +48,13 @@ const DOC = 'docs/css-colors.md';
 const DOC_MARK = '<!-- catalogue: written by bin/check-css-colors.js --write-docs -->';
 
 // Third-party or retired styling we do not maintain.
-const EXCLUDE = /development-bundle|jquery|SCEditor|\/orkremental\/|theme\.jui\.css|\.min\.(css|js)$/;
+const EXCLUDE = /development-bundle|jquery|SCEditor|orkremental|theme\.jui\.css|\.min\.(css|js)$/;
 const STYLED = /\.(css|tpl|theme)$/;
 
 const NAMED = 'aqua|beige|black|blue|brown|coral|crimson|cyan|darkblue|darkgray|darkgreen|darkgrey|darkorange|darkred|dimgray|dimgrey|dodgerblue|firebrick|forestgreen|fuchsia|gainsboro|gold|goldenrod|gray|green|grey|indianred|indigo|ivory|khaki|lavender|lightblue|lightgray|lightgreen|lightgrey|lightyellow|lime|limegreen|magenta|maroon|midnightblue|navy|olive|orange|orangered|orchid|pink|plum|purple|red|royalblue|salmon|seagreen|sienna|silver|skyblue|slateblue|slategray|slategrey|steelblue|tan|teal|tomato|turquoise|violet|wheat|white|whitesmoke|yellow';
 const COLOR_RE = new RegExp(
     '#[0-9a-f]{3,8}\\b|\\b(?:rgb|hsl)a?\\(\\s*[\\d.][^)]*\\)|\\b(?:hwb|lab|lch|oklab|oklch)\\(\\s*[\\d.][^)]*\\)|(?<![\\w-])(?:' + NAMED + ')(?![\\w-])', 'gi');
-const COLOR_PROP = /color|background|border|outline|shadow|fill|stroke|filter|^mask|column-rule|text-decoration/;
+const COLOR_PROP = /color|background|border|outline|shadow|fill|stroke|filter|column-rule|text-decoration/;
 
 function normColor(c) {
     c = c.toLowerCase().replace(/\s+/g, '');

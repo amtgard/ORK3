@@ -37,9 +37,9 @@ $_type_note = ork_attendance_type_note($AttendanceType ?? 'all');
 .rp-btn-run { width: 100%; padding: 8px 0; background: var(--ork-report-fill); color: var(--ork-text-on-accent); border: none; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-base); font-weight: 700; cursor: pointer; transition: background 0.15s; }
 .rp-btn-run:hover { background: var(--ork-report-fill-hover); }
 .rp-rank-badge { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%; font-size: var(--ork-font-size-xs); font-weight: 700; background: var(--ork-bg-tertiary); color: var(--ork-text-secondary); }
-.rp-rank-badge.rp-rank-1 { background: #fef3c7; color: #92400e; }
-.rp-rank-badge.rp-rank-2 { background: #f1f5f9; color: #475569; }
-.rp-rank-badge.rp-rank-3 { background: #fde8d8; color: #7c3d12; }
+.rp-rank-badge.rp-rank-1 { background: var(--ork-place-gold); color: var(--ork-place-ink); }
+.rp-rank-badge.rp-rank-2 { background: var(--ork-place-silver); color: var(--ork-place-ink); }
+.rp-rank-badge.rp-rank-3 { background: var(--ork-place-bronze); color: var(--ork-place-ink); }
 .rp-filter-pill-active { display: inline-flex; align-items: center; gap: 4px; background: var(--ork-report-tint); color: var(--ork-report-text); border-radius: var(--ork-radius-2xl); padding: 2px 8px; font-size: var(--ork-font-size-xs); font-weight: 600; margin: 2px; }
 details > summary { list-style: none; }
 details > summary::-webkit-details-marker { display: none; }

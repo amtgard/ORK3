@@ -260,10 +260,8 @@ $awardOption = static function (array $c) use ($awardLumAttr, $prefillKaId): str
 .sc-rank-legend i.sc-key { width: 13px; height: 13px; border-radius: 50%; flex: 0 0 auto;
                   display: inline-flex; align-items: center; justify-content: center;
                   font-style: normal; font-size: 8px; line-height: 1; font-weight: 700; }
-.sc-key-held    { background: linear-gradient(135deg, #a7ecbd, #7fd99e); border: 1px solid #48bb78;
-                  color: #1c4532; }
-.sc-key-fwd     { background: linear-gradient(135deg, #9fd6f7, #6cb8ef); border: 1px solid #3182ce;
-                  color: #15314f; }
+.sc-key-held    { background: var(--ork-rank-held); border: 1px solid var(--ork-success-bright); color: var(--ork-text-strong); }
+.sc-key-fwd     { background: var(--ork-rank-next); border: 1px solid var(--ork-link); color: var(--ork-text-strong); }
 
 /* Border-colour pair swatch. */
 .sc-swatch      { display: inline-flex; width: 30px; height: 10px; border-radius: var(--ork-radius-xs); overflow: hidden;
@@ -378,10 +376,8 @@ $awardOption = static function (array $c) use ($awardLumAttr, $prefillKaId): str
                   text-transform: uppercase; }
 .sc-hex[aria-invalid="true"] { border-color: var(--ork-red-danger); }
 .sc-hex-err     { color: var(--ork-status-danger); }
-html[data-theme="dark"] .sc-seg-btn[aria-pressed="true"] { background: var(--ork-report-fill); border-color: var(--ork-report-accent); color: var(--ork-text-on-accent); }
+html[data-theme="dark"] .sc-seg-btn[aria-pressed="true"] { background: var(--ork-report-fill); border-color: var(--ork-report-accent); }
 
-html[data-theme="dark"] .sc-key-held  { background: linear-gradient(135deg, #2f6b4f, #1d4733); color: #c6f6d5; }
-html[data-theme="dark"] .sc-key-fwd   { background: linear-gradient(135deg, #345083, #23375a); color: #bee3f8; }
 
 /* Below the two-column break the sidebar is full width, so the preview stops
    being sticky (it would pin a full-height page) and the paired rows unstack

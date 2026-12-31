@@ -54,12 +54,12 @@
     min-height: 32px;
 }
 
-.svb-title-input::placeholder { color: rgba(255, 255, 255, 0.6); }
+.svb-title-input::placeholder { color: var(--ork-on-dark-muted); }
 
 .svb-title-input:focus {
     outline: none;
-    background: rgba(255, 255, 255, 0.14);
-    border-color: rgba(255, 255, 255, 0.5);
+    background: var(--ork-glass);
+    border-color: var(--ork-glass-line-strong);
 }
 
 .svb-status-pill {
@@ -68,8 +68,8 @@
     gap: 6px;
     padding: 3px 10px;
     border-radius: var(--ork-radius-pill);
-    border: 1px solid rgba(255, 255, 255, 0.35);
-    background: rgba(255, 255, 255, 0.16);
+    border: 1px solid var(--ork-glass-line-strong);
+    background: var(--ork-glass);
     font-size: var(--ork-font-size-xs);
     font-weight: var(--ork-font-weight-bold);
     letter-spacing: 0.06em;
@@ -77,16 +77,16 @@
     white-space: nowrap;
 }
 
-.svb-status-open     { background: rgba(72, 187, 120, 0.28); border-color: rgba(72, 187, 120, 0.6); }
-.svb-status-closed   { background: rgba(237, 137, 54, 0.28); border-color: rgba(237, 137, 54, 0.6); }
-.svb-status-archived { background: rgba(160, 174, 192, 0.25); }
+.svb-status-open     { background: var(--ork-wash-strong-green); border-color: var(--ork-alert-success-border); }
+.svb-status-closed   { background: var(--ork-wash-strong-orange); border-color: var(--ork-line-orange); }
+.svb-status-archived { background: var(--ork-glass-strong); }
 
 .svb-savestate {
     display: inline-flex;
     align-items: center;
     gap: 6px;
     font-size: var(--ork-font-size-sm);
-    color: rgba(255, 255, 255, 0.85);
+    color: var(--ork-on-dark);
     white-space: nowrap;
     padding: 0 4px;
 }
@@ -101,8 +101,8 @@
 
 .svb-savestate-saving::before { content: "\f110"; animation: svb-spin 1.1s linear infinite; }
 .svb-savestate-error::before  { content: "\f071"; }
-.svb-savestate-saved { color: #9ae6b4; }
-.svb-savestate-error { color: #feb2b2; }
+.svb-savestate-saved { color: var(--ork-badge-green-text); }
+.svb-savestate-error { color: var(--ork-badge-red-text); }
 
 @keyframes svb-spin { to { transform: rotate(360deg); } }
 
@@ -242,7 +242,7 @@
     cursor: pointer;
 }
 
-.svb-notice-close:hover { background: rgba(0, 0, 0, 0.06); }
+.svb-notice-close:hover { background: var(--ork-shade); }
 
 /* An error notice ("could not be saved", "security token expired") pins
    under the site bar like the confirm strip, so it is never scrolled away
@@ -1694,7 +1694,7 @@ body:has(#svb-toc) { overflow-x: clip; }
 .svb-modal-backdrop {
     position: absolute;
     inset: 0;
-    background: rgba(0, 0, 0, 0.5);
+    background: var(--ork-scrim);
     border: 0;
     width: 100%;
     padding: 0;
@@ -2118,19 +2118,17 @@ body:has(#svb-toc) { overflow-x: clip; }
 /* ── Dark mode ────────────────────────────────────────────────────────── */
 
 html[data-theme="dark"] .svb-confirm {
-    background: var(--ork-card-bg);
     border-color: var(--ork-border);
-    color: var(--ork-text);
 }
 
 /* survey.css paints the dark error notice as a 14% red wash — translucent,
    which a pinned notice cannot be (the canvas would scroll through it). The
    same wash laid over the page ground keeps the colour and goes opaque. */
 html[data-theme="dark"] .svb-notice-slot.sv-notice-error {
-    background: linear-gradient(rgba(229, 62, 62, 0.14), rgba(229, 62, 62, 0.14)), var(--ork-bg);
+    background: linear-gradient(var(--ork-wash-red), var(--ork-wash-red)), var(--ork-bg);
 }
 
-html[data-theme="dark"] .svb-notice-close:hover { background: rgba(255, 255, 255, 0.10); }
+html[data-theme="dark"] .svb-notice-close:hover { background: var(--ork-shade); }
 
 html[data-theme="dark"] #theme_container .svb-notice-link { color: inherit; }
 
@@ -2161,12 +2159,7 @@ html[data-theme="dark"] #theme_container .svb-overflow-item { color: var(--ork-t
 html[data-theme="dark"] #theme_container .svb-overflow-item:hover,
 html[data-theme="dark"] #theme_container .svb-overflow-item:focus-visible { background: var(--ork-surface-hover); }
 
-html[data-theme="dark"] .svb-viewseg {
-    background: var(--sv-l1);
-    border-color: var(--sv-line-1);
-}
 
-html[data-theme="dark"] .svb-viewseg-btn { color: var(--ork-text-secondary); }
 html[data-theme="dark"] .svb-viewseg-btn:hover { background: var(--ork-surface-hover); }
 
 html[data-theme="dark"] .svb-viewseg-btn[aria-pressed="true"],
@@ -2181,7 +2174,6 @@ html[data-theme="dark"] .svb-viewseg-btn[aria-pressed="true"]:hover {
    so re-stating them would flatten the ladder back to one colour. */
 html[data-theme="dark"] .svb-modal-panel,
 html[data-theme="dark"] .svb-addinline-btn {
-    background: var(--ork-card-bg);
     border-color: var(--ork-border);
 }
 
@@ -2202,7 +2194,6 @@ html[data-theme="dark"] .svb-md-btn:hover,
 html[data-theme="dark"] .svb-addbtn:hover:not([disabled]) { background: var(--ork-surface-hover); }
 
 html[data-theme="dark"] .svb-item:hover { border-color: var(--ork-text-muted); }
-html[data-theme="dark"] .svb-item.svb-selected { border-left-color: var(--sv-accent); }
 
 html[data-theme="dark"] .svb-page-title:focus,
 html[data-theme="dark"] .svb-color-input,
@@ -2228,7 +2219,6 @@ html[data-theme="dark"] .svb-switch-track { background: var(--ork-text-muted); }
 html[data-theme="dark"] .svb-switch-track::after { background: var(--ork-card-bg); }
 html[data-theme="dark"] .svb-switch input:checked + .svb-switch-track { background: var(--sv-accent); }
 html[data-theme="dark"] .svb-switch input:checked + .svb-switch-track::after { background: var(--ork-toggle-knob); }
-html[data-theme="dark"] .svb-foot-div { background: var(--ork-border); }
 
 /* orkui.css gives every global h1–h6 a grey pill box, and its dark-mode rule
    carries more type selectors than a bare class — so the reset is repeated
@@ -2259,8 +2249,6 @@ html[data-theme="dark"] .svb-sec-head:hover { background: var(--ork-border); }
 
 html[data-theme="dark"] .svb-scope-chip {
     background: var(--ork-surface-hover);
-    border-color: var(--ork-border);
-    color: var(--ork-text);
 }
 
 html[data-theme="dark"] .svb-sec-rule { border-top-color: var(--ork-border); }

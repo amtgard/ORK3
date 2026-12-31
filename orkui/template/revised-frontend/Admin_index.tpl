@@ -358,7 +358,7 @@ function _cp_trend($cur, $prev, $fmt = 'number') {
 /* Shared modal overlay */
 .cp-overlay {
 	display: none; position: fixed; inset: 0; z-index: 2000;
-	background: rgba(0,0,0,0.5); align-items: center; justify-content: center;
+	background: var(--ork-scrim); align-items: center; justify-content: center;
 }
 .cp-overlay.cp-open { display: flex; }
 .cp-modal-box {
@@ -408,12 +408,12 @@ html[data-theme="dark"] .cp-mp-cascade-sel { background: var(--ork-input-bg); co
 /* =====================================================
    DARK MODE — Admin award modals (.cp-*)
    ===================================================== */
-html[data-theme="dark"] .cp-modal-box { background: var(--ork-card-bg); border-color: var(--ork-border); color: var(--ork-text); }
+html[data-theme="dark"] .cp-modal-box { border-color: var(--ork-border); color: var(--ork-text); }
 html[data-theme="dark"] .cp-modal-header { border-bottom-color: var(--ork-border); }
 html[data-theme="dark"] .cp-modal-title { color: var(--ork-text); }
 html[data-theme="dark"] .cp-modal-close { color: var(--ork-text-muted); }
 html[data-theme="dark"] .cp-modal-close:hover { color: var(--ork-text); }
-html[data-theme="dark"] .cp-modal-footer { background: var(--ork-bg-secondary); border-top-color: var(--ork-border); }
+html[data-theme="dark"] .cp-modal-footer { border-top-color: var(--ork-border); }
 html[data-theme="dark"] .cp-field label { color: var(--ork-text-secondary); }
 html[data-theme="dark"] .cp-radio-group label { color: var(--ork-text); }
 html[data-theme="dark"] .cp-field input[type=text], html[data-theme="dark"] .cp-field input[type=email],
@@ -421,9 +421,9 @@ html[data-theme="dark"] .cp-field input[type=password], html[data-theme="dark"] 
 html[data-theme="dark"] .cp-field select, html[data-theme="dark"] .cp-field textarea {
   background: var(--ork-input-bg); border-color: var(--ork-input-border); color: var(--ork-text);
 }
-html[data-theme="dark"] .cp-feedback-ok  { background: var(--ork-alert-success-bg); color: var(--ork-status-success); border-color: var(--ork-alert-success-border); }
-html[data-theme="dark"] .cp-feedback-err { background: var(--ork-alert-danger-bg); color: var(--ork-badge-red-text); border-color: var(--ork-line-danger); }
-html[data-theme="dark"] .cp-warning { background: var(--ork-badge-gold-bg); border-color: var(--ork-alert-warning-border); color: var(--ork-badge-orange-text); }
+html[data-theme="dark"] .cp-feedback-ok  { background: var(--ork-alert-success-bg); }
+html[data-theme="dark"] .cp-feedback-err { background: var(--ork-alert-danger-bg); }
+html[data-theme="dark"] .cp-warning { background: var(--ork-badge-gold-bg); color: var(--ork-badge-orange-text); }
 </style>
 
 <!-- ---- Create Player ---- -->

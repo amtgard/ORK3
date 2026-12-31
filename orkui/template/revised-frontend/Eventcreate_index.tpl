@@ -369,16 +369,16 @@ function ecCancelAndReturn(ev, eventId) {
 }
 .ec-add-image-link {
 	display: inline-flex; align-items: center;
-	font-size: var(--ork-font-size-xs); font-weight: 600; color: rgba(255,255,255,0.8);
+	font-size: var(--ork-font-size-xs); font-weight: 600; color: var(--ork-on-dark-soft);
 	text-decoration: none; cursor: pointer; white-space: nowrap;
 	transition: color .15s;
 }
 .ec-add-image-link:hover { color: var(--ork-text-on-accent); text-decoration: underline; }
-.ec-add-image-link-disabled { color: rgba(255,255,255,0.4); cursor: not-allowed; }
-.ec-add-image-link-disabled:hover { color: rgba(255,255,255,0.4); text-decoration: none; }
+.ec-add-image-link-disabled { color: var(--ork-on-dark-faint); cursor: not-allowed; }
+.ec-add-image-link-disabled:hover { color: var(--ork-on-dark-faint); text-decoration: none; }
 
 .ev-img-overlay {
-	display: none; position: fixed; inset: 0; background: rgba(0,0,0,.55);
+	display: none; position: fixed; inset: 0; background: var(--ork-scrim);
 	z-index: 1500; align-items: center; justify-content: center;
 }
 .ev-img-overlay.ev-open { display: flex; }
@@ -487,7 +487,7 @@ var EvConfig = {
 }
 .ec-add-image-link {
 	display: inline-flex; align-items: center;
-	font-size: var(--ork-font-size-xs); font-weight: 600; color: rgba(255,255,255,0.4);
+	font-size: var(--ork-font-size-xs); font-weight: 600; color: var(--ork-on-dark-faint);
 	cursor: not-allowed; white-space: nowrap;
 }
 </style>

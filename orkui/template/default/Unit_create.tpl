@@ -55,7 +55,7 @@ html[data-theme="dark"] #uc-legacy-confirm-back { background: var(--ork-bg-terti
 	</form>
 </div>
 
-<div id="uc-legacy-confirm" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:9999;align-items:center;justify-content:center;">
+<div id="uc-legacy-confirm" style="display:none;position:fixed;inset:0;background:var(--ork-scrim);z-index:9999;align-items:center;justify-content:center;">
 	<div style="background:var(--ork-card-bg);border-radius:var(--ork-radius-lg);box-shadow:var(--ork-shadow-dialog);width:400px;max-width:calc(100vw - 40px);overflow:hidden;">
 		<div style="padding:16px 20px;border-bottom:1px solid var(--ork-divider);display:flex;align-items:center;gap:8px;">
 			<i class="fas fa-shield-alt" style="color:var(--ork-blue-link);"></i>

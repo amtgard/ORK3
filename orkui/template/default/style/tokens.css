@@ -88,6 +88,84 @@
     --ork-report-line:       #c7d2fe;  /* Edge of a tinted panel or pill */
     --ork-report-text:       #312e81;  /* Text on the tint */
 
+    /* ----- Eight shared tones ------------------------------------------- */
+    /* A feature that says good, waiting, blocked, info... uses these instead of
+       its own shade. Per tone: --ork-badge-*-bg/-text for pills, the ones below
+       for pale panels, edges, marks (dots, bars, icons) and solid fills. */
+    --ork-badge-teal-bg:    #b2f5ea;
+    --ork-badge-teal-text:  #234e52;
+    --ork-soft-purple:      #faf5ff;  /* Pale panel */
+    --ork-soft-orange:      #fffaf0;
+    --ork-line-purple:      #d6bcfa;  /* Edge of a pale panel or pill */
+    --ork-line-orange:      #fbd38d;
+    --ork-line-teal:        #81e6d9;
+    --ork-mark-purple:      #6b46c1;  /* Icon, dot or bar */
+    --ork-fill-purple:      #6b46c1;  /* Solid, with white text */
+    --ork-fill-gold:        #975a16;
+    --ork-fill-gold-hover:  #744210;
+    --ork-fill-gray:        #5f6b7a;
+
+    /* Washes: a see-through hint of a tone over whatever is underneath, for
+       hovered, selected and highlighted areas. Mixed from the theme's own
+       colours, so a new theme needs no values here. */
+    --ork-wash-amount: 10%;
+    --ork-wash-strong-amount: 18%;
+    --ork-wash-blue: color-mix(in srgb, var(--ork-link-bright) var(--ork-wash-amount), transparent);
+    --ork-wash-strong-blue: color-mix(in srgb, var(--ork-link-bright) var(--ork-wash-strong-amount), transparent);
+    --ork-wash-green: color-mix(in srgb, var(--ork-success-bright) var(--ork-wash-amount), transparent);
+    --ork-wash-strong-green: color-mix(in srgb, var(--ork-success-bright) var(--ork-wash-strong-amount), transparent);
+    --ork-wash-red: color-mix(in srgb, var(--ork-red-danger) var(--ork-wash-amount), transparent);
+    --ork-wash-strong-red: color-mix(in srgb, var(--ork-red-danger) var(--ork-wash-strong-amount), transparent);
+    --ork-wash-gold: color-mix(in srgb, var(--ork-star) var(--ork-wash-amount), transparent);
+    --ork-wash-strong-gold: color-mix(in srgb, var(--ork-star) var(--ork-wash-strong-amount), transparent);
+    --ork-wash-orange: color-mix(in srgb, var(--ork-text-warn) var(--ork-wash-amount), transparent);
+    --ork-wash-strong-orange: color-mix(in srgb, var(--ork-text-warn) var(--ork-wash-strong-amount), transparent);
+    --ork-wash-purple: color-mix(in srgb, var(--ork-mark-purple) var(--ork-wash-amount), transparent);
+    --ork-wash-strong-purple: color-mix(in srgb, var(--ork-mark-purple) var(--ork-wash-strong-amount), transparent);
+    --ork-wash-teal: color-mix(in srgb, var(--ork-teal-accent) var(--ork-wash-amount), transparent);
+    --ork-wash-strong-teal: color-mix(in srgb, var(--ork-teal-accent) var(--ork-wash-strong-amount), transparent);
+
+    /* Over pictures and dark or coloured bands. The same in every theme. */
+    --ork-on-dark:            rgba(255,255,255,0.90);  /* Text */
+    --ork-on-dark-soft:       rgba(255,255,255,0.80);
+    --ork-on-dark-muted:      rgba(255,255,255,0.65);
+    --ork-on-dark-faint:      rgba(255,255,255,0.50);
+    --ork-glass-faint:        rgba(255,255,255,0.06);  /* Fill */
+    --ork-glass:              rgba(255,255,255,0.12);
+    --ork-glass-strong:       rgba(255,255,255,0.25);
+    --ork-glass-solid:        rgba(255,255,255,0.90);
+    --ork-glass-line:         rgba(255,255,255,0.25);  /* Edge */
+    --ork-glass-line-strong:  rgba(255,255,255,0.45);
+    --ork-shade:              rgba(0,0,0,0.05);  /* Hovered spot on a plain page */
+    --ork-shade-strong:       rgba(0,0,0,0.20);
+    --ork-scrim:              rgba(0,0,0,0.55);  /* Page behind a dialog */
+    --ork-scrim-strong:       rgba(0,0,0,0.75);  /* Behind text or a button on a picture */
+
+    /* ----- Colours with a fixed meaning --------------------------------- */
+    /* One base colour each; lighter and darker shades are mixed from it. A
+       theme should leave these alone. */
+    --ork-nb-battle:        #3b82f6;  /* Neighborhoods (ladder grid) */
+    --ork-nb-sword:         #64748b;
+    --ork-nb-crown:         #f0ab09;
+    --ork-nb-flame:         #ef4444;
+    --ork-nb-serpent:       #22c55e;
+    --ork-place-gold:       #f6c90e;  /* First, second, third */
+    --ork-place-silver:     #b0bec5;
+    --ork-place-bronze:     #cd7f32;
+    --ork-place-ink:        #1a202c;  /* Number on a medal */
+    --ork-rank-held:        #9ae6b4;  /* Rank picker: already has it */
+    --ork-rank-next:        #90cdf4;  /* Rank picker: being given */
+    --ork-parchment-bg:       #f7efe0;  /* Legends and In Memoriam */
+    --ork-parchment-card:     #fdfaf3;
+    --ork-parchment-line:     #dcc9a4;
+    --ork-parchment-ink:      #5a4220;
+    --ork-parchment-ink-soft: #7a6a50;
+    --ork-parchment-gold:     #8a6a33;
+    --ork-paper:            #ffffff;  /* Printed court cards: paper in every theme */
+    --ork-paper-ink:        #1a202c;
+    --ork-paper-ink-soft:   #4a5568;
+    --ork-hero-bg:          #1a4731;  /* Banner before the heraldry colour loads */
+
     /* State of Amtgard report: its red identity, and the dark end of its header */
     --ork-soa-header:        #1b202a;
     --ork-soa-accent:        #c53030;  /* Titles, lines, selected edge */
@@ -231,6 +309,28 @@ html[data-theme="dark"] {
     --ork-report-tint:       #2a2b5e;
     --ork-report-line:       #4c51bf;
     --ork-report-text:       #c7d2fe;
+    --ork-badge-teal-bg:    #234e52;
+    --ork-wash-amount: 7%;
+    --ork-wash-strong-amount: 14%;
+    --ork-wash-red:         color-mix(in srgb, var(--ork-btn-danger-bg) 16%, transparent);  /* deeper base keeps red text readable */
+    --ork-badge-teal-text:  #81e6d9;
+    --ork-soft-purple:      #322659;
+    --ork-soft-orange:      #3b2313;
+    --ork-line-purple:      #553c9a;
+    --ork-line-orange:      #7b341e;
+    --ork-line-teal:        #2c7a7b;
+    --ork-mark-purple:      #b794f4;
+    --ork-shade:              rgba(255,255,255,0.07);
+    --ork-shade-strong:       rgba(0,0,0,0.30);
+    --ork-scrim:              rgba(0,0,0,0.65);
+    --ork-rank-held:        #22543d;
+    --ork-rank-next:        #2c5282;
+    --ork-parchment-bg:       #322819;
+    --ork-parchment-card:     #2a2216;
+    --ork-parchment-line:     #5e4a2c;
+    --ork-parchment-ink:      #e8dbc2;
+    --ork-parchment-ink-soft: #b8a684;
+    --ork-parchment-gold:     #d8b878;
     --ork-soa-header:        #1b202a;
     --ork-soa-accent:        #fc8181;
     --ork-soa-fill:          #c53030;

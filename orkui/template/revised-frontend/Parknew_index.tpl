@@ -1386,10 +1386,10 @@
 			.pk-cp-empty { text-align:center; padding:48px 24px; color:var(--ork-text-muted); font-size:var(--ork-font-size-lg); border:1px dashed var(--ork-divider); border-radius:var(--ork-radius-lg); }
 			/* .kn-rec-age-* and .pk-rec-passlocal live in revised.css: this block only renders for court managers. */
 			/* Delegated-by-the-Kingdom pinned section (officer-only, to-schedule list) */
-			.pk-delegated { border:1px solid rgba(44,95,139,.4); background:rgba(44,95,139,.07); border-radius:var(--ork-radius-lg); padding:12px 16px; margin-bottom:16px; }
+			.pk-delegated { border:1px solid var(--ork-line-info); background:var(--ork-wash-blue); border-radius:var(--ork-radius-lg); padding:12px 16px; margin-bottom:16px; }
 			.pk-delegated-head { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
-			.pk-delegated-title { margin:0; font-size:var(--ork-font-size-md); font-weight:700; color:#2c5f8b !important; display:flex; align-items:center; gap:8px; }
-			.pk-delegated-title i { color:#2c5f8b; }
+			.pk-delegated-title { margin:0; font-size:var(--ork-font-size-md); font-weight:700; color:var(--ork-badge-blue-text) !important; display:flex; align-items:center; gap:8px; }
+			.pk-delegated-title i { color:var(--ork-badge-blue-text); }
 			.pk-delegated-count { font-weight:600; color:var(--ork-text-muted); }
 			.pk-delegated-help { font-size:var(--ork-font-size-sm); color:var(--ork-text-muted); margin:6px 0 10px; }
 			.pk-delegated-list { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:6px; }
@@ -1399,16 +1399,9 @@
 			.pk-delegated-award { color:var(--ork-text-secondary); }
 			.pk-delegated-rank { color:var(--ork-text-secondary); }
 			.pk-delegated-approved { margin-left:auto; color:var(--ork-text-muted); font-size:var(--ork-font-size-sm); }
-			html[data-theme="dark"] .pk-delegated { border-color:rgba(111,176,230,.4); background:rgba(111,176,230,.08); }
-			html[data-theme="dark"] .pk-delegated-title { color:#6fb0e6 !important; }
-			html[data-theme="dark"] .pk-delegated-title i { color:#6fb0e6; }
-			html[data-theme="dark"] .pk-delegated-count { color:var(--ork-text-muted); }
-			html[data-theme="dark"] .pk-delegated-help { color:var(--ork-text-muted); }
-			html[data-theme="dark"] .pk-delegated-item { color:var(--ork-text-strong); }
-			html[data-theme="dark"] .pk-delegated-award { color:var(--ork-text-secondary); }
-			html[data-theme="dark"] .pk-delegated-rank { color:var(--ork-text-secondary); }
-			html[data-theme="dark"] .pk-delegated-approved { color:var(--ork-text-muted); }
-			html[data-theme="dark"] .pk-delegated-sep { color:var(--ork-text-lighter); }
+									html[data-theme="dark"] .pk-delegated-title i { color:var(--ork-badge-blue-text); }
+									html[data-theme="dark"] .pk-delegated-item { color:var(--ork-text-strong); }
+												html[data-theme="dark"] .pk-delegated-sep { color:var(--ork-text-lighter); }
 			.pk-delegated-toggle { display:flex; align-items:center; gap:10px; background:none; border:none; cursor:pointer; padding:0; text-align:left; flex:1; min-width:0; }
 			.pk-delegated-chevron { color:var(--ork-text-hint); flex-shrink:0; }
 			.pk-delegated-body { padding-top:2px; }
@@ -1425,23 +1418,15 @@
 			html[data-theme="dark"] .pk-cp-header { color:var(--ork-text-strong); }
 			html[data-theme="dark"] .pk-cp-header:hover { color:var(--ork-text-on-accent); }
 			html[data-theme="dark"] .pk-cp-header-title i.fa-gavel { color:var(--ork-text-muted); }
-			html[data-theme="dark"] .pk-cp-court-card { background:var(--ork-card-bg); border-color:var(--ork-divider); }
-			html[data-theme="dark"] .pk-cp-court-name { color:var(--ork-text-strong); }
-			html[data-theme="dark"] .pk-cp-court-date { color:var(--ork-text-muted); }
-			html[data-theme="dark"] .pk-cp-court-meta { color:var(--ork-text-muted); }
-			html[data-theme="dark"] .pk-cp-badge-count { background:var(--ork-bg-tertiary); color:var(--ork-text-secondary); }
-			html[data-theme="dark"] .pk-cp-btn-link { border-color:var(--ork-divider); color:var(--ork-text-secondary); }
+						html[data-theme="dark"] .pk-cp-court-name { color:var(--ork-text-strong); }
+												html[data-theme="dark"] .pk-cp-btn-link { border-color:var(--ork-divider); color:var(--ork-text-secondary); }
 			html[data-theme="dark"] .pk-cp-btn-link:hover { background:var(--ork-surface-hover); color:var(--ork-text-on-accent); }
-			html[data-theme="dark"] .pk-cp-empty { border-color:var(--ork-divider); color:var(--ork-text-muted); }
-			/* Mode + staged badges */
-			.pk-cp-badge-mode { display:inline-flex; align-items:center; gap:4px; padding:3px 9px; border-radius:var(--ork-radius-2xl); font-size:var(--ork-font-size-xs); font-weight:700; background:#ebf8ff; color:#2b6cb0; }
-			.pk-cp-badge-mode-plan { background:#faf089; color:#744210; }
-			.pk-cp-badge-staged { display:inline-flex; align-items:center; gap:4px; padding:3px 9px; border-radius:var(--ork-radius-2xl); font-size:var(--ork-font-size-xs); font-weight:700; background:#fefcbf; color:#975a16; box-shadow:inset 0 0 0 1px rgba(151,90,22,.25); }
+						/* Mode + staged badges */
+			.pk-cp-badge-mode { display:inline-flex; align-items:center; gap:4px; padding:3px 9px; border-radius:var(--ork-radius-2xl); font-size:var(--ork-font-size-xs); font-weight:700; background:var(--ork-alert-info-bg); color:var(--ork-badge-blue-text); }
+			.pk-cp-badge-mode-plan { background:var(--ork-badge-gold-bg); color:var(--ork-badge-gold-text); }
+			.pk-cp-badge-staged { display:inline-flex; align-items:center; gap:4px; padding:3px 9px; border-radius:var(--ork-radius-2xl); font-size:var(--ork-font-size-xs); font-weight:700; background:var(--ork-badge-gold-bg); color:var(--ork-badge-gold-text); box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--ork-star) 25%, transparent); }
 			.pk-cp-badge-mode[data-tip]::after, .pk-cp-badge-staged[data-tip]::after { white-space:normal; width:max-content; max-width:240px; }
-			html[data-theme="dark"] .pk-cp-badge-mode { background:#1a2f45; color:#90cdf4; }
-			html[data-theme="dark"] .pk-cp-badge-mode-plan { background:#3d3512; color:#f6e05e; }
-			html[data-theme="dark"] .pk-cp-badge-staged { background:#3d3512; color:#f6e05e; box-shadow:inset 0 0 0 1px rgba(246,224,94,.3); }
-			/* Mode selector (create-court modal) */
+												/* Mode selector (create-court modal) */
 			.pk-cp-mode-opts { display:flex; gap:10px; }
 			.pk-cp-mode-opt { flex:1; border:1px solid var(--ork-border-dark); border-radius:var(--ork-radius-md); padding:10px 12px; cursor:pointer; display:block; transition:border-color .12s,background .12s,box-shadow .12s; }
 			.pk-cp-mode-opt input { position:absolute; opacity:0; pointer-events:none; }
@@ -1452,15 +1437,12 @@
 			html[data-theme="dark"] .pk-cp-mode-title { color:var(--ork-text-strong); }
 			html[data-theme="dark"] .pk-cp-mode-desc { color:var(--ork-text-muted); }
 			html[data-theme="dark"] .pk-cp-mode-sel .pk-cp-mode-desc { color: var(--ork-text-secondary); }
-			html[data-theme="dark"] .pk-cp-mode-opt.pk-cp-mode-sel { border-color:var(--ork-link); background:var(--ork-alert-info-bg); box-shadow:0 0 0 1px var(--ork-link); }
+			html[data-theme="dark"] .pk-cp-mode-opt.pk-cp-mode-sel { border-color:var(--ork-link); box-shadow:0 0 0 1px var(--ork-link); }
 			/* Status badge (class-driven so dark mode can re-tone it) */
-			.pk-cp-badge-draft     { background:#edf2f7; color:#718096; }
-			.pk-cp-badge-published { background:#ebf8ff; color:#2b6cb0; }
-			.pk-cp-badge-complete  { background:#f0fff4; color:#276749; }
-			html[data-theme="dark"] .pk-cp-badge-draft     { background:#2d3748; color:#cbd5e0; }
-			html[data-theme="dark"] .pk-cp-badge-published { background:#1a2f45; color:#90cdf4; }
-			html[data-theme="dark"] .pk-cp-badge-complete  { background:#1c3a2a; color:#9ae6b4; }
-			/* Mobile: court card stacks, Open becomes a full-width row action */
+			.pk-cp-badge-draft     { background:var(--ork-badge-gray-bg); color:var(--ork-badge-gray-text); }
+			.pk-cp-badge-published { background:var(--ork-alert-info-bg); color:var(--ork-badge-blue-text); }
+			.pk-cp-badge-complete  { background:var(--ork-alert-success-bg); color:var(--ork-badge-green-text); }
+												/* Mobile: court card stacks, Open becomes a full-width row action */
 			@media (max-width:600px) {
 				.pk-cp-court-card { flex-wrap:wrap; align-items:flex-start; }
 				.pk-cp-court-badges { flex-wrap:wrap; flex-shrink:1; }
@@ -2409,7 +2391,7 @@ var PkBannerConfig = {
 </div>
 
 <!-- QR Code Modal -->
-<div id="pk-qr-overlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:var(--z-modal-top);align-items:center;justify-content:center" onclick="if(event.target===this)pkCloseQrModal()">
+<div id="pk-qr-overlay" style="display:none;position:fixed;inset:0;background:var(--ork-scrim);z-index:var(--z-modal-top);align-items:center;justify-content:center" onclick="if(event.target===this)pkCloseQrModal()">
 	<div style="background:var(--ork-card-bg);border-radius:var(--ork-radius-2xl);padding:28px 28px 20px;box-shadow:var(--ork-shadow-dialog);max-width:320px;width:calc(100vw - 40px);text-align:center">
 		<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
 			<span style="font-weight:700;font-size:var(--ork-font-size-lg);color:var(--ork-text,#2d3748)"><i class="fas fa-qrcode" style="margin-right:8px;color:var(--ork-link,#2b6cb0)"></i>Scan to Sign In</span>
@@ -2853,7 +2835,7 @@ tr:hover .pk-copy-link { opacity: 1; }
 /* ---- Self-Registration QR Modal ---- */
 #pk-selfreg-overlay {
 	position: fixed; inset: 0;
-	background: rgba(0,0,0,0.5);
+	background: var(--ork-scrim);
 	display: flex; align-items: center; justify-content: center;
 	z-index: var(--z-modal);
 	opacity: 0; pointer-events: none; visibility: hidden;
@@ -2951,9 +2933,7 @@ tr:hover .pk-copy-link { opacity: 1; }
 	position: absolute;
 	top: 50%; left: 50%;
 	transform: translate(-50%, -50%);
-	background: rgba(255,255,255,0.85);
-	backdrop-filter: blur(4px);
-	-webkit-backdrop-filter: blur(4px);
+	background: var(--ork-card-bg);
 	color: var(--ork-status-danger);
 	font-size: var(--ork-font-size-3xl);
 	font-weight: 700;
@@ -3326,22 +3306,16 @@ html[data-theme="dark"] .fc-button-primary:not(:disabled).fc-button-active { bac
 
 /* Weather safety badges (heat, cold, storm, UV, wind) */
 .pk-wx-badge { display:inline-block; padding:1px 6px; border-radius:var(--ork-radius-xl); font-size:var(--ork-font-size-2xs); font-weight:600; line-height:1.4; vertical-align:middle; white-space:nowrap; }
-.pk-wx-caution { background:#fef3c7; color:#92400e; border:1px solid #fcd34d; }
-.pk-wx-warning { background:#fee2e2; color:#991b1b; border:1px solid #fca5a5; }
-html[data-theme="dark"] .pk-wx-caution { background:#422006; color:#fcd34d; border-color:#78350f; }
-html[data-theme="dark"] .pk-wx-warning { background:#450a0a; color:#fca5a5; border-color:#7f1d1d; }
+.pk-wx-caution { background:var(--ork-alert-warning-bg); color:var(--ork-badge-gold-text); border:1px solid var(--ork-star); }
+.pk-wx-warning { background:var(--ork-alert-danger-bg); color:var(--ork-badge-red-text); border:1px solid var(--ork-line-danger); }
+html[data-theme="dark"] .pk-wx-caution { border-color:var(--ork-line-orange); }
 /* ---- Self-Registration QR modal — dark mode ---- */
-html[data-theme="dark"] #pk-selfreg-overlay .pk-modal-box {
-	background: var(--ork-card-bg);
-	box-shadow: var(--ork-shadow-modal);
-}
 html[data-theme="dark"] #pk-selfreg-overlay .pk-modal-header { border-bottom-color: var(--ork-border); background: var(--ork-bg-secondary); }
 html[data-theme="dark"] #pk-selfreg-overlay .pk-modal-footer { border-top-color: var(--ork-border); background: var(--ork-bg-secondary); }
 html[data-theme="dark"] #pk-selfreg-overlay .pk-modal-close-btn { color: var(--ork-text-muted); }
 html[data-theme="dark"] #pk-selfreg-overlay .pk-modal-close-btn:hover { color: var(--ork-text); }
 html[data-theme="dark"] .pk-selfreg-warning {
-	background: var(--ork-badge-gold-bg);
-	border-color: var(--ork-alert-warning-border);
+	background: var(--ork-alert-warning-bg);
 	color: var(--ork-badge-orange-text);
 }
 html[data-theme="dark"] .pk-selfreg-warning i { color: var(--ork-alert-warning-border); }
@@ -3351,13 +3325,8 @@ html[data-theme="dark"] .pk-selfreg-note {
 	color: var(--ork-link-bright);
 }
 html[data-theme="dark"] .pk-selfreg-note i { color: var(--ork-link); }
-html[data-theme="dark"] .pk-selfreg-timer-row { color: var(--ork-text); }
 html[data-theme="dark"] .pk-selfreg-timer-row i { color: var(--ork-text-muted); }
 html[data-theme="dark"] .pk-selfreg-timer-expired { color: var(--ork-status-danger) !important; }
-html[data-theme="dark"] .pk-selfreg-expired-badge {
-	background: rgba(45,55,72,0.85);
-	color: var(--ork-status-danger);
-}
 
 /* ---- Sign-in QR overlay (#pk-qr-overlay) — dark mode ---- */
 html[data-theme="dark"] #pk-qr-overlay > div { background: var(--ork-card-bg) !important; box-shadow: var(--ork-shadow-dialog) !important; color: var(--ork-text); }
@@ -3380,7 +3349,7 @@ html[data-theme="dark"] [data-tip]::after { background: var(--ork-tip-bg); color
 html[data-theme="dark"] [data-tip]::before { border-top-color: var(--ork-tip-bg); }
 html[data-theme="dark"] .pk-copy-link { color: var(--ork-text-muted); }
 html[data-theme="dark"] .pk-copy-link:hover { color: var(--ork-link); }
-html[data-theme="dark"] .pk-copy-link.pk-copied::after { background: var(--ork-tip-bg); color: var(--ork-tip-text); box-shadow: 0 0 0 1px var(--ork-border); }
+html[data-theme="dark"] .pk-copy-link.pk-copied::after { color: var(--ork-tip-text); box-shadow: 0 0 0 1px var(--ork-border); }
 
 /* ============================================================
 
@@ -3408,22 +3377,17 @@ html[data-theme="dark"] .pk-copy-link.pk-copied::after { background: var(--ork-t
 #pk-cfe-results .kn-ac-row-meta { font-size: var(--ork-font-size-xs); color: var(--ork-text-muted); margin-top: 1px; }
 #pk-cfe-results .kn-ac-empty { padding: 10px; color: var(--ork-text-hint); font-style: italic; font-size: var(--ork-font-size-sm); }
 
-html[data-theme="dark"] .pk-cfe-wrap { background: var(--ork-bg-secondary); border-color: var(--ork-border); }
-html[data-theme="dark"] .pk-cfe-toggle { color: var(--ork-text); }
+html[data-theme="dark"] .pk-cfe-wrap { background: var(--ork-bg-secondary); }
 html[data-theme="dark"] .pk-cfe-toggle:hover { background: var(--ork-bg-tertiary); }
 html[data-theme="dark"] .pk-cfe-chev { color: var(--ork-text-muted); }
-html[data-theme="dark"] .pk-cfe-body { background: var(--ork-card-bg); border-top-color: var(--ork-border); }
+html[data-theme="dark"] .pk-cfe-body { border-top-color: var(--ork-border); }
 html[data-theme="dark"] .pk-cfe-chip { background: var(--ork-bg-navy); border-color: var(--ork-line-info); color: var(--ork-link-bright); }
 html[data-theme="dark"] .pk-cfe-chip-clear { color: var(--ork-link-bright); }
 html[data-theme="dark"] .pk-cfe-chip-clear:hover { color: var(--ork-alert-info-text); }
 html[data-theme="dark"] .pk-cfe-mod-title { color: var(--ork-text-secondary); }
-html[data-theme="dark"] .pk-cfe-mod-row { color: var(--ork-text); }
-html[data-theme="dark"] .pk-cfe-mod-hint { color: var(--ork-text-muted); }
 html[data-theme="dark"] .pk-cfe-mod-all { border-bottom-color: var(--ork-border); }
 html[data-theme="dark"] #pk-cfe-results .kn-ac-row { border-bottom-color: var(--ork-border); }
 html[data-theme="dark"] #pk-cfe-results .kn-ac-row:hover, html[data-theme="dark"] #pk-cfe-results .kn-ac-row.kn-ac-active { background: var(--ork-bg-tertiary); }
-html[data-theme="dark"] #pk-cfe-results .kn-ac-row-title { color: var(--ork-text); }
-html[data-theme="dark"] #pk-cfe-results .kn-ac-row-meta { color: var(--ork-text-muted); }
 html[data-theme="dark"] #pk-cfe-results .kn-ac-empty { color: var(--ork-text-muted); }
 
 

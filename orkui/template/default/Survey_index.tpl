@@ -59,16 +59,13 @@ html[data-theme="dark"] .rp-filter-pill[data-sv-filter].active {
 	display: inline-block; padding: 3px 10px; border-radius: var(--ork-radius-pill);
 	font-size: var(--ork-font-size-xs); font-weight: 700; white-space: nowrap;
 }
-.sv-status-pill-draft    { background: #edf2f7; color: #4a5568; }
-.sv-status-pill-open     { background: #c6f6d5; color: #276749; }
+.sv-status-pill-draft    { background: var(--ork-badge-gray-bg); color: var(--ork-badge-gray-text); }
+.sv-status-pill-open     { background: var(--ork-badge-green-bg); color: var(--ork-badge-green-text); }
 /* Foregrounds are chosen for >= 4.5:1 on their own fill: the pill is 11px/700,
    which is not WCAG "large text", so the 3:1 allowance does not apply.
    (#b7791f on #fef3c7 was 3.27:1; #718096 on #e2e8f0 was 3.26:1.) */
-.sv-status-pill-closed   { background: #fef3c7; color: #8a5a12; }
+.sv-status-pill-closed   { background: var(--ork-badge-gold-bg); color: var(--ork-badge-gold-text); }
 .sv-status-pill-archived { background: var(--ork-badge-gray-bg); color: var(--ork-text-secondary); }
-html[data-theme="dark"] .sv-status-pill-draft    { background: #4a5568; color: #e2e8f0; }
-html[data-theme="dark"] .sv-status-pill-open     { background: #22543d; color: #9ae6b4; }
-html[data-theme="dark"] .sv-status-pill-closed   { background: #744210; color: #fbd38d; }
 html[data-theme="dark"] .sv-status-pill-archived { background: var(--ork-card-bg); color: var(--ork-text-muted); }
 
 /* Both the <a> and the <button> variants land on the same box so the row reads

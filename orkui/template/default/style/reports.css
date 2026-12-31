@@ -33,7 +33,7 @@
     align-items   : center;
     justify-content: space-between;
     border-radius : var(--ork-radius-lg) var(--ork-radius-lg) 0 0;
-    border        : 1px solid rgba(0,0,0,0.25);
+    border        : 1px solid var(--ork-shade-strong);
     border-bottom : 1px solid var(--rp-divider);
     gap           : 16px;
 }
@@ -74,15 +74,15 @@
     align-items: center;
     gap        : 6px;
     font-size  : var(--ork-font-size-sm);
-    color      : rgba(255,255,255,0.55);
+    color      : var(--ork-on-dark-muted);
 }
 
 .rp-scope-chip {
     display        : inline-flex;
     align-items    : center;
     gap            : 5px;
-    background     : rgba(255,255,255,0.18);
-    border         : 1px solid rgba(255,255,255,0.2);
+    background     : var(--ork-glass);
+    border         : 1px solid var(--ork-glass-line);
     border-radius  : var(--ork-radius-pill);
     padding        : 2px 10px;
     font-size      : var(--ork-font-size-xs);
@@ -94,12 +94,12 @@
 }
 
 .rp-scope-chip:hover {
-    background: rgba(255,255,255,0.28);
+    background: var(--ork-glass-strong);
     color     : var(--ork-text-on-accent);
 }
 
 .rp-scope-chip-label {
-    color      : rgba(255,255,255,0.78);
+    color      : var(--ork-on-dark-soft);
     font-weight: 400;
     margin-right: 2px;
 }
@@ -124,9 +124,9 @@
     align-items    : center;
     gap            : 6px;
     padding        : 7px 14px;
-    background     : rgba(255,255,255,0.1);
-    color          : rgba(255,255,255,0.9);
-    border         : 1px solid rgba(255,255,255,0.25);
+    background     : var(--ork-glass);
+    color          : var(--ork-on-dark);
+    border         : 1px solid var(--ork-glass-line);
     border-radius  : var(--ork-radius-md);
     font-size      : var(--ork-font-size-base);
     font-weight    : 600;
@@ -136,8 +136,8 @@
 }
 
 .rp-btn-ghost:hover {
-    background  : rgba(255,255,255,0.18);
-    border-color: rgba(255,255,255,0.4);
+    background  : var(--ork-glass);
+    border-color: var(--ork-glass-line-strong);
     color       : var(--ork-text-on-accent);
 }
 
@@ -631,12 +631,12 @@ button.rp-filter-card-header[aria-expanded="false"] .rp-filter-card-chevron {
 
 /* Fix fixedColumns clone background for suspended rows */
 .dtfc-fixed-start tbody tr.rp-row-suspended td {
-    background-color: #fff5f5 !important;
-    color           : #742a2a !important;
+    background-color: var(--ork-bg-danger-soft) !important;
+    color           : var(--ork-badge-red-text) !important;
 }
 
 .dtfc-fixed-start tbody tr.rp-row-suspended:hover td {
-    background-color: #fed7d7 !important;
+    background-color: var(--ork-badge-red-bg) !important;
 }
 
 /* Dues for Life row highlight */
@@ -789,7 +789,6 @@ html[data-theme="dark"] .rp-root {
 
 /* Stat cards */
 html[data-theme="dark"] .rp-stat-card {
-  background: var(--ork-card-bg);
   border-color: var(--ork-border);
 }
 
@@ -1016,7 +1015,6 @@ html[data-theme="dark"] .rp-filter-pill.active {
 
 /* Chart cards */
 html[data-theme="dark"] .rp-chart-card {
-  background: var(--ork-card-bg);
   border-color: var(--ork-border);
 }
 html[data-theme="dark"] .rp-chart-card-title {
@@ -1055,21 +1053,9 @@ html[data-theme="dark"] .rp-btn-run {
 html[data-theme="dark"] .rp-btn-run:hover {
   background: var(--ork-report-fill);
 }
-html[data-theme="dark"] .rp-rank-badge {
+html[data-theme="dark"] .rp-rank-badge:not(.rp-rank-1, .rp-rank-2, .rp-rank-3) {
   background: var(--ork-bg-tertiary);
   color: var(--ork-text-muted);
-}
-html[data-theme="dark"] .rp-rank-badge.rp-rank-1 {
-  background: #78350f;
-  color: #fcd34d;
-}
-html[data-theme="dark"] .rp-rank-badge.rp-rank-2 {
-  background: #374151;
-  color: #cbd5e0;
-}
-html[data-theme="dark"] .rp-rank-badge.rp-rank-3 {
-  background: #7c2d12;
-  color: #fdba74;
 }
 html[data-theme="dark"] .rp-check { color: var(--ork-success-bright); }
 html[data-theme="dark"] .rp-cross { color: var(--ork-status-danger); }
@@ -1077,11 +1063,10 @@ html[data-theme="dark"] .rp-warn  { color: var(--ork-text-warn); }
 
 
 html[data-theme="dark"] .rp-filter-pill-active {
-  background: rgba(139,92,246,0.2);
+  background: var(--ork-wash-strong-purple);
   color: var(--ork-badge-purple-text);
 }
 html[data-theme="dark"] .rp-context {
-  background: var(--ork-card-bg);
   border-color: var(--ork-border);
   color: var(--ork-text-secondary);
 }
@@ -1089,11 +1074,13 @@ html[data-theme="dark"] .rp-context-icon {
   color: var(--ork-link);
 }
 html[data-theme="dark"] .rp-btn-ghost {
-  color: rgba(255,255,255,0.7);
-  border-color: rgba(255,255,255,0.2);
+  color: var(--ork-on-dark);
+  border-color: var(--ork-glass-line);
 }
+/* Links styled as buttons: keep the dark link blue off the coloured header */
+html[data-theme="dark"] #theme_container a.rp-btn-ghost:not(.lg-sc-btn) { color: var(--ork-text-on-accent); }
 html[data-theme="dark"] .rp-btn-ghost:hover {
-  background: rgba(255,255,255,0.1);
+  background: var(--ork-glass);
   color: var(--ork-text-on-accent);
 }
 /* Qualified with #theme_container so these outrank default.theme's
@@ -1162,7 +1149,7 @@ html[data-theme="dark"] .be-node.be-node-root {
 html[data-theme="dark"] .be-node.be-node-selected {
   background: var(--ork-report-tint);
   border-color: var(--ork-report-accent);
-  box-shadow: 0 0 0 2px rgba(129,140,248,0.3);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ork-link) 25%, transparent);
 }
 html[data-theme="dark"] .be-persona {
   color: var(--ork-text-strong);
@@ -1177,29 +1164,29 @@ html[data-theme="dark"] .be-date {
   color: var(--ork-text-lighter);
 }
 html[data-theme="dark"] .be-badge-squire {
-  background: #78350f;
-  color: #fcd34d;
-  border-color: #b45309;
+  background: var(--ork-badge-gold-bg);
+  color: var(--ork-badge-gold-text);
+  border-color: var(--ork-alert-warning-border);
 }
 html[data-theme="dark"] .be-badge-manatarms {
-  background: #1e3a5f;
-  color: #93c5fd;
-  border-color: #3b82f6;
+  background: var(--ork-badge-blue-bg);
+  color: var(--ork-badge-blue-text);
+  border-color: var(--ork-line-info);
 }
 html[data-theme="dark"] .be-badge-page {
-  background: #14532d;
-  color: #86efac;
-  border-color: #22c55e;
+  background: var(--ork-badge-green-bg);
+  color: var(--ork-badge-green-text);
+  border-color: var(--ork-alert-success-border);
 }
 html[data-theme="dark"] .be-badge-lordspage {
-  background: #164e63;
-  color: #67e8f9;
-  border-color: #22d3ee;
+  background: var(--ork-badge-teal-bg);
+  color: var(--ork-badge-teal-text);
+  border-color: var(--ork-line-info);
 }
 html[data-theme="dark"] .be-badge-womanatarms {
-  background: #3b0764;
-  color: #d8b4fe;
-  border-color: #a855f7;
+  background: var(--ork-badge-purple-bg);
+  color: var(--ork-badge-purple-text);
+  border-color: var(--ork-line-purple);
 }
 html[data-theme="dark"] .be-no-lineage {
   color: var(--ork-text-lighter);
@@ -1324,7 +1311,7 @@ html[data-theme="dark"] .lg-table tbody tr:nth-child(even) td.lg-col-player {
   background: var(--ork-bg-tertiary, #374151);
 }
 html[data-theme="dark"] .lg-table tbody tr:hover td {
-  background: rgba(99,179,237,0.12) !important;
+  background: var(--ork-wash-blue) !important;
 }
 /* The Persona cell is sticky: a translucent hover lets the columns scrolled under it
    show through. Same tint, pre-blended onto the card background, so it stays opaque. */
@@ -1335,7 +1322,7 @@ html[data-theme="dark"] .lg-table td.lg-col-award {
   border-left-color: var(--ork-border, #4a5568);
 }
 html[data-theme="dark"] .lg-cell-master {
-  color: #b794f4;
+  color: var(--ork-badge-purple-text);
 }
 html[data-theme="dark"] .lg-cell-rank {
   color: var(--ork-text-secondary, #cbd5e0);
@@ -1392,11 +1379,9 @@ html[data-theme="dark"] .lg-search-bar label {
   background: none;
 }
 html[data-theme="dark"] .lg-age {
-  color: var(--ork-text-strong);
   background: hsl(calc(120 * (1 - var(--lg-age))) 55% 26%);
 }
 html[data-theme="dark"] .lg-age[data-date=""] {
-  color: var(--rp-text-muted);
   background: none;
 }
 
@@ -1426,9 +1411,6 @@ html[data-theme="dark"] .lg-age[data-date=""] {
   font-size: var(--ork-font-size-md);
 }
 .lg-new-status-error {
-  color: var(--ork-status-danger);
-}
-html[data-theme="dark"] .lg-new-status-error {
   color: var(--ork-status-danger);
 }
 
@@ -1544,8 +1526,6 @@ html[data-theme="dark"] .lg-sc-msg.lg-sc-msg-error {
   padding: 0 2px;
 }
 html[data-theme="dark"] .lg-sc-msg {
-  background: var(--ork-report-tint);
-  color: var(--ork-report-text);
   border-bottom-color: var(--ork-report-line);
 }
 
@@ -1592,11 +1572,6 @@ html[data-theme="dark"] .lg-sc-msg {
   color: var(--ork-text-body);
   font-size: var(--ork-font-size-sm);
 }
-html[data-theme="dark"] .lg-sc-bar {
-  background: var(--ork-report-tint);
-  border-color: var(--ork-report-line);
-  color: var(--ork-report-text);
-}
 html[data-theme="dark"] .lg-sc-bar-limit select {
   background: var(--ork-input-bg);
   color: var(--ork-text);
@@ -1635,7 +1610,7 @@ html[data-theme="dark"] .lg-sc-on .lg-table tbody td.lg-col-award:hover {
 .rp-root table.lg-table tbody tr:nth-child(n) td.lg-sc-gray.lg-col-award .lg-cell-rank,
 .rp-root table.lg-table tbody tr:nth-child(n) td.lg-sc-gray.lg-col-award .lg-cell-master,
 .rp-root table.lg-table tbody tr:nth-child(n) td.lg-sc-gray.lg-col-award .lg-cell-empty {
-  color: #6b7280;
+  color: var(--ork-text-muted);
 }
 html[data-theme="dark"] .rp-root table.lg-table tbody tr:nth-child(n) td.lg-sc-gray.lg-col-award {
   background: var(--ork-bg-tertiary) !important;
@@ -1643,7 +1618,7 @@ html[data-theme="dark"] .rp-root table.lg-table tbody tr:nth-child(n) td.lg-sc-g
 html[data-theme="dark"] .rp-root table.lg-table tbody tr:nth-child(n) td.lg-sc-gray.lg-col-award .lg-cell-rank,
 html[data-theme="dark"] .rp-root table.lg-table tbody tr:nth-child(n) td.lg-sc-gray.lg-col-award .lg-cell-master,
 html[data-theme="dark"] .rp-root table.lg-table tbody tr:nth-child(n) td.lg-sc-gray.lg-col-award .lg-cell-empty {
-  color: #9ca3af;
+  color: var(--ork-text-muted);
 }
 
 .lg-sc-r {
@@ -1665,35 +1640,25 @@ html[data-theme="dark"] .rp-root table.lg-table tbody tr:nth-child(n) td.lg-sc-g
   position: absolute;
   top: 2px;
   left: 2px;
-  color: #92400e;
+  color: var(--ork-badge-gold-text);
   font-size: var(--ork-font-size-3xs);
 }
 .lg-sc-plus {
   position: absolute;
   right: 2px;
   bottom: 0;
-  color: #166534;
+  color: var(--ork-badge-green-text);
   font-size: var(--ork-font-size-2xs);
   font-weight: 800;
   line-height: 12px;
 }
 .lg-sc-glass {
   margin-left: 2px;
-  color: #dc2626;
+  color: var(--ork-badge-red-text);
   font-size: var(--ork-font-size-sm);
 }
 html[data-theme="dark"] .lg-sc-r {
-  background: var(--ork-report-tint);
   color: var(--ork-report-text);
-}
-html[data-theme="dark"] .lg-sc-crown {
-  color: #fbbf24;
-}
-html[data-theme="dark"] .lg-sc-plus {
-  color: #4ade80;
-}
-html[data-theme="dark"] .lg-sc-glass {
-  color: #f87171;
 }
 
 /* Floating card */
@@ -1883,13 +1848,6 @@ html[data-theme="dark"] .lg-sc-row:nth-child(even) {
 html[data-theme="dark"] .lg-sc-row-x:hover:not(:disabled) {
   color: var(--ork-status-danger);
 }
-html[data-theme="dark"] .lg-sc-row-check {
-  color: var(--ork-status-success);
-}
-html[data-theme="dark"] .lg-sc-row-limit,
-html[data-theme="dark"] .lg-sc-row-error {
-  color: var(--ork-status-danger);
-}
 
 /* Minimized card */
 .lg-sc-fab {
@@ -1930,7 +1888,7 @@ html[data-theme="dark"] .lg-sc-row-error {
   align-items: center;
   justify-content: center;
   padding: 12px;
-  background: rgba(15,23,42,0.45);
+  background: var(--ork-scrim);
 }
 .lg-sc-modal {
   width: 460px;
@@ -2046,9 +2004,6 @@ html[data-theme="dark"] .lg-sc-row-error {
   color: var(--ork-status-danger);
   font-size: var(--ork-font-size-sm);
 }
-html[data-theme="dark"] .lg-sc-modal {
-  box-shadow: var(--ork-shadow-modal);
-}
 html[data-theme="dark"] .lg-sc-choice button.lg-sc-choice-sel,
 html[data-theme="dark"] .lg-sc-field label.lg-sc-mode-opt.lg-sc-mode-sel {
   border-color: var(--ork-report-accent);
@@ -2059,9 +2014,6 @@ html[data-theme="dark"] .lg-sc-field label.lg-sc-mode-opt.lg-sc-mode-sel {
 }
 html[data-theme="dark"] .lg-sc-mode-opt:focus-within {
   outline-color: var(--ork-report-accent);
-}
-html[data-theme="dark"] .lg-sc-modal-error {
-  color: var(--ork-status-danger);
 }
 
 /* Flatpickr calendar in the modal */
