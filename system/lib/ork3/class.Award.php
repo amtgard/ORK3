@@ -772,6 +772,7 @@ class Award extends Ork3
             6577, 94, 7084, 6171, 6574, 7254,
             7513, // Hunter (The Painted Skies) -- added 2026-10-04
             7531, // Order of the Marksman (13 Roads) -- added 2026-11-05
+            6576, // Order of the Archer (Iron Mountains) -- added 2026-12-31
         ];
     }
 
@@ -1074,6 +1075,170 @@ class Award extends Ork3
             $parts[] = '(' . $ka . '.kingdomaward_id IN (' . $members . ') AND (' . $match . '))';
         }
         return $parts ? '(' . implode(' OR ', $parts) . ')' : '0';
+    }
+
+    /**
+     * Each kingdom has its own kingdomaward row for the same award, and a
+     * recommendation keeps the row of the kingdom it was written in. This finds
+     * $kingdomId's own row for each of $kaIds, so an award recommended before a
+     * player changed kingdoms (or before their principality formed) can be given
+     * where they are now. In order:
+     *   1. a row already in $kingdomId is its own counterpart;
+     *   2. the same kingdom-original ladder, under any name (Hunter, Marksman,
+     *      Sharpshooter and Archer are one: pseudoLadderEquivalenceGroups());
+     *   3. the same catalog award_id, unless it is one that unrelated awards share;
+     *      several rows on that award_id are told apart by name;
+     *   4. the same name. Never "Custom Award" / "Custom Title": those say nothing
+     *      about which honor was meant.
+     * Only a single match counts. An id with none, or several, is left out.
+     *
+     * Underscored to stay off the JSON service, like the dangling-officer group.
+     *
+     * @param array<int> $kaIds
+     * @return array<int, array{KingdomAwardId: int, Name: string}> keyed by the ids passed in
+     */
+    public function kingdom_counterparts(array $kaIds, int $kingdomId): array
+    {
+        $kaIds = array_values(array_unique(array_filter(array_map('intval', $kaIds))));
+        if (!$kaIds || $kingdomId <= 0) {
+            return [];
+        }
+        $shared  = $this->sharedAwardIds();
+        $sources = [];
+        $targets = [];
+        $this->db->Clear();
+        $rs = $this->db->DataSet(
+            'SELECT ka.kingdomaward_id, ka.kingdom_id, ka.award_id,
+                    IFNULL(NULLIF(ka.name, \'\'), a.name) AS award_name
+               FROM ' . DB_PREFIX . 'kingdomaward ka
+               LEFT JOIN ' . DB_PREFIX . 'award a ON a.award_id = ka.award_id
+              WHERE ka.kingdom_id = ' . $kingdomId . '
+                 OR ka.kingdomaward_id IN (' . implode(',', $kaIds) . ')'
+        );
+        if ($rs) {
+            while ($rs->Next()) {
+                $id  = (int) $rs->kingdomaward_id;
+                $row = [
+                    'KingdomAwardId' => $id,
+                    'Name'           => (string) $rs->award_name,
+                    'Key'            => mb_strtolower(trim((string) $rs->award_name)),
+                    'AwardId'        => (int) $rs->award_id,
+                ];
+                $sources[$id] = $row;
+                if ((int) $rs->kingdom_id === $kingdomId) {
+                    $targets[$id] = $row;
+                }
+            }
+        }
+
+        $groups = null;
+        $out    = [];
+        foreach ($kaIds as $kaId) {
+            $source = $sources[$kaId] ?? null;
+            if ($source === null) {
+                continue;
+            }
+            $match = $targets[$kaId] ?? null;
+            if ($match === null) {
+                $groups ??= $this->pseudoLadderEquivalenceGroups();
+                $match = self::pick_counterpart($source, $targets, $groups, $shared);
+            }
+            if ($match !== null) {
+                $out[$kaId] = ['KingdomAwardId' => $match['KingdomAwardId'], 'Name' => $match['Name']];
+            }
+        }
+
+        return $out;
+    }
+
+    /** Steps 2-4 of kingdom_counterparts() for one row; null when no single row matches. */
+    private static function pick_counterpart(array $source, array $targets, array $groups, array $sharedAwardIds): ?array
+    {
+        $only = static fn (array $rows): ?array => count($rows) === 1 ? reset($rows) : null;
+
+        foreach ($groups as $group) {
+            if (in_array($source['KingdomAwardId'], $group['KaIds'], true)) {
+                $members = array_intersect_key($targets, array_flip($group['KaIds']));
+                if ($members) {
+                    return $only($members);
+                }
+            }
+        }
+
+        $named = static fn (array $rows): array => array_filter($rows, static fn ($t) => $t['Key'] === $source['Key']);
+        if (!in_array($source['AwardId'], $sharedAwardIds, true)) {
+            $same = array_filter($targets, static fn ($t) => $t['AwardId'] === $source['AwardId']);
+            if ($same) {
+                return $only($same) ?? $only($named($same));
+            }
+        }
+        if (in_array($source['Key'], ['', 'custom award', 'custom title'], true)) {
+            return null;
+        }
+
+        return $only($named($targets));
+    }
+
+    /**
+     * Every kingdomaward_id whose counterpart in $kaId's kingdom is $kaId, and $kaId
+     * itself: the rows that name this same award. For matching recommendations, court
+     * lines and held awards that may carry another kingdom's row.
+     *
+     * @return list<int> never empty for a valid id
+     */
+    public function same_award_ids(int $kaId): array
+    {
+        if ($kaId <= 0) {
+            return [];
+        }
+        $this->db->Clear();
+        $rs = $this->db->DataSet(
+            'SELECT ka.kingdom_id, ka.award_id, IFNULL(NULLIF(ka.name, \'\'), a.name) AS award_name
+               FROM ' . DB_PREFIX . 'kingdomaward ka
+               LEFT JOIN ' . DB_PREFIX . 'award a ON a.award_id = ka.award_id
+              WHERE ka.kingdomaward_id = ' . $kaId . ' LIMIT 1'
+        );
+        if (!$rs || !$rs->Next()) {
+            return [$kaId];
+        }
+        $kingdomId = (int) $rs->kingdom_id;
+        $awardId   = (int) $rs->award_id;
+        $name      = trim((string) $rs->award_name);
+
+        // Wide net first; kingdom_counterparts() then decides.
+        $candidates = [$kaId];
+        foreach ($this->pseudoLadderEquivalenceGroups() as $group) {
+            if (in_array($kaId, $group['KaIds'], true)) {
+                $candidates = array_merge($candidates, $group['KaIds']);
+            }
+        }
+        $or = [];
+        if ($name !== '') {
+            $or[] = "TRIM(ka.name) = '" . addslashes($name) . "'";
+        }
+        if (!in_array($awardId, $this->sharedAwardIds(), true)) {
+            $or[] = 'ka.award_id = ' . $awardId;
+        }
+        if ($or) {
+            $this->db->Clear();
+            $rs = $this->db->DataSet(
+                'SELECT ka.kingdomaward_id FROM ' . DB_PREFIX . 'kingdomaward ka WHERE ' . implode(' OR ', $or)
+            );
+            if ($rs) {
+                while ($rs->Next()) {
+                    $candidates[] = (int) $rs->kingdomaward_id;
+                }
+            }
+        }
+
+        $ids = [$kaId];
+        foreach ($this->kingdom_counterparts($candidates, $kingdomId) as $id => $match) {
+            if ($match['KingdomAwardId'] === $kaId && $id !== $kaId) {
+                $ids[] = $id;
+            }
+        }
+
+        return $ids;
     }
 
     /**

@@ -243,18 +243,18 @@ final class CourtSmartGridTest extends TestCase
         $this->assertContains($stillDue, $ids, 'a rank above what the player holds stays');
     }
 
-    public function testStateExcludesRecFromAnotherKingdomsAward(): void
+    /** A rec written in another kingdom counts here only when this kingdom has the award. */
+    public function testStateMovesRecsFromAnotherKingdomToThisKingdomsAward(): void
     {
         $other = $this->fx->otherKingdomId($this->k);
-        $foreignKa = $this->fx->createKingdomAward($other, self::ROSE, 'foreign-rose');
         $recip = $this->recipient();
-        $foreign = $this->fx->createRecommendation($recip, $foreignKa, self::ROSE, ['rank' => 2]);
-        $own = $this->rec($recip, 2);
+        $moved = $this->fx->createRecommendation($recip, $this->fx->createKingdomAward($other, self::ROSE, 'foreign-rose'), self::ROSE, ['rank' => 2]);
+        $noMatch = $this->fx->createRecommendation($recip, $this->fx->createKingdomAward($other, 0, 'foreign-only'), 0, ['rank' => 2]);
 
-        $ids = $this->recIds($this->state());
+        $rows = array_column($this->state()['Recs'], 'KingdomAwardId', 'RecommendationsId');
 
-        $this->assertNotContains($foreign, $ids);
-        $this->assertContains($own, $ids);
+        $this->assertSame($this->ka, $rows[$moved] ?? 0);
+        $this->assertArrayNotHasKey($noMatch, $rows);
     }
 
     public function testMonarchyOnlyRecHiddenFromParkOfficer(): void

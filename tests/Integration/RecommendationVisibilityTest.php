@@ -261,6 +261,7 @@ final class RecommendationVisibilityTest extends TestCase
         $this->assertSame([
             'RecommendationsId' => $id,
             'MundaneId'         => $c['recipient'],
+            'KingdomAwardId'    => (int) $ka['kingdomaward_id'],
             'RecommendedById'   => $c['author'],
             'KingdomId'         => $this->k,
             'ParkId'            => $this->p,

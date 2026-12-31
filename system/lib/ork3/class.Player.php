@@ -5220,7 +5220,8 @@ class Player extends Ork3
      *     flagged revoked, so both are checked);
      *   - same kingdomaward, or the same canonical award (a rec for a kingdom's alias
      *     of an award is backed by the canonical award given under another row),
-     *     except the generic Custom Award / Custom Title ids;
+     *     except the generic Custom Award / Custom Title ids; a kingdom-original
+     *     award is matched to other kingdoms' rows by Award::same_award_ids;
      *   - ladder: award rank >= rec rank (a rec with rank 0 matches any rank);
      *   - given or entered on/after the rec: GREATEST(date, DATE(entered_at)) >=
      *     date_recommended, so a backdated court entry still backs a rec made before
@@ -5243,10 +5244,11 @@ class Player extends Ork3
         $date = substr($date, 0, 10);
         // Custom Award / Custom Title share one canonical id across unrelated honours.
         $canonical = $aid > 0 && !in_array($aid, AwardProvenance::GENERIC_AWARD_IDS, true);
+        $kaIds = $canonical ? [$ka] : Ork3::$Lib->award->same_award_ids($ka);
         $sql = 'SELECT a.awards_id FROM ' . DB_PREFIX . 'awards a
 			 WHERE a.mundane_id = ' . $mid . '
 			   AND COALESCE(a.revoked, 0) = 0
-			   AND (a.kingdomaward_id = ' . $ka . ($canonical ? ' OR a.award_id = ' . $aid : '') . ')
+			   AND (a.kingdomaward_id IN (' . implode(',', $kaIds) . ')' . ($canonical ? ' OR a.award_id = ' . $aid : '') . ')
 			   ' . ($rank > 0 ? 'AND a.rank >= ' . $rank : '') . '
 			   AND GREATEST(a.date, IF(a.entered_at > \'1000-01-01\', DATE(a.entered_at), a.date)) >= \'' . $date . '\'
 			   ' . ($only_awards_id > 0 ? 'AND a.awards_id = ' . $only_awards_id : '') . '
@@ -5390,7 +5392,8 @@ class Player extends Ork3
             return 'not about this player';
         }
         if ((int)$awardRec->kingdomaward_id !== $kingdomaward_id
-            && !($award_id > 0 && (int)$awardRec->award_id === $award_id)) {
+            && !($award_id > 0 && (int)$awardRec->award_id === $award_id)
+            && !in_array((int)$awardRec->kingdomaward_id, Ork3::$Lib->award->same_award_ids($kingdomaward_id), true)) {
             return 'it is for a different award';
         }
         $res = $this->grant_recommendation($awardRec, $actor, [
@@ -5426,6 +5429,9 @@ class Player extends Ork3
     // hide; RequestedBy is never forwarded) and then granted through
     // grant_recommendation, which needs a backing award on the record.
     //
+    // The cluster includes recs carrying another kingdom's row of the same award
+    // (Award::same_award_ids): written before the player changed kingdoms.
+    //
     // Members: every live rec in the cluster, plus closed ones not labelled granted
     // (dismissed before the award was given): those are relabelled when backed, never
     // re-notified. A LIVE member with no backing award (say the officer granted a lower
@@ -5446,7 +5452,7 @@ class Player extends Ork3
         $rs = $this->db->DataSet(
             'SELECT recommendations_id FROM ' . DB_PREFIX . 'recommendations recs
 			  WHERE mundane_id = ' . $mundane_id . '
-			    AND kingdomaward_id = ' . $ka_id . '
+			    AND kingdomaward_id IN (' . implode(',', Ork3::$Lib->award->same_award_ids($ka_id)) . ')
 			    AND COALESCE(recs.rank, 0) = ' . $rank . '
 			    AND (' . self::LiveRecommendationClause('recs') . "
 			         OR recs.resolution IS NULL OR recs.resolution <> '" . self::REC_RESOLUTION_GRANTED . "')"

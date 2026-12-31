@@ -224,7 +224,7 @@ class RecommendationVisibility extends Ork3
         }
         $this->db->Clear();
         $rs = $this->db->DataSet(
-            'SELECT r.recommendations_id, r.mundane_id, r.recommended_by_id, r.monarchy_only, r.passed_to_local,
+            'SELECT r.recommendations_id, r.mundane_id, r.kingdomaward_id, r.recommended_by_id, r.monarchy_only, r.passed_to_local,
                     r.deleted_at, r.deleted_by, IFNULL(m.kingdom_id, 0) AS kingdom_id, IFNULL(m.park_id, 0) AS park_id
                FROM ' . DB_PREFIX . 'recommendations r
                LEFT JOIN ' . DB_PREFIX . 'mundane m ON m.mundane_id = r.mundane_id
@@ -237,6 +237,7 @@ class RecommendationVisibility extends Ork3
         return [
             'RecommendationsId' => (int) $rs->recommendations_id,
             'MundaneId'         => (int) $rs->mundane_id,
+            'KingdomAwardId'    => (int) $rs->kingdomaward_id,
             'RecommendedById'   => (int) $rs->recommended_by_id,
             'KingdomId'         => (int) $rs->kingdom_id,
             'ParkId'            => (int) $rs->park_id,
