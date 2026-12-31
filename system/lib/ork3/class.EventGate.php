@@ -210,6 +210,9 @@ class EventGate extends Ork3
         if (!is_numeric($credits) || (float) $credits <= 0 || (float) $credits > self::MAX_CREDITS) {
             return InvalidParameter('Credits must be more than 0 and no more than ' . self::MAX_CREDITS . '.');
         }
+        if ($gate['OccurrenceStatus'] === 'cancelled') {
+            return InvalidParameter('This event has been cancelled.');
+        }
         if (!$gate['CheckinOpen']) {
             return InvalidParameter('Check-in opens ' . $gate['CheckinOpensLabel'] . '.');
         }

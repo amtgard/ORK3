@@ -3533,12 +3533,15 @@ function evExportRsvpCsv() {
 		if (tr.style.display === 'none') return;
 		var c = tr.querySelectorAll('td');
 		var text = function(i) { return c[i] ? c[i].textContent.trim() : ''; };
+		// The name alone: the cell also holds the Legend and BANNED pills.
+		var name = c[0] && c[0].querySelector('a') ? c[0].querySelector('a').textContent.trim() : text(0);
 		var paidFor = tr.querySelector('.ev-pay-for');
-		rows.push([text(0), text(1), text(2), text(3)].concat(EvConfig.canManageAttendance ? [paidFor ? paidFor.textContent : ''] : []));
+		rows.push([name, text(1), text(2), text(3)].concat(EvConfig.canManageAttendance ? [paidFor ? paidFor.textContent : ''] : []));
 	});
 	document.querySelectorAll('#ev-paid-table tbody tr').forEach(function(tr) {
 		var c = tr.querySelectorAll('td'), abbr = c[1].textContent.trim().split(':');
-		rows.push([c[0].textContent.trim(), abbr[0] || '', abbr[1] || '', 'Paid, no RSVP', c[2].querySelector('.ev-pay-for').textContent]);
+		var paidName = c[0].querySelector('a') ? c[0].querySelector('a').textContent.trim() : c[0].textContent.trim();
+		rows.push([paidName, abbr[0] || '', abbr[1] || '', 'Paid, no RSVP', c[2].querySelector('.ev-pay-for').textContent]);
 	});
 	evExportCsv(evCsvSlug() + '-rsvps.csv', ['Player','Kingdom','Park','Status'].concat(EvConfig.canManageAttendance ? ['Paid for'] : []), rows);
 }

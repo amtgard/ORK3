@@ -420,7 +420,7 @@
         clearInterval(link && link.timer);
         link = null;
         if (C.ended || !C.parks.length) {
-            h += '<p>' + (C.ended ? 'This event has ended.' : 'This event has no kingdom or park for a new player to join, so an account cannot be made here.') + '</p>';
+            h += '<p>' + (C.ended ? 'This event has ended.' : 'This event has no Kingdom or park for a new player to join, so an account cannot be made here.') + '</p>';
         } else {
             h += '<p>They scan a code with their own phone and make their ORK account. When they finish, they appear here for you to check in.</p>'
                 + (error ? '<p class="gt-err">' + esc(error) + '</p>' : '')

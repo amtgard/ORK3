@@ -148,6 +148,8 @@ class Controller_SelfReg extends Controller
         $this->load_model('Player');
         $player = $this->Player->fetch_player($uid);
         $this->data['welcome'] = $welcome + ['Persona' => (string)($player['Persona'] ?? ''), 'ParkName' => (string)($this->session->park_name ?? '')];
+        // The gate staff read this page off the newcomer's phone: What's New can wait for the next one.
+        $this->data['ShowWhatsNew'] = false;
         $this->data['page_title'] = 'Welcome';
         $this->template = '../revised-frontend/SelfReg_form.tpl';
     }
