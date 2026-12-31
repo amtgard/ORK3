@@ -87,6 +87,13 @@
 	color: #2c5282;
 }
 .si-meta i { margin-right: 5px; opacity: 0.7; }
+.si-already {
+	background: #fff8e1;
+	border-color: #fde68a;
+	border-left: 4px solid #f59e0b;
+	margin-bottom: 14px;
+	color: #78350f;
+}
 .si-btn-primary {
 	width: 100%;
 	padding: 14px;
@@ -179,8 +186,10 @@
 
 /* Dark mode */
 html[data-theme="dark"] .si-wrap { background: var(--ork-card-bg, #2d3748); box-shadow: 0 4px 24px rgba(0,0,0,0.4); }
+html[data-theme="dark"] .si-header h2 { background: none; color: #fff; }
 html[data-theme="dark"] .si-error { background: var(--ork-alert-danger-bg, #742a2a); border-color: var(--ork-alert-danger-border, #9b2c2c); color: var(--ork-alert-danger-text, #feb2b2); }
 html[data-theme="dark"] .si-meta { background: var(--ork-alert-info-bg, #1a365d); border-color: var(--ork-alert-info-border, #2c5282); color: var(--ork-alert-info-text, #90cdf4); }
+html[data-theme="dark"] .si-already { background: #422006; border-color: #92400e; border-left-color: #f59e0b; color: #fde68a; }
 html[data-theme="dark"] .si-btn-primary { background: #3182ce; color: #fff; }
 html[data-theme="dark"] .si-btn-primary:hover:not(:disabled) { background: #4299e1; }
 html[data-theme="dark"] .si-btn-primary:disabled { background: var(--ork-bg-tertiary, #4a5568); color: var(--ork-text-muted, #a0aec0); }
@@ -206,6 +215,7 @@ html[data-theme="dark"] .si-invalid a { color: var(--ork-link, #63b3ed) !importa
 	html:not([data-theme="light"]) .si-wrap { background: #2d3748; box-shadow: 0 4px 24px rgba(0,0,0,0.4); }
 	html:not([data-theme="light"]) .si-error { background: #742a2a; border-color: #9b2c2c; color: #feb2b2; }
 	html:not([data-theme="light"]) .si-meta { background: #1a365d; border-color: #2c5282; color: #90cdf4; }
+	html:not([data-theme="light"]) .si-already { background: #422006; border-color: #92400e; border-left-color: #f59e0b; color: #fde68a; }
 	html:not([data-theme="light"]) .si-btn-primary:hover:not(:disabled) { background: #4299e1; }
 	html:not([data-theme="light"]) .si-btn-primary:disabled { background: #4a5568; color: #a0aec0; }
 	html:not([data-theme="light"]) .si-change-toggle { color: #63b3ed; }
@@ -270,12 +280,10 @@ html[data-theme="dark"] .si-invalid a { color: var(--ork-link, #63b3ed) !importa
 		?>
 
 		<?php if ($_existing): ?>
-			<!-- color:#78350f forced inline so the dark-mode body color
-			     doesn't inherit onto this cream-background notice and make
-			     it illegible. -->
-			<div class="si-meta" style="background:#fff8e1;border-left:4px solid #f59e0b;padding:10px 14px;margin-bottom:14px;color:#78350f">
-				<i class="fas fa-info-circle" style="margin-right:6px;color:#b45309"></i>
-				You've already signed in today as <strong><?= htmlspecialchars($_existing['ClassName'] ?: 'a previous class') ?></strong>.
+			<?php // An event link matches the whole occurrence, so the row may be from an earlier day. ?>
+			<div class="si-meta si-already">
+				<i class="fas fa-info-circle"></i>
+				You've already signed in <?= $_scopeType === 'event' ? 'to this event' : 'today' ?> as<strong><?= htmlspecialchars($_existing['ClassName'] ?: 'a previous class') ?></strong>.
 				No additional credit will be recorded &mdash; you can change which class your credit was for below.
 			</div>
 		<?php else: ?>
@@ -301,7 +309,7 @@ html[data-theme="dark"] .si-invalid a { color: var(--ork-link, #63b3ed) !importa
 			<input type="hidden" name="ClassId" id="si-class-id-input" value="<?= $_existing ? (int)$_existing['ClassId'] : $last_class_id ?>">
 
 			<?php if ($_existing): ?>
-				<!-- Already signed in today — picker only, "Change Class" action.
+				<!-- Already signed in — picker only, "Change Class" action.
 				     Pre-selects the current class so the OK button is enabled
 				     and shows what the user is about to commit (or change). -->
 				<div class="si-class-picker" id="si-class-picker" style="display:block">

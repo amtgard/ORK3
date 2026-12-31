@@ -17,6 +17,7 @@ define('HTTP_ASSETS', 'http://' . $_SERVER['HTTP_HOST'] . '/' . ORK_DIST_NAME . 
 define('HTTP_WAIVERS', HTTP_ASSETS . 'waivers/');
 define('HTTP_HERALDRY', HTTP_ASSETS . 'heraldry/');
 define('HTTP_SURVEY_IMAGE', HTTP_ASSETS . 'survey/');
+define('HTTP_EVENT_SITEMAP', HTTP_ASSETS . 'event-sitemap/');
 define('HTTP_PLAYER_IMAGE', HTTP_ASSETS . 'players/');
 define('HTTP_PLAYER_HERALDRY', HTTP_HERALDRY . 'player/');
 define('HTTP_PARK_HERALDRY', HTTP_HERALDRY . 'park/');
@@ -49,6 +50,7 @@ define('DIR_TMP', DIR_ASSETS . 'tmp/');
 define('DIR_WAIVERS', DIR_ASSETS . "waivers/");
 define('DIR_HERALDRY', DIR_ASSETS . "heraldry/");
 define('DIR_SURVEY_IMAGE', DIR_ASSETS . "survey/");
+define('DIR_EVENT_SITEMAP', DIR_ASSETS . "event-sitemap/");
 define('DIR_PLAYER_IMAGE', DIR_ASSETS . "players/");
 define('DIR_PLAYER_HERALDRY', DIR_HERALDRY . "player/");
 define('DIR_PARK_HERALDRY', DIR_HERALDRY . "park/");

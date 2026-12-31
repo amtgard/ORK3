@@ -1,0 +1,561 @@
+{
+  "Rev": "3f2c9a1e0b7d4c55",
+  "Event": {
+    "EventId": 812,
+    "DetailId": 1934,
+    "Name": "Crystal Groves Midreign",
+    "EventType": "Coronation",
+    "Status": "published",
+    "Start": "2026-11-20 09:00",
+    "End": "2026-11-22 16:00",
+    "Price": 25.0,
+    "DescriptionHtml": "<p>Welcome to Midreign…</p>",
+    "HeraldryUrl": "https://ork.amtgard.com/assets/heraldry/event/00812.png?v=1734000000",
+    "BannerUrl": "",
+    "BannerOffsetX": 50,
+    "BannerOffsetY": 50,
+    "Url": "https://example.org/midreign",
+    "UrlName": "Event website",
+    "Kingdom": {
+      "Id": 3,
+      "Name": "Crystal Groves"
+    },
+    "Park": {
+      "Id": 41,
+      "Name": "Mystic Valley"
+    },
+    "HostName": "Mystic Valley",
+    "HostHeraldryUrl": "https://ork.amtgard.com/assets/heraldry/park/00041.png?v=1734000000",
+    "DetailUrl": "https://ork.amtgard.com/orkui/index.php?Route=Event/detail/812/1934",
+    "ModeUrl": "https://ork.amtgard.com/orkui/index.php?Route=EventMode/index/812/1934"
+  },
+  "Venue": {
+    "AtParkName": "Mystic Valley",
+    "Address": "123 Forest Rd",
+    "City": "Springfield",
+    "Province": "IL",
+    "PostalCode": "62701",
+    "Country": "US",
+    "MapLink": "https://maps.google.com/maps?q=@39.78,-89.65",
+    "MapUrl": "",
+    "MapUrlName": ""
+  },
+  "Schedule": [
+    {
+      "EventScheduleId": 501,
+      "Title": "Gate Opens & Check-in",
+      "StartTime": "2026-11-20 09:00",
+      "EndTime": "2026-11-20 12:00",
+      "Location": "Front Gate",
+      "Description": "",
+      "Category": "Administrative",
+      "SecondaryCategory": "",
+      "Menu": "",
+      "Cost": 0.0,
+      "Dietary": "",
+      "Allergens": "",
+      "Leads": [
+        {
+          "MundaneId": 78,
+          "Persona": "Gatekeeper Tom"
+        }
+      ]
+    },
+    {
+      "EventScheduleId": 502,
+      "Title": "Opening Tournament",
+      "StartTime": "2026-11-20 13:00",
+      "EndTime": "2026-11-20 16:00",
+      "Location": "Lists",
+      "Description": "",
+      "Category": "Tournament",
+      "SecondaryCategory": "",
+      "Menu": "",
+      "Cost": 0.0,
+      "Dietary": "",
+      "Allergens": "",
+      "Leads": [
+        {
+          "MundaneId": 79,
+          "Persona": "Warmaster Ilsa"
+        }
+      ]
+    },
+    {
+      "EventScheduleId": 503,
+      "Title": "Friday Feast",
+      "StartTime": "2026-11-20 18:00",
+      "EndTime": "2026-11-20 20:00",
+      "Location": "Great Hall",
+      "Description": "Bring your own feast gear.",
+      "Category": "Feast and Food",
+      "SecondaryCategory": "",
+      "Menu": "Roast boar\nBread",
+      "Cost": 10.0,
+      "Dietary": "Vegetarian plates on request",
+      "Allergens": "Gluten, dairy",
+      "Leads": [
+        {
+          "MundaneId": 77,
+          "Persona": "Cook Mary"
+        },
+        {
+          "MundaneId": 9001,
+          "Persona": "Aldric the Red"
+        }
+      ]
+    },
+    {
+      "EventScheduleId": 504,
+      "Title": "Night Battlegame",
+      "StartTime": "2026-11-20 23:00",
+      "EndTime": "2026-11-21 02:00",
+      "Location": "Battlefield",
+      "Description": "",
+      "Category": "Battlegame",
+      "SecondaryCategory": "",
+      "Menu": "",
+      "Cost": 0.0,
+      "Dietary": "",
+      "Allergens": "",
+      "Leads": [
+        {
+          "MundaneId": 79,
+          "Persona": "Warmaster Ilsa"
+        }
+      ]
+    },
+    {
+      "EventScheduleId": 505,
+      "Title": "Saturday Battlegames",
+      "StartTime": "2026-11-21 09:00",
+      "EndTime": "2026-11-21 16:00",
+      "Location": "Battlefield",
+      "Description": "All-day field battles.",
+      "Category": "Battlegame",
+      "SecondaryCategory": "",
+      "Menu": "",
+      "Cost": 0.0,
+      "Dietary": "",
+      "Allergens": "",
+      "Leads": [
+        {
+          "MundaneId": 79,
+          "Persona": "Warmaster Ilsa"
+        }
+      ]
+    },
+    {
+      "EventScheduleId": 506,
+      "Title": "A&S Display",
+      "StartTime": "2026-11-21 10:00",
+      "EndTime": "2026-11-21 12:00",
+      "Location": "Pavilion",
+      "Description": "",
+      "Category": "Arts and Sciences",
+      "SecondaryCategory": "",
+      "Menu": "",
+      "Cost": 0.0,
+      "Dietary": "",
+      "Allergens": "",
+      "Leads": []
+    },
+    {
+      "EventScheduleId": 507,
+      "Title": "Heraldry Workshop",
+      "StartTime": "2026-11-21 13:00",
+      "EndTime": "2026-11-21 14:30",
+      "Location": "Tent B",
+      "Description": "Includes tasting.",
+      "Category": "Class",
+      "SecondaryCategory": "Feast and Food",
+      "Menu": "Honey cakes",
+      "Cost": 3.0,
+      "Dietary": "",
+      "Allergens": "Nuts, honey",
+      "Leads": []
+    },
+    {
+      "EventScheduleId": 508,
+      "Title": "Saturday Feast",
+      "StartTime": "2026-11-21 18:00",
+      "EndTime": "2026-11-21 20:00",
+      "Location": "Great Hall",
+      "Description": "",
+      "Category": "Feast and Food",
+      "SecondaryCategory": "",
+      "Menu": "Stew\nBread",
+      "Cost": 12.0,
+      "Dietary": "Vegan option",
+      "Allergens": "Gluten",
+      "Leads": [
+        {
+          "MundaneId": 77,
+          "Persona": "Cook Mary"
+        }
+      ]
+    },
+    {
+      "EventScheduleId": 509,
+      "Title": "Court",
+      "StartTime": "2026-11-21 20:30",
+      "EndTime": "2026-11-21 22:00",
+      "Location": "Great Hall",
+      "Description": "",
+      "Category": "Court",
+      "SecondaryCategory": "",
+      "Menu": "",
+      "Cost": 0.0,
+      "Dietary": "",
+      "Allergens": "",
+      "Leads": [
+        {
+          "MundaneId": 80,
+          "Persona": "Monarch Edric"
+        }
+      ]
+    },
+    {
+      "EventScheduleId": 510,
+      "Title": "Kingdom Meeting",
+      "StartTime": "2026-11-21 14:30",
+      "EndTime": "2026-11-21 15:30",
+      "Location": "Tent A",
+      "Description": "",
+      "Category": "Meeting",
+      "SecondaryCategory": "",
+      "Menu": "",
+      "Cost": 0.0,
+      "Dietary": "",
+      "Allergens": "",
+      "Leads": []
+    },
+    {
+      "EventScheduleId": 511,
+      "Title": "Quest: The Lost Relic",
+      "StartTime": "2026-11-21 15:00",
+      "EndTime": "2026-11-21 17:00",
+      "Location": "Woods",
+      "Description": "",
+      "Category": "Roleplay and Quests",
+      "SecondaryCategory": "",
+      "Menu": "",
+      "Cost": 0.0,
+      "Dietary": "",
+      "Allergens": "",
+      "Leads": []
+    },
+    {
+      "EventScheduleId": 512,
+      "Title": "Sunday Breakfast",
+      "StartTime": "2026-11-22 08:00",
+      "EndTime": "2026-11-22 09:00",
+      "Location": "Great Hall",
+      "Description": "",
+      "Category": "Feast and Food",
+      "SecondaryCategory": "",
+      "Menu": "Eggs\nFruit",
+      "Cost": 5.0,
+      "Dietary": "",
+      "Allergens": "Eggs",
+      "Leads": [
+        {
+          "MundaneId": 77,
+          "Persona": "Cook Mary"
+        }
+      ]
+    },
+    {
+      "EventScheduleId": 513,
+      "Title": "Tournament Finals",
+      "StartTime": "2026-11-22 10:00",
+      "EndTime": "2026-11-22 12:00",
+      "Location": "Lists",
+      "Description": "",
+      "Category": "Tournament",
+      "SecondaryCategory": "",
+      "Menu": "",
+      "Cost": 0.0,
+      "Dietary": "",
+      "Allergens": "",
+      "Leads": []
+    },
+    {
+      "EventScheduleId": 514,
+      "Title": "Teardown & Closing",
+      "StartTime": "2026-11-22 13:00",
+      "EndTime": "2026-11-22 16:00",
+      "Location": "Main Field",
+      "Description": "",
+      "Category": "Other",
+      "SecondaryCategory": "",
+      "Menu": "",
+      "Cost": 0.0,
+      "Dietary": "",
+      "Allergens": "",
+      "Leads": []
+    }
+  ],
+  "Categories": {
+    "Administrative": {
+      "Icon": "fa-clipboard-list",
+      "Color": "#546e7a",
+      "Bg": "#eceff1",
+      "ColorDark": "#90a4ae",
+      "BgDark": "#2a3136",
+      "Bold": "#546e7a"
+    },
+    "Tournament": {
+      "Icon": "fa-trophy",
+      "Color": "#b8860b",
+      "Bg": "#fffde7",
+      "ColorDark": "#ffd54f",
+      "BgDark": "#3a2f15",
+      "Bold": "#8a6500"
+    },
+    "Battlegame": {
+      "Icon": "fa-shield-alt",
+      "Color": "#c0392b",
+      "Bg": "#fdecea",
+      "ColorDark": "#ff9a93",
+      "BgDark": "#3d1e1a",
+      "Bold": "#c0392b"
+    },
+    "Arts and Sciences": {
+      "Icon": "fa-palette",
+      "Color": "#7b1fa2",
+      "Bg": "#f3e5f5",
+      "ColorDark": "#ce93d8",
+      "BgDark": "#2d1935",
+      "Bold": "#7b1fa2"
+    },
+    "Class": {
+      "Icon": "fa-graduation-cap",
+      "Color": "#1565c0",
+      "Bg": "#e3f2fd",
+      "ColorDark": "#90caf9",
+      "BgDark": "#0f2540",
+      "Bold": "#1565c0"
+    },
+    "Feast and Food": {
+      "Icon": "fa-utensils",
+      "Color": "#e65100",
+      "Bg": "#fff3e0",
+      "ColorDark": "#ffb74d",
+      "BgDark": "#3a2410",
+      "Bold": "#bf4d00"
+    },
+    "Court": {
+      "Icon": "fa-crown",
+      "Color": "#4e342e",
+      "Bg": "#efebe9",
+      "ColorDark": "#bcaaa4",
+      "BgDark": "#2a201d",
+      "Bold": "#4e342e"
+    },
+    "Meeting": {
+      "Icon": "fa-users",
+      "Color": "#276749",
+      "Bg": "#f0fff4",
+      "ColorDark": "#81c784",
+      "BgDark": "#143024",
+      "Bold": "#276749"
+    },
+    "Roleplay and Quests": {
+      "Icon": "fa-dragon",
+      "Color": "#c2185b",
+      "Bg": "#fce4ec",
+      "ColorDark": "#f48fb1",
+      "BgDark": "#3a1626",
+      "Bold": "#c2185b"
+    },
+    "Other": {
+      "Icon": "fa-star",
+      "Color": "#757575",
+      "Bg": "#fafafa",
+      "ColorDark": "#bdbdbd",
+      "BgDark": "#2a2a2a",
+      "Bold": "#616161"
+    }
+  },
+  "Staff": [
+    {
+      "MundaneId": 77,
+      "Persona": "Cook Mary",
+      "RoleName": "Feastocrat",
+      "LeadCategories": [
+        "Feast and Food"
+      ]
+    },
+    {
+      "MundaneId": 79,
+      "Persona": "Warmaster Ilsa",
+      "RoleName": "Warmaster",
+      "LeadCategories": [
+        "Tournament",
+        "Battlegame"
+      ]
+    },
+    {
+      "MundaneId": 78,
+      "Persona": "Gatekeeper Tom",
+      "RoleName": "",
+      "LeadCategories": [
+        "Administrative"
+      ]
+    }
+  ],
+  "Fees": [
+    {
+      "AdmissionType": "Adult",
+      "Cost": 25.0
+    },
+    {
+      "AdmissionType": "Child",
+      "Cost": 0.0
+    }
+  ],
+  "Links": [
+    {
+      "Title": "Event rules",
+      "Url": "https://example.org/rules",
+      "Icon": "fa-scroll"
+    },
+    {
+      "Title": "Site map",
+      "Url": "https://example.org/map",
+      "Icon": "fa-map"
+    }
+  ],
+  "Counts": {
+    "Going": 210,
+    "Interested": 40,
+    "Here": 142
+  },
+  "Roster": [
+    {
+      "MundaneId": 9001,
+      "Persona": "Aldric the Red",
+      "ParkAbbr": "MV",
+      "ParkName": "Mystic Valley",
+      "KingdomAbbr": "CG",
+      "ClassName": "Bard",
+      "LastDate": "2026-11-20",
+      "Online": false,
+      "IsStaff": false
+    },
+    {
+      "MundaneId": 77,
+      "Persona": "Cook Mary",
+      "ParkAbbr": "MV",
+      "ParkName": "Mystic Valley",
+      "KingdomAbbr": "CG",
+      "ClassName": "Healer",
+      "LastDate": "2026-11-20",
+      "Online": false,
+      "IsStaff": true
+    },
+    {
+      "MundaneId": 79,
+      "Persona": "Warmaster Ilsa",
+      "ParkAbbr": "SH",
+      "ParkName": "Shadow Hollow",
+      "KingdomAbbr": "CG",
+      "ClassName": "Warrior",
+      "LastDate": "2026-11-20",
+      "Online": false,
+      "IsStaff": true
+    },
+    {
+      "MundaneId": 9002,
+      "Persona": "3rd Son Bjorn",
+      "ParkAbbr": "SH",
+      "ParkName": "Shadow Hollow",
+      "KingdomAbbr": "CG",
+      "ClassName": "Barbarian",
+      "LastDate": "2026-11-20",
+      "Online": false,
+      "IsStaff": false
+    },
+    {
+      "MundaneId": 9003,
+      "Persona": "Élise",
+      "ParkAbbr": "MV",
+      "ParkName": "Mystic Valley",
+      "KingdomAbbr": "CG",
+      "ClassName": "Wizard",
+      "LastDate": "2026-11-20",
+      "Online": true,
+      "IsStaff": false
+    },
+    {
+      "MundaneId": 9004,
+      "Persona": "Brother Tuck",
+      "ParkAbbr": "OR",
+      "ParkName": "Oak Ridge",
+      "KingdomAbbr": "CG",
+      "ClassName": "Monk",
+      "LastDate": "2026-11-20",
+      "Online": false,
+      "IsStaff": false
+    },
+    {
+      "MundaneId": 9005,
+      "Persona": "Zara",
+      "ParkAbbr": "OR",
+      "ParkName": "Oak Ridge",
+      "KingdomAbbr": "CG",
+      "ClassName": "Assassin",
+      "LastDate": "2026-11-20",
+      "Online": false,
+      "IsStaff": false
+    },
+    {
+      "MundaneId": 9006,
+      "Persona": "Gwen",
+      "ParkAbbr": "MV",
+      "ParkName": "Mystic Valley",
+      "KingdomAbbr": "CG",
+      "ClassName": "Archer",
+      "LastDate": "2026-11-20",
+      "Online": false,
+      "IsStaff": false
+    }
+  ],
+  "Weather": null,
+  "Me": {
+    "MundaneId": 9001,
+    "Persona": "Aldric the Red",
+    "ParkAbbr": "MV",
+    "KingdomAbbr": "CG",
+    "Rsvp": "going",
+    "SignedIn": true,
+    "SignedInDates": [
+      "2026-11-20",
+      "2026-11-21"
+    ],
+    "ClassName": "Bard",
+    "Waivered": true,
+    "IsStaff": false,
+    "StaffRole": "",
+    "CanManage": false,
+    "Dietary": {
+      "IsAnonymous": true,
+      "NoRestrictions": false,
+      "Labels": [
+        "Vegetarian",
+        "Peanuts (severe)"
+      ]
+    }
+  },
+  "Others": [
+    {
+      "EventId": 815,
+      "DetailId": 1940,
+      "Name": "Mystic Valley Feast Day",
+      "Start": "2026-11-21 12:00",
+      "End": "2026-11-21 20:00",
+      "Reason": "rsvp"
+    }
+  ]
+}

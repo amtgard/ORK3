@@ -744,7 +744,7 @@
 												src="<?= $event['HasHeraldry'] == 1 ? HTTP_EVENT_HERALDRY . Common::resolve_image_ext(DIR_EVENT_HERALDRY, sprintf("%05d", $event['EventId'])) : HTTP_EVENT_HERALDRY . '00000.jpg' ?>"
 												onerror="this.src='<?= HTTP_EVENT_HERALDRY ?>00000.jpg'"
 												alt="">
-											<?php if ($isDraft): ?><span class="kn-draft-pill" data-tip="Draft — hidden from members. Publish to make visible.">DRAFT</span><?php endif; ?>
+											<?php if ($isDraft): ?><span class="kn-draft-pill" data-tip="Draft: hidden from members until it is published.">DRAFT</span><?php endif; ?>
 											<?php if ($event['NextDetailId']): ?><a href="<?= UIR ?>Event/detail/<?= $event['EventId'] ?>/<?= $event['NextDetailId'] ?>"><?= htmlspecialchars($event['Name']) ?></a><?php else: ?><?= htmlspecialchars($event['Name']) ?><?php endif; ?>
 											<?php if (!empty($event['MonarchRsvp'])): ?><span class="kn-royal-badge kn-royal-monarch" data-tip="Kingdom Monarch in Attendance"><i class="fas fa-crown"></i></span><?php endif; ?>
 											<?php if (!empty($event['RegentRsvp'])): ?><span class="kn-royal-badge kn-royal-regent" data-tip="Kingdom Regent in Attendance"><i class="fas fa-crown"></i></span><?php endif; ?>
@@ -1765,6 +1765,7 @@ var KnBannerConfig = {
 								<input type="checkbox" class="kn-cfe-mod" id="kn-cfe-mod-banner" onchange="knCfeSyncAll()">
 								<span>Banner <span class="kn-cfe-mod-hint">image + framing config</span></span>
 							</label>
+							<label class="kn-cfe-mod-row"><input type="checkbox" class="kn-cfe-mod" id="kn-cfe-mod-sitemap" onchange="knCfeSyncAll()"><span>Site map <span class="kn-cfe-mod-hint">picture + marked places</span></span></label>
 						</div>
 					</div>
 				</div>
@@ -3369,7 +3370,7 @@ function knLoadMoreEvents(ev) {
 
 function knBuildEventRow(e, fallbackHeraldry, uir) {
 	var tr = document.createElement('tr');
-	tr.className = 'kn-row-link';
+	tr.className = 'kn-row-link' + (e.IsDraft ? ' kn-row-draft' : '');
 	tr.dataset.type    = e.IsParkEvent ? 'park-event' : 'kingdom-event';
 	tr.dataset.eventId = String(e.EventId);
 	var detailHref = e.NextDetailId ? (uir + 'Event/detail/' + e.EventId + '/' + e.NextDetailId) : '';
@@ -3387,6 +3388,7 @@ function knBuildEventRow(e, fallbackHeraldry, uir) {
 			'<img class="kn-thumb ' + (e.IsParkEvent ? 'kn-evt-park' : 'kn-evt-kingdom') +
 				'" loading="lazy" src="' + knEscapeAttr(heraldry) +
 				'" onerror="this.src=\'' + knEscapeAttr(fallbackHeraldry) + '\'" alt="">' +
+			(e.IsDraft ? '<span class="kn-draft-pill" data-tip="Draft: hidden from members until it is published.">DRAFT</span>' : '') +
 			nameHtml +
 		'</td>' +
 		'<td>' + knEscape(e.ParkName || '') + '</td>' +

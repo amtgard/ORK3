@@ -277,8 +277,6 @@ class EventPlanning extends Ork3
             return InvalidParameter('Invalid event id');
         }
 
-        $isAdmin = $uid > 0 && Ork3::$Lib->authorization->HasAuthority($uid, AUTH_ADMIN, 0, AUTH_CREATE);
-
         $this->db->Clear();
         $ev = $this->db->DataSet(
             "SELECT e.event_id, e.name, e.kingdom_id, e.park_id, e.has_heraldry, e.status, e.mundane_id AS creator,
@@ -293,8 +291,13 @@ class EventPlanning extends Ork3
 
         $eventStatus = (string) ($ev->status ?? 'published');
         $canEdit = $uid > 0 && Ork3::$Lib->authorization->HasAuthority($uid, AUTH_EVENT, $eventId, AUTH_EDIT);
-        if ($eventStatus !== 'published' && !$canEdit && !$isAdmin && (int) $ev->creator !== $uid) {
-            return NoAuthorization();
+        if ($eventStatus !== 'published') {
+            // MundaneId is the caller's word; a draft opens only for the token's owner.
+            $actorId = (int) Ork3::$Lib->authorization->IsAuthorized((string) ($request['Token'] ?? ''));
+            $gateDetailId = ($detailId > 0 && $this->detailBelongsToEvent($detailId, $eventId)) ? $detailId : 0;
+            if (!$this->canViewDraft($actorId, $eventId, $gateDetailId, (int) $ev->creator)) {
+                return NoAuthorization();
+            }
         }
 
         $cd = $this->resolveDetailRow($eventId, $detailId);
@@ -307,7 +310,7 @@ class EventPlanning extends Ork3
         $myRsvp = '';
         if ($detailId > 0) {
             $eventApi = new Event();
-            $counts = $eventApi->GetRsvpCounts(['EventCalendarDetailId' => $detailId]);
+            $counts = $eventApi->GetRsvpCounts(['EventCalendarDetailId' => $detailId, 'Token' => self::request_token($request)]);
             $countStatus = is_array($counts['Status'] ?? null)
                 ? (int)($counts['Status']['Status'] ?? 1)
                 : (int)($counts['Status'] ?? 1);
@@ -317,6 +320,7 @@ class EventPlanning extends Ork3
             }
             if ($uid > 0) {
                 $rs = $eventApi->GetRsvpStatus([
+                    'Token' => self::request_token($request),
                     'EventCalendarDetailId' => $detailId,
                     'MundaneId' => $uid,
                 ]);
@@ -443,14 +447,7 @@ class EventPlanning extends Ork3
             if (!valid_id($actorId)) {
                 return BadToken();
             }
-            $isAdmin = Ork3::$Lib->authorization->HasAuthority($actorId, AUTH_ADMIN, 0, AUTH_CREATE);
-            $canViewDraft = $isAdmin
-                || (int) $actorId === $creatorId
-                || $this->CanManageEventDetail($actorId, $eventId, $detailId, 'manage')
-                || $this->CanManageEventDetail($actorId, $eventId, $detailId, 'attendance')
-                || $this->CanManageEventDetail($actorId, $eventId, $detailId, 'schedule')
-                || $this->CanManageEventDetail($actorId, $eventId, $detailId, 'feast');
-            if (!$canViewDraft) {
+            if (!$this->canViewDraft((int) $actorId, $eventId, $detailId, $creatorId)) {
                 return NoAuthorization();
             }
         }
@@ -482,6 +479,7 @@ class EventPlanning extends Ork3
             'StaffCaps' => $staffCaps,
             'StaffList' => $this->fetchStaffList($detailId),
             'ScheduleList' => $this->fetchScheduleList($detailId),
+            'SiteMap' => (new EventSiteMap())->forOccurrence($detailId),
             'EventFees' => $this->fetchFeeList($detailId),
             'ExternalLinks' => $this->fetchLinkList($detailId),
             'AtPark' => $atPark,
@@ -493,6 +491,9 @@ class EventPlanning extends Ork3
     {
         $detailId = (int) ($request['EventCalendarDetailId'] ?? 0);
         if (!valid_id($detailId)) {
+            return InvalidParameter('Invalid event occurrence id');
+        }
+        if ($this->hidden_detail_ids([$detailId], self::request_token($request)) !== []) {
             return InvalidParameter('Invalid event occurrence id');
         }
 
@@ -659,7 +660,7 @@ class EventPlanning extends Ork3
 
         $newDetailId = (int) ($r['Detail'] ?? 0);
         if (!$newDetailId) {
-            $fresh = $eventApi->GetEventDetails(['EventId' => $eventId]);
+            $fresh = $eventApi->GetEventDetails(['EventId' => $eventId, 'Token' => self::request_token($request)]);
             $all = $fresh['CalendarEventDetails'] ?? [];
             if ($all) {
                 $newDetailId = max(array_map('intval', array_column($all, 'EventCalendarDetailId')));
@@ -732,6 +733,9 @@ class EventPlanning extends Ork3
         if (!valid_id($detailId)) {
             return InvalidParameter('Invalid detail id');
         }
+        if ($this->hidden_detail_ids([$detailId], self::request_token($request)) !== []) {
+            return NoAuthorization();
+        }
 
         $this->db->Clear();
         $checkAtt = $this->db->DataSet(
@@ -799,6 +803,157 @@ class EventPlanning extends Ork3
         ];
     }
 
+    /**
+     * Whether an event is an unpublished one the token's owner may not see. The page calls
+     * this before it loads anything, so a refusal is never mistaken for a published event.
+     * Request: Token, EventId, EventCalendarDetailId (0, or an id that is not this event's:
+     * staff of any of its occurrences count). A failed read blocks.
+     *
+     * @return array{Status: array, EventStatus: string, CreatorId: int, Blocked: bool} EventStatus '' when there is no such event
+     */
+    public function GetDraftAccess($request)
+    {
+        $eventId = (int) ($request['EventId'] ?? 0);
+        $detailId = (int) ($request['EventCalendarDetailId'] ?? 0);
+        $none = ['Status' => Success(), 'EventStatus' => '', 'CreatorId' => 0, 'Blocked' => false];
+        if (!valid_id($eventId)) {
+            return $none;
+        }
+        $this->db->Clear();
+        $row = @$this->db->DataSet(
+            'SELECT status, mundane_id FROM ' . DB_PREFIX . 'event WHERE event_id = ' . $eventId . ' LIMIT 1'
+        );
+        if (!$this->resultSucceeded($row)) {
+            return array_merge($none, ['Blocked' => true]);
+        }
+        if (!$row->Next()) {
+            return $none;
+        }
+        $status = (string) ($row->status ?? 'published');
+        $creatorId = (int) $row->mundane_id;
+        $blocked = false;
+        if ($status !== 'published') {
+            if ($detailId > 0 && !$this->detailBelongsToEvent($detailId, $eventId)) {
+                $detailId = 0;
+            }
+            $actorId = (int) Ork3::$Lib->authorization->IsAuthorized((string) ($request['Token'] ?? ''));
+            $blocked = !$this->canViewDraft($actorId, $eventId, $detailId, $creatorId);
+        }
+
+        return ['Status' => Success(), 'EventStatus' => $status, 'CreatorId' => $creatorId, 'Blocked' => $blocked];
+    }
+
+    /**
+     * Of these events, the drafts the token's owner may not see. Published events cost no
+     * token check. A failed read hides them all.
+     *
+     * @return array<int, true>
+     */
+    public function hidden_event_ids(array $eventIds, string $token): array
+    {
+        return $this->hiddenDrafts(
+            $eventIds,
+            $token,
+            'SELECT e.event_id AS id, e.event_id, 0 AS detail_id, e.mundane_id FROM ' . DB_PREFIX . 'event e WHERE e.event_id'
+        );
+    }
+
+    /** hidden_event_ids for occurrences: staff count for their own occurrence only. @return array<int, true> */
+    public function hidden_detail_ids(array $detailIds, string $token): array
+    {
+        return $this->hiddenDrafts($detailIds, $token, self::draftDetailsSql());
+    }
+
+    /**
+     * A list without the drafts its viewer could not open, for page code that already knows
+     * the signed-in player (0: logged out). $viewerId comes from the session, never a request.
+     *
+     * @param list<array<string, mixed>> $rows each with NextDetailId and Status
+     * @param bool $isAdmin the caller found $viewerId to be an ORK admin, who sees every draft
+     * @return list<array<string, mixed>>
+     */
+    public function drop_hidden_drafts(array $rows, int $viewerId, bool $isAdmin = false): array
+    {
+        if ($isAdmin) {
+            return $rows;
+        }
+        $drafts = array_filter($rows, static fn (array $row): bool => $row['Status'] !== 'published');
+        $hidden = $this->hiddenDrafts(array_column($drafts, 'NextDetailId'), $viewerId, self::draftDetailsSql());
+
+        return array_values(array_filter($rows, static fn (array $row): bool => !isset($hidden[(int) $row['NextDetailId']])));
+    }
+
+    private static function draftDetailsSql(): string
+    {
+        return 'SELECT cd.event_calendardetail_id AS id, e.event_id, cd.event_calendardetail_id AS detail_id, e.mundane_id
+             FROM ' . DB_PREFIX . 'event_calendardetail cd JOIN ' . DB_PREFIX . 'event e ON e.event_id = cd.event_id
+             WHERE cd.event_calendardetail_id';
+    }
+
+    /** @param string|int $viewer a token, or the id of an already signed-in player. @return array<int, true> */
+    private function hiddenDrafts(array $ids, string|int $viewer, string $sql): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $ids), static fn (int $id): bool => $id > 0)));
+        if ($ids === []) {
+            return [];
+        }
+        $this->db->Clear();
+        $rs = @$this->db->DataSet($sql . ' IN (' . implode(',', $ids) . ") AND e.status <> 'published'");
+        if (!$this->resultSucceeded($rs)) {
+            return array_fill_keys($ids, true);
+        }
+        $drafts = [];
+        while ($rs->Next()) {
+            $drafts[(int) $rs->id] = [(int) $rs->event_id, (int) $rs->detail_id, (int) $rs->mundane_id];
+        }
+        if ($drafts === []) {
+            return [];
+        }
+        $actorId = is_int($viewer) ? $viewer : (int) Ork3::$Lib->authorization->IsAuthorized($viewer);
+        $hidden = [];
+        foreach ($drafts as $id => [$eventId, $detailId, $creatorId]) {
+            if (!$this->canViewDraft($actorId, $eventId, $detailId, $creatorId)) {
+                $hidden[$id] = true;
+            }
+        }
+
+        return $hidden;
+    }
+
+    /** The Token of a service request, '' when absent or not text. */
+    public static function request_token(mixed $request): string
+    {
+        $token = is_array($request) ? ($request['Token'] ?? '') : '';
+
+        return is_string($token) ? $token : '';
+    }
+
+    /**
+     * The one rule for who sees an unpublished event: its creator, an ORK admin, anyone who may
+     * edit the event, and staff of the occurrence with any capability ($detailId 0: of any
+     * occurrence). A positive $detailId must be known to belong to the event.
+     */
+    private function canViewDraft(int $mundaneId, int $eventId, int $detailId, int $creatorId): bool
+    {
+        if ($mundaneId <= 0) {
+            return false;
+        }
+        $auth = Ork3::$Lib->authorization;
+        if ($mundaneId === $creatorId
+            || $auth->HasAuthority($mundaneId, AUTH_ADMIN, 0, AUTH_CREATE)
+            || $auth->HasAuthority($mundaneId, AUTH_EVENT, $eventId, AUTH_EDIT)
+            || $auth->HasAuthority($mundaneId, AUTH_EVENT, $eventId, AUTH_CREATE)) {
+            return true;
+        }
+        foreach (['can_manage', 'can_attendance', 'can_schedule', 'can_feast'] as $flag) {
+            if ($this->staffHasFlag($mundaneId, $eventId, $detailId, $flag)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public function IsDraftBlockedForViewer($request)
     {
         $eventStatus = (string) ($request['EventStatus'] ?? 'published');
@@ -810,7 +965,8 @@ class EventPlanning extends Ork3
         if ($eventStatus === 'published' || $canManage) {
             return ['Status' => Success(), 'Blocked' => false];
         }
-        if ($mundaneId === $creatorId) {
+        // Park and kingdom events store creator 0, which must not match a logged-out visitor.
+        if ($mundaneId > 0 && $mundaneId === $creatorId) {
             return ['Status' => Success(), 'Blocked' => false];
         }
         if ($mundaneId > 0 && Ork3::$Lib->authorization->HasAuthority($mundaneId, AUTH_ADMIN, 0, AUTH_CREATE)) {
@@ -2624,6 +2780,7 @@ class EventPlanning extends Ork3
             'staff' => !empty($modules['staff']),
             'feast' => !empty($modules['feast']),
             'banner' => !empty($modules['banner']),
+            'sitemap' => !empty($modules['sitemap']),
         ];
 
         if ($name === '') {
@@ -2789,6 +2946,12 @@ class EventPlanning extends Ork3
             ]);
             if (($br['Status'] ?? 1) != 0) {
                 $warnings[] = 'Banner could not be copied.';
+            }
+        }
+        if ($mod['sitemap']) {
+            $actorId = (int) Ork3::$Lib->authorization->IsAuthorized($token);
+            if (!(new EventSiteMap())->copyToOccurrence($srcDetailId, $newDetailId, $actorId)) {
+                $warnings[] = 'Site map could not be copied.';
             }
         }
 
@@ -3225,6 +3388,47 @@ class EventPlanning extends Ork3
             'UPDATE ' . DB_PREFIX . 'event_schedule SET ' . $this->scheduleModifiedBump() . '
              WHERE event_schedule_id IN (' . implode(',', $scheduleIds) . ')'
         );
+    }
+
+    /**
+     * Rewrites the place text of the occurrence's schedule items that name $fromLabel (by place key)
+     * to $toLabel, advancing their `modified`. Runs in the caller's transaction and opens none.
+     * Items that name the place by an alias, or in another occurrence, are not touched.
+     * Returns the number of items rewritten, 0 when none match, or null when a query failed.
+     */
+    public function relabelScheduleLocation(int $detailId, string $fromLabel, string $toLabel): ?int
+    {
+        if ($detailId <= 0) {
+            return 0;
+        }
+        // Locking read: a schedule save in flight commits first and its new location is what is compared.
+        $this->db->Clear();
+        $rs = $this->db->DataSet(
+            'SELECT event_schedule_id, location FROM ' . DB_PREFIX . 'event_schedule
+             WHERE event_calendardetail_id = ' . $detailId . ' FOR UPDATE'
+        );
+        if (!$rs || (isset($rs->__ERROR[0][1]) && $rs->__ERROR[0][1] !== '00000')) {
+            return null;
+        }
+        $fromKey = EventSiteMap::placeKey($fromLabel);
+        $ids = [];
+        while ($rs->Next()) {
+            $location = (string) $rs->location;
+            if ($location !== $toLabel && EventSiteMap::placeKey($location) === $fromKey) {
+                $ids[] = (int) $rs->event_schedule_id;
+            }
+        }
+        if ($ids === []) {
+            return 0;
+        }
+        $this->db->Clear();
+        $this->db->location = $toLabel;
+        $ok = $this->db->ExecuteChecked(
+            'UPDATE ' . DB_PREFIX . 'event_schedule SET location = :location, ' . $this->scheduleModifiedBump() . '
+             WHERE event_schedule_id IN (' . implode(',', $ids) . ') AND event_calendardetail_id = ' . $detailId
+        );
+
+        return $ok ? count($ids) : null;
     }
 
     private function deleteScheduleItem(int $scheduleId, int $detailId): ?array

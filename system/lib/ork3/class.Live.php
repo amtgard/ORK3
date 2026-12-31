@@ -164,7 +164,7 @@ class Live extends Ork3
 				LEFT JOIN " . DB_PREFIX . "kingdom k ON k.kingdom_id = e.kingdom_id
 				LEFT JOIN " . DB_PREFIX . "event_calendardetail ecd ON ecd.event_id = e.event_id
 				LEFT JOIN " . DB_PREFIX . "park pat ON pat.park_id = ecd.at_park_id
-				WHERE e.event_id IN ($ids_sql)");
+				WHERE e.event_id IN ($ids_sql) AND e.status = 'published'");
             if ($rs && $rs->Size() > 0) {
                 // Multiple calendar_details per event may match — pick the one we
                 // saw in the live signin stream (stored in calendar_detail_id).
@@ -183,6 +183,8 @@ class Live extends Ork3
                         );
                     }
                 }
+                // This feed is public: sign-ins at a draft do not announce it.
+                $response['events'] = array_intersect_key($response['events'], $by_eid);
                 foreach ($by_eid as $eid => $em) {
                     if (!isset($response['events'][$eid])) {
                         continue;
@@ -314,7 +316,7 @@ class Live extends Ork3
             $ids_sql = implode(',', array_keys($event_ids));
             $this->db->Clear(); // shared $DB: stray bindings on a placeholder-free query fail silently (ERRMODE_WARNING)
             $rs = $this->db->DataSet("
-				SELECT event_id, name FROM " . DB_PREFIX . "event WHERE event_id IN ($ids_sql)");
+				SELECT event_id, name FROM " . DB_PREFIX . "event WHERE event_id IN ($ids_sql) AND status = 'published'");
             if ($rs && $rs->Size() > 0) {
                 while ($rs->Next()) {
                     $events_dict[(int)$rs->event_id] = array('name' => $rs->name);
@@ -324,6 +326,9 @@ class Live extends Ork3
 
         $out = array();
         foreach ($signins as $s) {
+            if ($s['park_id'] === 0 && $s['event_id'] > 0 && !isset($events_dict[$s['event_id']])) {
+                continue; // at a draft: public feed, nothing to call it
+            }
             $is_first = isset($first_ever[$s['mundane_id']]) && $first_ever[$s['mundane_id']] === $s['entered_at'] ? 1 : 0;
             // Compact tuple, mundane_id omitted on the wire (private)
             $out[] = array(

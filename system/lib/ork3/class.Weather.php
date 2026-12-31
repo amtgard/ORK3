@@ -893,7 +893,8 @@ class Weather extends Ork3
         $er = $this->db->query("SELECT e.event_id, e.park_id, cd.event_start, cd.event_calendardetail_id
 			FROM " . DB_PREFIX . "event e
 			JOIN " . DB_PREFIX . "event_calendardetail cd ON cd.event_id = e.event_id
-			WHERE DATE(cd.event_start) <= '$cutoff'
+			WHERE e.status = 'published'
+			  AND DATE(cd.event_start) <= '$cutoff'
 			  AND DATE(COALESCE(cd.event_end, cd.event_start)) >= '$today'");
         $ev_buf = array();
         $ev_park_ids = array();
@@ -1090,7 +1091,8 @@ class Weather extends Ork3
 			JOIN " . DB_PREFIX . "event_calendardetail cd ON cd.event_id = e.event_id
 			LEFT JOIN " . DB_PREFIX . "park p ON p.park_id = e.park_id
 			LEFT JOIN " . DB_PREFIX . "kingdom k ON k.kingdom_id = e.kingdom_id
-			WHERE DATE(cd.event_start) <= '$cutoff'
+			WHERE e.status = 'published'
+			  AND DATE(cd.event_start) <= '$cutoff'
 			  AND DATE(COALESCE(cd.event_end, cd.event_start)) >= '$today'
 			ORDER BY cd.event_start ASC");
         $out = array();

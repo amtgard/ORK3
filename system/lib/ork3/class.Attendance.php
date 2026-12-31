@@ -167,8 +167,8 @@ class Attendance extends Ork3
                 $this->attendance->kingdom_id = $request['KingdomId'];
                 break;
             case AUTH_EVENT:
-                $detail = Ork3::$Lib->event->GetEventDetail(array('EventCalendarDetailId' => $request['EventCalendarDetailId']));
-                $event = Ork3::$Lib->event->GetEvent(array('EventId' => $detail['CalendarEventDetails'][0]['EventId']));
+                $detail = Ork3::$Lib->event->read_event_detail($request['EventCalendarDetailId']);
+                $event = Ork3::$Lib->event->read_event($detail['CalendarEventDetails'][0]['EventId']);
                 $kingdom_id = $event['KingdomId'];
                 if ($detail['Status']['Status'] != 0) {
                     logtrace("AddAttendance: Could not fetch Event Detail", $detail);
@@ -367,7 +367,7 @@ class Attendance extends Ork3
         logtrace("Attendance->attendance_authority_h()", $request);
         $mundane_id = Ork3::$Lib->authorization->IsAuthorized($request['Token']);
         if (valid_id($request['EventCalendarDetailId'])) {
-            $detail = Ork3::$Lib->event->GetEventDetail(array('EventCalendarDetailId' => $request['EventCalendarDetailId']));
+            $detail = Ork3::$Lib->event->read_event_detail($request['EventCalendarDetailId']);
             if ($detail['Status']['Status'] != 0) {
                 logtrace('attendance_authority_h() - ecdid match', $detail);
                 return false;
@@ -650,7 +650,7 @@ class Attendance extends Ork3
             }
             // Resolve event end -> expires 24h after event end
             if (valid_id($event_calendardetail_id)) {
-                $detail = Ork3::$Lib->event->GetEventDetail(['EventCalendarDetailId' => $event_calendardetail_id]);
+                $detail = Ork3::$Lib->event->read_event_detail($event_calendardetail_id);
                 if (($detail['Status']['Status'] ?? 1) != 0) {
                     return InvalidParameter('Could not load event detail.');
                 }
@@ -762,7 +762,7 @@ class Attendance extends Ork3
         $eventName = '';
         if (valid_id($eventId)) {
             $scopeType = 'event';
-            $ev = Ork3::$Lib->event->GetEvent(['EventId' => $eventId]);
+            $ev = Ork3::$Lib->event->read_event($eventId);
             $eventName = (string)($ev['Name'] ?? '');
         } elseif (valid_id($parkId)) {
             $scopeType = 'park';
@@ -832,7 +832,7 @@ class Attendance extends Ork3
         // Event-scoped link: use the event's date and resolve park/kingdom from event
         $attendance_date = date('Y-m-d');
         if (valid_id($event_id)) {
-            $detail = Ork3::$Lib->event->GetEventDetail(['EventCalendarDetailId' => $event_calendardetail_id]);
+            $detail = Ork3::$Lib->event->read_event_detail($event_calendardetail_id);
             if (($detail['Status']['Status'] ?? 1) != 0) {
                 return InvalidParameter('Could not load event.');
             }
@@ -841,7 +841,7 @@ class Attendance extends Ork3
             if (!valid_id($park_id) && !empty($cd['AtParkId'])) {
                 $park_id = (int)$cd['AtParkId'];
             }
-            $ev = Ork3::$Lib->event->GetEvent(['EventId' => $event_id]);
+            $ev = Ork3::$Lib->event->read_event($event_id);
             if (!valid_id($kingdom_id) && !empty($ev['KingdomId'])) {
                 $kingdom_id = (int)$ev['KingdomId'];
             }

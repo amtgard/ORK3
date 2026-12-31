@@ -932,7 +932,7 @@
 											<?php else: ?>
 												<img loading="lazy" src="<?= HTTP_EVENT_HERALDRY ?>00000.jpg">
 											<?php endif; ?>
-											<?php if ($isDraft): ?><span class="pk-draft-pill" data-tip="Draft — hidden from members. Publish to make visible.">DRAFT</span><?php endif; ?><?= htmlspecialchars($event['Name']) ?>
+											<?php if ($isDraft): ?><span class="pk-draft-pill" data-tip="Draft: hidden from members until it is published.">DRAFT</span><?php endif; ?><?= htmlspecialchars($event['Name']) ?>
 										</div>
 									</td>
 									<td class="pk-date-col" data-sortval="<?= $event['NextDate'] ?>">
@@ -2586,6 +2586,7 @@ var PkBannerConfig = {
 								<input type="checkbox" class="pk-cfe-mod" id="pk-cfe-mod-banner" onchange="pkCfeSyncAll()">
 								<span>Banner <span class="pk-cfe-mod-hint">image + framing config</span></span>
 							</label>
+							<label class="pk-cfe-mod-row"><input type="checkbox" class="pk-cfe-mod" id="pk-cfe-mod-sitemap" onchange="pkCfeSyncAll()"><span>Site map <span class="pk-cfe-mod-hint">picture + marked places</span></span></label>
 						</div>
 					</div>
 				</div>

@@ -37,7 +37,7 @@ class ParkProfile extends Ork3
             : 'NULL';
 
         $evtSql = '
-            SELECT e.event_id, e.name, e.status, e.mundane_id AS event_creator, p.name AS park_name,
+            SELECT e.event_id, e.name, e.status, p.name AS park_name,
                    cd.event_start, cd.event_end, cd.event_calendardetail_id AS next_detail_id, e.has_heraldry,
                    COALESCE(rsvp.rsvp_going, 0) AS rsvp_going,
                    COALESCE(rsvp.rsvp_interested, 0) AS rsvp_interested,
@@ -66,9 +66,6 @@ class ParkProfile extends Ork3
                 continue;
             }
             $rowStatus = (string) ($evtResult->status ?? 'published');
-            if (!$this->canSeeDraftEventRow($rowStatus, $mundaneId, $isAdmin, (int) $evtResult->event_creator, $eid)) {
-                continue;
-            }
             $eventSummary[] = [
                 'EventId' => $eid,
                 'Name' => $evtResult->name,
@@ -84,6 +81,7 @@ class ParkProfile extends Ork3
             ];
         }
 
+        $eventSummary = (new EventPlanning())->drop_hidden_drafts($eventSummary, $mundaneId, $isAdmin);
         $eventSummary = array_merge($eventSummary, $this->calendarItemsForParkProfile($pid, $kid, $mundaneId));
         usort($eventSummary, static fn ($a, $b) => strcmp($a['NextDate'] ?? '', $b['NextDate'] ?? ''));
 
@@ -317,35 +315,10 @@ class ParkProfile extends Ork3
         return (bool) ($rs && $rs->Next());
     }
 
+    /** Drafts are read for signed-in viewers only; EventPlanning::drop_hidden_drafts then decides row by row. */
     private function draftClause(int $mundaneId, bool $isAdmin): string
     {
-        if ($isAdmin || $mundaneId === 0) {
-            return $isAdmin ? '' : "AND e.status = 'published'";
-        }
-
-        return "AND (e.status = 'published' OR e.mundane_id = {$mundaneId} OR EXISTS (SELECT 1 FROM "
-            . DB_PREFIX . 'event_staff es JOIN ' . DB_PREFIX
-            . 'event_calendardetail cds ON cds.event_calendardetail_id = es.event_calendardetail_id WHERE cds.event_id = e.event_id AND es.mundane_id = '
-            . $mundaneId . '))';
-    }
-
-    private function canSeeDraftEventRow(string $rowStatus, int $mundaneId, bool $isAdmin, int $creatorId, int $eventId): bool
-    {
-        if ($rowStatus === 'published' || $isAdmin || $creatorId === $mundaneId) {
-            return true;
-        }
-        $canEditRow = $mundaneId > 0 && Ork3::$Lib->authorization->HasAuthority($mundaneId, AUTH_EVENT, $eventId, AUTH_EDIT);
-        if (!$canEditRow && $mundaneId > 0) {
-            $this->db->Clear();
-            $_staffRow = $this->db->DataSet(
-                'SELECT 1 FROM ' . DB_PREFIX . 'event_staff es JOIN ' . DB_PREFIX
-                . 'event_calendardetail cds ON cds.event_calendardetail_id = es.event_calendardetail_id WHERE cds.event_id = '
-                . $eventId . ' AND es.mundane_id = ' . $mundaneId . ' LIMIT 1'
-            );
-            $canEditRow = (bool) ($_staffRow && $_staffRow->Next());
-        }
-
-        return $canEditRow;
+        return $isAdmin || $mundaneId > 0 ? '' : "AND e.status = 'published'";
     }
 
     /**

@@ -298,6 +298,40 @@ final class EventPlanningFixture
         $this->pdo->prepare('DELETE FROM ' . DB_PREFIX . 'event_schedule WHERE event_schedule_id = ?')->execute([$scheduleId]);
     }
 
+    /** Event attendance row for a player on an occurrence ($date 'Y-m-d'); cleaned up with the fixture. */
+    public function insertEventAttendance(int $eventId, int $detailId, int $mundaneId, string $date,
+                                          int $classId = 0, int $online = 0): int
+    {
+        $ts = strtotime($date . ' 12:00:00');
+        $stmt = $this->pdo->prepare(
+            'INSERT INTO ' . DB_PREFIX . 'attendance
+             (park_id, kingdom_id, mundane_id, persona, class_id, date, credits, note, flavor, by_whom_id, entered_at,
+              entry_method, event_id, event_calendardetail_id, date_year, date_month, date_week3, date_week6, online)
+             VALUES (0, 0, ?, ?, ?, ?, 1, \'\', \'\', ?, NOW(), \'manual\', ?, ?, ?, ?, ?, 0, ?)'
+        );
+        $stmt->execute([
+            $mundaneId, self::MARKER . ' att', $classId, $date . ' 12:00:00', $mundaneId,
+            $eventId, $detailId, (int) date('Y', $ts), (int) date('n', $ts), (int) date('W', $ts), $online,
+        ]);
+        $id = (int) $this->pdo->lastInsertId();
+        $this->trackAttendance($id);
+
+        return $id;
+    }
+
+    public function setPlayerWaivered(int $mundaneId, bool $waivered): void
+    {
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'mundane SET waivered = ? WHERE mundane_id = ?')
+            ->execute([$waivered ? 1 : 0, $mundaneId]);
+    }
+
+    /** Sets an occurrence's raw event_start ('Y-m-d H:i:s'). */
+    public function setDetailStart(int $detailId, string $start): void
+    {
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'event_calendardetail SET event_start = ? WHERE event_calendardetail_id = ?')
+            ->execute([$start, $detailId]);
+    }
+
     /** Sets an occurrence's raw event_end (old occurrences carry zero dates and ends before their starts). */
     public function setDetailEnd(int $detailId, string $end): void
     {

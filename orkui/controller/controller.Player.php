@@ -73,7 +73,9 @@ class Controller_Player extends Controller
         $uid = isset($this->session->user_id) ? (int)$this->session->user_id : 0;
 
         if ($uid > 0 && $uid === (int)$id && isset($this->request->cancel_rsvp_detail_id)) {
-            $this->Event->toggle_rsvp((int)$this->request->cancel_rsvp_detail_id, $uid);
+            $cancel_id = (int)$this->request->cancel_rsvp_detail_id;
+            $this->Event->withdraw_rsvp_self($cancel_id, $uid, (string)($this->session->token ?? ''));
+            $this->bust_event_mode_prompt_cache($cancel_id);
             header('Location: ' . UIR . 'Player/profile/' . $id);
             exit;
         }
@@ -367,7 +369,9 @@ class Controller_Player extends Controller
         }
 
         if ($uid > 0 && $uid === (int)$id && isset($this->request->cancel_rsvp_detail_id)) {
-            $this->Event->toggle_rsvp((int)$this->request->cancel_rsvp_detail_id, $uid);
+            $cancel_id = (int)$this->request->cancel_rsvp_detail_id;
+            $this->Event->withdraw_rsvp_self($cancel_id, $uid, (string)($this->session->token ?? ''));
+            $this->bust_event_mode_prompt_cache($cancel_id);
             header('Location: ' . UIR . 'Player/profile/' . $id);
             exit;
         }

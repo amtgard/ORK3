@@ -13,6 +13,12 @@ class Model_Event extends Model
         $this->Log = $LOG;
     }
 
+    /** The viewer's token: drafts answer only to someone who may see them. */
+    private function _viewerToken(): string
+    {
+        return (string) ($this->session->token ?? '');
+    }
+
     public function create_event($token, $kingdom_id, $park_id, $mundane_id, $unit_id, $name, $status = 'published')
     {
         $request = array(
@@ -32,11 +38,11 @@ class Model_Event extends Model
     public function get_event_details($event_id)
     {
 
-        $r = $this->Event->GetEvent(array('EventId' => $event_id));
+        $r = $this->Event->GetEvent(array('EventId' => $event_id, 'Token' => $this->_viewerToken()));
         if ($r['Status']['Status'] == 0) {
             $ret = $r;
 
-            $detailsResult = $this->Event->GetEventDetails(array('EventId' => $event_id));
+            $detailsResult = $this->Event->GetEventDetails(array('EventId' => $event_id, 'Token' => $this->_viewerToken()));
             if (isset($detailsResult['Status']['Status']) && $detailsResult['Status']['Status'] == 0) {
                 $ret['CalendarEventDetails'] = $detailsResult['CalendarEventDetails'];
             } else {
@@ -134,6 +140,7 @@ class Model_Event extends Model
     public function get_rsvp($detail_id, $mundane_id)
     {
         $r = $this->Event->GetRsvpStatus([
+            'Token' => $this->_viewerToken(),
             'EventCalendarDetailId' => (int)$detail_id,
             'MundaneId' => (int)$mundane_id,
         ]);
@@ -186,7 +193,7 @@ class Model_Event extends Model
         if (!is_array($detail_ids) || empty($detail_ids)) {
             return [];
         }
-        $request = ['EventCalendarDetailIds' => array_values(array_map('intval', $detail_ids))];
+        $request = ['EventCalendarDetailIds' => array_values(array_map('intval', $detail_ids)), 'Token' => $this->_viewerToken()];
         if ((int)$mundane_id > 0) {
             $request['MundaneId'] = (int)$mundane_id;
         }
@@ -219,7 +226,7 @@ class Model_Event extends Model
 
     public function get_rsvp_count($detail_id)
     {
-        $r = $this->Event->GetRsvpCounts(['EventCalendarDetailId' => (int)$detail_id]);
+        $r = $this->Event->GetRsvpCounts(['EventCalendarDetailId' => (int)$detail_id, 'Token' => $this->_viewerToken()]);
         if (!$this->_eventApiOk($r)) {
             return ['going' => 0, 'interested' => 0, 'total' => 0];
         }
@@ -247,7 +254,7 @@ class Model_Event extends Model
 
     public function get_upcoming_rsvps($mundane_id)
     {
-        $r = $this->Event->GetUpcomingRsvps(['MundaneId' => (int)$mundane_id]);
+        $r = $this->Event->GetUpcomingRsvps(['MundaneId' => (int)$mundane_id, 'Token' => $this->_viewerToken()]);
         if (!$this->_eventApiOk($r)) {
             return [];
         }
@@ -309,6 +316,7 @@ class Model_Event extends Model
     public function get_schedule($detail_id)
     {
         $r = $this->_planning()->GetSchedule([
+            'Token' => $this->_viewerToken(),
             'EventCalendarDetailId' => (int) $detail_id,
         ]);
         return $this->_eventApiOk($r) ? ($r['ScheduleList'] ?? []) : [];
@@ -447,10 +455,11 @@ class Model_Event extends Model
     public function get_detail_dependency_counts($detail_id)
     {
         $r = $this->_planning()->GetDetailDependencyCounts([
+            'Token' => $this->_viewerToken(),
             'EventCalendarDetailId' => (int) $detail_id,
         ]);
         if (!$this->_eventApiOk($r)) {
-            return ['attendance' => 0, 'rsvp' => 0];
+            return ['attendance' => -1, 'rsvp' => -1]; // unknown, never "none": deleting an occurrence checks for 0
         }
         return [
             'attendance' => (int) ($r['AttendanceCount'] ?? 0),
@@ -479,16 +488,25 @@ class Model_Event extends Model
         return (string) ($r['Name'] ?? '');
     }
 
-    public function is_draft_blocked_for_viewer($event_status, $creator_id, $mundane_id, $can_manage, $staff_caps)
+    /**
+     * Whether the event is a draft the token's owner may not see. Anything but a clean
+     * answer blocks.
+     *
+     * @return array{status: string, creator_id: int, blocked: bool}
+     */
+    public function get_draft_access(int $event_id, int $detail_id, string $token): array
     {
-        $r = $this->_planning()->IsDraftBlockedForViewer([
-            'EventStatus' => (string) $event_status,
-            'CreatorId' => (int) $creator_id,
-            'MundaneId' => (int) $mundane_id,
-            'CanManageEvent' => $can_manage ? 1 : 0,
-            'StaffCaps' => is_array($staff_caps) ? $staff_caps : [],
+        $r = $this->_planning()->GetDraftAccess([
+            'Token' => $token,
+            'EventId' => $event_id,
+            'EventCalendarDetailId' => $detail_id,
         ]);
-        return $this->_eventApiOk($r) && !empty($r['Blocked']);
+
+        return [
+            'status' => (string) ($r['EventStatus'] ?? ''),
+            'creator_id' => (int) ($r['CreatorId'] ?? 0),
+            'blocked' => !$this->_eventApiOk($r) || !empty($r['Blocked']),
+        ];
     }
 
     public function get_event_templates_for_kingdom($kingdom_id)

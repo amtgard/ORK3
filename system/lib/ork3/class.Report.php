@@ -4561,7 +4561,20 @@ class Report extends Ork3
         }
         return $response;
     }
+    /** Drafts are listed only for a Token that may see them; the cache is shared, so they are taken out after it. */
     public function EventAttendanceReport($request)
+    {
+        $token = EventPlanning::request_token($request);
+        unset($request['Token']);
+        $response = $this->eventAttendanceRows($request);
+        $hidden = (new EventPlanning())->hidden_event_ids(array_column($response['Events'] ?? [], 'EventId'), $token);
+        if ($hidden !== []) {
+            $response['Events'] = array_values(array_filter($response['Events'], static fn (array $row): bool => !isset($hidden[$row['EventId']])));
+        }
+        return $response;
+    }
+
+    private function eventAttendanceRows($request)
     {
         $key = Ork3::$Lib->ghettocache->key($request);
         if (($cache = Ork3::$Lib->ghettocache->get(__CLASS__ . '.' . __FUNCTION__, $key, 300)) !== false) {
@@ -6484,6 +6497,7 @@ class Report extends Ork3
 					LEFT JOIN " . DB_PREFIX . "park p ON p.park_id = e.park_id
 					LEFT JOIN " . DB_PREFIX . "kingdom k ON k.kingdom_id = e.kingdom_id
 				WHERE d.event_start >= '$start' AND d.event_start <= '$end'
+				  AND e.status = 'published'
 				  $kid_clause
 				GROUP BY e.event_id, d.event_calendardetail_id
 				HAVING attendance > 0
@@ -6681,6 +6695,7 @@ class Report extends Ork3
 					  LEFT JOIN " . DB_PREFIX . "park p ON p.park_id = e.park_id
 					  LEFT JOIN " . DB_PREFIX . "kingdom k ON k.kingdom_id = e.kingdom_id
 				  WHERE d.event_start >= '$start' AND d.event_start <= '$end'
+					AND e.status = 'published'
 					AND e.park_id > 0
 					$kid_clause
 				) M

@@ -1,0 +1,50 @@
+{
+  "keys": [
+    ["Main Fighting Field", "main fighting field"],
+    ["  the MAIN  fighting-field. ", "main fighting field"],
+    ["Feast Hall #2", "feast hall 2"],
+    ["A&S Pavilion", "a and s pavilion"],
+    ["Troll's Bridge", "trolls bridge"],
+    ["Troll\u2019s Bridge", "trolls bridge"],
+    ["Privies (north)", "privies north"],
+    ["!!!", ""],
+    ["", ""],
+    ["The", "the"],
+    ["the  the field", "the field"],
+    ["Theatre Lawn", "theatre lawn"],
+    ["Caf\u00e9 Tent", "caf\u00e9 tent"],
+    ["9 Acres", "9 acres"],
+    ["Hall\t#2\n", "hall 2"]
+  ],
+  "grouping": {
+    "pois": [
+      { "id": 1, "label": "Main Fighting Field", "aliases": ["Battlefield"], "icon": "cat-bg", "color": "" },
+      { "id": 2, "label": "Restrooms", "aliases": [], "icon": "site-restroom", "color": "" },
+      { "id": 3, "label": "restrooms", "aliases": ["Privies", "privies"], "icon": "site-restroom", "color": "blue" },
+      { "id": 4, "label": "Troll", "aliases": ["Gate"], "icon": "site-gate", "color": "" },
+      { "id": 5, "label": "Feast Hall", "aliases": ["Hall"], "icon": "cat-feast", "color": "" },
+      { "id": 6, "label": "Court Field", "aliases": ["Hall"], "icon": "cat-court", "color": "" },
+      { "id": 7, "label": "Gate", "aliases": [], "icon": "shape-flag", "color": "red" },
+      { "id": 8, "label": "6", "aliases": [], "icon": "shape-pin", "color": "" }
+    ],
+    "places": [
+      { "name": "Main Fighting Field", "key": "main fighting field", "aliases": ["Battlefield"], "icon": "cat-bg", "color": "", "poiIds": [1] },
+      { "name": "Restrooms", "key": "restrooms", "aliases": ["Privies"], "icon": "site-restroom", "color": "", "poiIds": [2, 3] },
+      { "name": "Troll", "key": "troll", "aliases": ["Gate"], "icon": "site-gate", "color": "", "poiIds": [4] },
+      { "name": "Feast Hall", "key": "feast hall", "aliases": ["Hall"], "icon": "cat-feast", "color": "", "poiIds": [5] },
+      { "name": "Court Field", "key": "court field", "aliases": ["Hall"], "icon": "cat-court", "color": "", "poiIds": [6] },
+      { "name": "Gate", "key": "gate", "aliases": [], "icon": "shape-flag", "color": "red", "poiIds": [7] },
+      { "name": "6", "key": "6", "aliases": [], "icon": "shape-pin", "color": "", "poiIds": [8] }
+    ],
+    "placeKeys": {
+      "main fighting field": "Main Fighting Field",
+      "battlefield": "Main Fighting Field",
+      "restrooms": "Restrooms",
+      "privies": "Restrooms",
+      "troll": "Troll",
+      "feast hall": "Feast Hall",
+      "court field": "Court Field",
+      "gate": "Gate"
+    }
+  }
+}

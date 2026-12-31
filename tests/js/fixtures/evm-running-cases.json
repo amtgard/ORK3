@@ -1,0 +1,13 @@
+[
+  {"start":"2026-11-20 09:00","end":"2026-11-22 16:00","now":"2026-11-19 23:59","running":false,"state":"upcoming"},
+  {"start":"2026-11-20 09:00","end":"2026-11-22 16:00","now":"2026-11-20 00:00","running":true,"state":"live"},
+  {"start":"2026-11-20 09:00","end":"2026-11-22 16:00","now":"2026-11-21 12:00","running":true,"state":"live"},
+  {"start":"2026-11-20 09:00","end":"2026-11-22 16:00","now":"2026-11-22 23:59","running":true,"state":"live"},
+  {"start":"2026-11-20 09:00","end":"2026-11-22 16:00","now":"2026-11-23 04:59","running":true,"state":"live"},
+  {"start":"2026-11-20 09:00","end":"2026-11-22 16:00","now":"2026-11-23 05:00","running":false,"state":"ended"},
+  {"start":"2026-11-20 09:00","end":"0000-00-00 00:00","now":"2026-11-20 10:00","running":true,"state":"live"},
+  {"start":"2026-11-20 09:00","end":"0000-00-00 00:00","now":"2026-11-21 06:00","running":false,"state":"ended"},
+  {"start":"2026-11-20 09:00","end":"2025-11-20 16:00","now":"2026-11-20 10:00","running":true,"state":"live"},
+  {"start":"2026-11-20 09:00","end":"2026-11-20 16:00","now":"2026-11-21 04:00","running":true,"state":"live"},
+  {"start":null,"end":null,"now":"2026-11-20 10:00","running":false,"state":"ended"}
+]

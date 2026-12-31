@@ -7550,11 +7550,14 @@ $(document).ready(function() {
         });
     });
 
-    window.knConfirm = function(message, onConfirm, title) {
+    // okLabel: the confirm button's words ('Remove map'); 'Confirm' without it.
+    window.knConfirm = function(message, onConfirm, title, okLabel) {
         var overlay = document.getElementById('kn-confirm-overlay');
         if (!overlay) { if (confirm(message)) onConfirm(); return; }
         document.getElementById('kn-confirm-message').textContent = message;
         if (title) document.getElementById('kn-confirm-title').childNodes[1].textContent = ' ' + title;
+        var okBtn = document.getElementById('kn-confirm-ok-btn');
+        if (okBtn) okBtn.textContent = okLabel || 'Confirm';
         _confirmCallback = onConfirm;
         overlay.classList.add('kn-open');
         document.body.style.overflow = 'hidden';
@@ -10845,6 +10848,201 @@ $(document).ready(function() {
         }
 
 
+        // ---- Location: the site map's places, offered as suggestions ----
+        // The field stays free text. A place is only a suggestion: what is stored is
+        // plain text that matches a place by key (EvBoardCore.placeKey, the same rule
+        // as EventSiteMap::placeKey). Picking writes the place's name.
+        function evSchedPlaces() {
+            var C = window.EvBoardCore;
+            return C && C.placesFromPois ? C.placesFromPois(((EvConfig.siteMap || {}).pois) || []) : [];
+        }
+
+        // The place the text names (its name, or an alias not claimed by two places), else null.
+        function evSchedPlaceFor(text) {
+            var C = window.EvBoardCore;
+            if (!C || !C.placeIndex) return null;
+            var key = C.placeKey(text), pls = evSchedPlaces();
+            if (!key || !pls.length) return null;
+            var e = C.placeIndex(pls, []).map[key];
+            if (!e || !e.onMap) return null;
+            for (var i = 0; i < pls.length; i++) if (pls[i].name === e.name) return pls[i];
+            return null;
+        }
+
+        // What is sent on save: a place's own spelling when the text is a case or punctuation
+        // variant of its name (spec 6.10.1); an alias, another text or an unclear match stays as typed.
+        function evSchedCanonicalLocation(text) {
+            var E = window.EvBoardEntry;
+            return E && typeof E.labelSpelling === 'function' ? E.labelSpelling(text, evSchedPlaces()) : text;
+        }
+
+        // The list cell: a link to the place on the site map, or the text.
+        function evSchedLocCellHtml(text) {
+            var view = window.EvSiteMapView, pl = (EvConfig.siteMap && EvConfig.siteMap.map) ? evSchedPlaceFor(text) : null;
+            if (!pl || !view) return escHtmlSch(text);
+            var def = typeof view.iconDef === 'function' ? view.iconDef(pl.icon) : null;
+            return '<button type="button" class="esm-place-link" data-place="' + escHtmlSch(pl.name) + '" data-tip="Show on the site map">' +
+                '<i class="fas ' + escHtmlSch(def && def.fa ? def.fa : 'fa-map-marker-alt') + '" aria-hidden="true"></i> ' + escHtmlSch(text) + '</button>';
+        }
+
+        function evSchedLocIconHtml(pl) {
+            var view = window.EvSiteMapView;
+            return view && typeof view.iconHtml === 'function'
+                ? view.iconHtml(pl.icon, pl.color)
+                : '<i class="fas fa-map-marker-alt" aria-hidden="true"></i>';
+        }
+
+        // The 'on the map' mark inside the field when its text is a place.
+        function evSchedLocationMark() {
+            var input = gid('ev-sched-location'), mark = gid('ev-sched-location-mark');
+            if (!input || !mark) return;
+            var pl = evSchedPlaceFor(input.value.trim());
+            if (input.parentNode) input.parentNode.classList.toggle('ev-sched-loc-has-place', !!pl);
+            if (!pl) { mark.hidden = true; mark.innerHTML = ''; mark.removeAttribute('data-tip'); return; }
+            mark.innerHTML = evSchedLocIconHtml(pl);
+            mark.setAttribute('data-tip', 'On the site map: ' + pl.name);
+            mark.hidden = false;
+        }
+
+        // Called from both open paths; binds once, then each call resets the field's mark and list.
+        window.evSchedLocationAc = function() {
+            var input = gid('ev-sched-location'), list = gid('ev-sched-location-ac');
+            if (!input || !list) return;
+            var picking = false;
+
+            function close() {
+                list.classList.remove(OPEN_CLASS);
+                input.setAttribute('aria-expanded', 'false');
+            }
+
+            function distinctLocations() {
+                var seen = Object.create(null), out = [];
+                (Array.isArray(EvConfig.schedule) ? EvConfig.schedule : []).forEach(function(it) {
+                    var l = String((it && it.Location) || '').trim();
+                    if (l && !seen[l]) { seen[l] = true; out.push(l); }
+                });
+                return out;
+            }
+
+            function pick(value) {
+                picking = true;
+                input.value = value;
+                input.dispatchEvent(new Event('input', { bubbles: true }));   // the form's dirty tracking
+                picking = false;
+                close();
+                evSchedLocationMark();
+                input.focus();
+            }
+
+            function addHead(text) {
+                var h = document.createElement('div');
+                h.className = 'ev-sched-loc-head';
+                h.textContent = text;
+                list.appendChild(h);
+            }
+
+            function addItem(o, n, aliasHit) {
+                var it = document.createElement('div');
+                it.className = 'kn-ac-item ev-sched-loc-item';
+                it.tabIndex = -1;
+                it.setAttribute('data-id', String(n));
+                it.setAttribute('role', 'option');
+                if (o.place) {
+                    var ic = document.createElement('span');
+                    ic.className = 'ev-sched-loc-ic';
+                    ic.innerHTML = evSchedLocIconHtml(o);     // catalogue values only, never user text
+                    it.appendChild(ic);
+                }
+                var nm = document.createElement('span');
+                nm.className = 'ev-sched-loc-name';
+                nm.textContent = o.label;
+                it.appendChild(nm);
+                if (aliasHit) {
+                    var al = document.createElement('span');
+                    al.className = 'ev-sched-loc-alias';
+                    al.textContent = '(' + aliasHit + ')';
+                    it.appendChild(al);
+                }
+                it.addEventListener('click', function() { pick(o.insert); });
+                list.appendChild(it);
+            }
+
+            function render() {
+                var E = window.EvBoardEntry, C = window.EvBoardCore;
+                if (!E || !C || typeof E.locationOptions !== 'function') { close(); return; }
+                var q = input.value, qk = C.placeKey(q);
+                var pls = evSchedPlaces();
+                var opts = E.locationOptions(q, distinctLocations(), pls);
+                var onMap = opts.filter(function(o) { return o.place; }).slice(0, 12);
+                var used = opts.filter(function(o) { return !o.place; }).slice(0, 8);
+                var all = onMap.concat(used);
+                // Nothing to offer when what is typed is already the only match.
+                if (!all.length || (all.length === 1 && all[0].exact)) { close(); return; }
+                list.innerHTML = '';
+                var n = 0;
+                if (onMap.length) {
+                    addHead('On the site map');
+                    onMap.forEach(function(o) {
+                        var hit = '';
+                        if (qk) {
+                            var pl = null;
+                            for (var i = 0; i < pls.length; i++) if (pls[i].name === o.label) { pl = pls[i]; break; }
+                            if (pl && C.placeKey(pl.name).indexOf(qk) < 0) {
+                                for (var j = 0; j < pl.aliases.length; j++) if (C.placeKey(pl.aliases[j]).indexOf(qk) >= 0) { hit = pl.aliases[j]; break; }
+                            }
+                        }
+                        addItem(o, ++n, hit);
+                    });
+                }
+                if (used.length) {
+                    addHead('Used in this schedule');
+                    used.forEach(function(o) { addItem(o, ++n, ''); });
+                }
+                tnPositionAcFixed(input, list);
+                list.classList.add(OPEN_CLASS);
+                input.setAttribute('aria-expanded', 'true');
+            }
+
+            if (!input.getAttribute('data-loc-ac')) {
+                input.setAttribute('data-loc-ac', '1');
+                list.style.position = 'fixed';
+                list.style.zIndex   = '9999';
+                list.style.display  = '';
+                list.className      = 'kn-ac-results ev-sched-loc-ac';
+                input.addEventListener('focus', render);
+                input.addEventListener('input', function() {
+                    evSchedLocationMark();
+                    if (!picking) render();
+                });
+                input.addEventListener('blur', function() {
+                    setTimeout(function() {
+                        if (list.contains(document.activeElement)) return;
+                        close();
+                    }, 160);
+                });
+                list.addEventListener('focusout', function() {
+                    setTimeout(function() {
+                        var a = document.activeElement;
+                        if (a === input || list.contains(a)) return;
+                        close();
+                    }, 160);
+                });
+                acKeyNav(input, list, OPEN_CLASS, ITEM_SEL);
+                // The stock key handler closes the list on Esc without telling the combobox.
+                var syncExpanded = function() { input.setAttribute('aria-expanded', list.classList.contains(OPEN_CLASS) ? 'true' : 'false'); };
+                input.addEventListener('keydown', function(e) { if (e.key === 'Escape') setTimeout(syncExpanded, 0); });
+                list.addEventListener('keydown', function(e) { if (e.key === 'Escape') setTimeout(syncExpanded, 0); });
+                // Markers changed on the Map tab: the mark and an open list follow.
+                document.addEventListener('esm:changed', function() {
+                    evSchedLocationMark();
+                    if (list.classList.contains(OPEN_CLASS) && document.activeElement === input) render();
+                });
+            }
+            close();
+            evSchedLocationMark();
+        };
+
+
         // Category name -> {name, key, icon, color, bg, colorDark, bgDark, bold}, built from the
         // one PHP source (EventPlanning::ScheduleCategories via EvConfig.scheduleCategories).
         var EV_CATEGORY_ORDER = [];
@@ -10867,6 +11065,7 @@ $(document).ready(function() {
             gid('ev-sched-secondary-category').value = '';
             gid('ev-sched-title').value       = '';
             gid('ev-sched-location').value     = '';
+            window.evSchedLocationAc();
             gid('ev-sched-description').value  = '';
             gid('ev-sched-error').style.display = 'none';
             evSchedLeads = [];
@@ -10905,10 +11104,20 @@ $(document).ready(function() {
         // flag; the field-population in evOpenScheduleModal{,Edit} doesn't
         // trigger these events because programmatic .value sets are silent.
         var _evSchedDirty = false;
+        var _evSchedEdits = 0;   // counts edits, so a save knows whether more was typed while it ran
         var schedModalEl  = gid('ev-schedule-modal');
         if (schedModalEl) {
-            schedModalEl.addEventListener('input',  function() { _evSchedDirty = true; });
-            schedModalEl.addEventListener('change', function() { _evSchedDirty = true; });
+            var markDirty = function() { _evSchedDirty = true; _evSchedEdits++; };
+            schedModalEl.addEventListener('input',  markDirty);
+            schedModalEl.addEventListener('change', markDirty);
+            // A "Please enter…" message is out of date once a field is edited. A refusal
+            // from the server is not marked, so it stays until the next save.
+            var hideFieldError = function() {
+                var errEl = gid('ev-sched-error');
+                if (errEl && errEl.getAttribute('data-field-error')) errEl.style.display = 'none';
+            };
+            schedModalEl.addEventListener('input',  hideFieldError);
+            schedModalEl.addEventListener('change', hideFieldError);
         }
         // Reset the flag whenever the modal opens (covers both add and edit).
         var _origEvOpenSched   = window.evOpenScheduleModal;
@@ -10999,6 +11208,7 @@ $(document).ready(function() {
             gid('ev-sched-secondary-category').value = row.getAttribute('data-secondary-category') || '';
             gid('ev-sched-title').value       = row.getAttribute('data-title') || '';
             gid('ev-sched-location').value     = row.getAttribute('data-location') || '';
+            window.evSchedLocationAc();
             gid('ev-sched-description').value  = row.getAttribute('data-description') || '';
             gid('ev-sched-error').style.display = 'none';
             try { evSchedLeads = JSON.parse(row.getAttribute('data-leads') || '[]'); } catch(e) { evSchedLeads = []; }
@@ -11056,7 +11266,7 @@ $(document).ready(function() {
             var title   = gid('ev-sched-title').value.trim();
             var start   = gid('ev-sched-start').value;
             var end     = gid('ev-sched-end').value;
-            var loc     = gid('ev-sched-location').value.trim();
+            var loc     = evSchedCanonicalLocation(gid('ev-sched-location').value.trim());
             var desc    = gid('ev-sched-description').value.trim();
             var errEl   = gid('ev-sched-error');
             var activeBtnId = postAction === 'similar' ? 'ev-sched-save-similar-btn'
@@ -11071,9 +11281,11 @@ $(document).ready(function() {
             function _schedShowErr(msg, focusEl) {
                 errEl.innerHTML = '<i class="fas fa-exclamation-circle"></i>' + msg;
                 errEl.style.display = 'block';
+                errEl.setAttribute('data-field-error', '1');
                 if (focusEl) focusEl.focus();
             }
             errEl.style.display = 'none';
+            errEl.removeAttribute('data-field-error');
             if (!title) { _schedShowErr('Please enter a title.',       gid('ev-sched-title'));      return; }
             if (!start) { _schedShowErr('Please enter a start time.',  gid('ev-sched-start')); return; }
             if (!end)   { _schedShowErr('Please enter an end time.',   gid('ev-sched-end'));   return; }
@@ -11109,6 +11321,7 @@ $(document).ready(function() {
             if (isEdit) fd.append('ScheduleId', schedId);
             var seenEl = gid('ev-sched-seen');
             if (isEdit && seenEl && seenEl.value) fd.append('Seen', seenEl.value);
+            var editsSent = _evSchedEdits;
 
             fetch(url, {
                 method: 'POST', body: fd,
@@ -11117,6 +11330,7 @@ $(document).ready(function() {
             .then(function(r) { return r.json(); })
             .then(function(data) {
                 if (data.status === 0 && data.schedule) {
+                    if (_evSchedEdits === editsSent) _evSchedDirty = false;
                     if (postAction === 'close') evCloseScheduleModal(true);
                     var s = data.schedule;
                     // Keep the Feast tab in sync: a "Feast and Food" schedule item must
@@ -11168,7 +11382,7 @@ $(document).ready(function() {
                             row.cells[0].innerHTML = startCell;
                             row.cells[1].innerHTML = endCell;
                             row.cells[2].innerHTML = glyphHtml + escHtmlSch(s.Title);
-                            row.cells[3].textContent = s.Location;
+                            row.cells[3].innerHTML = evSchedLocCellHtml(s.Location);
                             row.cells[4].innerHTML = evSchedLeadsCell(s.Leads || []);
                             row.cells[5].textContent = s.Description;
                             if (row.cells[6]) row.cells[6].innerHTML = actionCells.replace(/^<td[^>]*>/, '').replace(/<\/td>$/, '');
@@ -11194,7 +11408,7 @@ $(document).ready(function() {
                             '<td style="white-space:nowrap">' + startCell + '</td>' +
                             '<td style="white-space:nowrap">' + endCell + '</td>' +
                             '<td>' + glyphHtml + escHtmlSch(s.Title) + '</td>' +
-                            '<td>' + escHtmlSch(s.Location) + '</td>' +
+                            '<td>' + evSchedLocCellHtml(s.Location) + '</td>' +
                             '<td>' + evSchedLeadsCell(s.Leads || []) + '</td>' +
                             '<td>' + escHtmlSch(s.Description) + '</td>' +
                             actionCells +
@@ -11251,6 +11465,9 @@ $(document).ready(function() {
                     // Keep the board in sync with this list mutation: the reply's row is the
                     // item as saved (leads, auto leads and Modified included), so no re-read.
                     if (typeof window.evRefreshScheduleGrid === 'function') window.evRefreshScheduleGrid({ saved: s });
+                    // "Save and Create New": the add form again, blank, through every
+                    // wrapper on it (meal fields, pickers). Not if it was closed meanwhile.
+                    if (postAction === 'new' && gid('ev-schedule-modal').style.display === 'flex') window.evOpenScheduleModal();
                 } else {
                     errEl.textContent = data.error || 'An error occurred.';
                     errEl.style.display = 'block';
@@ -11349,8 +11566,13 @@ $(document).ready(function() {
             el.textContent = message;
         }
 
+        function evScheduleRemoveQuestion(row) {
+            var title = row && row.getAttribute('data-title');
+            return title ? "Remove '" + title + "' from the schedule?" : 'Remove this schedule item?';
+        }
+
         window.evRemoveSchedule = function(btn, scheduleId) {
-            orkConfirm('Remove this schedule item?', function() { evRemoveScheduleNow(btn, scheduleId); },
+            orkConfirm(evScheduleRemoveQuestion(btn && btn.closest('tr')), function() { evRemoveScheduleNow(btn, scheduleId); },
                 { title: 'Remove item', okLabel: 'Remove', danger: true });
         };
 
@@ -11360,7 +11582,7 @@ $(document).ready(function() {
         window.evDeleteScheduleFromModal = function() {
             var scheduleId = parseInt(gid('ev-sched-id') ? gid('ev-sched-id').value : '', 10);
             if (!scheduleId) return;
-            orkConfirm('Remove this schedule item?', function() {
+            orkConfirm(evScheduleRemoveQuestion(document.querySelector('tr[data-schedule-id="' + scheduleId + '"]')), function() {
                 var rowBtn = document.querySelector('tr[data-schedule-id="' + scheduleId + '"] .ev-del-link');
                 evRemoveScheduleNow(rowBtn, scheduleId, {
                     onDone: function() { if (typeof window.evCloseScheduleModal === 'function') window.evCloseScheduleModal(true); },
@@ -19603,6 +19825,40 @@ window.evSetEventStatus = function(eventId, status, btn) {
     });
 };
 
+// Event page: status change from the Edit Details window reloads the page.
+window.evChangeStatusFromEdit = function(eventId, status, btn) {
+    var save = document.getElementById('ev-edit-save-btn');
+    if (!save || save.disabled) { window.evSetEventStatus(eventId, status, btn); return; }
+    orkConfirm('Your other changes in this window have not been saved and will be lost. Change the status anyway?',
+        function() { window.evSetEventStatus(eventId, status, btn); }, { title: 'Unsaved changes' });
+};
+
+// Event page RSVP menu: place it under its button and close it like a menu.
+(function() {
+    var menu = function() { return document.getElementById('ev-hero-rsvp'); };
+    var close = function() { var m = menu(); if (m) m.open = false; };
+    document.addEventListener('toggle', function(e) {
+        var m = menu();
+        if (!m || e.target !== m || !m.open) return;
+        var at = m.querySelector('summary').getBoundingClientRect();
+        var list = m.querySelector('.ev-hero-rsvp-list');
+        list.style.top = (at.bottom + 4) + 'px';
+        list.style.left = Math.max(8, at.right - list.offsetWidth) + 'px';
+    }, true);
+    document.addEventListener('click', function(e) {
+        var m = menu();
+        if (m && !m.contains(e.target)) close();
+    });
+    document.addEventListener('keydown', function(e) {
+        var m = menu();
+        if (e.key !== 'Escape' || !m || !m.open) return;
+        close();
+        m.querySelector('summary').focus();
+    });
+    window.addEventListener('scroll', close, { passive: true });
+    window.addEventListener('resize', close);
+})();
+
 // =============================================================================
 // Google Maps — shared touch gestures and loader
 // =============================================================================
@@ -21989,7 +22245,8 @@ window.orkEnsureGoogleMaps = (function() {
             schedule: gid('kn-cfe-mod-schedule').checked,
             staff:    gid('kn-cfe-mod-staff').checked,
             feast:    gid('kn-cfe-mod-feast').checked,
-            banner:   gid('kn-cfe-mod-banner').checked
+            banner:   gid('kn-cfe-mod-banner').checked,
+            sitemap:  (gid('kn-cfe-mod-sitemap') || {}).checked || false
         };
 
         $.post(GO_URL, {
@@ -22251,7 +22508,8 @@ window.orkEnsureGoogleMaps = (function() {
             schedule: gid('pk-cfe-mod-schedule').checked,
             staff:    gid('pk-cfe-mod-staff').checked,
             feast:    gid('pk-cfe-mod-feast').checked,
-            banner:   gid('pk-cfe-mod-banner').checked
+            banner:   gid('pk-cfe-mod-banner').checked,
+            sitemap:  (gid('pk-cfe-mod-sitemap') || {}).checked || false
         };
 
         $.post(GO_URL, {
