@@ -1224,7 +1224,7 @@ html[data-theme="dark"] .pn-acct-help-tip:hover { background: var(--ork-hover); 
 }
 .pn-acct-hint {
     font-size: 11px;
-    color: #a0aec0;
+    color: var(--ork-text-muted, #718096);
     margin-top: 3px;
 }
 .pn-acct-modal-body {
@@ -1614,6 +1614,19 @@ html[data-theme="dark"] .pn-acct-help-tip:hover { background: var(--ork-hover); 
 .pn-award-info-line,
 #kn-award-overlay .kn-award-info-line,
 #pk-award-overlay .pk-award-info-line { margin-top: 4px; min-height: 18px; font-size: 12px; }
+/* Add Award modal footer (kingdom + park): "Save this award and…" 2x2 grid + close link */
+#kn-award-overlay .kn-modal-footer.award-save-footer,
+#pk-award-overlay .pk-modal-footer.award-save-footer { flex-direction: column; align-items: stretch; gap: 8px; }
+.award-save-heading { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ork-text-muted); }
+.award-save-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.award-save-grid .kn-btn,
+.award-save-grid .pk-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: 100%; white-space: normal; text-align: center; }
+.award-save-cancel { align-self: center; }
+html[data-theme="dark"] .award-save-grid .kn-btn-secondary,
+html[data-theme="dark"] .award-save-grid .pk-btn-secondary { border: 1px solid var(--ork-border); }
+@media (max-width: 768px) {
+    .award-save-grid { grid-template-columns: 1fr; }
+}
 /* acct-field textarea style */
 .pn-acct-field textarea {
     width: 100%;
@@ -6241,6 +6254,9 @@ html[data-theme="dark"] .kn-admin-award-search-empty { color:var(--ork-text-mute
 .plr-field input:focus, .plr-field select:focus { outline:none; background:var(--ork-card-bg); border-color:#63b3ed; box-shadow:0 0 0 2px rgba(66,153,225,0.15); }
 .plr-req { color:#e53e3e; }
 .plr-hint { font-size:10px; color:#a0aec0; font-weight:400; text-transform:none; letter-spacing:0; }
+/* Field help text under a control (e.g. "How did you find us?" in the officer create-player modals). */
+.ork-field-hint { font-size:11px; line-height:1.4; color:var(--ork-text-muted, #718096); font-weight:400; text-transform:none; letter-spacing:0; margin-top:4px; }
+.plr-field .ork-field-hint { margin-top:0; }
 .plr-radio-row { display:flex; gap:16px; padding:6px 0; }
 .plr-radio { display:flex; align-items:center; gap:5px; font-size:13px; color:var(--ork-text); cursor:pointer; font-weight:400; text-transform:none; letter-spacing:0; }
 .plr-radio input[type=radio] { margin:0; cursor:pointer; }
@@ -6838,7 +6854,7 @@ html[data-theme="dark"] .pk-rec-snoozed { color: #f6e05e; background: rgba(214,1
 @media (max-width: 768px) {
     .pk-recs-table th[data-short] { font-size: 0; }
     .pk-recs-table th[data-short]::after { content: attr(data-short); font-size: 11px; }
-    .pk-rec-actions { white-space: normal; display: flex; flex-direction: column; gap: 5px; align-items: flex-start; }
+    .pk-rec-actions { white-space: normal; display: flex; flex-direction: column; gap: 14px; align-items: flex-start; }
     .pk-rec-actions button { margin-right: 0; }
     .pk-rec-expand-btn { padding: 2px 6px; min-height: 24px; }
 }
@@ -7227,7 +7243,6 @@ html[data-theme="dark"] .cp-guide-callout-icon { background: rgba(66,153,225,0.1
     .pk-card { margin-bottom: 8px; }
     .pn-card { margin-bottom: 4px; }
     .pn-layout { gap: 10px; }
-    .award-btn-prefix { display: none; }
     .cp-layout { grid-template-columns: 1fr; }
     .cp-hero-content { flex-wrap: wrap; }
     .cp-hero-stats { width: 100%; justify-content: flex-start; border-top: 1px solid rgba(255,255,255,0.15); padding-top: 14px; margin-top: 4px; }
@@ -9919,7 +9934,7 @@ html[data-theme="dark"] .ev-rsvp-menu-item:hover:not([disabled]) { background: #
     position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%);
     background: #1a202c; color: #fff; font-size: 11px; line-height: 1.4;
     padding: 6px 10px; border-radius: 4px; white-space: pre-line;
-    pointer-events: none; z-index: 500; min-width: max-content; max-width: 240px;
+    pointer-events: none; z-index: 500; width: max-content; max-width: 280px;
     box-shadow: 0 2px 8px rgba(0,0,0,0.18);
 }
 
@@ -9999,6 +10014,20 @@ html[data-theme="dark"] .orn-fixed-tip { background: #f7fafc; color: #1a202c; }
     transform: none !important;
     bottom: auto !important;
     top: calc(100% + 6px) !important;
+}
+
+/* "Share with My Kingdom" button sits at the right end of the event hero action
+   row, so its long centered tooltip ("Show this event on <Kingdom>'s events
+   list") overflows and clips at the right viewport edge. Right-anchor it to the
+   button's right edge (extending leftward) and let it wrap so it always stays
+   on-screen. !important: the generic [data-tip] rule above has higher
+   specificity. */
+.ev-share-btn[data-tip]:hover::after {
+	left: auto !important;
+	right: 0 !important;
+	transform: none !important;
+	white-space: normal !important;
+	max-width: 260px !important;
 }
 
 /* Kingdomnew Save-as-draft button */
