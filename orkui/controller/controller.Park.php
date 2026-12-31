@@ -311,6 +311,16 @@ class Controller_Park extends Controller
         $this->data['CanBonusCredits'] = $uid > 0 && $this->BonusCredit->can_grant($uid, (int)$park_id);
         $this->data['CanAdminPark']  = $uid > 0
             && $this->Authorization->has_authority($uid, AUTH_PARK, (int)$park_id, AUTH_CREATE);
+        // Dues pay helper: current settings for the Park Administration panel.
+        $this->data['DuesPaySettings'] = null;
+        if ($this->data['CanAdminPark']) {
+            $_dp = $this->Park->get_dues_payment((int)$park_id);
+            $this->data['DuesPaySettings'] = [
+                'Type'         => (string)($_dp['Type'] ?? 'None'),
+                'Value'        => (string)($_dp['Value'] ?? ''),
+                'Instructions' => (string)($_dp['Instructions'] ?? ''),
+            ];
+        }
         // The Scrolls links ask Scrollery's own issuing gate (AUTH_EDIT), the one
         // Scrollery/create and /bulk enforce, not CanAdminPark's AUTH_CREATE.
         $this->load_model('Scrollery');

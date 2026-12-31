@@ -884,7 +884,7 @@ window.ORKDOC_DATA = {
                 '<p>Officers with edit authority can set a player&rsquo;s <strong>Status</strong> to <strong>Retired</strong> in the Administrative section of Update Account; <strong>Visible</strong> is the normal setting. That marks the account as no longer active. The ORK has no button for deleting a player record or for a player to request deletion, and its history (attendance, awards) is deliberately kept. If you want a record removed or hidden further, ask your kingdom officers or an ORK administrator; whether they will do it is a decision for them, not something this guide can promise.</p>' +
                 '<blockquote class="orkdoc-callout orkdoc-callout--note"><strong>Note:</strong> A &ldquo;Waivered&rdquo; badge means a park officer marked it so. It is not a legal record by itself, so keep the signed paper waiver the way your kingdom requires.</blockquote>' +
                 '<h3>Dues</h3>' +
-                '<p><strong>Do dues apply to me?</strong> Whether your park or kingdom charges dues, how much, and what you get for them (if any) is set by your kingdom, not the ORK. The ORK only records that dues were paid; it does not take payments and does not record an amount. Nobody is asked for money by the ORK. If nobody has asked you, you can simply ask a park officer whether your park collects dues (the Prime Minister is usually the right one; officers are listed on your park&rsquo;s page). If you never pay, your badge reads <strong>No Dues on File</strong> or <strong>Dues Expired</strong> and nothing is switched off in the ORK. What it can affect is set elsewhere, such as <a href="#help/voting-eligibility" class="orkdoc-xref" data-doc="voting-eligibility">Voting Eligibility</a> and your kingdom&rsquo;s own rules.</p>' +
+                '<p><strong>Do dues apply to me?</strong> Whether your park or kingdom charges dues, how much, and what you get for them (if any) is set by your kingdom, not the ORK. The ORK only records that dues were paid; it does not take payments and does not record an amount. Some parks add a link or instructions for paying online (see <em>Paying Your Dues</em> below). If nobody has asked you, you can simply ask a park officer whether your park collects dues (the Prime Minister is usually the right one; officers are listed on your park&rsquo;s page). If you never pay, your badge reads <strong>No Dues on File</strong> or <strong>Dues Expired</strong> and nothing is switched off in the ORK. What it can affect is set elsewhere, such as <a href="#help/voting-eligibility" class="orkdoc-xref" data-doc="voting-eligibility">Voting Eligibility</a> and your kingdom&rsquo;s own rules.</p>' +
                 '<p>Dues are periodic membership payments made to your park. Your dues status appears as a badge at the top of your profile, and the <strong>Dues</strong> card in the profile sidebar lists each park where you currently have dues that are still running and the date they are paid through.</p>' +
                 '<ul>' +
                 '<li><strong>Dues Paid</strong> (green badge) &mdash; You have dues that have not yet run out. In the last 30 days before they end the badge also shows how many days are left.</li>' +
@@ -895,6 +895,15 @@ window.ORKDOC_DATA = {
                 '<p>Each dues entry belongs to the park you were in when an officer entered it, and the entry stays with that park if you transfer later. The length of a normal entry comes from your kingdom&rsquo;s dues period (months or weeks), and the officer can change the number when they add it. The Dues card only lists entries that are still running; once they lapse it reads <strong>No dues records</strong>, but nothing is lost &mdash; the full history is still there.</p>' +
                 '<p>Any logged-in user viewing a profile can open the full dues history (every entry, with its park, start date, paid-through date, and whether it was revoked) from the history icon on the Dues card. A park officer with edit authority over your park sees a pencil icon instead. It opens <strong>Add Dues Entry</strong>, which shows the same history above the form, with a <strong>Revoke</strong> button on each entry that has not been revoked.</p>' +
                 '<p><strong>Families and visiting.</strong> Each player is tracked separately, so a parent and child each have their own dues entries. The ORK has no family rate, and any combined price is your kingdom&rsquo;s own policy. An entry belongs to the park of the player when the officer enters it. Visiting another park does not create a charge in the ORK. For example, if you are a member of Park A and have dues there through June 30, your Dues card lists Park A with that date. If you later transfer to Park B and pay there, the card lists both Park B and, while it is still running, Park A. Each shows its own paid-through date.</p>' +
+                '<h4>Paying Your Dues</h4>' +
+                '<p>If your home park has set it up, a button appears in the <strong>Dues</strong> card on your own profile and in the reminder shown when your dues are ending or have lapsed. Only you see the button on your profile.</p>' +
+                '<ul>' +
+                '<li><strong>Pay dues</strong> &mdash; opens your park&rsquo;s instructions and a payment button. For PayPal, Cash App, Venmo or another website, the button opens that site in a new tab. For Zelle, it copies the email or phone number to send to; then open your bank&rsquo;s app and choose Zelle.</li>' +
+                '<li><strong>How to renew</strong> &mdash; your park collects dues in person. It names your Prime Minister and links to their profile.</li>' +
+                '</ul>' +
+                '<p>If there is no button, your park has not set this up, so see your Prime Minister.</p>' +
+                '<blockquote class="orkdoc-callout orkdoc-callout--note"><strong>Note:</strong> You pay your park, not the ORK, and the ORK cannot tell that you paid. Your badge changes only after an officer records the payment, so follow your park&rsquo;s instructions about what to write in the payment note.</blockquote>' +
+                '<p><strong>Park officers:</strong> see <a href="#help/dues-payment-setup" class="orkdoc-xref" data-doc="dues-payment-setup">Setting Up Dues Payment</a> to turn this on for your park.</p>' +
                 '<h4>Adding a Dues Entry (park officers)</h4>' +
                 '<p>You need edit authority over the player&rsquo;s park. The ORK records only when dues were paid and how far they run, not the amount, the payment method, or whether it was cash, so keep your own books for money.</p>' +
                 '<ol>' +
@@ -907,7 +916,7 @@ window.ORKDOC_DATA = {
                 '<p><em>Example:</em> a player pays on March 1 and your kingdom&rsquo;s dues period is 6 months. Leave <strong>Date Paid</strong> as March 1 and <strong>Months</strong> as 6; the preview shows the paid-through date of September 1. If they prepaid a full year, change <strong>Months</strong> to 12. There is no separate field for park dues versus kingdom dues; the entry is saved against the player&rsquo;s current park and kingdom.</p>' +
                 '<blockquote class="orkdoc-callout orkdoc-callout--warning"><strong>Warning:</strong> A mistaken entry cannot be edited. Revoke it from the same window and enter a correct one. A revoked entry stays in the history, marked as revoked, and stops counting. Whether a player pays at a park, at the kingdom, or once for life is your kingdom&rsquo;s own policy; the ORK just records what the officer enters.</blockquote>' +
                 '<h4>Dues Reminders</h4>' +
-                '<p>For the 30 days before your dues end, and for 30 days after they lapse, the ORK shows a reminder on your My Amtgard dashboard and a notice you can dismiss for the session. After that window it stops reminding you. Players with lifetime dues, or with no dues on file, are not reminded.</p>' +
+                '<p>For the 30 days before your dues end, and for 30 days after they lapse, the ORK shows a reminder on your My Amtgard dashboard and a notice you can dismiss for the session. If your park has set up a way to pay, the reminder includes a <strong>Pay dues</strong> or <strong>How to renew</strong> button. After that window it stops reminding you. Players with lifetime dues, or with no dues on file, are not reminded.</p>' +
                 '<p>Officers can list who is current from the <strong>Dues Paid</strong> report in the Reports menu of the park or kingdom page, and from the <strong>Waivered</strong> and <strong>Unwaivered</strong> reports for waivers. Your dues and waiver also feed <a href="#help/voting-eligibility" class="orkdoc-xref" data-doc="voting-eligibility">Voting Eligibility</a>.</p>' +
                 '<h3>Qualifications</h3>' +
                 '<p>The <strong>Qualifications</strong> card in your profile sidebar tracks two certifications:</p>' +
@@ -1104,7 +1113,7 @@ window.ORKDOC_DATA = {
                   '<li><strong>Admin</strong> — opens the park administration modal</li>' +
                 '</ul>' +
                 '<h3>Park Administration Modal</h3>' +
-                '<p>The <strong>Admin</strong> button opens a window with two panels. <strong>Park Details</strong> lets you edit:</p>' +
+                '<p>The <strong>Admin</strong> button opens a window with three panels: <strong>Park Details</strong>, <strong>Dues Payment</strong> and <strong>Operations</strong>. <strong>Park Details</strong> lets you edit:</p>' +
                 '<ul>' +
                   '<li><strong>Website URL</strong></li>' +
                   '<li><strong>Street Address</strong>, <strong>City</strong>, <strong>Province / State</strong> and <strong>Postal Code</strong></li>' +
@@ -1112,7 +1121,7 @@ window.ORKDOC_DATA = {
                   '<li><strong>Description</strong> — a text description of your park (optional, supports Markdown formatting)</li>' +
                   '<li><strong>Directions</strong> — how to find the park meeting location (optional, supports Markdown)</li>' +
                 '</ul>' +
-                '<p>Click <strong>Save Details</strong> when you are done. The park\'s name and abbreviation are not in this window; ask your kingdom officers if either needs to change.</p>' +
+                '<p>Click <strong>Save Details</strong> when you are done. The save button is gray when there is nothing to save, turns green when you have changes, and reads <strong>Saved!</strong> for a moment once they are in. If you close the window or a panel with unsaved changes, it asks whether to <strong>Save</strong>, <strong>Discard</strong> or <strong>Keep editing</strong>. The park\'s name and abbreviation are not in this window; ask your kingdom officers if either needs to change.</p>' +
                 '<h4>Markdown in Description and Directions</h4>' +
                 '<p>Markdown is a simple way to format text by typing a few symbols. Click the <strong>?</strong> button next to the field for the built-in reference. The most useful ones:</p>' +
                 '<ul>' +
@@ -1123,7 +1132,8 @@ window.ORKDOC_DATA = {
                   '<li><code># Heading</code> for a large heading</li>' +
                 '</ul>' +
                 '<p>There is no live preview: save, then look at the About tab to see the result, and edit again if it is not right. You cannot break the page. Raw HTML you type is shown as plain text rather than run, and images are not shown in these fields. Use the camera icon for heraldry instead.</p>' +
-                '<p>The second panel, <strong>Operations</strong>, holds <strong>Reset Waivers</strong>.</p>' +
+                '<p><strong>Dues Payment</strong> sets how members are told to pay their dues (see <a href="#help/dues-payment-setup" class="orkdoc-xref" data-doc="dues-payment-setup">Setting Up Dues Payment</a>).</p>' +
+                '<p>The last panel, <strong>Operations</strong>, holds <strong>Reset Waivers</strong>.</p>' +
                 '<blockquote class="orkdoc-callout orkdoc-callout--warning"><strong>Warning:</strong> <strong>Reset Waivers</strong> clears all waiver records for this park and cannot be undone. Check with your Monarch before you use it.</blockquote>' +
                 '<h3>Heraldry</h3>' +
                 '<p>To change the park\'s heraldry image, click the <strong>camera icon</strong> on the heraldry image in the hero header. You can upload a new image file to replace the current one.</p>' +
@@ -1176,6 +1186,49 @@ window.ORKDOC_DATA = {
                 '<p>For brand-new players who are standing right there, the <strong>Self Registration</strong> button in the same window\'s footer is usually faster. It shows a QR code the player scans on their own phone to create their own account; see <a href="#help/park-attendance" class="orkdoc-xref" data-doc="park-attendance">Recording Park Attendance</a> for how it works.</p>' +
                 '<h3>Admin Tasks Tab</h3>' +
                 '<p>Officers will see an <strong>Admin Tasks</strong> tab. For park admins it groups links for <strong>Players</strong> (Create, Move and Merge Players, plus the Suspensions list), <strong>Park</strong> (Roles &amp; Permissions), <strong>Surveys</strong> (Manage Surveys), and, when you can issue them, <strong>Scrolls</strong>. It also holds the Court Planner for officers who can run courts (see <a href="#help/court-planner" class="orkdoc-xref" data-doc="court-planner">Court Planner</a>).</p>'
+            },
+            {
+              id: 'dues-payment-setup',
+              title: 'Setting Up Dues Payment',
+              audience: 'officer',
+              since: '3.5.9',
+              related: ['waivers-dues', 'managing-park', 'park-pm-quickstart'],
+              body: '<h2>Setting Up Dues Payment</h2>' +
+                '<p>Your park can tell its members how to pay dues. Members then get a <strong>Pay dues</strong> button on their own profile&rsquo;s Dues card and in the reminder they see when dues are ending or have lapsed. The ORK never handles the money. It shows your instructions and links to the payment service you already use.</p>' +
+                '<h3>Who Can Set It Up</h3>' +
+                '<p>Anyone who can open your park&rsquo;s <strong>Admin</strong> window, normally the Monarch, Regent and Prime Minister (see <a href="#help/managing-park" class="orkdoc-xref" data-doc="managing-park">Managing Your Park</a>). The setting is for one park at a time and reaches players whose home park is yours.</p>' +
+                '<h3>Turning It On</h3>' +
+                '<ol>' +
+                '<li>On your park&rsquo;s page, click <strong>Admin</strong> and open the <strong>Dues Payment</strong> panel.</li>' +
+                '<li>Choose a <strong>Payment method</strong> (see the table below).</li>' +
+                '<li>Enter the payment link, handle, email or phone number it asks for. Click <strong>Test link</strong> to check that a link opens the right page.</li>' +
+                '<li>Write your <strong>Instructions</strong>: how much, for how long, and what to put in the payment note. Up to 2,000 characters of plain text; web links become clickable.</li>' +
+                '<li>Check <strong>Members will see (preview)</strong>, then click <strong>Save Dues Payment</strong>.</li>' +
+                '</ol>' +
+                '<blockquote class="orkdoc-callout orkdoc-callout--tip"><strong>Tip:</strong> Ask members to put their persona and the word &ldquo;dues&rdquo; in the payment note, so you know whose dues to record.</blockquote>' +
+                '<h3>Payment Methods</h3>' +
+                '<table><thead><tr><th>Method</th><th>What you enter</th><th>What members get</th></tr></thead><tbody>' +
+                '<tr><td><strong>PayPal</strong></td><td>A PayPal.Me link, another PayPal payment link, or your handle</td><td><strong>Pay via PayPal</strong></td></tr>' +
+                '<tr><td><strong>Zelle</strong></td><td>An email address or phone number</td><td>A button that copies it, because Zelle has no payment link</td></tr>' +
+                '<tr><td><strong>Cash App</strong></td><td>Your $cashtag or cash.app link</td><td><strong>Pay via Cash App</strong></td></tr>' +
+                '<tr><td><strong>Venmo</strong></td><td>Your @username or venmo.com link</td><td><strong>Pay via Venmo</strong></td></tr>' +
+                '<tr><td><strong>Other website</strong></td><td>The full https:// link to your payment page</td><td><strong>Open Dues Payment Site</strong>, with the address shown below it</td></tr>' +
+                '<tr><td><strong>Prime Minister</strong></td><td>Nothing, for parks that collect in person</td><td>A <strong>How to renew</strong> button that names your Prime Minister and links to their profile</td></tr>' +
+                '<tr><td><strong>Off</strong></td><td>Nothing</td><td>No button. The reminder says to see your Prime Minister.</td></tr>' +
+                '</tbody></table>' +
+                '<p>PayPal, Cash App and Venmo links must go to that service&rsquo;s own site. If you switch to <strong>Off</strong> or <strong>Prime Minister</strong>, your link is kept for when you switch back.</p>' +
+                '<blockquote class="orkdoc-callout orkdoc-callout--warning"><strong>Warning:</strong> Every member of your park can see the link, email or phone number you enter. Use a park account rather than someone&rsquo;s personal one where you can, and check this setting whenever officers change so that dues do not go to the last Prime Minister.</blockquote>' +
+                '<h3>When a Payment Arrives</h3>' +
+                '<p>The ORK does not know that someone has paid. When the money reaches your account, record it yourself with the pencil on the player&rsquo;s <strong>Dues</strong> card (see <a href="#help/waivers-dues" class="orkdoc-xref" data-doc="waivers-dues">Waivers &amp; Dues</a>). Until you do, the member still shows as unpaid.</p>' +
+                '<h3>Is It Being Used?</h3>' +
+                '<p>For online methods, the bottom of the panel shows the last 90 days:</p>' +
+                '<ul>' +
+                '<li><strong>Viewed instructions</strong> &mdash; how many times members opened the window.</li>' +
+                '<li><strong>Pressed the payment button</strong> &mdash; how many members pressed it, and how many times.</li>' +
+                '<li><strong>Paid within 7 days</strong> &mdash; how many of them had a dues entry recorded within a week of pressing it. Record payments promptly or this will read low.</li>' +
+                '<li><strong>Still within the 7-day window</strong> &mdash; members who pressed it recently and have no entry yet.</li>' +
+                '</ul>' +
+                '<p>These are totals only. The panel does not show who pressed the button.</p>'
             },
             {
               id: 'park-attendance',
@@ -4765,6 +4818,7 @@ window.ORKDOC_TASKS = [
     {label: 'Check my attendance history', article: 'how-attendance-works', audience: 'player'},
     {label: 'Find my bonus credits', article: 'bonus-credits', audience: 'player'},
     {label: 'Check whether my dues have expired', article: 'waivers-dues', audience: 'player'},
+    {label: 'Pay my dues', article: 'waivers-dues', audience: 'player'},
     {label: 'See who is playing right now', article: 'live-attendance', audience: 'player'},
     {label: 'Understand why a unit is on my profile', article: 'understanding-units', audience: 'player'},
     // Officer tasks
@@ -4797,6 +4851,7 @@ window.ORKDOC_TASKS = [
     {label: 'Find players overdue for an award', article: 'smart-court', audience: 'officer'},
     {label: 'Give a player a custom title', article: 'custom-titles', audience: 'officer'},
     {label: 'Record a dues payment for a player', article: 'waivers-dues', audience: 'officer'},
+    {label: 'Let my park\'s members pay dues online', article: 'dues-payment-setup', audience: 'officer'},
     {label: 'Add a Test Manager', article: 'qualtests-setup', audience: 'officer'},
     {label: 'Import test questions in bulk', article: 'qualtests-questions', audience: 'officer'},
     {label: 'See who has passed the Reeve\'s Test', article: 'qualtests-results', audience: 'officer'},

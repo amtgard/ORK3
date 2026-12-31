@@ -583,6 +583,11 @@ class Controller_Player extends Controller
         $this->data['KingdomEvents']   = ($uid === (int)$id) ? $this->Event->get_kingdom_upcoming_events((int)$this->session->kingdom_id, (int)$id) : [];
         // A Legend has no login, so there is no "own" view of the memorial (and no My Amtgard tab).
         $this->data['IsOwnProfile']    = $uid === (int)$id && !$legendView['IsLegend'];
+        // Dues pay helper: the member's own park may offer a way to pay online. Only
+        // the owner sees the button; the theme renders the modal when DuesPay is set.
+        if ($this->data['IsOwnProfile'] && empty($this->data['DuesPay'])) {
+            $this->data['DuesPay'] = $this->Player->get_dues_payment_info($uid);
+        }
         $this->data['Player']['ParkName'] = $this->session->park_name;
 
         // "How did you find us?" backfill in the Account modal. The domain decides
