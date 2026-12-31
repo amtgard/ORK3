@@ -223,7 +223,7 @@ window.ORKDOC_DATA = {
                 '<h3>Can\'t Get Into Your Account?</h3>' +
                 '<p>If there is no email on your account, or you cannot remember your username, the <strong>Forgot your password?</strong> email cannot help you. Instead, ask an officer at your park to reset your account in person. They can show you a QR code from your player profile; scanning it with your phone lets you set a new password, change your username, and add an email address. See <a href="#help/forgot-password" class="orkdoc-xref" data-doc="forgot-password">Forgot Your Password</a> for the full steps.</p>' +
                 '<h3>Don\'t Have an Account?</h3>' +
-                '<p>You cannot create an account from the login page, and no one can sign up from outside the ORK. Your park officers set you up when you start participating, in one of two ways: they add you themselves, or they show you a <strong>Self-Registration QR code</strong>. That code is created by an officer, works for one new player and expires after 15 minutes. You scan it with your phone, fill in your persona and a password, and your own account is created. Either way an officer is involved. See <a href="#help/park-attendance" class="orkdoc-xref" data-doc="park-attendance">Recording Park Attendance</a> and <a href="#help/event-signin-links" class="orkdoc-xref" data-doc="event-signin-links">Event Sign-In Links &amp; QR Codes</a> for the officer side. Already played before? Do not self-register: see <strong>Returning After Years</strong> in <a href="#help/forgot-password" class="orkdoc-xref" data-doc="forgot-password">Forgot Your Password</a>.</p>' +
+                '<p>You cannot create an account from the login page, and no one can sign up from outside the ORK. Your park officers set you up when you start participating, in one of two ways: they add you themselves, or they show you a <strong>Self-Registration QR code</strong>. That code is created by an officer, works for one new player and expires after 15 minutes. You scan it with your phone, fill in your persona, email, username and a password (plus an optional &ldquo;How did you find us?&rdquo; question), and your own account is created. Either way an officer is involved. See <a href="#help/park-attendance" class="orkdoc-xref" data-doc="park-attendance">Recording Park Attendance</a> and <a href="#help/event-signin-links" class="orkdoc-xref" data-doc="event-signin-links">Event Sign-In Links &amp; QR Codes</a> for the officer side. Already played before? Do not self-register: see <strong>Returning After Years</strong> in <a href="#help/forgot-password" class="orkdoc-xref" data-doc="forgot-password">Forgot Your Password</a>.</p>' +
                 '<h3>Getting Help When Nothing Works</h3>' +
                 '<p>Work up the chain, closest first:</p>' +
                 '<ol>' +
@@ -513,6 +513,7 @@ window.ORKDOC_DATA = {
                 '<tr><td>About, Story and Milestones</td><td>Yes, if written</td><td>Yes</td><td>Yes</td></tr>' +
                 '<tr><td>Given Name, Surname, Email</td><td>Never</td><td>Only if the player ticked the matching box in Design My Profile <em>and</em> Restrict Mundane Name Visibility is off</td><td>Always</td></tr>' +
                 '<tr><td>Username and password expiry</td><td>No</td><td>No</td><td>Yes</td></tr>' +
+                '<tr><td>&ldquo;How did you find us?&rdquo; answer (in the Update Account window)</td><td>No</td><td>No</td><td>Yes</td></tr>' +
                 '<tr><td>A waiver scan (see the note below)</td><td>No</td><td>No</td><td>Not on the profile page</td></tr>' +
                 '<tr><td>Recommendations tab</td><td>No (a log-in prompt)</td><td>Yes, unless the kingdom keeps recommendations private; you can always see your own</td><td>Yes</td></tr>' +
                 '<tr><td>Notes tab (officer notes)</td><td>No</td><td>No</td><td>Officers yes; the player only sees it if old imported notes exist</td></tr>' +
@@ -546,6 +547,7 @@ window.ORKDOC_DATA = {
                 '<li><strong>Username</strong> &mdash; Your login name (required). It has to be unique; if the name is taken, the save is refused with a message.</li>' +
                 '<li><strong>Password</strong> &mdash; Enter a new password and confirm it to change; leave blank to keep your current password. Saving a new password sets it to expire two years from that day; the My Amtgard dashboard warns you before it does. If the two boxes do not match, the page says so and your password is not changed. Saving your details never touches your awards, attendance or other records. After changing your password, use the new one the next time you log in on any device. (The officer QR-code reset is different: it signs out your other sessions.)</li>' +
                 '<li><strong>Pronouns</strong> &mdash; Choose from the dropdown of common pronouns. That is enough for most people. If yours are not listed, click <strong>Custom</strong>. It shows five lists to choose from (hold Ctrl or Command to pick more than one in a list), then click <strong>Apply</strong>. A preview shows the result before you save. For they/them choose: Subjective <em>they</em>, Objective <em>them</em>, Possessive <em>their</em>, Poss. Pronoun <em>theirs</em>, Reflexive <em>themselves</em>. For she/her choose <em>she</em>, <em>her</em>, <em>her</em>, <em>hers</em>, <em>herself</em>. (The possessive form goes before a noun, as in &ldquo;<em>their</em> sword&rdquo;; the possessive pronoun stands alone, as in &ldquo;the sword is <em>theirs</em>&rdquo;.) Pronouns appear on your public profile.</li>' +
+                '<li><strong>How did you find us?</strong> &mdash; Optional. Pick what first brought you to Amtgard, change your answer, or set it back to <strong>Select</strong> to remove it. It never appears on your profile. See <strong>Who Sees Your &ldquo;How Did You Find Us?&rdquo; Answer</strong> below.</li>' +
                 '<li><strong>Restrict Mundane Name Visibility</strong> &mdash; A checkbox that hides your real name and email from other players. Described in full below.</li>' +
                 '</ul>' +
                 '<h3>Uploading a Player Photo</h3>' +
@@ -589,6 +591,8 @@ window.ORKDOC_DATA = {
                 '<li><strong>Visitors who are not logged in</strong> &mdash; never.</li>' +
                 '</ul>' +
                 '<blockquote class="orkdoc-callout orkdoc-callout--note"><strong>Note:</strong> The checkbox hint in the Update Account window and some other help text say &ldquo;only kingdom officers and ORK admins&rdquo;. On the profile page itself, officers of your home park can also see your real name, because they manage your record. If you need to keep your name from park officers too, leave the Given Name and Surname fields blank.</blockquote>' +
+                '<h4>Who Sees Your &ldquo;How Did You Find Us?&rdquo; Answer</h4>' +
+                '<p>You, officers with edit access to your home park, the kingdom officers above them, and ORK administrators can see and change it in the Update Account window. Officers of a park where you signed in as a new player, and of its kingdom, can also see it beside your persona in the <a href="#help/player-recruitment" class="orkdoc-xref" data-doc="player-recruitment">Player Recruitment</a> report, even if you have since moved. Other players and visitors never see it. If you would rather not say, leave it blank or choose <strong>Other / prefer not to say</strong>.</p>' +
                 '<h3>Privacy Checklist for a New or Younger Player</h3>' +
                 '<p><strong>This checklist, together with the &ldquo;who can see your name&rdquo; list just above it, is the single source of truth for privacy in this help library.</strong> Other articles link here instead of repeating it. Nothing here is required, and you can change any of it later. The settings below are the ones that decide what strangers can see. On a phone, every step is a tap.</p>' +
                 '<ol>' +
@@ -868,7 +872,7 @@ window.ORKDOC_DATA = {
                 '<h4>What the ORK keeps about a player</h4>' +
                 '<p>The ORK does not collect location or a real birth date. Here is what a record can hold:</p>' +
                 '<ul>' +
-                '<li>Account details the player or an officer enters: persona, given name and surname, email, username, pronouns, photo, and heraldry. The real name and email are hidden from other players by default; who can see them, and how to lock them down, is set out once in the <em>Privacy Checklist</em> in <a href="#help/editing-profile" class="orkdoc-xref" data-doc="editing-profile">Editing Your Profile</a>. Officers are advised to turn Restrict on for anyone under 18.</li>' +
+                '<li>Account details the player or an officer enters: persona, given name and surname, email, username, pronouns, photo, heraldry, and an optional &ldquo;How did you find us?&rdquo; answer (seen only by the player and officers). The real name and email are hidden from other players by default; who can see them, and how to lock them down, is set out once in the <em>Privacy Checklist</em> in <a href="#help/editing-profile" class="orkdoc-xref" data-doc="editing-profile">Editing Your Profile</a>. Officers are advised to turn Restrict on for anyone under 18.</li>' +
                 '<li>Officer-entered records: park, waiver yes/no, dues entries, qualifications, attendance (which park, which day, which class), awards and titles, and a first-credit date (the <strong>Amtgard Birth Date</strong> label on some screens). Despite the name, it is just the day the player first got Amtgard credit, like an Amtgard start date. It is not a personal birthday, and the ORK has no field for one.</li>' +
                 '<li>Administrative notes. The Notes tab is hidden from the public view of the profile, and is visible only to the player and to officers with edit authority over their park or kingdom. Most notes are carried over from older versions of the ORK, but those officers can also add a note with a title, optional description and dates (the Add Note form suggests examples such as a promotion or a warning). Nothing else about a player is collected beyond what this list shows.</li>' +
                 '</ul>' +
@@ -1163,7 +1167,7 @@ window.ORKDOC_DATA = {
                 '<ol>' +
                   '<li><strong>Create Player</strong> &mdash; Click it on the Players tab (or under <strong>Players</strong> in the Admin Tasks tab).</li>' +
                   '<li><strong>Persona</strong> and <strong>Username</strong> &mdash; These are required. The username needs at least 4 characters and the window checks it as you type.</li>' +
-                  '<li><strong>Optional details</strong> &mdash; First Name, Last Name, Email and Password are optional. You can mark <strong>Restrict Mundane Name Visibility</strong> for players who want their real name kept private, and set <strong>Waivered</strong> (with the waiver file) if you already hold their waiver.</li>' +
+                  '<li><strong>Optional details</strong> &mdash; First Name, Last Name, Email and Password are optional, and so is <strong>How did you find us?</strong>: ask the new player and pick their answer, or leave it on <strong>Not asked</strong>. You can mark <strong>Restrict Mundane Name Visibility</strong> for players who want their real name kept private, and set <strong>Waivered</strong> (with the waiver file) if you already hold their waiver.</li>' +
                   '<li><strong>Create Player</strong> &mdash; Click it in the window\'s footer. The player is created, but no attendance is recorded yet; add that in <strong>Enter Attendance</strong>.</li>' +
                 '</ol>' +
                 '<p>For brand-new players who are standing right there, the <strong>Self Registration</strong> button in the same window\'s footer is usually faster. It shows a QR code the player scans on their own phone to create their own account; see <a href="#help/park-attendance" class="orkdoc-xref" data-doc="park-attendance">Recording Park Attendance</a> for how it works.</p>' +
@@ -1252,7 +1256,7 @@ window.ORKDOC_DATA = {
                 '<ol>' +
                   '<li><strong>Create Player</strong> &mdash; Click it on the Players tab.</li>' +
                   '<li><strong>Self Registration</strong> &mdash; Click this button in the footer of the window. A QR code appears with a countdown timer.</li>' +
-                  '<li><strong>Scan</strong> &mdash; The new player scans it with their phone and fills in <strong>Persona</strong>, <strong>Email</strong>, <strong>Username</strong> (at least 4 characters) and <strong>Password</strong> (at least 8 characters).</li>' +
+                  '<li><strong>Scan</strong> &mdash; The new player scans it with their phone and fills in <strong>Persona</strong>, <strong>Email</strong>, <strong>Username</strong> (at least 4 characters) and <strong>Password</strong> (at least 8 characters). First Name, Last Name and <strong>How did you find us?</strong> are optional.</li>' +
                   '<li><strong>Done</strong> &mdash; They are signed in and added to your park, and the ORK gives them one <strong>Color</strong> credit for today so they show up as active. You can change that class later.</li>' +
                 '</ol>' +
                 '<p><strong>Color</strong> is the class used for a player who is not fighting in a class; the ORK uses it as a neutral starting credit for a newcomer who has not picked a class yet. Changing it is optional: leave it if it is fine, or use the pencil on their row in the Attendance list if they played a real class (see <a href="#help/amtgard-classes" class="orkdoc-xref" data-doc="amtgard-classes">Amtgard Classes</a>).</p>' +
@@ -1335,8 +1339,9 @@ window.ORKDOC_DATA = {
                 '<p>Pick one of two ways:</p>' +
                 '<ul>' +
                   '<li><strong>Self Registration (best when they have their phone).</strong> On the <strong>Players</strong> tab click <strong>Create Player</strong>, then <strong>Self Registration</strong>, and let them scan the code. They choose their own username and password, and the ORK adds them to your park with a first <strong>Color</strong> credit for today. The code works for one player and for 15 minutes.</li>' +
-                  '<li><strong>Create Player (when you are entering it for them).</strong> Fill in <strong>Persona</strong> and <strong>Username</strong> (at least 4 characters). Email, names and a password are optional. Create Player does <em>not</em> record attendance, so add them in <strong>Enter Attendance</strong> afterwards.</li>' +
+                  '<li><strong>Create Player (when you are entering it for them).</strong> Fill in <strong>Persona</strong> and <strong>Username</strong> (at least 4 characters). Email, names, a password and <strong>How did you find us?</strong> are optional. Create Player does <em>not</em> record attendance, so add them in <strong>Enter Attendance</strong> afterwards.</li>' +
                 '</ul>' +
+                '<p>Both forms ask <strong>How did you find us?</strong> It never blocks the account from being created, but an answer given now is the most useful one for the <a href="#help/player-recruitment" class="orkdoc-xref" data-doc="player-recruitment">Player Recruitment</a> report. If you skip it, the player or an officer can add it later in Update Account (see <a href="#help/editing-profile" class="orkdoc-xref" data-doc="editing-profile">Editing Your Profile</a>).</p>' +
                 '<blockquote class="orkdoc-callout orkdoc-callout--warning"><strong>Warning:</strong> Creating a second record for someone who already has one splits their credits and awards across two profiles. Search first. If it does happen, a park admin can combine them later (see <a href="#help/player-merge" class="orkdoc-xref" data-doc="player-merge">Merging Duplicate Players</a>).</blockquote>' +
                 '<h3>Step 3: Record Their Attendance</h3>' +
                 '<p>If they used Self Registration they already have today\'s credit. If you want it under a different class, open <strong>Enter Attendance</strong>, find their entry in the Attendance list and use the pencil to change the class. Otherwise add them with the class they played (see <a href="#help/amtgard-classes" class="orkdoc-xref" data-doc="amtgard-classes">Amtgard Classes</a>).</p>' +
@@ -1599,7 +1604,7 @@ window.ORKDOC_DATA = {
                 '<h3>Managing Officers</h3>' +
                 '<p>Click the <strong>pencil icon</strong> next to Officers in the sidebar to assign or vacate kingdom officer positions. A kingdom\'s officer must be a member of the kingdom <em>or one of its principalities</em> &mdash; the player search in this dialog covers both, and shows each player\'s kingdom and park abbreviations. Members of the parent kingdom cannot be seated in a principality\'s offices, and players from unrelated kingdoms are refused.</p>' +
                 '<h3>Reports Tab</h3>' +
-                '<p>The <strong>Reports</strong> tab offers an extensive library of kingdom-wide reports in five groups &mdash; <strong>Players</strong>, <strong>Awards</strong>, <strong>Attendance</strong>, <strong>Other</strong>, and <strong>Find</strong>. See <a href="#help/reports-overview" class="orkdoc-xref" data-doc="reports-overview">Reports Overview</a> for the full list. The <strong>All Time</strong> attendance report asks you to confirm before it starts, because it can take up to a minute to build.</p>' +
+                '<p>The <strong>Reports</strong> tab offers an extensive library of kingdom-wide reports in five groups &mdash; <strong>Players</strong>, <strong>Awards</strong>, <strong>Attendance</strong>, <strong>Other</strong>, and <strong>Find</strong>. See <a href="#help/reports-overview" class="orkdoc-xref" data-doc="reports-overview">Reports Overview</a> for the full list. Kingdom officers also see <a href="#help/player-recruitment" class="orkdoc-xref" data-doc="player-recruitment">Player Recruitment</a> in the Players group, which shows how new players found Amtgard and how many stayed. The <strong>All Time</strong> attendance report asks you to confirm before it starts, because it can take up to a minute to build.</p>' +
                 '<blockquote class="orkdoc-callout orkdoc-callout--note"><strong>Note:</strong> Some reports are only available to logged-in users. If you see a message about logging in, sign in to your ORK account to access the full report library.</blockquote>'
             },
             {
@@ -1670,7 +1675,7 @@ window.ORKDOC_DATA = {
                 '<p>The setting folds principality players and parks into the kingdom view of these (the reports below):</p>' +
                 '<ul>' +
                   '<li><strong>Active Players</strong> and the player roster</li>' +
-                  '<li>Attendance reports, attendance by date, park attendance, new-player attendance, and the monthly attendance charts and park averages</li>' +
+                  '<li>Attendance reports, attendance by date, park attendance, new-player attendance, Player Recruitment, and the monthly attendance charts and park averages</li>' +
                   '<li>Award reports such as player awards, custom awards and class masters; Reeve and Corpora qualified lists</li>' +
                   '<li><strong>Award Recommendations</strong> lists and their count badge (see <a href="#help/recommendations-manager" class="orkdoc-xref" data-doc="recommendations-manager">Recommendations Manager</a>)</li>' +
                   '<li>The kingdom page&rsquo;s statistics and events, the Population Explorer, Park Activity and Inactive Parks</li>' +
@@ -2959,7 +2964,7 @@ window.ORKDOC_DATA = {
                 '<h3>Event Attendance Report</h3>' +
                 '<p>The event attendance report lists events with their park, dates, location, attendance and RSVPs. Each event also has its own attendance view showing everyone who was checked in. Event managers can see the full list and add or remove entries as needed (see <a href="#help/rsvp-attendance" class="orkdoc-xref" data-doc="rsvp-attendance">RSVP &amp; Event Attendance</a>).</p>' +
                 '<h3>New Player Attendance</h3>' +
-                '<p>The <strong>New Player Attendance</strong> report is run for a kingdom: choose a <strong>Start Date</strong> and <strong>End Date</strong> and it counts the new players whose first sign-in falls in that range, along with how many visits they made and how many came back (2 or more visits). Parks and kingdoms use it to see how many new people are showing up and whether they stay.</p>' +
+                '<p>The <strong>New Player Attendance</strong> report is run for a kingdom: choose a <strong>Start Date</strong> and <strong>End Date</strong> and it counts the new players whose first sign-in falls in that range, along with how many visits they made and how many came back (2 or more visits). Parks and kingdoms use it to see how many new people are showing up and whether they stay. For where those players came from, officers can use <a href="#help/player-recruitment" class="orkdoc-xref" data-doc="player-recruitment">Player Recruitment</a>.</p>' +
                 '<h3>Player Profile Attendance</h3>' +
                 '<p>On any player\'s profile, the <strong>Attendance</strong> tab shows their complete personal attendance history with dates, kingdoms, parks, events, classes, credits, and who entered each one. Click a date to open that day\'s park attendance page. Officers with edit access to a park see a pencil and a trash button on that park\'s entries, which let them correct the date, class, credits and online setting, or delete an entry.</p>' +
                 '<h3>Online vs. In-Person in Reports</h3>' +
@@ -3823,7 +3828,7 @@ window.ORKDOC_DATA = {
               id: 'reports-overview',
               title: 'Reports Overview',
               audience: 'player',
-              related: ['attendance-roster-reports', 'award-specialty-reports', 'population-explorer', 'working-with-tables'],
+              related: ['attendance-roster-reports', 'award-specialty-reports', 'population-explorer', 'player-recruitment', 'working-with-tables'],
               body:'<h2>Reports Overview</h2>' +
                 '<p>The ORK includes a comprehensive reporting system that lets you view attendance trends, player rosters, award standings, and more. Most reports are accessed from the <strong>Reports</strong> tab on a kingdom or park profile page.</p>' +
                 '<h3>Where to Find Reports</h3>' +
@@ -3834,7 +3839,7 @@ window.ORKDOC_DATA = {
                 '<h3>The Kingdom Reports Tab</h3>' +
                 '<p>On a kingdom or principality profile, the Reports tab is organized into these groups:</p>' +
                 '<ul>' +
-                '<li><strong>Players</strong> &mdash; Player Roster, Active Players, Dues Paid, Waivered, Unwaivered, Suspended, Player Attendance, Waivered Attendance, Voting Eligible (participating kingdoms only), Reeve Qualified, Corpora Qualified, Player Status Reconciliation, Guilds, <strong>Population Explorer</strong>, Hall of Legends, and the Park Officer Directory.</li>' +
+                '<li><strong>Players</strong> &mdash; Player Roster, Active Players, Dues Paid, Waivered, Unwaivered, Suspended, Player Attendance, Waivered Attendance, Voting Eligible (participating kingdoms only), Reeve Qualified, Corpora Qualified, Player Status Reconciliation, Guilds, <strong>Population Explorer</strong>, <strong>Player Recruitment</strong> (officers only), Hall of Legends, and the Park Officer Directory.</li>' +
                 '<li><strong>Awards</strong> &mdash; Recommendations (when your kingdom makes them visible, or you manage the kingdom), Knights &amp; Masters, Court Report, Knights, Masters, Kingdom-level Awards, Class Masters/Paragons, Ladder Award Grid, Custom Awards, Beltline Explorer, and <strong>Award Explorer</strong>.</li>' +
                 '<li><strong>Attendance</strong> &mdash; Past Week, Past Month, Past 3 Months, Past 6 Months, Past 12 Months, All Time, Event Attendance, Park Attendance Explorer, and New Player Attendance.</li>' +
                 '<li><strong>Other</strong> &mdash; Park and player heraldry galleries and the Park Distance Matrix.</li>' +
@@ -3843,7 +3848,7 @@ window.ORKDOC_DATA = {
                 '<h3>The Park Reports Tab</h3>' +
                 '<p>A park profile\'s Reports tab has three groups:</p>' +
                 '<ul>' +
-                '<li><strong>Players</strong> &mdash; Player Roster, Inactive Players, Active Players, Dues Paid, Waivered Players, Unwaivered Players, Suspended Players, Player Attendance, Waivered Attendance, Voting Eligible (participating kingdoms only), Reeve Qualified, Corpora Qualified, Player Status Reconciliation, Park Guilds, Closest Parks, and <strong>Population Explorer</strong>.</li>' +
+                '<li><strong>Players</strong> &mdash; Player Roster, Inactive Players, Active Players, Dues Paid, Waivered Players, Unwaivered Players, Suspended Players, Player Attendance, Waivered Attendance, Voting Eligible (participating kingdoms only), Reeve Qualified, Corpora Qualified, Player Status Reconciliation, Park Guilds, Closest Parks, <strong>Population Explorer</strong>, and <strong>Player Recruitment</strong> (officers only).</li>' +
                 '<li><strong>Attendance</strong> &mdash; Past Week through All Time, plus Event Attendance.</li>' +
                 '<li><strong>Awards</strong> &mdash; Recommendations (when visible to you), Player Awards, Class Masters, Ladder Award Grid, Custom Awards, Court Report, and <strong>Award Explorer</strong>.</li>' +
                 '</ul>' +
@@ -3854,7 +3859,7 @@ window.ORKDOC_DATA = {
                 '</ul>' +
                 '<blockquote class="orkdoc-callout orkdoc-callout--tip"><strong>Reeve?</strong> To check who is Reeve or Corpora qualified, use the <strong>Reeve Qualified</strong> and <strong>Corpora Qualified</strong> reports in the Players group; the section <em>Checking Whether Other Reeves Are Qualified</em> in <a href="#help/award-specialty-reports" class="orkdoc-xref" data-doc="award-specialty-reports">Award &amp; Specialty Reports</a> explains them, and <a href="#help/becoming-a-reeve" class="orkdoc-xref" data-doc="becoming-a-reeve">Becoming a Reeve</a> covers becoming one.</blockquote>' +
                 '<h3>Public vs. Restricted Reports</h3>' +
-                '<p>Visitors who are not logged in see a short list: the Player Roster, the Park Officer Directory, Knights &amp; Masters, the Past 6 Months attendance report, and Event Attendance. A <strong>Log in</strong> notice at the top of the tab is a reminder that signing in shows the full list. Some reports are further limited to officers or administrators, depending on the data involved. The Court Report, Population Explorer, Award Explorer, and the All Time attendance report all need a signed-in account.</p>' +
+                '<p>Visitors who are not logged in see a short list: the Player Roster, the Park Officer Directory, Knights &amp; Masters, the Past 6 Months attendance report, and Event Attendance. A <strong>Log in</strong> notice at the top of the tab is a reminder that signing in shows the full list. Some reports are further limited to officers or administrators, depending on the data involved; <a href="#help/player-recruitment" class="orkdoc-xref" data-doc="player-recruitment">Player Recruitment</a>, for example, is only for officers of that park or kingdom. The Court Report, Population Explorer, Award Explorer, and the All Time attendance report all need a signed-in account.</p>' +
                 '<h3>What the Numbers Count</h3>' +
                 '<ul>' +
                 '<li><strong>Who belongs to a kingdom or park</strong> is decided by the player\'s home park and kingdom. Attendance reports count sign-ins by where they were recorded, so visitors show up at the park they visited.</li>' +
@@ -3892,7 +3897,7 @@ window.ORKDOC_DATA = {
                 '<p>When you group by <strong>year</strong>, the player roster is bucketed by year so you can compare who attended in each year side by side &mdash; a quick way to spot returning members and year-over-year changes.</p>' +
                 '<p><strong>Export CSV</strong> and <strong>Print</strong> work in Single Park mode as well as All Parks mode. The single-park table is sorted by each player\'s total sign-ins, highest first.</p>' +
                 '<h3>New Player Attendance</h3>' +
-                '<p>Tracks players who first appeared in the system within a configurable date window (default 90 days). Useful for measuring new-player retention by showing how many of those newcomers returned for additional visits.</p>' +
+                '<p>Tracks players who first appeared in the system within a configurable date window (default 90 days). Useful for measuring new-player retention by showing how many of those newcomers returned for additional visits. To compare newcomers by how they found Amtgard, use <a href="#help/player-recruitment" class="orkdoc-xref" data-doc="player-recruitment">Player Recruitment</a>.</p>' +
                 '<h3>Event Attendance</h3>' +
                 '<p>Lists events hosted by a kingdom or park along with their attendance counts, making it easy to compare event turnout.</p>' +
                 '<h3>Active Player Roster</h3>' +
@@ -3928,6 +3933,71 @@ window.ORKDOC_DATA = {
                 '<p>Every roster variant (Player Roster, Waivered, Unwaivered, Dues Paid, and Suspended) shows a <strong>Mundane</strong> column with the player\'s real name to ORK administrators and to officers with edit rights over the kingdom or park being reported on. Everyone else does not see the column. A player who has restricted their mundane name shows &ldquo;Restricted&rdquo;. The <strong>Column Guide</strong> beside each roster lists the same columns, in the same order, as the table.</p>' +
                 '<h3>Dues Expiry Reminders</h3>' +
                 '<p>The Dues Paid report shows each player\'s <strong>Dues Through</strong> date. Players are also reminded directly: starting 30 days before their dues run out and for 30 days after they lapse, a logged-in player sees a banner such as &ldquo;Your dues expire in 12 days&rdquo; or &ldquo;Your dues lapsed 3 days ago&rdquo;, with a <strong>View my dues</strong> link and a suggestion to see their Prime Minister to renew. The same message appears as an alert on their own profile. Players with lifetime dues, or no dues on file, are not reminded. Dismissing the banner hides it for the rest of that sign-in session; it returns sooner if the dues date changes or the notice moves from expiring to lapsed. The profile alert is not dismissed with it.</p>'
+            },
+            {
+              id: 'player-recruitment',
+              officer: true,
+              title: 'Player Recruitment',
+              audience: 'officer',
+              since: '3.5.9',
+              related: ['park-new-players', 'attendance-roster-reports', 'attendance-reports', 'editing-profile'],
+              body:'<h2>Player Recruitment</h2>' +
+                '<p>The <strong>Player Recruitment</strong> report shows where your new players heard about Amtgard and how many of them stayed. It is built from the optional <strong>How did you find us?</strong> question asked when an account is created.</p>' +
+                '<h3>The Question</h3>' +
+                '<p>The question is on the self-registration form and in the <strong>Create Player</strong> window on the park page, the kingdom page and the Admin Dashboard. Nobody has to answer it. The choices are:</p>' +
+                '<ul>' +
+                '<li>Friend or family member invited me</li>' +
+                '<li>Cross-gaming from a different LARP</li>' +
+                '<li>Google search / official website</li>' +
+                '<li>Social media (Facebook, Instagram, Reddit, etc.)</li>' +
+                '<li>Walk-up at a local gathering</li>' +
+                '<li>Demo or event at a convention, Renn fair, etc.</li>' +
+                '<li>Saw a flyer, brochure, poster, etc.</li>' +
+                '<li>Other / prefer not to say</li>' +
+                '</ul>' +
+                '<p>The player or an officer of their home park can add or change the answer later: click the pencil on the <strong>Player Details</strong> card and use <strong>Update Account</strong>. <a href="#help/editing-profile" class="orkdoc-xref" data-doc="editing-profile">Editing Your Profile</a> explains who can see it.</p>' +
+                '<h3>Opening the Report</h3>' +
+                '<ul>' +
+                '<li><strong>Park or kingdom page</strong> &mdash; <strong>Reports</strong> tab, <strong>Players</strong> group, <strong>Player Recruitment</strong>.</li>' +
+                '<li><strong>Admin Dashboard</strong> &mdash; choose it in the Reports list, then pick a kingdom.</li>' +
+                '</ul>' +
+                '<p>It is for officers only, because it lists individual players. You need edit access to the park or kingdom, which the Monarch, Regent and Prime Minister have. Kingdom officers can open it for their parks, and ORK administrators can open any. Anyone else does not get the link, and sees an <strong>Officers only</strong> message at its address.</p>' +
+                '<h3>Filters</h3>' +
+                '<p>Set the filters, then click <strong>Run report</strong>.</p>' +
+                '<ul>' +
+                '<li><strong>First sign-in from</strong> and <strong>Through</strong> &mdash; the dates in which players first signed in. It starts on the last 12 months and covers up to 5 years.</li>' +
+                '<li><strong>Park</strong> &mdash; one park or all of them (kingdom report only).</li>' +
+                '<li><strong>How they found us</strong> &mdash; one answer, or <strong>Not answered</strong>.</li>' +
+                '<li><strong>Answers</strong> &mdash; <strong>All answers</strong>, or <strong>At registration only</strong>, which counts answers added or changed later as Not answered.</li>' +
+                '<li><strong>Early award window</strong> &mdash; first 14, 30, 60 or 90 days, used by the early awards section.</li>' +
+                '</ul>' +
+                '<h3>Who Counts as a New Player</h3>' +
+                '<p>Someone whose first sign-in anywhere in the ORK falls inside your dates. An account that has never signed in is not counted. Each player is listed under one park. If they signed in at several parks during your dates, that may not be the one they visited first. Later visits count wherever they happen, so a newcomer who moves to another park still counts as playing.</p>' +
+                '<h3>Reading the Percentages</h3>' +
+                '<ul>' +
+                '<li><strong>n</strong> is how many players a percentage is based on.</li>' +
+                '<li><strong>Too-new players are left out.</strong> Someone who started last week cannot have reached day 90, so they are not counted as lost. A dash means nobody has had enough time yet.</li>' +
+                '<li><strong>Greyed out, &ldquo;too few&rdquo;</strong> means fewer than 10 players. One or two people swing that number too far to compare it.</li>' +
+                '</ul>' +
+                '<p>Open <strong>How this is counted</strong> under the filters for every definition.</p>' +
+                '<h3>The Sections</h3>' +
+                '<ul>' +
+                '<li><strong>Cards at the top</strong> &mdash; <strong>New players</strong>; <strong>Source answered</strong>, split into at registration and added later; <strong>Came back</strong>, a second day of play within 30 days; and <strong>Still playing at day 90</strong>, a sign-in in the 30 days starting at day 90.</li>' +
+                '<li><strong>Where they came from</strong> &mdash; each answer with its number of players, how many came back, how many were still playing at days 30, 90 and 180, and how many had dues recorded within 90 days.</li>' +
+                '<li><strong>New players by month</strong> &mdash; when they started, colored by answer.</li>' +
+                '<li><strong>Retention flow</strong> &mdash; follows players from first sign-in to day 180. Use <strong>Show</strong> to follow one answer. Each stage keeps only players still playing at the stage before, so its counts run lower than the table. <strong>Not back yet</strong> and <strong>too recent</strong> are not drop-offs.</li>' +
+                '<li><strong>Return funnel</strong> &mdash; how many reached their 2nd, 3rd, 5th, 10th and 25th day of play within 180 days.</li>' +
+                '<li><strong>Early awards and retention</strong> &mdash; players who got any award inside the window beside those who did not. Only players who still signed in on or after the window&rsquo;s last day are included, and days inside the window read <strong>in window</strong>.</li>' +
+                '<li><strong>New players</strong> &mdash; the players themselves, with park, first and last sign-in, answer, sign-ins, first award and dues. A <strong>later</strong> tag marks an answer that was not given at registration. Click a persona to open the profile.</li>' +
+                '</ul>' +
+                '<blockquote class="orkdoc-callout orkdoc-callout--tip"><strong>Tip:</strong> To compare sources fairly, set <strong>Answers</strong> to <strong>At registration only</strong>. Answers added later mostly come from players who stayed, which makes their source look better than it is.</blockquote>' +
+                '<blockquote class="orkdoc-callout orkdoc-callout--note"><strong>Note:</strong> The early awards section shows a link, not a cause. Players who were going to stay anyway may also be the ones who get noticed early.</blockquote>' +
+                '<h3>If Something Looks Off</h3>' +
+                '<ul>' +
+                '<li><strong>Mostly Not answered</strong> &mdash; accounts made before the question existed have no answer. Ask newer players and add it in Update Account.</li>' +
+                '<li><strong>A new sign-in is missing</strong> &mdash; sign-ins can take about 5 minutes to appear. Changed answers show on the next run.</li>' +
+                '<li><strong>No new players</strong> &mdash; try a wider date range or fewer filters.</li>' +
+                '</ul>'
             },
             {
               id: 'award-specialty-reports',
@@ -4245,7 +4315,7 @@ window.ORKDOC_DATA = {
                 '<li><strong>Headline cards</strong> &mdash; Awards This Year, Attendance This Year, Active Players (1yr), and Recommendations This Year, each compared with last year.</li>' +
                 '<li><strong>Kingdom Overview</strong> &mdash; A table of every active kingdom with recent attendance and player counts, with an In-Person / Online / All switch.</li>' +
                 '<li><strong>Action cards</strong> &mdash; Kingdoms (Create Kingdom, Create Park, Inactive Kingdoms), Players (Create Player, Move Player, Merge Players, Bonus Credits), Parks (Transfer Park, Migrate Park Members, Inactive Parks), and Units &amp; Authorization (Merge Units, Global Permissions).</li>' +
-                '<li><strong>Reports</strong> &mdash; Kingdom Officer Directory, Suspended Players, Knights &amp; Masters, Kingdom-level Awards, Class Masters / Paragons, Companies &amp; Households, Top Parks by Attendance, Park Activity, New Player Attendance, Audit Log, Server Health, State of Amtgard Report, Release Feature Utilization, and Surveys.</li>' +
+                '<li><strong>Reports</strong> &mdash; Kingdom Officer Directory, Suspended Players, Knights &amp; Masters, Kingdom-level Awards, Class Masters / Paragons, Companies &amp; Households, Top Parks by Attendance, Park Activity, New Player Attendance, Player Recruitment, Audit Log, Server Health, State of Amtgard Report, Release Feature Utilization, and Surveys.</li>' +
                 '<li><strong>Quick Links</strong> &mdash; Source Code, Global Permissions, and the Administrator Guide.</li>' +
                 '</ul>' +
                 '<h3>Cached Figures</h3>' +
@@ -4300,6 +4370,7 @@ window.ORKDOC_DATA = {
                 '<li><strong>Given Name</strong> and <strong>Surname</strong> &mdash; the player&rsquo;s legal (mundane) name.</li>' +
                 '<li><strong>Username</strong> (required) &mdash; at least 4 characters. If it is already taken, the ORK adjusts it to make it unique, so tell the player the username that was actually saved.</li>' +
                 '<li><strong>Password</strong> (optional) &mdash; an initial password. Tell the player to change it after first login.</li>' +
+                '<li><strong>How did you find us?</strong> (optional) &mdash; ask the player and pick their answer. Leave it on <strong>Not asked</strong> if you did not ask. It feeds the <a href="#help/player-recruitment" class="orkdoc-xref" data-doc="player-recruitment">Player Recruitment</a> report.</li>' +
                 '<li><strong>Restrict Mundane Name Visibility</strong> &mdash; hide the player&rsquo;s legal name from searches and public displays. Turn this on if the player asks, or if they are a minor.</li>' +
                 '<li><strong>Waivered</strong> &mdash; whether a signed waiver is on file.</li>' +
                 '</ul>' +
@@ -4720,6 +4791,7 @@ window.ORKDOC_TASKS = [
     {label: 'Add a member to my unit or hand it to someone else', article: 'managing-units', audience: 'officer'},
     {label: 'Export a report to a spreadsheet', article: 'reports-overview', audience: 'officer'},
     {label: 'See who has paid dues or is active', article: 'attendance-roster-reports', audience: 'officer'},
+    {label: 'See how new players found us and who stayed', article: 'player-recruitment', audience: 'officer'},
     {label: 'Build a custom list with Population Explorer', article: 'population-explorer', audience: 'officer'},
     {label: 'Count awards given in a time period', article: 'award-explorer', audience: 'officer'},
     {label: 'Find who is Reeve or Corpora qualified', article: 'award-specialty-reports', audience: 'officer'},

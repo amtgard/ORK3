@@ -583,6 +583,18 @@ class Controller_Player extends Controller
         $this->data['IsOwnProfile']    = $uid === (int)$id && !$legendView['IsLegend'];
         $this->data['Player']['ParkName'] = $this->session->park_name;
 
+        // "How did you find us?" backfill in the Account modal. The domain decides
+        // who may see it (self / park EDIT / admin) and returns null otherwise;
+        // the field is only rendered when the answer was returned, so a refusal
+        // never renders as "Not answered" and clears the stored value on save.
+        // GetPlayer never carries it.
+        if ($uid > 0) {
+            $rs = $this->Player->get_recruitment_source((int)$id, $uid);
+            if ($rs !== null) {
+                $this->data['RecruitmentSource']      = (string)$rs;
+                $this->data['RecruitmentSourceField'] = $this->Player->recruitment_source_field('self');
+            }
+        }
         // Awards planned on future courts: only for a logged-in viewer who is not looking at
         // their own profile (an officer is not spoiled on a surprise award). The lookup is
         // skipped outright otherwise, and Court filters it to the courts the viewer manages.

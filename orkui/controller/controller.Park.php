@@ -322,6 +322,19 @@ class Controller_Park extends Controller
         $this->data['CanMergePlayers'] = $uid > 0
             && $this->Authorization->has_authority($uid, AUTH_PARK, (int)$park_id, AUTH_CREATE);
 
+        // Reports-tab link to the Player Recruitment Report: same gate as the report.
+        if (!isset($this->Reports)) {
+            $this->load_model('Reports');
+        }
+        $this->data['CanViewRecruitment'] = $uid > 0
+            && $this->Reports->can_view_recruitment($uid, 'Park', (int)$park_id);
+        // "How did you find us?" options for the Create Player modal.
+        if ($this->data['CanAdminPark']) {
+            if (!isset($this->Player)) {
+                $this->load_model('Player');
+            }
+            $this->data['RecruitmentSourceField'] = $this->Player->recruitment_source_field('officer');
+        }
         $knConfigs  = Common::get_configs($this->session->kingdom_id, CFG_KINGDOM);
         $recsPublic = isset($knConfigs['AwardRecsPublic'])
             ? (bool)(int)$knConfigs['AwardRecsPublic']['Value']
