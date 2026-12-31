@@ -4346,8 +4346,9 @@ $(document).ready(function() {
     function knSetBulkMode(isBulk) {
         var normal = gid('kn-award-footer-normal');
         var next   = gid('kn-award-save-next');
-        // 'flex', not '': clearing the inline display would drop the row's flex + gap.
-        if (normal) normal.style.display = isBulk ? 'none' : 'flex';
+        // '' not 'flex': the normal footer is now the .award-save-grid, whose 2x2
+        // layout comes from its class; an inline 'flex' would turn it into one row.
+        if (normal) normal.style.display = isBulk ? 'none' : '';
         if (next)   next.style.display   = isBulk ? ''     : 'none';
         if (!isBulk) knBulkPaused = false;
         var title = gid('kn-award-modal-title');
