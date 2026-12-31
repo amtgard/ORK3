@@ -63,6 +63,8 @@ class Controller_SelfReg extends Controller
             $userName  = trim($_POST['UserName']   ?? '');
             $password  = $_POST['Password']        ?? '';
             $confirm   = $_POST['ConfirmPassword'] ?? '';
+            // "How did you find us?" — optional; Player::SelfRegister normalizes it.
+            $recruitmentSource = is_string($_POST['RecruitmentSource'] ?? null) ? trim($_POST['RecruitmentSource']) : '';
 
             // Client-side validations repeated server-side
             if (!strlen($persona)) {
@@ -88,6 +90,7 @@ class Controller_SelfReg extends Controller
                     'Email'        => $email,
                     'UserName'     => $userName,
                     'Password'     => $password,
+                    'RecruitmentSource' => $recruitmentSource,
                 ]);
 
                 if ($r['Status'] == 0) {
@@ -104,7 +107,10 @@ class Controller_SelfReg extends Controller
                     $this->session->kingdom_id   = $detail['kingdom_id'];
                     $this->session->kingdom_name = $detail['kingdom_name'];
 
-                    header('Location: ' . UIR . 'Player/profile/' . (int)$detail['mundane_id']);
+                    // Registered at an event's gate: back to the gate, not to a profile.
+                    $this->load_model('EventGate');
+                    $atGate = $this->EventGate->newcomer_welcome($token, (int)$detail['mundane_id']) !== null;
+                    header('Location: ' . UIR . ($atGate ? 'SelfReg/welcome/' . $token : 'Player/profile/' . (int)$detail['mundane_id']));
                     exit;
                 } else {
                     $this->data['error'] = $r['Detail'] ?? $r['Error'] ?? 'Registration failed.';
@@ -118,6 +124,7 @@ class Controller_SelfReg extends Controller
                 'Surname'   => $surname,
                 'Email'     => $email,
                 'UserName'  => $userName,
+                'RecruitmentSource' => $recruitmentSource,
             ];
         }
 
@@ -125,6 +132,26 @@ class Controller_SelfReg extends Controller
         $this->data['park_name']   = $park_name;
         $this->data['link']        = $link;
         $this->data['ttl_seconds'] = $ttl_seconds;
+        $this->data['RecruitmentSourceField'] = $this->Player->recruitment_source_field('self');
+    }
+
+    // What a newcomer who registered at an event's gate shows to the gate staff.
+    public function welcome($token = null)
+    {
+        $uid = (int)($this->session->user_id ?? 0);
+        $this->load_model('EventGate');
+        $welcome = $this->EventGate->newcomer_welcome((string)($token ?? ''), $uid);
+        if ($welcome === null) {
+            header('Location: ' . UIR . ($uid > 0 ? 'Player/profile/' . $uid : ''));
+            exit;
+        }
+        $this->load_model('Player');
+        $player = $this->Player->fetch_player($uid);
+        $this->data['welcome'] = $welcome + ['Persona' => (string)($player['Persona'] ?? ''), 'ParkName' => (string)($this->session->park_name ?? '')];
+        // The gate staff read this page off the newcomer's phone: What's New can wait for the next one.
+        $this->data['ShowWhatsNew'] = false;
+        $this->data['page_title'] = 'Welcome';
+        $this->template = '../revised-frontend/SelfReg_form.tpl';
     }
 
     // Live username-availability check used by the SelfReg form. The selfreg

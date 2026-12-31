@@ -58,6 +58,8 @@ class EventEmbed extends Ork3
             'ParkName' => (string) ($ev->park_name ?? ''),
             'EventStart' => (string) $cd->event_start,
             'EventEnd' => (string) ($cd->event_end ?? ''),
+            'OccurrenceStatus' => (string) $cd->occurrence_status,
+            'StatusNote' => (string) ($cd->status_note ?? ''),
             'ScheduleList' => $scheduleList,
         ];
     }
@@ -67,13 +69,13 @@ class EventEmbed extends Ork3
         $this->db->Clear();
         if ($detailId > 0) {
             $cdRs = $this->db->DataSet(
-                'SELECT event_calendardetail_id, event_start, event_end
+                'SELECT event_calendardetail_id, event_start, event_end, occurrence_status, status_note
                  FROM ' . DB_PREFIX . 'event_calendardetail
                  WHERE event_calendardetail_id = ' . $detailId . ' AND event_id = ' . $eventId . ' LIMIT 1'
             );
         } else {
             $cdRs = $this->db->DataSet(
-                'SELECT event_calendardetail_id, event_start, event_end
+                'SELECT event_calendardetail_id, event_start, event_end, occurrence_status, status_note
                  FROM ' . DB_PREFIX . 'event_calendardetail
                  WHERE event_id = ' . $eventId . ' AND event_start >= DATE_SUB(NOW(), INTERVAL 7 DAY)
                  ORDER BY event_start LIMIT 1'

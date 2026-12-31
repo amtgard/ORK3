@@ -1,3 +1,52 @@
+/* Standard save-button "Saved!" confirmation (.kn-admin-save-btn).
+   Gray = nothing to save, green (.kn-save-dirty) = unsaved changes. On a
+   successful save call knSaveDone(btn[, msg]): the icon morphs into a check and
+   the label reads "Saved!" for 3 seconds, then the button returns to normal.
+   During those 3 seconds the button is aria-disabled and swallows clicks, and
+   one shared polite live region announces msg (default: the button label with
+   its leading "Save" turned into "… saved", e.g. "Dues Payment saved"). */
+window.knSaveDone = function(btn, msg) {
+    if (!btn) return;
+    if (btn._knDoneTimer) clearTimeout(btn._knDoneTimer); else btn._knOrigHtml = btn.innerHTML;
+    if (!btn._knDoneGuard) {
+        // Capture phase on the target runs before its own (bubble) click
+        // handlers, so a second press inside the Saved! window does nothing.
+        btn._knDoneGuard = true;
+        btn.addEventListener('click', function(e) {
+            if (btn.classList.contains('kn-save-done')) { e.preventDefault(); e.stopImmediatePropagation(); }
+        }, true);
+    }
+    if (!msg) {
+        var tmp = document.createElement('div');
+        tmp.innerHTML = btn._knOrigHtml;
+        var label = (tmp.textContent || '').replace(/\s+/g, ' ').trim();
+        msg = /^save\s+\S/i.test(label) ? label.replace(/^save\s+/i, '') + ' saved' : 'Saved';
+    }
+    btn.classList.remove('kn-save-dirty');
+    btn.classList.add('kn-save-done');
+    btn.setAttribute('aria-disabled', 'true');
+    btn.innerHTML = '<i class="fas fa-check kn-save-icon-pop" aria-hidden="true"></i> Saved!';
+    var live = document.getElementById('kn-save-status');
+    if (!live) {
+        live = document.createElement('div');
+        live.id = 'kn-save-status';
+        live.className = 'kn-sr-status';
+        live.setAttribute('role', 'status');
+        live.setAttribute('aria-live', 'polite');
+        document.body.appendChild(live);
+    }
+    // Clear first so repeating the same message is announced again.
+    live.textContent = '';
+    clearTimeout(live._knTimer);
+    live._knTimer = setTimeout(function() { live.textContent = msg; }, 60);
+    btn._knDoneTimer = setTimeout(function() {
+        btn._knDoneTimer = null;
+        btn.classList.remove('kn-save-done');
+        btn.removeAttribute('aria-disabled');
+        btn.innerHTML = btn._knOrigHtml;
+    }, 3000);
+};
+
 /* ============================================================
    Rank pill painter — shared by every "add award" / "recommend"
    surface (player / kingdom / park). Given the player's held rank
@@ -3986,9 +4035,14 @@ $(document).ready(function() {
               && !!gid('kn-award-givenby-id').value
               && !!gid('kn-award-date').value
               && knHasGivenAt();
-        gid('kn-award-save-new').disabled  = !ok;
-        gid('kn-award-save-same').disabled = !ok;
-        gid('kn-award-save-next').disabled = !ok;
+        gid('kn-award-save-new').disabled   = !ok;
+        gid('kn-award-save-same').disabled  = !ok;
+        gid('kn-award-save-close').disabled = !ok;
+        gid('kn-award-save-next').disabled  = !ok;
+        // "Add Next Rank" only applies to a ladder award with room above the selected rank
+        var rank    = parseInt(gid('kn-award-rank-val').value, 10) || 0;
+        var maxRank = parseInt(gid('kn-rank-pills').dataset.rankMax, 10) || 0;
+        gid('kn-award-save-rank').disabled = !ok || !rank || rank >= maxRank;
     }
 
     var knTypeHTML = {
@@ -4037,11 +4091,12 @@ $(document).ready(function() {
         var wrap  = gid('kn-rank-pills');
         var input = gid('kn-award-rank-val');
         wrap.innerHTML = '';
+        wrap.dataset.rankMax = '';
         input.value = '';
         row.style.display = 'none';
-        if (!awardId) return;
+        if (!awardId) { checkRequired(); return; }
         var opt = gid('kn-award-select').querySelector('option[value="' + awardId + '"]');
-        if (!opt || opt.getAttribute('data-is-ladder') !== '1') return;
+        if (!opt || opt.getAttribute('data-is-ladder') !== '1') { checkRequired(); return; }
         row.style.display = '';
         var baseAwardId = parseInt(opt.getAttribute('data-award-id')) || 0;
         var hint = gid('kn-rank-hint');
@@ -4058,6 +4113,7 @@ $(document).ready(function() {
             suggested = Math.min(knGrantRank.rank, maxRank);
         }
         wrap.dataset.rankHeld = held;
+        wrap.dataset.rankMax  = maxRank;
         tnTopRankHint(hint, held, maxRank, 'grant');
         for (var r = 1; r <= maxRank; r++) {
             var pill = document.createElement('button');
@@ -4069,12 +4125,14 @@ $(document).ready(function() {
                 return function() {
                     input.value = rank;
                     tnRankPaint(wrap, 'kn', held, rank);
+                    checkRequired();
                 };
             })(r));
             wrap.appendChild(pill);
         }
         tnRankPaint(wrap, 'kn', held, suggested);
         input.value = suggested;
+        checkRequired();
     }
 
     if (gid('kn-award-select')) awInitPicker(gid('kn-award-select'));
@@ -4337,8 +4395,9 @@ $(document).ready(function() {
     function knSetBulkMode(isBulk) {
         var normal = gid('kn-award-footer-normal');
         var next   = gid('kn-award-save-next');
-        // 'flex', not '': clearing the inline display would drop the row's flex + gap.
-        if (normal) normal.style.display = isBulk ? 'none' : 'flex';
+        // '' not 'flex': the normal footer is now the .award-save-grid, whose 2x2
+        // layout comes from its class; an inline 'flex' would turn it into one row.
+        if (normal) normal.style.display = isBulk ? 'none' : '';
         if (next)   next.style.display   = isBulk ? ''     : 'none';
         if (!isBulk) knBulkPaused = false;
         var title = gid('kn-award-modal-title');
@@ -4813,7 +4872,24 @@ $(document).ready(function() {
         if (gid('kn-award-alias-row')) gid('kn-award-alias-row').style.display = 'none';
         checkRequired();
     }
-    function knDoSave(onSuccess) {
+    // After a save, keep every field but bump the rank pill one step past the rank just
+    // given (2nd -> 3rd) and clear the note, so the next rank can be entered right away.
+    function knAdvanceRank() {
+        var sel     = gid('kn-award-select');
+        var opt     = sel.options[sel.selectedIndex];
+        var given   = parseInt(gid('kn-award-rank-val').value, 10) || 0;
+        var baseId  = opt ? (parseInt(opt.getAttribute('data-award-id'), 10) || 0) : 0;
+        if (baseId && given > (knPlayerRanks[baseId] || 0)) knPlayerRanks[baseId] = given;
+        buildRankPills(sel.value);
+        var pill = document.querySelector('#kn-rank-pills .kn-rank-pill[data-rank="' + (given + 1) + '"]');
+        if (pill) pill.click();
+        gid('kn-award-note').value = '';
+        gid('kn-award-char-count').textContent = AWARD_NOTE_MAX_CHARS + ' characters remaining';
+        gid('kn-award-char-count').classList.remove('kn-char-warn');
+        checkRequired();
+    }
+    var knSaveButtons = ['kn-award-save-rank', 'kn-award-save-same', 'kn-award-save-new', 'kn-award-save-close', 'kn-award-save-next'];
+    function knDoSave(btn, onSuccess) {
         var errEl    = gid('kn-award-error');
         var playerId = gid('kn-award-player-id').value;
         var awardId  = gid('kn-award-select').value;
@@ -4848,13 +4924,9 @@ $(document).ready(function() {
         var aliasVal = aliasSel && aliasSel.value ? parseInt(aliasSel.value, 10) : 0;
         if (aliasVal > 0) fd.append('AliasAwardId', String(aliasVal));
 
-        var btnNew  = gid('kn-award-save-new');
-        var btnSame = gid('kn-award-save-same');
-        var btnNext = gid('kn-award-save-next');
-        btnNew.disabled = btnSame.disabled = btnNext.disabled = true;
-        btnNew.innerHTML  = '<i class="fas fa-spinner fa-spin"></i>';
-        btnSame.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
-        btnNext.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+        knSaveButtons.forEach(function(id) { gid(id).disabled = true; });
+        var btnHTML = btn.innerHTML;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
 
         var who = gid('kn-award-player-text').value.trim();
         orkSetAwardCourtNote(gid('kn-award-court-note'), '', 0);
@@ -4886,26 +4958,30 @@ $(document).ready(function() {
                 errEl.style.display = 'block';
             })
             .finally(function() {
-                btnNew.innerHTML  = '<i class="fas fa-plus"></i> <span class="award-btn-prefix">Add + </span>New Player';
-                btnSame.innerHTML = '<i class="fas fa-plus"></i> <span class="award-btn-prefix">Add + </span>Same Player';
-                btnNext.innerHTML = knBulkGrantCallback
-                    ? '<i class="fas fa-arrow-right"></i> Add and Next'
-                    : '<i class="fas fa-check"></i> Add and Finish';
+                btn.innerHTML = btnHTML;
                 checkRequired();
             });
     }
 
-    // "Add + New Player" — clear player + award/rank/note, keep date/giver/location
+    // "Add Next Rank" — keep everything, advance the rank pill, clear the note
+    gid('kn-award-save-rank').addEventListener('click', function() {
+        knDoSave(this, function() { knAutoDismissRec(); knShowSuccess(); knAdvanceRank(); gid('kn-award-note').focus(); });
+    });
+    // "Save and Close"
+    gid('kn-award-save-close').addEventListener('click', function() {
+        knDoSave(this, function() { knAutoDismissRec(); knCloseAwardModal(); });
+    });
+    // "Go to New Player" — clear player + award/rank/note, keep date/giver/location
     gid('kn-award-save-new').addEventListener('click', function() {
-        knDoSave(function() {
+        knDoSave(this, function() {
             knAutoDismissRec(); knShowSuccess(); knClearPlayer(); knClearAward();
             if (knBulkGrantCallback) { var cb = knBulkGrantCallback; knBulkGrantCallback = null; cb(); }
             else gid('kn-award-player-text').focus();
         });
     });
-    // "Add + Same Player" — clear only award/rank/note, keep player + date/giver/location
+    // "Add More Awards" — clear only award/rank/note, keep player + date/giver/location
     gid('kn-award-save-same').addEventListener('click', function() {
-        knDoSave(function() {
+        knDoSave(this, function() {
             knAutoDismissRec(); knShowSuccess(); knClearAward();
             var pid = gid('kn-award-player-id').value;
             if (pid) {
@@ -4975,7 +5051,7 @@ $(document).ready(function() {
         var rank = gid('kn-award-rank-val').value;
         var label = (rec.Persona || 'Player') + ': ' + (opt ? opt.text.trim() : 'award')
             + (rank ? ' (rank ' + rank + ')' : '');
-        knDoSave(function() {
+        knDoSave(this, function() {
             var res = knLastRecResult;
             knAutoDismissRec(); knShowSuccess();
             if (res && !res.closed) {
@@ -6196,11 +6272,11 @@ $(document).ready(function() {
         var btn = btnId && gid(btnId);
         if (btn) btn.classList.add('kn-save-dirty');
     }
-    function knClearPending(panelId) {
+    function knClearPending(panelId, saved) {
         _knPending.delete(panelId);
         var btnId = _knPanelSaveBtn[panelId];
         var btn = btnId && gid(btnId);
-        if (btn) btn.classList.remove('kn-save-dirty');
+        if (btn) { btn.classList.remove('kn-save-dirty'); if (saved) knSaveDone(btn); }
     }
 
     function knWirePendingPanel(panelId) {
@@ -6332,8 +6408,8 @@ $(document).ready(function() {
                 success: function(r) {
                     btn.disabled = false;
                     if (r && r.status === 0) {
-                        feedback('kn-admin-details-feedback', 'Details saved!', true);
-                        knClearPending('kn-admin-body-details');
+                        clearFeedback('kn-admin-details-feedback');
+                        knClearPending('kn-admin-body-details', true);
                         gid('kn-admin-body-details').querySelectorAll('[data-original]').forEach(function(el) {
                             el.dataset.original = el.value;
                         });
@@ -6524,7 +6600,7 @@ $(document).ready(function() {
                     if (r && r.status === 0) {
                         saveRecs(function(ok, err) {
                             btn.disabled = false;
-                            if (ok) { knClearPending('kn-admin-body-config'); feedback('kn-admin-config-feedback', 'Configuration saved!', true); }
+                            if (ok) { knClearPending('kn-admin-body-config', true); clearFeedback('kn-admin-config-feedback'); }
                             else feedback('kn-admin-config-feedback', err, false);
                         });
                     } else {
@@ -6535,7 +6611,7 @@ $(document).ready(function() {
             } else {
                 saveRecs(function(ok, err) {
                     btn.disabled = false;
-                    if (ok) { knClearPending('kn-admin-body-config'); feedback('kn-admin-config-feedback', 'Configuration saved!', true); }
+                    if (ok) { knClearPending('kn-admin-body-config', true); clearFeedback('kn-admin-config-feedback'); }
                     else feedback('kn-admin-config-feedback', err, false);
                 });
             }
@@ -6641,8 +6717,8 @@ $(document).ready(function() {
             $.post(BASE_URL + 'setparktitles', data, function(r) {
                 btn.disabled = false;
                 if (r && r.status === 0) {
-                    knClearPending('kn-admin-body-titles');
-                    feedback('kn-admin-titles-feedback', 'Park titles saved!', true);
+                    knClearPending('kn-admin-body-titles', true);
+                    clearFeedback('kn-admin-titles-feedback');
                     _knDirty = true;
                     document.querySelectorAll('#kn-admin-titles-table tfoot [data-field]').forEach(function(inp) {
                         inp.value = (inp.dataset.field === 'Length') ? '1' : (inp.type === 'number' ? '0' : '');
@@ -7307,8 +7383,8 @@ $(document).ready(function() {
                 success: function(r) {
                     btn.disabled = false;
                     if (r && r.status === 0) {
-                        knClearPending('kn-admin-body-parks');
-                        feedback('kn-admin-parks-feedback', 'Parks saved!', true);
+                        knClearPending('kn-admin-body-parks', true);
+                        clearFeedback('kn-admin-parks-feedback');
                         _knDirty = true;
                     } else {
                         feedback('kn-admin-parks-feedback', (r && r.error) ? r.error : 'Save failed.', false);
@@ -8304,8 +8380,13 @@ $(document).ready(function() {
               && !!gid('pk-award-givenby-id').value
               && !!gid('pk-award-date').value
               && pkHasGivenAt();
-        gid('pk-award-save-new').disabled  = !ok;
-        gid('pk-award-save-same').disabled = !ok;
+        gid('pk-award-save-new').disabled   = !ok;
+        gid('pk-award-save-same').disabled  = !ok;
+        gid('pk-award-save-close').disabled = !ok;
+        // "Add Next Rank" only applies to a ladder award with room above the selected rank
+        var rank    = parseInt(gid('pk-award-rank-val').value, 10) || 0;
+        var maxRank = parseInt(gid('pk-rank-pills').dataset.rankMax, 10) || 0;
+        gid('pk-award-save-rank').disabled = !ok || !rank || rank >= maxRank;
     }
 
     var pkTypeHTML = {
@@ -8354,11 +8435,12 @@ $(document).ready(function() {
         var wrap  = gid('pk-rank-pills');
         var input = gid('pk-award-rank-val');
         wrap.innerHTML = '';
+        wrap.dataset.rankMax = '';
         input.value = '';
         row.style.display = 'none';
-        if (!awardId) return;
+        if (!awardId) { checkRequired(); return; }
         var opt = gid('pk-award-select').querySelector('option[value="' + awardId + '"]');
-        if (!opt || opt.getAttribute('data-is-ladder') !== '1') return;
+        if (!opt || opt.getAttribute('data-is-ladder') !== '1') { checkRequired(); return; }
         row.style.display = '';
         var baseAwardId = parseInt(opt.getAttribute('data-award-id')) || 0;
         var hint = gid('pk-rank-hint');
@@ -8375,6 +8457,7 @@ $(document).ready(function() {
             suggested = Math.min(pkGrantRank.rank, maxRank);
         }
         wrap.dataset.rankHeld = held;
+        wrap.dataset.rankMax  = maxRank;
         tnTopRankHint(hint, held, maxRank, 'grant');
         for (var r = 1; r <= maxRank; r++) {
             var pill = document.createElement('button');
@@ -8386,6 +8469,7 @@ $(document).ready(function() {
                 return function() {
                     input.value = rank;
                     tnRankPaint(wrap, 'pk', held, rank);
+                    checkRequired();
                 };
             })(r));
             wrap.appendChild(pill);
@@ -8393,6 +8477,7 @@ $(document).ready(function() {
         // Auto-select suggested rank
         tnRankPaint(wrap, 'pk', held, suggested);
         input.value = suggested;
+        checkRequired();
     }
 
     if (gid('pk-award-select')) awInitPicker(gid('pk-award-select'));
@@ -8809,7 +8894,24 @@ $(document).ready(function() {
         if (gid('pk-award-alias-row')) gid('pk-award-alias-row').style.display = 'none';
         checkRequired();
     }
-    function pkDoSave(onSuccess) {
+    // After a save, keep every field but bump the rank pill one step past the rank just
+    // given (2nd -> 3rd) and clear the note, so the next rank can be entered right away.
+    function pkAdvanceRank() {
+        var sel     = gid('pk-award-select');
+        var opt     = sel.options[sel.selectedIndex];
+        var given   = parseInt(gid('pk-award-rank-val').value, 10) || 0;
+        var baseId  = opt ? (parseInt(opt.getAttribute('data-award-id'), 10) || 0) : 0;
+        if (baseId && given > (pkPlayerRanks[baseId] || 0)) pkPlayerRanks[baseId] = given;
+        buildRankPills(sel.value);
+        var pill = document.querySelector('#pk-rank-pills .pk-rank-pill[data-rank="' + (given + 1) + '"]');
+        if (pill) pill.click();
+        gid('pk-award-note').value = '';
+        gid('pk-award-char-count').textContent = AWARD_NOTE_MAX_CHARS + ' characters remaining';
+        gid('pk-award-char-count').classList.remove('pk-char-warn');
+        checkRequired();
+    }
+    var pkSaveButtons = ['pk-award-save-rank', 'pk-award-save-same', 'pk-award-save-new', 'pk-award-save-close'];
+    function pkDoSave(btn, onSuccess) {
         var errEl    = gid('pk-award-error');
         var playerId = gid('pk-award-player-id').value;
         var awardId  = gid('pk-award-select').value;
@@ -8844,11 +8946,9 @@ $(document).ready(function() {
         var aliasVal = aliasSel && aliasSel.value ? parseInt(aliasSel.value, 10) : 0;
         if (aliasVal > 0) fd.append('AliasAwardId', String(aliasVal));
 
-        var btnNew  = gid('pk-award-save-new');
-        var btnSame = gid('pk-award-save-same');
-        btnNew.disabled = btnSame.disabled = true;
-        btnNew.innerHTML  = '<i class="fas fa-spinner fa-spin"></i>';
-        btnSame.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+        pkSaveButtons.forEach(function(id) { gid(id).disabled = true; });
+        var btnHTML = btn.innerHTML;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
 
         var who = gid('pk-award-player-text').value.trim();
         orkSetAwardCourtNote(gid('pk-award-court-note'), '', 0);
@@ -8878,19 +8978,26 @@ $(document).ready(function() {
                 errEl.style.display = 'block';
             })
             .finally(function() {
-                btnNew.innerHTML  = '<i class="fas fa-plus"></i> <span class="award-btn-prefix">Add + </span>New Player';
-                btnSame.innerHTML = '<i class="fas fa-plus"></i> <span class="award-btn-prefix">Add + </span>Same Player';
+                btn.innerHTML = btnHTML;
                 checkRequired();
             });
     }
 
-    // "Add + New Player" — clear player + award/rank/note, keep date/giver/location
-    gid('pk-award-save-new').addEventListener('click', function() {
-        pkDoSave(function() { pkAutoDismissRec(); pkShowSuccess(); pkClearPlayer(); pkClearAward(); gid('pk-award-player-text').focus(); });
+    // "Add Next Rank" — keep everything, advance the rank pill, clear the note
+    gid('pk-award-save-rank').addEventListener('click', function() {
+        pkDoSave(this, function() { pkAutoDismissRec(); pkShowSuccess(); pkAdvanceRank(); gid('pk-award-note').focus(); });
     });
-    // "Add + Same Player" — clear only award/rank/note, keep player + date/giver/location
+    // "Save and Close"
+    gid('pk-award-save-close').addEventListener('click', function() {
+        pkDoSave(this, function() { pkAutoDismissRec(); pkCloseAwardModal(); });
+    });
+    // "Go to New Player" — clear player + award/rank/note, keep date/giver/location
+    gid('pk-award-save-new').addEventListener('click', function() {
+        pkDoSave(this, function() { pkAutoDismissRec(); pkShowSuccess(); pkClearPlayer(); pkClearAward(); gid('pk-award-player-text').focus(); });
+    });
+    // "Add More Awards" — clear only award/rank/note, keep player + date/giver/location
     gid('pk-award-save-same').addEventListener('click', function() {
-        pkDoSave(function() {
+        pkDoSave(this, function() {
             pkAutoDismissRec(); pkShowSuccess(); pkClearAward();
             var pid = gid('pk-award-player-id').value;
             if (pid) {
@@ -12120,7 +12227,7 @@ $(document).ready(function() {
             var e = all[i];
             if (!e || !e.start || e.type === 'calendar-item') continue;
             var ext = e.extendedProps || {};
-            if (ext.isDraft) continue;
+            if (ext.isDraft || ext.isCancelled) continue;
             if (!ext.eventId || !ext.detailId) continue;
             var startDay = String(e.start).slice(0, 10);
             var endDay   = e.end ? String(e.end).slice(0, 10) : startDay;
@@ -13619,6 +13726,7 @@ function setupPronounPicker(cfg) {
         gid('kn-addplayer-email').value    = '';
         gid('kn-addplayer-username').value = '';
         gid('kn-addplayer-password').value = '';
+        if (gid('kn-addplayer-recruitment')) gid('kn-addplayer-recruitment').value = '';
         gid('kn-addplayer-waiver-row').style.display = 'none';
         ov.querySelectorAll('input[type=radio]').forEach(function(r) { if (r.value === '0') r.checked = true; });
         hideFeedback(gid('kn-addplayer-feedback'));
@@ -13693,6 +13801,8 @@ function setupPronounPicker(cfg) {
             var waivered   = document.querySelector('input[name="kn-addplayer-waivered"]:checked');
             fd.append('Restricted', restricted ? restricted.value : '0');
             fd.append('Waivered',   waivered   ? waivered.value   : '0');
+            var recruitSel = gid('kn-addplayer-recruitment');
+            fd.append('RecruitmentSource', recruitSel ? recruitSel.value : '');
             var waiverFile = gid('kn-addplayer-waiver');
             if (waiverFile && waiverFile.files[0]) fd.append('Waiver', waiverFile.files[0]);
 
@@ -13744,6 +13854,7 @@ function setupPronounPicker(cfg) {
         gid('pk-addplayer-email').value    = '';
         gid('pk-addplayer-username').value = '';
         gid('pk-addplayer-password').value = '';
+        if (gid('pk-addplayer-recruitment')) gid('pk-addplayer-recruitment').value = '';
         gid('pk-addplayer-waiver-row').style.display = 'none';
         ov.querySelectorAll('input[type=radio]').forEach(function(r) { if (r.value === '0') r.checked = true; });
         hideFeedback(gid('pk-addplayer-feedback'));
@@ -13801,6 +13912,8 @@ function setupPronounPicker(cfg) {
             var waivered   = document.querySelector('input[name="pk-addplayer-waivered"]:checked');
             fd.append('Restricted', restricted ? restricted.value : '0');
             fd.append('Waivered',   waivered   ? waivered.value   : '0');
+            var recruitSel = gid('pk-addplayer-recruitment');
+            fd.append('RecruitmentSource', recruitSel ? recruitSel.value : '');
             var waiverFile = gid('pk-addplayer-waiver');
             if (waiverFile && waiverFile.files[0]) fd.append('Waiver', waiverFile.files[0]);
 
@@ -15528,14 +15641,23 @@ function setupPronounPicker(cfg) {
         var el = gid(id); if (el) { el.style.display = 'none'; el.textContent = ''; }
     }
 
+    // Collapse guards: bodyId -> function(collapseFn) returning true when it
+    // took over (unsaved changes) and will call collapseFn itself if allowed.
+    var _pkCollapseGuards = {};
+
     function wireToggle(hdrId, bodyId, chevId) {
         var hdr  = gid(hdrId), body = gid(bodyId), chev = gid(chevId);
         if (!hdr || !body) return;
+        function setOpen(open) {
+            body.style.display = open ? '' : 'none';
+            if (chev) chev.classList.toggle('kn-admin-chevron-open', open);
+            hdr.setAttribute('aria-expanded', String(open));
+        }
+        hdr._pkSetOpen = setOpen;
         hdr.addEventListener('click', function() {
             var open = body.style.display !== 'none';
-            body.style.display = open ? 'none' : '';
-            if (chev) chev.classList.toggle('kn-admin-chevron-open', !open);
-            hdr.setAttribute('aria-expanded', String(!open));
+            if (open && _pkCollapseGuards[bodyId] && _pkCollapseGuards[bodyId](function() { setOpen(false); })) return;
+            setOpen(!open);
         });
     }
 
@@ -15548,10 +15670,50 @@ function setupPronounPicker(cfg) {
         if (btn) btn.classList.add('kn-save-dirty');
     }
 
-    function pkClearDetailsDirty() {
+    function pkClearDetailsDirty(saved) {
         _pkDetailsPending = false;
         var btn = gid('pk-admin-details-save');
-        if (btn) btn.classList.remove('kn-save-dirty');
+        if (btn) { btn.classList.remove('kn-save-dirty'); if (saved) knSaveDone(btn); }
+    }
+
+    // ── Unsaved-changes guard ─────────────────────────────────
+    // Panels with a standard save button register here; closing the modal or
+    // collapsing a dirty panel shows the in-page notice bar instead of a
+    // native/overlay confirm. Each panel: { name, hdrId, isDirty(), save() ->
+    // Promise<bool>, discard() }.
+    var _pkPanels = {};
+    var _pkUnsaved = null;   // { panels: [...], after: fn }
+
+    function pkExpandPanel(p) {
+        var hdr = gid(p.hdrId);
+        if (hdr && hdr._pkSetOpen) hdr._pkSetOpen(true);
+    }
+    function pkDirtyPanels() {
+        return Object.keys(_pkPanels).map(function(k) { return _pkPanels[k]; }).filter(function(p) { return p.isDirty(); });
+    }
+    function pkHideUnsaved() {
+        var bar = gid('pk-admin-unsaved-bar');
+        if (bar) bar.hidden = true;
+        _pkUnsaved = null;
+        ['pk-admin-unsaved-save', 'pk-admin-unsaved-discard', 'pk-admin-unsaved-keep'].forEach(function(id) { var b = gid(id); if (b) b.disabled = false; });
+    }
+    function pkShowUnsaved(panels, after) {
+        var bar = gid('pk-admin-unsaved-bar');
+        if (!bar) { after(); return; }
+        _pkUnsaved = { panels: panels, after: after };
+        var names = panels.map(function(p) { return p.name; });
+        gid('pk-admin-unsaved-msg').textContent = 'You have unsaved changes in ' + names.join(' and ') + '.';
+        bar.hidden = false;
+        var save = gid('pk-admin-unsaved-save');
+        if (save) save.focus();
+    }
+    function pkGuardPanel(key, bodyId) {
+        _pkCollapseGuards[bodyId] = function(collapse) {
+            var p = _pkPanels[key];
+            if (!p || !p.isDirty()) return false;
+            pkShowUnsaved([p], collapse);
+            return true;
+        };
     }
 
     window.pkOpenAdminModal = function() {
@@ -15570,6 +15732,7 @@ function setupPronounPicker(cfg) {
             var el = gid(id); if (el) el.value = fields[id];
         });
         pkClearDetailsDirty();
+        pkHideUnsaved();
         pkClearFeedback('pk-admin-details-feedback');
         pkClearFeedback('pk-admin-ops-feedback');
         var overlay = gid('pk-admin-overlay');
@@ -15578,17 +15741,17 @@ function setupPronounPicker(cfg) {
     };
 
     function pkActuallyClose() {
+        pkHideUnsaved();
         var overlay = gid('pk-admin-overlay');
         if (overlay) { overlay.classList.remove('pk-admin-open'); document.body.style.overflow = ''; }
         if (_pkDirty) { _pkDirty = false; setTimeout(function() { location.reload(); }, 0); }
     }
 
     function pkCloseAdminModal() {
-        if (_pkDetailsPending) {
-            knConfirm('You have unsaved changes in Details. Close anyway?', function() {
-                pkClearDetailsDirty();
-                pkActuallyClose();
-            }, 'Unsaved Changes');
+        var dirty = pkDirtyPanels();
+        if (dirty.length) {
+            dirty.forEach(pkExpandPanel);
+            pkShowUnsaved(dirty, pkActuallyClose);
             return;
         }
         pkActuallyClose();
@@ -15611,49 +15774,448 @@ function setupPronounPicker(cfg) {
             }
         });
 
+        // Unsaved-changes bar actions
+        var ubSave = gid('pk-admin-unsaved-save'), ubDiscard = gid('pk-admin-unsaved-discard'), ubKeep = gid('pk-admin-unsaved-keep');
+        if (ubSave) ubSave.addEventListener('click', function() {
+            var u = _pkUnsaved; if (!u) return;
+            [ubSave, ubDiscard, ubKeep].forEach(function(b) { if (b) b.disabled = true; });
+            Promise.all(u.panels.map(function(p) { return p.save(); })).then(function(results) {
+                var failed = u.panels.filter(function(p, i) { return !results[i]; });
+                pkHideUnsaved();
+                if (failed.length) { failed.forEach(pkExpandPanel); return; }  // error banners show in each panel
+                u.after();
+            });
+        });
+        if (ubDiscard) ubDiscard.addEventListener('click', function() {
+            var u = _pkUnsaved; if (!u) return;
+            u.panels.forEach(function(p) { p.discard(); });
+            pkHideUnsaved();
+            u.after();
+        });
+        if (ubKeep) ubKeep.addEventListener('click', function() {
+            var u = _pkUnsaved; pkHideUnsaved();
+            if (u && u.panels[0]) {
+                var b = gid(u.panels[0].saveBtnId); if (b) b.focus();
+            }
+        });
+
         // Dirty tracking on Details fields
-        ['pk-editdetails-url', 'pk-editdetails-address', 'pk-editdetails-city',
+        var detailIds = ['pk-editdetails-url', 'pk-editdetails-address', 'pk-editdetails-city',
          'pk-editdetails-province', 'pk-editdetails-postalcode', 'pk-editdetails-mapurl',
-         'pk-editdetails-description', 'pk-editdetails-directions'].forEach(function(id) {
+         'pk-editdetails-description', 'pk-editdetails-directions'];
+        var detailKeys = ['url', 'address', 'city', 'province', 'postalCode', 'mapUrl', 'description', 'directions'];
+        detailIds.forEach(function(id) {
             var el = gid(id); if (el) el.addEventListener('input', pkMarkDetailsDirty);
         });
 
         // Save Details
         var saveBtn = gid('pk-admin-details-save');
+        function pkSaveDetails() {
+            pkClearFeedback('pk-admin-details-feedback');
+            saveBtn.disabled = true;
+            var vals = detailIds.map(function(id) { return (gid(id) || {}).value || ''; });
+            var body = 'Url='         + encodeURIComponent(vals[0])
+                + '&Address='     + encodeURIComponent(vals[1])
+                + '&City='        + encodeURIComponent(vals[2])
+                + '&Province='    + encodeURIComponent(vals[3])
+                + '&PostalCode='  + encodeURIComponent(vals[4])
+                + '&MapUrl='      + encodeURIComponent(vals[5])
+                + '&Description=' + encodeURIComponent(vals[6])
+                + '&Directions='  + encodeURIComponent(vals[7]);
+            return fetch(AJAX_BASE + 'setdetails', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: body,
+            })
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                saveBtn.disabled = false;
+                if (data.status === 0) {
+                    // The button's Saved! state is the confirmation; no banner.
+                    var d = PkConfig.parkDetails = PkConfig.parkDetails || {};
+                    detailKeys.forEach(function(k, i) { d[k] = vals[i]; });
+                    pkClearDetailsDirty(true);
+                    _pkDirty = true;
+                    return true;
+                }
+                pkFeedback('pk-admin-details-feedback', data.error || 'Error saving details.', false);
+                return false;
+            })
+            .catch(function() {
+                saveBtn.disabled = false;
+                pkFeedback('pk-admin-details-feedback', 'Request failed.', false);
+                return false;
+            });
+        }
         if (saveBtn) {
-            saveBtn.addEventListener('click', function() {
-                pkClearFeedback('pk-admin-details-feedback');
-                saveBtn.disabled = true;
-                var body = 'Url='         + encodeURIComponent((gid('pk-editdetails-url')         || {}).value || '')
-                    + '&Address='     + encodeURIComponent((gid('pk-editdetails-address')     || {}).value || '')
-                    + '&City='        + encodeURIComponent((gid('pk-editdetails-city')        || {}).value || '')
-                    + '&Province='    + encodeURIComponent((gid('pk-editdetails-province')    || {}).value || '')
-                    + '&PostalCode='  + encodeURIComponent((gid('pk-editdetails-postalcode')  || {}).value || '')
-                    + '&MapUrl='      + encodeURIComponent((gid('pk-editdetails-mapurl')      || {}).value || '')
-                    + '&Description=' + encodeURIComponent((gid('pk-editdetails-description') || {}).value || '')
-                    + '&Directions='  + encodeURIComponent((gid('pk-editdetails-directions')  || {}).value || '');
-                fetch(AJAX_BASE + 'setdetails', {
+            saveBtn.addEventListener('click', function() { pkSaveDetails(); });
+            _pkPanels.details = {
+                name: 'Park Details', hdrId: 'pk-admin-hdr-details', saveBtnId: 'pk-admin-details-save',
+                isDirty: function() { return _pkDetailsPending; },
+                save: pkSaveDetails,
+                discard: function() {
+                    var d = PkConfig.parkDetails || {};
+                    detailIds.forEach(function(id, i) { var el = gid(id); if (el) el.value = d[detailKeys[i]] || ''; });
+                    pkClearFeedback('pk-admin-details-feedback');
+                    pkClearDetailsDirty();
+                }
+            };
+            pkGuardPanel('details', 'pk-admin-body-details');
+        }
+
+        // Dues Payment (dues pay helper)
+        wireToggle('pk-admin-hdr-duespay', 'pk-admin-body-duespay', 'pk-admin-chev-duespay');
+        (function() {
+            var typeEl = gid('pk-duespay-type'), valEl = gid('pk-duespay-value'), txtEl = gid('pk-duespay-instructions');
+            var saveDp = gid('pk-admin-duespay-save');
+            if (!typeEl || !valEl || !txtEl || !saveDp) return;
+            var testBtn = gid('pk-duespay-test'), errEl = gid('pk-duespay-value-err'), savedAsEl = gid('pk-duespay-savedas');
+            var noteEl = gid('pk-duespay-type-note'), pvBody = gid('pk-duespay-preview-body');
+            var valCount = gid('pk-duespay-value-count'), txtCount = gid('pk-duespay-instructions-count');
+            var cfg = PkConfig.duesPay || {};
+
+            // Clearer option text than the server's typeLabel() for the two
+            // non-payment choices.
+            var DP_OPTION_TEXT = {
+                None:          'Off \u2014 don\u2019t show a Pay dues button',
+                PrimeMinister: 'Prime Minister \u2014 collected in person'
+            };
+            Array.prototype.forEach.call(typeEl.options, function(o) {
+                if (DP_OPTION_TEXT[o.value]) o.textContent = DP_OPTION_TEXT[o.value];
+            });
+            var DP_TYPE_NOTE = {
+                None:          'Members will see \u2018See your Prime Minister to renew.\u2019 in their dues notice.',
+                PrimeMinister: 'Members are told to talk to your Prime Minister; no payment button is shown.'
+            };
+
+            // Mirrors DuesPayment::present() / typeLabel() (system/lib/ork3/class.DuesPayment.php).
+            var DP_LABEL = { PayPal: 'PayPal', Zelle: 'Zelle', CashApp: 'Cash App', Venmo: 'Venmo', Other: 'Other website' };
+            var DP_ICON  = { PayPal: 'fa-brands fa-paypal', CashApp: 'fa-brands fa-cash-app', Other: 'fa-solid fa-globe', Zelle: 'fa-solid fa-copy' };
+            var DP_LINK_TYPES = { PayPal: 1, CashApp: 1, Venmo: 1, Other: 1 };
+            // Official hosts for the named services (server is the authority;
+            // this only drives the Test link button, blur hint and preview).
+            var DP_HOSTS = {
+                PayPal:  ['paypal.me', 'www.paypal.me', 'paypal.com', 'www.paypal.com'],
+                CashApp: ['cash.app', 'www.cash.app'],
+                Venmo:   ['venmo.com', 'www.venmo.com', 'account.venmo.com']
+            };
+            function dpNormalizeUrl(type, value) {
+                value = String(value || '').trim();
+                if (!value || /\s/.test(value)) return null;
+                var url, h;
+                if (/^[a-z][a-z0-9+.\-]*:/i.test(value)) {
+                    if (!/^https?:\/\//i.test(value)) return null;
+                    url = value;
+                } else if (/^[a-z0-9\-]+(\.[a-z0-9\-]+)+(\/|$)/i.test(value)) {
+                    url = 'https://' + value;
+                } else {
+                    switch (type) {
+                    case 'PayPal':
+                        h = value.replace(/^@+/, '');
+                        if (!/^[A-Za-z0-9._\-]{1,60}$/.test(h)) return null;
+                        url = 'https://www.paypal.me/' + h; break;
+                    case 'CashApp':
+                        h = value.replace(/^\$+/, '');
+                        if (!/^[A-Za-z0-9_]{1,40}$/.test(h)) return null;
+                        url = 'https://cash.app/$' + h; break;
+                    case 'Venmo':
+                        h = value.replace(/^@+/, '');
+                        if (!/^[A-Za-z0-9_\-]{1,40}$/.test(h)) return null;
+                        url = 'https://venmo.com/u/' + h; break;
+                    default:
+                        return null;
+                    }
+                }
+                var u;
+                try { u = new URL(url); } catch (e) { return null; }
+                if (u.username || u.password || u.port) return null;
+                var host = u.hostname.toLowerCase();
+                if (type === 'Other') {
+                    if (u.protocol !== 'https:' || host.indexOf('.') < 1) return null;
+                    return url;
+                }
+                if ((u.protocol !== 'https:' && u.protocol !== 'http:') || (DP_HOSTS[type] || []).indexOf(host) < 0) return null;
+                return url.replace(/^http:\/\//i, 'https://');
+            }
+            function dpZelleKind(v) {
+                v = String(v || '').trim();
+                if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return 'email';
+                if (/^\+?[0-9][0-9 ().\-]{6,19}$/.test(v)) return 'phone';
+                return null;
+            }
+            // Returns the error text for the value field, or '' when it looks fine.
+            function dpValueError() {
+                var t = typeEl.value, v = valEl.value.trim();
+                if (!meta[t]) return '';
+                if (v === '') {
+                    if (t === 'Zelle') return 'Enter the email address or phone number members send Zelle payments to.';
+                    if (t === 'Other') return 'Enter the https:// link to your dues payment website.';
+                    return 'Enter your ' + DP_LABEL[t] + ' payment link or handle.';
+                }
+                if (t === 'Zelle') return dpZelleKind(v) ? '' : 'Zelle needs an email address or a phone number.';
+                if (dpNormalizeUrl(t, v)) return '';
+                if (t === 'Other') return 'Use a full https:// link to a website (no port or login in the address), for example https://pay.example.com/dues.';
+                return 'That does not look like a ' + DP_LABEL[t] + ' link. Paste the full https:// link or just your handle.';
+            }
+            var dpErrShown = false;
+            function dpShowError(msg) {
+                dpErrShown = !!msg;
+                errEl.textContent = msg || '';
+                errEl.hidden = !msg;
+                if (msg) valEl.setAttribute('aria-invalid', 'true'); else valEl.removeAttribute('aria-invalid');
+            }
+
+            typeEl.value = cfg.Type || 'None';
+            valEl.value  = cfg.Value || '';
+            txtEl.value  = cfg.Instructions || '';
+            var meta = {
+                PayPal:  { label: 'PayPal link or handle',     ph: 'https://paypal.me/yourpark',   hint: 'A PayPal.Me link, any PayPal payment link, or just the handle.' },
+                Zelle:   { label: 'Zelle email or phone',      ph: 'treasurer@example.com',        hint: 'Zelle has no payment link, so members get a button that copies this.' },
+                CashApp: { label: 'Cash App link or $cashtag', ph: '$yourpark',                    hint: 'Your $cashtag or cash.app link.' },
+                Venmo:   { label: 'Venmo link or @username',   ph: '@yourpark',                    hint: 'Your @username or venmo.com link.' },
+                Other:   { label: 'Payment website link',      ph: 'https://pay.example.com/dues', hint: 'Any website where members can pay dues. Must be an https link.' }
+            };
+
+            function dpPmName() {
+                var list = PkConfig.officerList || [];
+                for (var i = 0; i < list.length; i++) {
+                    if (list[i] && list[i].OfficerRole === 'Prime Minister' && list[i].Persona) return String(list[i].Persona).trim();
+                }
+                return '';
+            }
+            function mk(tag, cls, text) {
+                var e = document.createElement(tag);
+                if (cls) e.className = cls;
+                if (text != null) e.textContent = text;
+                return e;
+            }
+            function icon(cls) { var i = mk('i', cls); i.setAttribute('aria-hidden', 'true'); return i; }
+            // Plain text with http(s) URLs shown link-styled but inert (no <a>).
+            function appendLinkified(parent, text) {
+                var re = /https?:\/\/[^\s<>"']+/g, last = 0, m;
+                while ((m = re.exec(text))) {
+                    var url = m[0].replace(/[.,;:!?)\]]+$/, '');
+                    if (m.index > last) parent.appendChild(document.createTextNode(text.slice(last, m.index)));
+                    parent.appendChild(mk('span', 'pk-duespay-pv-link', url));
+                    last = m.index + url.length;
+                    re.lastIndex = last;
+                }
+                if (last < text.length) parent.appendChild(document.createTextNode(text.slice(last)));
+            }
+            function dpRenderPreview() {
+                if (!pvBody) return;
+                var t = typeEl.value, v = valEl.value.trim(), ins = txtEl.value.trim();
+                var park = PkConfig.parkName || 'your park';
+                pvBody.textContent = '';
+                if (t === 'None') {
+                    pvBody.appendChild(mk('p', 'pk-duespay-pv-text', 'See your Prime Minister to renew.'));
+                    pvBody.appendChild(mk('p', 'pk-duespay-pv-note', 'Off: no Pay dues button is shown.'));
+                    return;
+                }
+                pvBody.appendChild(mk('div', 'pk-duespay-pv-title', (t === 'PrimeMinister' ? 'How to renew dues \u2014 ' : 'Pay dues \u2014 ') + park));
+                var p = mk('p', 'pk-duespay-pv-text' + (ins ? '' : ' pk-duespay-pv-empty'));
+                if (ins) appendLinkified(p, ins); else p.textContent = 'No instructions yet.';
+                pvBody.appendChild(p);
+
+                var label, off = false, ext = false, note = '', href = null;
+                if (t === 'PrimeMinister') {
+                    var pm = dpPmName();
+                    label = 'Reach out to your local Prime Minister' + (pm ? ', ' + pm : '');
+                    off = true;
+                    note = 'Not a button members can press; it just points them to your Prime Minister.';
+                } else if (t === 'Zelle') {
+                    if (v) pvBody.appendChild(mk('p', 'pk-duespay-pv-recipient', 'Send Zelle payments to: ' + v));
+                    label = dpZelleKind(v) === 'phone' ? 'Copy phone number' : 'Copy email';
+                    off = v === '';
+                    if (off) note = 'The button stays disabled until you enter an email or phone number.';
+                } else {
+                    href = dpNormalizeUrl(t, v);
+                    label = t === 'Other' ? 'Open Dues Payment Site' : 'Pay via ' + DP_LABEL[t];
+                    ext = true;
+                    off = !href;
+                    if (!href) note = 'The button stays disabled until the link is valid.';
+                    else if (t === 'Other') note = 'This will open ' + href + ' in a new tab';
+                }
+                var btn = mk('span', 'pk-duespay-pv-btn' + (off ? ' pk-duespay-pv-btn-off' : ''));
+                if (DP_ICON[t]) btn.appendChild(icon(DP_ICON[t]));
+                btn.appendChild(document.createTextNode(label));
+                if (ext) btn.appendChild(icon('fa-solid fa-arrow-up-right-from-square'));
+                pvBody.appendChild(btn);
+                if (note) pvBody.appendChild(mk('p', 'pk-duespay-pv-note', note));
+            }
+            function dpCount(el, out, max) {
+                if (!out) return;
+                var n = el.value.length;
+                out.textContent = n + ' / ' + max;
+                out.classList.toggle('pk-duespay-count-full', n >= max);
+            }
+            function dpSyncTest() {
+                if (!testBtn) return;
+                var t = typeEl.value;
+                testBtn.hidden = !DP_LINK_TYPES[t];
+                testBtn.disabled = !dpNormalizeUrl(t, valEl.value);
+            }
+            function syncDp() {
+                var t = typeEl.value, m = meta[t];
+                gid('pk-duespay-value-row').style.display = m ? '' : 'none';
+                gid('pk-duespay-instructions-row').style.display = t === 'None' ? 'none' : '';
+                if (m) {
+                    gid('pk-duespay-value-label').textContent = m.label;
+                    valEl.placeholder = m.ph;
+                    gid('pk-duespay-value-hint').textContent = m.hint;
+                }
+                if (noteEl) { noteEl.textContent = DP_TYPE_NOTE[t] || ''; noteEl.hidden = !DP_TYPE_NOTE[t]; }
+                dpSyncTest();
+            }
+            function dpAll() {
+                dpCount(valEl, valCount, 500);
+                dpCount(txtEl, txtCount, 2000);
+                dpSyncTest();
+                dpRenderPreview();
+            }
+            typeEl.addEventListener('change', function() {
+                syncDp(); dpShowError('');
+                if (savedAsEl) savedAsEl.hidden = true;
+            });
+            valEl.addEventListener('input', function() {
+                if (savedAsEl) savedAsEl.hidden = true;
+                if (dpErrShown) dpShowError(dpValueError());
+            });
+            valEl.addEventListener('blur', function() { dpShowError(dpValueError()); });
+            if (testBtn) testBtn.addEventListener('click', function() {
+                var href = dpNormalizeUrl(typeEl.value, valEl.value);
+                if (!href) return;
+                var w = window.open(href, '_blank', 'noopener,noreferrer');
+                if (w) w.opener = null;
+            });
+            syncDp();
+
+            // Standard save button: green while the form differs from what was last saved.
+            var dpSaved = { t: typeEl.value, v: valEl.value, i: txtEl.value };
+            function dpIsDirty() { return typeEl.value !== dpSaved.t || valEl.value !== dpSaved.v || txtEl.value !== dpSaved.i; }
+            function dpRefresh() { saveDp.classList.toggle('kn-save-dirty', dpIsDirty()); }
+            ['change', 'input'].forEach(function(ev) {
+                [typeEl, valEl, txtEl].forEach(function(el) {
+                    el.addEventListener(ev, dpRefresh);
+                    el.addEventListener(ev, dpAll);
+                });
+            });
+            dpAll();
+
+            // Usage stats: loaded the first time the panel opens and after each save.
+            var statsBox = gid('pk-duespay-stats'), statsSeq = 0, statsLoaded = false;
+            function dpStatsNote(text) {
+                statsBox.textContent = '';
+                statsBox.appendChild(mk('p', 'pk-duespay-stats-note', text));
+                statsBox.hidden = false;
+            }
+            function dpLoadStats() {
+                if (!statsBox) return;
+                var seq = ++statsSeq;
+                if (dpSaved.t === 'None' || dpSaved.t === 'PrimeMinister') {
+                    dpStatsNote('Button tracking applies to online payment methods only.');
+                    return;
+                }
+                fetch(AJAX_BASE + 'duespaystats&days=90')
+                .then(function(r) { return r.json(); })
+                .then(function(d) {
+                    if (seq !== statsSeq) return;
+                    if (!d || d.status !== 0 || !d.stats) throw new Error('stats');
+                    var st = d.stats;
+                    function n(x) { return Math.max(0, parseInt(x, 10) || 0); }
+                    var days = n(st.Days), w = n(st.WindowDays), opens = n(st.Opens), presses = n(st.ButtonPresses);
+                    var players = n(st.Players), conv = n(st.Converted), pending = n(st.Pending);
+                    var eligible = Math.max(0, players - pending);
+                    function pl(c, one, many) { return c + ' ' + (c === 1 ? one : many); }
+                    var rows = [
+                        ['Viewed instructions', pl(opens, 'time', 'times')],
+                        ['Pressed the payment button', pl(players, 'member', 'members') + ' (' + pl(presses, 'press', 'presses') + ')'],
+                        ['Paid within ' + w + ' days', eligible > 0 ? conv + ' of ' + eligible + ' (' + Math.round(conv * 100 / eligible) + '%)' : '\u2014'],
+                        ['Still within the ' + w + '-day window', String(pending)]
+                    ];
+                    statsBox.textContent = '';
+                    statsBox.appendChild(mk('p', 'pk-duespay-stats-head', 'Last ' + days + ' days'));
+                    var ul = mk('ul', 'pk-duespay-stats-list');
+                    rows.forEach(function(r) {
+                        var li = mk('li');
+                        li.appendChild(mk('span', 'pk-duespay-stats-k', r[0] + ':'));
+                        li.appendChild(mk('span', 'pk-duespay-stats-v', r[1]));
+                        ul.appendChild(li);
+                    });
+                    statsBox.appendChild(ul);
+                    statsBox.hidden = false;
+                })
+                .catch(function() {
+                    if (seq !== statsSeq) return;
+                    dpStatsNote('Couldn\u2019t load usage stats.');
+                });
+            }
+            var statsHdr = gid('pk-admin-hdr-duespay'), dpBody = gid('pk-admin-body-duespay');
+            // Registered after wireToggle's listener, so the body is already toggled here.
+            if (statsHdr) statsHdr.addEventListener('click', function() {
+                if (statsLoaded || !dpBody || dpBody.style.display === 'none') return;
+                statsLoaded = true;
+                dpLoadStats();
+            });
+
+            function dpSave() {
+                pkClearFeedback('pk-admin-duespay-feedback');
+                saveDp.disabled = true;
+                var typed = valEl.value.trim();
+                // Value is always sent: the server keeps it even when the type
+                // is None/PrimeMinister, so switching back restores it.
+                var body = 'Type=' + encodeURIComponent(typeEl.value)
+                    + '&Value=' + encodeURIComponent(valEl.value)
+                    + '&Instructions=' + encodeURIComponent(txtEl.value);
+                return fetch(AJAX_BASE + 'setduespay', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
                     body: body,
                 })
                 .then(function(r) { return r.json(); })
                 .then(function(data) {
-                    saveBtn.disabled = false;
+                    saveDp.disabled = false;
                     if (data.status === 0) {
-                        pkFeedback('pk-admin-details-feedback', 'Details saved!', true);
-                        pkClearDetailsDirty();
-                        _pkDirty = true;
-                    } else {
-                        pkFeedback('pk-admin-details-feedback', data.error || 'Error saving details.', false);
+                        var t = typeEl.value, sv = typeof data.value === 'string' ? data.value : '';
+                        if (meta[t] && sv !== '') {
+                            valEl.value = sv;  // show the normalized link
+                            if (savedAsEl && sv !== typed) { savedAsEl.textContent = 'Saved as ' + sv; savedAsEl.hidden = false; }
+                        }
+                        dpShowError('');
+                        dpSaved = { t: typeEl.value, v: valEl.value, i: txtEl.value };
+                        dpRefresh();
+                        dpAll();
+                        knSaveDone(saveDp);
+                        cfg.Type = dpSaved.t; cfg.Value = dpSaved.v; cfg.Instructions = dpSaved.i;
+                        statsLoaded = true;
+                        dpLoadStats();
+                        return true;
                     }
+                    pkFeedback('pk-admin-duespay-feedback', data.error || 'Error saving dues payment.', false);
+                    return false;
                 })
                 .catch(function() {
-                    saveBtn.disabled = false;
-                    pkFeedback('pk-admin-details-feedback', 'Request failed.', false);
+                    saveDp.disabled = false;
+                    pkFeedback('pk-admin-duespay-feedback', 'Request failed.', false);
+                    return false;
                 });
-            });
-        }
+            }
+            saveDp.addEventListener('click', function() { dpSave(); });
+
+            _pkPanels.duespay = {
+                name: 'Dues Payment', hdrId: 'pk-admin-hdr-duespay', saveBtnId: 'pk-admin-duespay-save',
+                isDirty: dpIsDirty,
+                save: dpSave,
+                discard: function() {
+                    typeEl.value = dpSaved.t; valEl.value = dpSaved.v; txtEl.value = dpSaved.i;
+                    pkClearFeedback('pk-admin-duespay-feedback');
+                    dpShowError('');
+                    if (savedAsEl) savedAsEl.hidden = true;
+                    syncDp(); dpRefresh(); dpAll();
+                }
+            };
+            pkGuardPanel('duespay', 'pk-admin-body-duespay');
+        })();
 
         // Reset Waivers
         var resetBtn = gid('pk-admin-reset-waivers-btn');
@@ -20077,6 +20639,12 @@ window.orkEnsureGoogleMaps = (function() {
             kindPill.className = 'evpv-kind-pill ' + (r.is_park_event ? 'evpv-kind-park' : 'evpv-kind-kingdom');
             kindPill.innerHTML = '<i class="fas ' + kindIcon + '"></i> <span>' + escapeHtml(kindLabel) + '</span>';
             show(gid('evpv-draft-pill'), !!r.is_draft);
+            var offPill = gid('evpv-off-pill');
+            if (offPill) {
+                var isOff = r.occurrence_status === 'cancelled' || r.occurrence_status === 'postponed';
+                offPill.textContent = isOff ? r.occurrence_status.toUpperCase() : '';
+                show(offPill, isOff);
+            }
 
             // Hero
             var img = gid('evpv-heraldry');

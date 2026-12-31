@@ -304,6 +304,15 @@ var _ecFpStart = flatpickr('#ec-fp-start', Object.assign({}, _ecFpOpts, {
 		_ecPrevStartDate = sel[0];
 	}
 }));
+// An end before the start is refused by the server too; asked here so the form keeps what was typed.
+document.getElementById('ec-form').addEventListener('submit', function(e) {
+	var start = this.elements.StartDate.value, end = this.elements.EndDate.value;
+	if (start && end && end < start) {
+		e.preventDefault();
+		e.stopImmediatePropagation();
+		orkAlert('The event cannot end before it starts.', { title: 'Check the Dates' });
+	}
+});
 </script>
 
 <script>

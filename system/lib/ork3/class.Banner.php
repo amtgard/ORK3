@@ -351,14 +351,7 @@ class Banner extends Ork3
 
     private function eventStaffCanManage(int $mundaneId, int $eventId): bool
     {
-        $this->db->Clear();
-        $staffRow = $this->db->DataSet(
-            'SELECT 1 FROM ' . DB_PREFIX . 'event_staff s JOIN ' . DB_PREFIX . 'event_calendardetail cd'
-            . ' ON cd.event_calendardetail_id = s.event_calendardetail_id WHERE cd.event_id = ' . $eventId
-            . ' AND s.mundane_id = ' . $mundaneId . ' AND s.can_manage = 1 LIMIT 1'
-        );
-
-        return $staffRow && $staffRow->Next();
+        return (new EventPlanning())->CanManageEventDetail($mundaneId, $eventId, 0, 'manage');
     }
 
     private function verifyHasBanner(string $table, string $idCol, int $id, int $expected): bool

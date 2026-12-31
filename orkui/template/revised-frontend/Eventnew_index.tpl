@@ -246,12 +246,75 @@
 	// Calendar-enhancements R2: status
 	$evtStatus       = $EventStatus      ?? 'published';
 	$evtIsDraft      = ($evtStatus === 'draft');
+	// The event as a whole: its visibility, logo and banner.
 	$evtCanEditStat  = !empty($EventCanEditStatus);
+	// This occurrence: scheduled | cancelled | postponed
+	$evOccStatus     = $OccurrenceStatus     ?? 'scheduled';
+	$evOccNote       = $OccurrenceStatusNote ?? '';
+	$evIsCancelled   = ($evOccStatus === 'cancelled');
+	$checkinOpen     = $checkinOpen && !$evIsCancelled;
+	// Officers and staff only: everyone's tickets, and those who have one but no RSVP.
+	$gateTickets     = $GateTickets ?? [];
+	$paidNoRsvp      = array_filter($gateTickets, fn ($t) => $t['Rsvp'] === '');
+	$myTicket        = $MyTicket ?? null;
 ?>
 
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>revised-frontend/style/revised.css?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/style/revised.css') ?>">
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>revised-frontend/style/event-board.css?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/style/event-board.css') ?>">
 <style>
+.ev-share-btn { display:inline-flex; align-items:center; gap:7px; padding:7px 13px; border-radius:7px;
+	border:1px solid #c9ced6; background:#f3f5f8; color:#2d3748; font-size:13px; font-weight:600;
+	cursor:pointer; line-height:1; transition:background .15s,border-color .15s; }
+.ev-share-btn:hover { background:#e8ecf1; border-color:#aab2bd; }
+.ev-share-btn.is-shared { background:#e6f4ea; border-color:#9bd3ad; color:#1f6b3a; }
+.ev-share-wrap { position:relative; display:inline-block; }
+.ev-share-menu { position:absolute; z-index:50; top:calc(100% + 6px); left:0; min-width:220px;
+	background:#fff; border:1px solid #d4d9e0; border-radius:8px; box-shadow:0 6px 22px rgba(0,0,0,.14);
+	padding:6px; }
+.ev-share-row { display:flex; align-items:center; gap:9px; padding:8px 9px; border-radius:6px;
+	font-size:13px; color:#2d3748; cursor:pointer; }
+.ev-share-row:hover { background:#f1f4f8; }
+.ev-share-row input { width:15px; height:15px; cursor:pointer; }
+html[data-theme="dark"] .ev-share-btn { background:#2a2f37; border-color:#444b56; color:#e3e7ee; }
+html[data-theme="dark"] .ev-share-btn:hover { background:#333a44; border-color:#566070; }
+html[data-theme="dark"] .ev-share-btn.is-shared { background:#1f3a29; border-color:#2f6b45; color:#9be3b4; }
+/* Already-shared: hovering (or keyboard focus) reveals a red "Stop Sharing?" affordance; clicking unshares.
+   The resting label stays in flow (visibility, not display) so the button keeps its width: the hero
+   row is right-aligned, and a button that shrinks on hover slides out from under the pointer, so the
+   left half could never be clicked. The stop label is overlaid, centred, on the same footprint. */
+.ev-share-btn.is-shared { position:relative; }
+.ev-share-btn .ev-share-stop-label { display:none; position:absolute; inset:0; align-items:center; justify-content:center; gap:7px; }
+.ev-share-btn.is-shared:hover,
+.ev-share-btn.is-shared:focus-visible { background:#fdeaea; border-color:#e2a3a3; color:#b02a2a; }
+.ev-share-btn.is-shared:hover .ev-share-ic-on, .ev-share-btn.is-shared:hover .ev-share-label,
+.ev-share-btn.is-shared:focus-visible .ev-share-ic-on, .ev-share-btn.is-shared:focus-visible .ev-share-label { visibility:hidden; }
+.ev-share-btn.is-shared:hover .ev-share-stop-label,
+.ev-share-btn.is-shared:focus-visible .ev-share-stop-label { display:inline-flex; }
+html[data-theme="dark"] .ev-share-btn.is-shared:hover,
+html[data-theme="dark"] .ev-share-btn.is-shared:focus-visible { background:#3a1f1f; border-color:#7a3a3a; color:#f3a6a6; }
+html[data-theme="dark"] .ev-share-menu { background:#23272e; border-color:#3a414b; box-shadow:0 6px 22px rgba(0,0,0,.5); }
+html[data-theme="dark"] .ev-share-row { color:#e3e7ee; }
+html[data-theme="dark"] .ev-share-row:hover { background:#2d333c; }
+/* Kingdoms this event has been shared INTO (shown to the event's own managers). */
+.ev-sharedinto { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin:10px 0 0;
+	font-size:12.5px; color:#4a5568; }
+.ev-sharedinto-head { font-weight:600; color:#2d3748; }
+.ev-sharedinto-head i { margin-right:5px; opacity:.7; }
+.ev-sharedinto-list { display:flex; flex-wrap:wrap; gap:6px; }
+.ev-sharedinto-chip { display:inline-flex; align-items:center; gap:6px; padding:3px 5px 3px 9px;
+	border:1px solid #9bd3ad; background:#e6f4ea; color:#1f6b3a; border-radius:999px; font-weight:600; }
+.ev-sharedinto-revoke { display:inline-flex; align-items:center; justify-content:center;
+	width:18px; height:18px; padding:0; border:none; border-radius:50%; cursor:pointer;
+	background:transparent; color:#1f6b3a; font-size:11px; line-height:1;
+	transition:background .15s, color .15s; }
+.ev-sharedinto-revoke:hover, .ev-sharedinto-revoke:focus-visible { background:#fdeaea; color:#b02a2a; }
+.ev-sharedinto-revoke[disabled] { opacity:.5; cursor:default; }
+html[data-theme="dark"] .ev-sharedinto { color:#b6bdc9; }
+html[data-theme="dark"] .ev-sharedinto-head { color:#e3e7ee; }
+html[data-theme="dark"] .ev-sharedinto-chip { background:#1f3a29; border-color:#2f6b45; color:#9be3b4; }
+html[data-theme="dark"] .ev-sharedinto-revoke { color:#9be3b4; }
+html[data-theme="dark"] .ev-sharedinto-revoke:hover,
+html[data-theme="dark"] .ev-sharedinto-revoke:focus-visible { background:#3a1f1f; color:#f3a6a6; }
 .ev-export-bar { display: flex; justify-content: flex-end; gap: 6px; margin-bottom: 10px; }
 .ev-checkin-locked { display:flex; align-items:flex-start; gap:10px; background:#fffbeb; border:1px solid #f6e05e; border-radius:7px; padding:11px 14px; margin-bottom:14px; font-size:13px; color:#744210; line-height:1.45; }
 .ev-checkin-locked i { color:#d69e2e; margin-top:1px; flex-shrink:0; }
@@ -742,7 +805,7 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 	$_heroClasses = 'ev-hero';
 	if ($bannerUrl)        $_heroClasses .= ' ev-hero-has-banner';
 	if ($bannerUrl && $bannerVignette) $_heroClasses .= ' ev-hero-vignette';
-	if ($canManage)        $_heroClasses .= ' ev-hero-editable';
+	if ($evtCanEditStat)   $_heroClasses .= ' ev-hero-editable';
 	$_showLogo = !$bannerUrl || $bannerShowLogo;
 	$_bgStyle = '';
 	if ($_heroBgUrl) {
@@ -754,7 +817,7 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 ?>
 <div class="<?= $_heroClasses ?>" id="ev-hero">
 	<div class="ev-hero-bg"<?php if ($_bgStyle): ?> style="<?= $_bgStyle ?>"<?php endif; ?>></div>
-	<?php if ($canManage): ?>
+	<?php if ($evtCanEditStat): ?>
 	<button type="button" class="ev-banner-edit-btn" onclick="evOpenBannerModal()" aria-label="<?= $bannerUrl ? 'Update Banner Image' : 'Add Banner Image' ?>">
 		<i class="fas fa-image"></i>
 		<span class="ev-banner-edit-label"> <?= $bannerUrl ? 'Update Banner Image' : 'Add Banner Image' ?></span>
@@ -770,7 +833,7 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 				onerror="this.src='<?= HTTP_EVENT_HERALDRY ?>00000.jpg'"
 				alt="<?= $eventName ?> logo"
 				crossorigin="anonymous">
-			<?php if ($canManage): ?>
+			<?php if ($evtCanEditStat): ?>
 			<button type="button" class="ev-heraldry-edit-btn" onclick="evOpenImgModal()" aria-label="Change logo"><i class="fas fa-camera"></i></button>
 			<?php endif; ?>
 		</div>
@@ -784,10 +847,13 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 					<i class="fas fa-calendar-alt"></i> <?= htmlspecialchars($dateBadgeText) ?>
 				</span>
 				<?php endif; ?>
-				<?php if (!$isOngoing): ?>
+				<?php if (!$isOngoing && !($isUpcoming && $evOccStatus !== 'scheduled')): ?>
 				<span class="ev-badge <?= $isUpcoming ? 'ev-badge-green' : 'ev-badge-gray' ?>">
 					<?= $isUpcoming ? '<i class="fas fa-clock"></i> Upcoming' : '<i class="fas fa-history"></i> Past' ?>
 				</span>
+				<?php endif; ?>
+				<?php if ($evOccStatus !== 'scheduled'): ?>
+				<span class="ev-badge ev-badge-off"><i class="fas fa-<?= $evIsCancelled ? 'ban' : 'hourglass-half' ?>"></i> <?= $evIsCancelled ? 'Cancelled' : 'Postponed' ?></span>
 				<?php endif; ?>
 				<span class="ev-badge ev-badge-blue">
 					<i class="fas fa-<?= $parkId > 0 ? 'tree' : 'crown' ?>"></i>
@@ -825,6 +891,9 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 			<button class="ev-btn ev-btn-white" type="button" id="ev-share-btn" onclick="evShareUrl(this)" data-tip="Copy link to this event">
 				<i class="fas fa-share-alt"></i> Share
 			</button>
+			<?php if ($canManageAttendance && $checkinOpen && !$isPastEvent): ?>
+			<a class="ev-btn ev-btn-white" href="<?= UIR ?>Event/gate/<?= $eventId ?>/<?= $detailId ?>" style="text-decoration:none"><i class="fas fa-door-open"></i> Gate Mode</a>
+			<?php endif; ?>
 			<?php if ($CanManageEvent ?? false): ?>
 			<button class="ev-btn ev-btn-outline ev-edit-details-btn" type="button" onclick="evOpenEditModal()" aria-label="Edit Details">
 				<i class="fas fa-pencil-alt"></i><span class="ev-edit-details-label"> Edit Details</span>
@@ -835,7 +904,54 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 				<i class="fas fa-eye-slash"></i><span class="ev-hide-draft-label"> Hide as draft</span>
 			</button>
 			<?php endif; ?>
-			<?php if ($loggedIn && !$isPastEvent): ?>
+				<?php if (!empty($ShareableKingdoms)): ?>
+					<?php if (count($ShareableKingdoms) === 1): $sk = $ShareableKingdoms[0]; ?>
+						<button type="button"
+							class="ev-share-btn<?= $sk['IsShared'] ? ' is-shared' : '' ?>"
+							id="ev-share-single"
+							data-event="<?= (int)$event_id ?>"
+							data-kingdom="<?= (int)$sk['KingdomId'] ?>"
+							data-kingdom-name="<?= htmlspecialchars($sk['KingdomName']) ?>"
+							data-shared="<?= $sk['IsShared'] ? '1' : '0' ?>"
+							data-share-tip="Show this event on <?= htmlspecialchars($sk['KingdomName']) ?>'s events list"
+							<?php if (!$sk['IsShared']): ?>data-tip="Show this event on <?= htmlspecialchars($sk['KingdomName']) ?>'s events list"<?php endif; ?>
+							onclick="evToggleShare(this)">
+							<i class="fas fa-share-alt ev-share-ic-on"></i>
+							<span class="ev-share-label"><?= $sk['IsShared'] ? 'Shared with ' . htmlspecialchars($sk['KingdomName']) : 'Share with My Kingdom' ?></span>
+							<span class="ev-share-stop-label"><i class="fas fa-ban"></i> Stop Sharing?</span>
+						</button>
+					<?php else: ?>
+						<div class="ev-share-wrap">
+							<button type="button" class="ev-share-btn" onclick="evToggleShareMenu(this)">
+								<i class="fas fa-share-alt"></i> <span class="ev-share-label">Share with my kingdom(s)</span>
+								<i class="fas fa-caret-down" style="margin-left:6px"></i>
+							</button>
+							<div class="ev-share-menu" id="ev-share-menu" hidden>
+								<?php foreach ($ShareableKingdoms as $sk): ?>
+									<label class="ev-share-row">
+										<input type="checkbox"
+											class="ev-share-check"
+											data-event="<?= (int)$event_id ?>"
+											data-kingdom="<?= (int)$sk['KingdomId'] ?>"
+											<?= $sk['IsShared'] ? 'checked' : '' ?>
+											onchange="evToggleShare(this)">
+										<span><?= htmlspecialchars($sk['KingdomName']) ?></span>
+									</label>
+								<?php endforeach; ?>
+							</div>
+						</div>
+					<?php endif; ?>
+				<?php endif; ?>
+			<?php if ($loggedIn && !$isPastEvent && $evIsCancelled): ?>
+			<?php if ($userAttending): ?>
+			<?php // Sending the status they already have takes the RSVP back. ?>
+			<form method="post" action="<?= UIR ?>Event/detail/<?= $eventId ?>/<?= $detailId ?>/rsvp" style="margin:0;display:inline-flex">
+				<button type="submit" name="status" value="<?= $userAttending === 'interested' ? 'interested' : 'going' ?>" class="ev-btn ev-btn-outline">
+					<i class="fas fa-times-circle"></i> Remove my RSVP
+				</button>
+			</form>
+			<?php endif; ?>
+			<?php elseif ($loggedIn && !$isPastEvent): ?>
 			<form method="post" action="<?= UIR ?>Event/detail/<?= $eventId ?>/<?= $detailId ?>/rsvp" style="margin:0;display:inline-flex;gap:6px">
 				<button type="submit" name="status" value="going"
 					class="ev-btn <?= $userAttending === 'going' ? 'ev-btn-primary' : 'ev-btn-outline' ?>">
@@ -853,6 +969,33 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 	</div>
 </div>
 
+<?php // ---- KINGDOMS THIS EVENT IS SHARED INTO (event managers only) ---- ?>
+<?php if (!empty($SharedIntoKingdoms)): ?>
+<div class="ev-sharedinto" id="ev-sharedinto">
+	<span class="ev-sharedinto-head"><i class="fas fa-share-alt"></i>Shared with:</span>
+	<span class="ev-sharedinto-list">
+		<?php foreach ($SharedIntoKingdoms as $sik): ?>
+		<?php // An orphaned share row (kingdom deleted) joins to an empty name; label it
+		      // rather than rendering a bare x with a nonsense tooltip. ?>
+		<?php $sikName = $sik['KingdomName'] !== '' ? $sik['KingdomName'] : '(unknown kingdom)'; ?>
+		<span class="ev-sharedinto-chip">
+			<?= htmlspecialchars($sikName) ?>
+			<?php if (!empty($sik['CanRevoke'])): ?>
+			<button type="button" class="ev-sharedinto-revoke"
+				data-event="<?= (int)$event_id ?>"
+				data-kingdom="<?= (int)$sik['KingdomId'] ?>"
+				data-tip="Stop showing this event on <?= htmlspecialchars($sikName) ?>'s events list"
+				aria-label="Stop sharing this event with <?= htmlspecialchars($sikName) ?>"
+				onclick="evRevokeShare(this)">
+				<i class="fas fa-times"></i>
+			</button>
+			<?php endif; ?>
+		</span>
+		<?php endforeach; ?>
+	</span>
+</div>
+<?php endif; ?>
+
 <?php // ---- DRAFT BANNER (visible to editors) ---- ?>
 <?php if ($evtIsDraft): ?>
 <div class="ev-draft-banner">
@@ -864,6 +1007,31 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 	<button type="button" class="ev-draft-publish-btn" onclick="evSetEventStatus(<?= $eventId ?>, 'published', this)">
 		<i class="fas fa-paper-plane"></i> Publish
 	</button>
+	<?php endif; ?>
+</div>
+<?php endif; ?>
+
+<?php // ---- THIS VIEWER'S OWN TICKET (nobody else is shown it) ---- ?>
+<?php if ($myTicket): ?>
+<div class="ev-my-ticket"><?php $_ticket = $myTicket; include __DIR__ . '/_event_ticket_prompt.tpl'; ?></div>
+<?php endif; ?>
+
+<?php // ---- CANCELLED / POSTPONED BANNER (visible to everyone) ---- ?>
+<?php if ($evOccStatus !== 'scheduled'): ?>
+<div class="ev-off-banner ev-off-<?= $evIsCancelled ? 'cancelled' : 'postponed' ?>" role="status">
+	<div class="ev-off-banner-text">
+		<i class="fas fa-<?= $evIsCancelled ? 'ban' : 'hourglass-half' ?>"></i>
+		<strong><?= $evIsCancelled ? 'Cancelled' : 'Postponed' ?></strong> —
+		<?= $evIsCancelled ? 'this event is not happening.' : 'this event will not happen on the date shown. A new date has not been set.' ?>
+		<?php if ($evOccNote !== ''): ?>
+		<div class="ev-off-banner-note"><?= nl2br(htmlspecialchars($evOccNote)) ?></div>
+		<?php endif; ?>
+	</div>
+	<?php if ($canManage): ?>
+	<div class="ev-off-banner-actions">
+		<button type="button" class="ev-off-btn" onclick="evOpenOccStatusModal()">Edit note</button>
+		<button type="button" class="ev-off-btn" onclick="evPutBackOn(this)">Put back on</button>
+	</div>
 	<?php endif; ?>
 </div>
 <?php endif; ?>
@@ -1559,6 +1727,9 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 						<i class="fas fa-list-alt"></i> Attendance Report
 					</a>
 					<?php endif; ?>
+					<?php if ($canManageAttendance): ?>
+					<a class="ev-icon-btn" style="display:inline-flex;align-items:center;gap:6px;text-decoration:none" href="<?= UIR ?>Event/gate/<?= $eventId ?>/<?= $detailId ?>"><i class="fas fa-door-open"></i> Gate Mode</a>
+					<?php endif; ?>
 					<?php if ($canManageAttendance && $checkinOpen): ?>
 					<button type="button" class="ev-icon-btn" id="ev-signin-link-open-btn"
 						<?php if ($isPastEvent): ?>disabled data-tip="This event has ended — sign-in links can no longer be generated."<?php else: ?>data-tip="Sign-in Link" onclick="evOpenSigninLinkModal()"<?php endif; ?>
@@ -1569,7 +1740,7 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 				</div>
 				<?php if ($canManageAttendance): ?>
 				<?php if (!$checkinOpen): ?>
-				<div class="ev-checkin-locked"><i class="fas fa-clock"></i> Sign-ins for this event can be processed starting on <?= htmlspecialchars($checkinOpenLabel) ?>.</div>
+				<div class="ev-checkin-locked"><?php if ($evIsCancelled): ?><i class="fas fa-ban"></i> This event has been cancelled, so sign-ins are closed.<?php else: ?><i class="fas fa-clock"></i> Sign-ins for this event can be processed starting on <?= htmlspecialchars($checkinOpenLabel) ?>.<?php endif; ?></div>
 				<?php else: ?>
 				<div class="ev-att-form">
 					<h4><i class="fas fa-plus-circle" style="margin-right:6px;color:#276749"></i>Add Attendance <button type="button" class="orkdoc-help-btn" data-tip="Learn more about RSVP &amp; Event Attendance in the ORK help library." aria-label="Learn more about RSVP &amp; Event Attendance in the ORK help library." onclick="if(window.orkDocOpen)orkDocOpen('rsvp-attendance')"><i class="fa-brands fa-readme" aria-hidden="true"></i></button></h4>
@@ -1667,9 +1838,9 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 			<?php // ---- RSVPs Tab ---- ?>
 			<div class="ev-tab-panel" id="ev-tab-rsvp">
 				<?php if (!$checkinOpen): ?>
-				<div class="ev-checkin-locked"><i class="fas fa-clock"></i> Sign-ins for this event can be processed starting on <?= htmlspecialchars($checkinOpenLabel) ?>.</div>
+				<div class="ev-checkin-locked"><?php if ($evIsCancelled): ?><i class="fas fa-ban"></i> This event has been cancelled, so sign-ins are closed.<?php else: ?><i class="fas fa-clock"></i> Sign-ins for this event can be processed starting on <?= htmlspecialchars($checkinOpenLabel) ?>.<?php endif; ?></div>
 				<?php endif; ?>
-				<div style="display:flex;align-items:center;justify-content:space-between;margin:0 0 12px">
+				<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:0 0 12px">
 					<p class="ev-rsvp-summary" style="font-size:.95em;color:#4a5568;margin:0">
 						<i class="fas fa-check-circle ev-rsvp-going-icon" style="margin-right:4px;color:#276749"></i>
 						<strong><?= $rsvpCounts['going'] ?></strong> Going
@@ -1678,6 +1849,10 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 						<strong><?= $rsvpCounts['interested'] ?></strong> Interested
 					</p>
 					<div style="display:flex;gap:6px">
+						<?php if ($canManageAttendance): ?>
+						<a class="ev-icon-btn" style="display:inline-flex;align-items:center;gap:6px;text-decoration:none" href="<?= UIR ?>Event/gate/<?= $eventId ?>/<?= $detailId ?>"><i class="fas fa-door-open"></i> Gate Mode</a>
+						<button type="button" class="ev-icon-btn" style="display:inline-flex;align-items:center;gap:6px" data-pay="0"><i class="fas fa-receipt"></i> Add Paid Ticket</button>
+						<?php endif; ?>
 						<button class="ev-icon-btn" data-tip="Export CSV" onclick="evExportRsvpCsv()"><i class="fas fa-download"></i></button>
 						<button class="ev-icon-btn" data-tip="Print" onclick="evPrintRsvp()"><i class="fas fa-print"></i></button>
 					</div>
@@ -1701,6 +1876,7 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 									<span class="ev-rsvp-th-tooltip" style="font-size:11px;color:#a0aec0;margin-left:2px">(?)<span class="ev-rsvp-th-tip">This column indicates that the player's profile is marked as having a waiver. Please follow your kingdom, park, and/or event policy for confirming or completing waivers at check-in if necessary.</span></span>
 								</th>
 									<?php if ($canManageAttendance): ?>
+									<th>Paid for</th>
 									<th style="text-align:right;white-space:nowrap">
 										<label style="display:block;font-size:10px;font-weight:600;color:#718096;text-transform:uppercase;letter-spacing:.04em;margin-bottom:3px">Sign-in Credits</label>
 										<input type="number" id="ev-rsvp-credits" value="1" min="0.25" step="0.25"
@@ -1713,7 +1889,7 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 						<tbody>
 							<?php foreach ($rsvpList as $attendee): ?>
 							<tr>
-								<td><a href="<?= UIR ?>Player/profile/<?= $attendee['MundaneId'] ?>"><?= htmlspecialchars($attendee['Persona']) ?></a><?php if (!empty($attendee['IsLegend'])): ?> <span class="legend-pill">Legend</span><?php endif; ?></td>
+								<td><a href="<?= UIR ?>Player/profile/<?= $attendee['MundaneId'] ?>"><?= htmlspecialchars($attendee['Persona']) ?></a><?php if (!empty($attendee['IsLegend'])): ?> <span class="legend-pill">Legend</span><?php endif; ?><?php if (!empty($attendee['Banned'])): ?> <span class="ev-off-pill">BANNED</span><?php endif; ?></td>
 								<td style="white-space:nowrap"><?php if (!empty($attendee['KingdomId']) && !empty($attendee['KingdomAbbr'])): ?><a href="<?= UIR ?>Kingdom/profile/<?= (int)$attendee['KingdomId'] ?>" target="_blank" rel="noopener"><?= htmlspecialchars($attendee['KingdomAbbr']) ?></a><?php else: ?><?= htmlspecialchars($attendee['KingdomAbbr'] ?? '') ?><?php endif; ?></td>
 								<td style="white-space:nowrap"><?php if (!empty($attendee['ParkId']) && !empty($attendee['ParkAbbr'])): ?><a href="<?= UIR ?>Park/profile/<?= (int)$attendee['ParkId'] ?>" target="_blank" rel="noopener"><?= htmlspecialchars($attendee['ParkAbbr']) ?></a><?php else: ?><?= htmlspecialchars($attendee['ParkAbbr'] ?? '') ?><?php endif; ?></td>
 								<td style="white-space:nowrap">
@@ -1731,6 +1907,7 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 									<?php endif; ?>
 								</td>
 								<?php if ($canManageAttendance): ?>
+								<td class="ev-pay-cell" data-paid="<?= (int)$attendee['MundaneId'] ?>"><span class="ev-pay-for"><?= htmlspecialchars(implode(', ', ($gateTickets[$attendee['MundaneId']]['Tickets'] ?? []))) ?></span><?php if (empty($attendee['IsLegend'])): ?> <button type="button" class="ev-pay-btn" data-pay="<?= (int)$attendee['MundaneId'] ?>" data-persona="<?= htmlspecialchars($attendee['Persona'], ENT_QUOTES) ?>"><?= ($gateTickets[$attendee['MundaneId']]['Tickets'] ?? []) ? 'Edit' : 'Mark paid' ?></button><?php endif; ?></td>
 								<td style="text-align:right;white-space:nowrap">
 									<?php if (empty($attendee['IsLegend'])): ?>
 									<?php if (!isset($checkedInIds[$attendee['MundaneId']]) && $checkinOpen && !empty($attendee['LastClassId'])): ?>
@@ -1759,7 +1936,7 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 							<?php endforeach; ?>
 						</tbody>
 					</table>
-				<?php elseif ($rsvpCount === 0): ?>
+				<?php elseif ($rsvpCount === 0 && !$paidNoRsvp): ?>
 				<?php // Keyed on the COUNT, not the list: the roster list is only
 				      // populated for attendance managers, so a plain player on an
 				      // event with RSVPs used to see the counts contradicted by a
@@ -1767,6 +1944,23 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 				<div class="ev-empty">
 					<i class="fas fa-calendar-check" style="margin-right:6px"></i><?php echo $isPastEvent ? 'No RSVPs' : 'No RSVPs yet' ?>
 				</div>
+				<?php endif; ?>
+				<?php if ($paidNoRsvp): ?>
+				<h4 class="ev-paid-hdr">Paid, no RSVP (<?= count($paidNoRsvp) ?>)</h4>
+				<p class="ev-paid-note">Only officers and event staff see this. Each of them has been asked to join the RSVP list.</p>
+				<table class="ev-table" id="ev-paid-table">
+					<thead><tr><th>Player</th><th>Park</th><th>Paid for</th><th></th></tr></thead>
+					<tbody>
+						<?php foreach ($paidNoRsvp as $_pid => $_paid): ?>
+						<tr>
+							<td><a href="<?= UIR ?>Player/profile/<?= (int)$_pid ?>"><?= htmlspecialchars($_paid['Persona']) ?></a><?php if ($_paid['Banned']): ?> <span class="ev-off-pill">BANNED</span><?php endif; ?></td>
+							<td><?= htmlspecialchars($_paid['Abbr']) ?></td>
+							<td class="ev-pay-cell" data-paid="<?= (int)$_pid ?>"><span class="ev-pay-for"><?= htmlspecialchars(implode(', ', $_paid['Tickets'])) ?></span> <button type="button" class="ev-pay-btn" data-pay="<?= (int)$_pid ?>" data-persona="<?= htmlspecialchars($_paid['Persona'], ENT_QUOTES) ?>"><?= $_paid['Tickets'] ? 'Edit' : 'Mark paid' ?></button></td>
+							<td style="text-align:right"><?= $_paid['AttendanceId'] > 0 ? 'Checked in' : '' ?></td>
+						</tr>
+						<?php endforeach; ?>
+					</tbody>
+				</table>
 				<?php endif; ?>
 			</div><!-- /.ev-tab-panel -->
 
@@ -1883,7 +2077,7 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 			<?php if ($canManage): ?>
 			<div class="ev-tab-panel" id="ev-tab-admin">
 				<?php if (!$checkinOpen): ?>
-				<div class="ev-checkin-locked"><i class="fas fa-clock"></i> Sign-ins for this event can be processed starting on <?= htmlspecialchars($checkinOpenLabel) ?>.</div>
+				<div class="ev-checkin-locked"><?php if ($evIsCancelled): ?><i class="fas fa-ban"></i> This event has been cancelled, so sign-ins are closed.<?php else: ?><i class="fas fa-clock"></i> Sign-ins for this event can be processed starting on <?= htmlspecialchars($checkinOpenLabel) ?>.<?php endif; ?></div>
 				<?php endif; ?>
 				<ul style="margin:0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:8px">
 					<li>
@@ -1891,7 +2085,15 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 							<i class="fas fa-key"></i> Roles &amp; Permissions
 						</a>
 					</li>
+					<li>
+						<button type="button" class="ev-admin-link-btn" onclick="evOpenOccStatusModal()">
+							<i class="fas fa-ban"></i> <?= $evOccStatus === 'scheduled' ? 'Cancel or Postpone' : 'Change Cancellation' ?>
+						</button>
+					</li>
 				</ul>
+				<h4 class="ev-hist-title"><i class="fas fa-history"></i> History</h4>
+				<div id="ev-hist" class="ev-hist" aria-live="polite"></div>
+				<button type="button" id="ev-hist-more" class="ev-btn ev-btn-outline ev-hist-more" style="display:none">Show older changes</button>
 			</div><!-- /.ev-tab-panel -->
 			<?php endif; ?>
 
@@ -2088,8 +2290,11 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 					<button type="button" class="ev-modal-btn-delete ev-modal-btn-delete-disabled" disabled>
 						<i class="fas fa-trash-alt" style="margin-right:5px"></i>Delete Occurrence
 					</button>
-					<span class="ev-del-detail-tooltip">You cannot delete an event that has associated attendance or RSVP data.</span>
+					<span class="ev-del-detail-tooltip">You cannot delete an event that has associated attendance or RSVP data. You can cancel it instead.</span>
 				</span>
+<?php endif; ?>
+<?php if ($evOccStatus === 'scheduled'): ?>
+				<button type="button" class="ev-modal-btn-cancel" onclick="evOpenOccStatusModal()">Cancel or Postpone Event</button>
 <?php endif; ?>
 			</div>
 			<div style="display:flex;gap:8px">
@@ -2101,6 +2306,44 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 		</div>
 	</div>
 </div><!-- /.ev-edit-modal -->
+
+<div class="ev-modal-overlay" id="ev-occ-modal" role="dialog" aria-modal="true" aria-labelledby="ev-occ-title">
+	<div class="ev-modal" style="max-width:480px">
+		<div class="ev-modal-header">
+			<h3 id="ev-occ-title"><i class="fas fa-ban" style="margin-right:8px"></i>Cancel or Postpone <button type="button" class="orkdoc-help-btn" data-tip="Learn more about Creating Events in the ORK help library." aria-label="Learn more about Creating Events in the ORK help library." onclick="if(window.orkDocOpen)orkDocOpen('creating-events')"><i class="fa-brands fa-readme" aria-hidden="true"></i></button></h3>
+			<button class="ev-modal-close" type="button" onclick="evCloseOccStatusModal()" aria-label="Close">&times;</button>
+		</div>
+		<form id="ev-occ-form" onsubmit="evSaveOccStatus(); return false;">
+			<div class="ev-modal-body">
+				<div class="ev-occ-choices">
+					<label><input type="radio" name="OccurrenceStatus" value="cancelled"<?= $evOccStatus !== 'postponed' ? ' checked' : '' ?>> <span><strong>Cancelled</strong><br>It is not happening. No one can RSVP.</span></label>
+					<label><input type="radio" name="OccurrenceStatus" value="postponed"<?= $evOccStatus === 'postponed' ? ' checked' : '' ?>> <span><strong>Postponed</strong><br>It will happen later. RSVPs stay open.</span></label>
+				</div>
+				<div class="ev-modal-row">
+					<div class="ev-modal-field">
+						<label for="ev-occ-note">Note (optional, shown to everyone)</label>
+						<textarea id="ev-occ-note" name="Note" maxlength="500" rows="3" placeholder="The site is closed because of flooding."><?= htmlspecialchars($evOccNote) ?></textarea>
+					</div>
+				</div>
+				<p class="ev-occ-hint">
+					<?php if ($isPastEvent): ?>
+					This event is over, so no one will be notified.
+					<?php elseif ($evtIsDraft): ?>
+					This event is a draft, so no one will be notified.
+					<?php elseif ($rsvpCount > 0): ?>
+					<?= (int)$rsvpCount ?> <?= (int)$rsvpCount === 1 ? 'person has' : 'people have' ?> RSVP'd. They get a notification when the status changes, but not when you only edit the note.
+					<?php else: ?>
+					No one has RSVP'd yet, so there is no one to notify.
+					<?php endif; ?>
+				</p>
+			</div>
+			<div class="ev-modal-footer">
+				<button type="button" class="ev-modal-btn-cancel" onclick="evCloseOccStatusModal()">Close</button>
+				<button type="submit" class="ev-modal-btn-save" id="ev-occ-save">Save</button>
+			</div>
+		</form>
+	</div>
+</div><!-- /#ev-occ-modal -->
 
 <?php endif; ?>
 
@@ -2145,6 +2388,26 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 		</form>
 	</div>
 </div><!-- /.ev-checkin-modal -->
+
+<div class="ev-modal-overlay" id="ev-pay-modal" role="dialog" aria-modal="true" aria-labelledby="ev-pay-title">
+	<div class="ev-modal" style="max-width:480px">
+		<div class="ev-modal-header">
+			<h3><span id="ev-pay-title">Payments</span> <button type="button" class="orkdoc-help-btn" data-tip="Learn more about Event Payments &amp; Paid Tickets in the ORK help library." aria-label="Learn more about Event Payments &amp; Paid Tickets in the ORK help library." onclick="if(window.orkDocOpen)orkDocOpen('event-payments')"><i class="fa-brands fa-readme" aria-hidden="true"></i></button></h3>
+			<button class="ev-modal-close" type="button" data-close aria-label="Close">&times;</button>
+		</div>
+		<div class="ev-modal-body" id="ev-pay-body"></div>
+		<div class="ev-modal-footer">
+			<button type="button" class="ev-modal-btn-cancel" data-close>Close</button>
+			<button type="button" class="ev-modal-btn-save" id="ev-pay-save" disabled>Record payment</button>
+		</div>
+	</div>
+</div>
+<script>window.EvPayConfig = <?= json_encode([
+	'uir' => UIR,
+	'path' => $eventId . '/' . $detailId,
+	'ticketTypes' => array_map(fn ($f) => ['Type' => (string)$f['AdmissionType'], 'Cost' => (float)$f['Cost']], $eventFees),
+], JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) ?>;</script>
+<script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/event-payments.js?v=<?= filemtime(__DIR__ . '/script/event-payments.js') ?>"></script>
 <?php endif; ?>
 
 <!-- Markdown Help Modal -->
@@ -2256,6 +2519,121 @@ function evShareFallback(url, btn) {
 function evCopyScheduleLink(btn) {
 	if (typeof window.evWriteHash === 'function') window.evWriteHash('ev-tab-schedule');
 	evShareUrl(btn);
+}
+
+function evToggleShareMenu(btn) {
+	var menu = document.getElementById('ev-share-menu');
+	if (menu) menu.hidden = !menu.hidden;
+}
+document.addEventListener('click', function(e) {
+	var menu = document.getElementById('ev-share-menu');
+	if (menu && !menu.hidden && !e.target.closest('.ev-share-wrap')) menu.hidden = true;
+});
+function evToggleShare(el) {
+	var eventId = el.dataset.event;
+	var kingdomId = el.dataset.kingdom;
+	var isCheckbox = el.tagName === 'INPUT';
+	// For checkbox, the desired action is determined by its new checked state:
+	var doShare = isCheckbox ? el.checked : (el.dataset.shared !== '1');
+	var action = doShare ? 'share' : 'unshare';
+	var body = 'KingdomId=' + encodeURIComponent(kingdomId);
+	if (isCheckbox) el.disabled = true; else el.style.pointerEvents = 'none';
+	fetch('<?= UIR ?>EventAjax/share/' + encodeURIComponent(eventId) + '/' + action, {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+		body: body
+	})
+	.then(function(r){ return r.json(); })
+	.then(function(d){
+		if (d.status !== 0) { throw new Error(d.error || 'Share failed'); }
+		if (isCheckbox) {
+			el.disabled = false;
+		} else {
+			el.dataset.shared = doShare ? '1' : '0';
+			el.classList.toggle('is-shared', doShare);
+			el.style.pointerEvents = '';
+			var lbl = el.querySelector('.ev-share-label');
+			var kname = el.dataset.kingdomName || 'My Kingdom';
+			if (lbl) lbl.textContent = doShare ? ('Shared with ' + kname) : 'Share with My Kingdom';
+			// Keep the informational tip only while NOT shared; when shared the red
+			// hover state ("Stop Sharing?") already explains the click.
+			if (doShare) { el.removeAttribute('data-tip'); }
+			else if (el.dataset.shareTip) { el.setAttribute('data-tip', el.dataset.shareTip); }
+		}
+		// Keep the "Shared with:" chip list in step with the hero control.
+		if (!doShare) { evDropSharedIntoChip(el.dataset.kingdom); }
+	})
+	.catch(function(err){
+		console.error('[evToggleShare]', err);
+		if (isCheckbox) { el.checked = !el.checked; el.disabled = false; }
+		else { el.style.pointerEvents = ''; }
+	});
+}
+
+// --- Keeping the two share surfaces in step -------------------------------
+// The hero button/menu and the "Shared with:" chip list can both represent the
+// same kingdom. Whichever one performs the change updates the other, so the page
+// never shows "Shared with X" next to a list that no longer contains X.
+
+// Reset the hero control for a kingdom to the not-shared state.
+function evSyncHeroControl(kingdomId, isShared) {
+	var check = document.querySelector('.ev-share-check[data-kingdom="' + kingdomId + '"]');
+	if (check) { check.checked = isShared; }
+	var single = document.getElementById('ev-share-single');
+	if (single && single.dataset.kingdom === String(kingdomId)) {
+		single.dataset.shared = isShared ? '1' : '0';
+		single.classList.toggle('is-shared', isShared);
+		var lbl = single.querySelector('.ev-share-label');
+		var kname = single.dataset.kingdomName || 'My Kingdom';
+		if (lbl) { lbl.textContent = isShared ? ('Shared with ' + kname) : 'Share with My Kingdom'; }
+		if (isShared) { single.removeAttribute('data-tip'); }
+		else if (single.dataset.shareTip) { single.setAttribute('data-tip', single.dataset.shareTip); }
+	}
+}
+
+// Remove a kingdom's chip from the "Shared with:" list, dropping the whole block
+// once the last chip is gone.
+function evDropSharedIntoChip(kingdomId) {
+	var wrap = document.getElementById('ev-sharedinto');
+	if (!wrap || !kingdomId) { return; }
+	var btn = wrap.querySelector('.ev-sharedinto-revoke[data-kingdom="' + kingdomId + '"]');
+	var chip = btn ? btn.closest('.ev-sharedinto-chip') : null;
+	if (chip) { chip.parentNode.removeChild(chip); }
+	if (!wrap.querySelector('.ev-sharedinto-chip')) { wrap.parentNode.removeChild(wrap); }
+}
+
+// Revoke a share another kingdom created on this event. Same endpoint as the share
+// control; the domain layer also authorises the event's OWNING kingdom to unshare.
+function evRevokeShare(btn) {
+	var eventId = btn.dataset.event;
+	var kingdomId = btn.dataset.kingdom;
+	btn.disabled = true;
+	fetch('<?= UIR ?>EventAjax/share/' + encodeURIComponent(eventId) + '/unshare', {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+		body: 'KingdomId=' + encodeURIComponent(kingdomId)
+	})
+	.then(function(r){ return r.json(); })
+	.then(function(d){
+		if (d.status !== 0) { throw new Error(d.error || 'Unshare failed'); }
+		var chip = btn.closest('.ev-sharedinto-chip');
+		if (chip) chip.parentNode.removeChild(chip);
+		var wrap = document.getElementById('ev-sharedinto');
+		if (wrap && !wrap.querySelector('.ev-sharedinto-chip')) {
+			// The activating button is going away with it; move focus somewhere
+			// real instead of letting it fall to <body> silently.
+			var refocus = document.getElementById('ev-share-single')
+				|| document.querySelector('.ev-share-btn');
+			wrap.parentNode.removeChild(wrap);
+			if (refocus) refocus.focus();
+		}
+		// The hero share control may show the same kingdom; keep them in step.
+		evSyncHeroControl(kingdomId, false);
+	})
+	.catch(function(err){
+		console.error('[evRevokeShare]', err);
+		btn.disabled = false;
+	});
 }
 
 function evPositionDelTooltip(wrap) {
@@ -2956,6 +3334,9 @@ html[data-theme="dark"] #ev-attendance-table_wrapper .dataTables_paginate .pagin
 		if (tabId === 'ev-tab-rsvp') {
 			evPulseRsvpCredits();
 		}
+		if (tabId === 'ev-tab-admin' && window.evLoadHistory) {
+			evLoadHistory();
+		}
 		window.evWriteHash(tabId);
 	};
 	// Init now if the attendance tab is already visible on page load
@@ -3095,7 +3476,7 @@ function evPrintSection(contentHtml, title) {
 		'th,td{border:1px solid var(--ork-border);padding:6px 10px;text-align:left;font-size:12px}' +
 		'th{background:var(--ork-surface-light);font-weight:700}' +
 		'tr:nth-child(even) td{background:var(--ork-surface-light)}' +
-		'a{color:inherit;text-decoration:none}' +
+		'a{color:inherit;text-decoration:none}.ev-pay-btn{display:none}' +
 		'@media print{body{padding:0}}' +
 	'</style></head><body>' + contentHtml + '</body></html>');
 	w.document.close();
@@ -3151,9 +3532,18 @@ function evExportRsvpCsv() {
 	document.querySelectorAll('#ev-rsvp-table tbody tr').forEach(function(tr) {
 		if (tr.style.display === 'none') return;
 		var c = tr.querySelectorAll('td');
-		rows.push([c[0]?c[0].textContent.trim():'', c[1]?c[1].textContent.trim():'']);
+		var text = function(i) { return c[i] ? c[i].textContent.trim() : ''; };
+		// The name alone: the cell also holds the Legend and BANNED pills.
+		var name = c[0] && c[0].querySelector('a') ? c[0].querySelector('a').textContent.trim() : text(0);
+		var paidFor = tr.querySelector('.ev-pay-for');
+		rows.push([name, text(1), text(2), text(3)].concat(EvConfig.canManageAttendance ? [paidFor ? paidFor.textContent : ''] : []));
 	});
-	evExportCsv(evCsvSlug() + '-rsvps.csv', ['Player','Status'], rows);
+	document.querySelectorAll('#ev-paid-table tbody tr').forEach(function(tr) {
+		var c = tr.querySelectorAll('td'), abbr = c[1].textContent.trim().split(':');
+		var paidName = c[0].querySelector('a') ? c[0].querySelector('a').textContent.trim() : c[0].textContent.trim();
+		rows.push([paidName, abbr[0] || '', abbr[1] || '', 'Paid, no RSVP', c[2].querySelector('.ev-pay-for').textContent]);
+	});
+	evExportCsv(evCsvSlug() + '-rsvps.csv', ['Player','Kingdom','Park','Status'].concat(EvConfig.canManageAttendance ? ['Paid for'] : []), rows);
 }
 function evPrintDietary() {
 	var card = document.querySelector('.ev-ds-card');
@@ -3225,6 +3615,110 @@ function evExportDietaryCsv() {
 	a.download = evCsvSlug() + '-dietary.csv';
 	a.click();
 }
+<?php if ($canManage): ?>
+// ── Cancel / postpone, and the History list ─────────────────
+function evOpenOccStatusModal() {
+	document.getElementById('ev-occ-modal').classList.add('ev-modal-open');
+	document.body.style.overflow = 'hidden';
+}
+function evCloseOccStatusModal() {
+	document.getElementById('ev-occ-modal').classList.remove('ev-modal-open');
+	// The edit modal may still be open underneath.
+	if (!document.querySelector('.ev-modal-overlay.ev-modal-open')) document.body.style.overflow = '';
+}
+document.addEventListener('keydown', function(e) {
+	if (e.key === 'Escape') evCloseOccStatusModal();
+});
+function evPostOccStatus(status, note, btn) {
+	if (btn) btn.disabled = true;
+	$.post(EvConfig.uir + 'EventAjax/set_occurrence_status/' + EvConfig.eventId + '/' + EvConfig.detailId,
+		{ OccurrenceStatus: status, Note: note }, function(r) {
+			if (r && r.status === 0) { window.location.reload(); return; }
+			if (btn) btn.disabled = false;
+			orkAlert((r && r.error) || 'Could not save the change.', { title: 'Could Not Update Event' });
+		}, 'json').fail(function() {
+			if (btn) btn.disabled = false;
+			orkAlert('Could not reach the server. Please try again.', { title: 'Request Failed' });
+		});
+}
+function evSaveOccStatus() {
+	var form = document.getElementById('ev-occ-form');
+	evPostOccStatus(form.elements.OccurrenceStatus.value, form.elements.Note.value, document.getElementById('ev-occ-save'));
+}
+function evPutBackOn(btn) {
+	pnConfirm({
+		title: 'Put this event back on?',
+		message: 'It will show as scheduled for <?= htmlspecialchars($dateBadgeText !== '' ? $dateBadgeText : 'its date', ENT_QUOTES) ?>, and people who RSVP\'d will be told. If the date has changed, edit it first.',
+		confirmText: 'Put Back On'
+	}, function() { evPostOccStatus('scheduled', '', btn); });
+}
+(function() {
+	var box = document.getElementById('ev-hist'), more = document.getElementById('ev-hist-more');
+	var before = 0, loaded = false, loading = false;
+	if (!box) return;
+	function el(tag, cls, text) {
+		var n = document.createElement(tag);
+		if (cls) n.className = cls;
+		if (text != null) n.textContent = text;
+		return n;
+	}
+	function message(text) { box.appendChild(el('p', 'ev-hist-msg', text)); }
+	function row(entry) {
+		var item = el('div', 'ev-hist-row');
+		var head = el('div', 'ev-hist-head');
+		head.appendChild(el('strong', '', entry.Title));
+		head.appendChild(el('span', 'ev-hist-meta', (entry.By || 'Unknown') + ' · ' + entry.AtLabel));
+		item.appendChild(head);
+		if (entry.Changes.length) {
+			var list = el('ul', 'ev-hist-changes');
+			entry.Changes.forEach(function(c) {
+				var li = el('li');
+				li.appendChild(el('span', 'ev-hist-label', c.label + ': '));
+				if (c.from !== '') li.appendChild(el('del', '', c.from));
+				if (c.from !== '' && c.to !== '') li.appendChild(document.createTextNode(' → '));
+				li.appendChild(c.to !== '' ? el('ins', '', c.to) : el('span', 'ev-hist-meta', ' (removed)'));
+				list.appendChild(li);
+			});
+			item.appendChild(list);
+		}
+		box.appendChild(item);
+	}
+	function load() {
+		if (loading) return;
+		loading = true;
+		more.disabled = true;
+		$.getJSON(EvConfig.uir + 'EventAjax/history/' + EvConfig.eventId + '/' + EvConfig.detailId + '/' + before, function(r) {
+			box.querySelectorAll('.ev-hist-msg').forEach(function(n) { n.remove(); });
+			if (!r || r.status !== 0) { message((r && r.error) || 'Could not load the history.'); return; }
+			loaded = true;
+			r.entries.forEach(row);
+			before = r.next;
+			more.style.display = before > 0 ? '' : 'none';
+			if (!box.children.length) message('No changes recorded yet.');
+		}).fail(function() {
+			box.querySelectorAll('.ev-hist-msg').forEach(function(n) { n.remove(); });
+			message('Could not load the history. Open this tab again to retry.');
+		}).always(function() { loading = false; more.disabled = false; });
+	}
+	more.addEventListener('click', load);
+	window.evLoadHistory = function() { if (!loaded) load(); };
+	$(function() { if (document.querySelector('#ev-tab-admin.ev-tab-visible')) evLoadHistory(); });
+})();
+<?php endif; ?>
+
+// An end before the start is refused by the server too; asked here so the form keeps what was typed.
+(function() {
+	var form = document.getElementById('ev-edit-form');
+	if (!form) return;
+	form.addEventListener('submit', function(e) {
+		var start = form.elements.StartDate.value, end = form.elements.EndDate.value;
+		if (start && end && end < start) {
+			e.preventDefault();
+			orkAlert('The event cannot end before it starts.', { title: 'Check the Dates' });
+		}
+	});
+})();
+
 function evConfirmDeleteOccurrence(e, form) {
 	e.preventDefault();
 	pnConfirm({ title: 'Delete Occurrence?', message: 'Delete this event occurrence? This cannot be undone.', confirmText: 'Delete', danger: true }, function() {

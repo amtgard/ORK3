@@ -92,7 +92,9 @@ $server->wsdl->addComplexType(
                 'Country' => array('name' => 'Country','type' => 'xsd:string'),
                 'MapURL' => array('name' => 'MapURL','type' => 'xsd:string'),
                 'MapUrlName' => array('name' => 'MapUrlName','type' => 'xsd:string'),
-                'Modified' => array('name' => 'Modified','type' => 'xsd:dateTime')
+                'Modified' => array('name' => 'Modified','type' => 'xsd:dateTime'),
+                'OccurrenceStatus' => array('name' => 'OccurrenceStatus','type' => 'xsd:string'),
+                'StatusNote' => array('name' => 'StatusNote','type' => 'xsd:string')
             )
 );
 

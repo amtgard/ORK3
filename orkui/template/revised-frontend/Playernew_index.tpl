@@ -232,7 +232,7 @@
 		// LastDuesThrough is the furthest row of any age. Classify the latter.
 		$_duesThrough = ($Player['LastDuesThrough'] ?? '') ?: ($Player['DuesThrough'] ?? '');
 		if ($_pnDuesNotice !== null)
-			$_maAlerts[] = ['type'=>$_pnDuesNotice['State'] === 'lapsed' ? 'danger' : 'warning','icon'=>$_pnDuesNotice['State'] === 'lapsed' ? 'fa-exclamation-circle' : 'fa-receipt','msg'=>htmlspecialchars(DuesNotice::message($_pnDuesNotice)) . ' See your Prime Minister to renew.'];
+			$_maAlerts[] = ['type'=>$_pnDuesNotice['State'] === 'lapsed' ? 'danger' : 'warning','icon'=>$_pnDuesNotice['State'] === 'lapsed' ? 'fa-exclamation-circle' : 'fa-receipt','msg'=>htmlspecialchars(DuesNotice::message($_pnDuesNotice)) . (!empty($DuesPay['Presented']['Configured']) ? (($DuesPay['Presented']['Type'] ?? '') === 'PrimeMinister' ? ' Use How to renew in the Dues card to see how.' : ' Use Pay dues in the Dues card to renew.') : ' See your Prime Minister to renew.')];
 		elseif (!empty($_duesThrough) && $_duesThrough !== '0000-00-00' && strtotime($_duesThrough) < time() && !$_duesForLife)
 			$_maAlerts[] = ['type'=>'warning','icon'=>'fa-exclamation-circle','msg'=>'Your dues have lapsed.'];
 		if (empty($Player['Waivered']))
@@ -1590,6 +1590,9 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 			<?php else: ?>
 				<div class="pn-empty">No dues records</div>
 			<?php endif; ?>
+			<?php if ($isOwnProfile && !empty($DuesPay['Presented']['Configured'])): ?>
+				<div style="margin-top:10px"><button type="button" class="pn-btn pn-btn-sm pn-btn-primary" style="width:100%" onclick="orkDuesPayOpen('profile');return false;"><?php if ($DuesPay['Presented']['Type'] === 'PrimeMinister'): ?><i class="fas fa-info-circle" aria-hidden="true"></i> How to renew<?php else: ?><i class="fas fa-credit-card" aria-hidden="true"></i> Pay dues<?php endif; ?></button></div>
+			<?php endif; ?>
 		</div>
 		<?php endif; // !$isLegend ?>
 
@@ -1597,9 +1600,16 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 		     upcoming plans aren't exposed to search engines / anonymous
 		     scrapers. Any logged-in user (including the profile owner
 		     and officers) still sees the list. -->
-		<?php if (!empty($UpcomingRsvps) && isset($this->__session->user_id)): ?>
+		<?php
+		// Tickets are the profile owner's own ($MyTickets is empty for everyone else).
+		$pnTicketsFor = array_column($MyTickets ?? [], 'Tickets', 'EventCalendarDetailId');
+		$pnTicketOnly = array_values(array_filter($MyTickets ?? [], fn ($t) => $t['Rsvp'] === ''));
+		?>
+		<?php if ((!empty($UpcomingRsvps) || $pnTicketOnly) && isset($this->__session->user_id)): ?>
 		<div class="pn-card">
-			<h4><i class="fas fa-calendar-check"></i> Event RSVPs</h4>
+			<h4><i class="fas fa-calendar-check"></i> <?= $pnTicketOnly ? 'My Events' : 'Event RSVPs' ?></h4>
+			<?php foreach ($pnTicketOnly as $_ticket) { include __DIR__ . '/_event_ticket_prompt.tpl'; } ?>
+			<?php if (!empty($UpcomingRsvps)): ?>
 			<table class="pn-mini-table">
 				<thead>
 					<tr>
@@ -1611,7 +1621,7 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 				<tbody>
 					<?php foreach ($UpcomingRsvps as $rsvp): ?>
 					<tr>
-						<td><a href="<?= UIR ?>Event/detail/<?= $rsvp['EventId'] ?>/<?= $rsvp['EventCalendarDetailId'] ?>"><?= htmlspecialchars($rsvp['EventName']) ?></a></td>
+						<td><?php if (($rsvp['OccurrenceStatus'] ?? 'scheduled') !== 'scheduled'): ?><span class="ev-off-pill"><?= $rsvp['OccurrenceStatus'] === 'cancelled' ? 'CANCELLED' : 'POSTPONED' ?></span><?php endif; ?><a href="<?= UIR ?>Event/detail/<?= $rsvp['EventId'] ?>/<?= $rsvp['EventCalendarDetailId'] ?>"><?= htmlspecialchars($rsvp['EventName']) ?></a><?php if (!empty($pnTicketsFor[$rsvp['EventCalendarDetailId']])): ?> <span class="ev-paid-pill" title="<?= htmlspecialchars(implode(', ', $pnTicketsFor[$rsvp['EventCalendarDetailId']]), ENT_QUOTES) ?>">PAID</span><?php endif; ?></td>
 						<td><?= date('Y-m-d', strtotime($rsvp['EventStart'])) ?></td>
 						<?php if (!empty($IsOwnProfile)): ?>
 						<td>
@@ -1625,6 +1635,30 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 					<?php endforeach; ?>
 				</tbody>
 			</table>
+			<?php endif; ?>
+		</div>
+		<?php endif; ?>
+
+		<!-- What this player is running: staff roles and schedule items they lead.
+		     Signed-in viewers only, as the RSVP card above. -->
+		<?php if (!empty($UpcomingDuties) && isset($this->__session->user_id)): ?>
+		<div class="pn-card">
+			<h4><i class="fas fa-clipboard-list"></i> <?= !empty($IsOwnProfile) ? "What I'm Running" : 'Running at Events' ?></h4>
+			<?php foreach ($UpcomingDuties as $_duty): ?>
+			<div class="pn-duty">
+				<div class="pn-duty-event">
+					<?php if (($_duty['OccurrenceStatus'] ?? 'scheduled') !== 'scheduled'): ?><span class="ev-off-pill"><?= $_duty['OccurrenceStatus'] === 'cancelled' ? 'CANCELLED' : 'POSTPONED' ?></span><?php endif; ?><?php if ($_duty['IsDraft']): ?><span class="kn-draft-pill">DRAFT</span><?php endif; ?>
+					<a href="<?= UIR ?>Event/detail/<?= (int)$_duty['EventId'] ?>/<?= (int)$_duty['EventCalendarDetailId'] ?>"><?= htmlspecialchars($_duty['EventName']) ?></a>
+					<span class="pn-duty-date"><?= date('Y-m-d', strtotime($_duty['EventStart'])) ?></span>
+				</div>
+				<?php foreach ($_duty['Roles'] as $_role): ?>
+				<div class="pn-duty-line"><i class="fas fa-id-badge"></i> <?= htmlspecialchars($_role) ?></div>
+				<?php endforeach; ?>
+				<?php foreach ($_duty['Items'] as $_item): ?>
+				<div class="pn-duty-line"><i class="fas fa-clock"></i> <?= date('D M j, g:i A', strtotime($_item['StartTime'])) ?> · <?= htmlspecialchars($_item['Title']) ?><?php if ($_item['Location'] !== ''): ?> <span class="pn-duty-date"><?= htmlspecialchars($_item['Location']) ?></span><?php endif; ?></div>
+				<?php endforeach; ?>
+			</div>
+			<?php endforeach; ?>
 		</div>
 		<?php endif; ?>
 
@@ -2025,21 +2059,37 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 						</div>
 						<?php endif; ?>
 
+						<!-- What I'm Running -->
+						<?php if (!empty($UpcomingDuties) && !empty($IsOwnProfile)): ?>
+						<div class="pna-card">
+							<div class="pna-card-title"><i class="fas fa-clipboard-list"></i> What I'm Running</div>
+							<?php foreach (array_slice($UpcomingDuties, 0, 4) as $_duty): ?>
+							<div class="pna-feed-row">
+								<span class="pna-feed-date"><?= date('M j', strtotime($_duty['EventStart'])) ?></span>
+								<span class="pna-feed-label"><?php if (($_duty['OccurrenceStatus'] ?? 'scheduled') !== 'scheduled'): ?><span class="ev-off-pill"><?= $_duty['OccurrenceStatus'] === 'cancelled' ? 'CANCELLED' : 'POSTPONED' ?></span><?php endif; ?><a href="<?= UIR ?>Event/detail/<?= (int)$_duty['EventId'] ?>/<?= (int)$_duty['EventCalendarDetailId'] ?>"><?= htmlspecialchars($_duty['EventName']) ?></a>
+									<span class="pna-ev-park"><?= htmlspecialchars(implode(', ', array_merge($_duty['Roles'], array_map(fn ($_i) => date('g:i A', strtotime($_i['StartTime'])) . ' ' . $_i['Title'], array_slice($_duty['Items'], 0, 3))))) ?><?= count($_duty['Items']) > 3 ? ' +' . (count($_duty['Items']) - 3) . ' more' : '' ?></span>
+								</span>
+							</div>
+							<?php endforeach; ?>
+						</div>
+						<?php endif; ?>
+
 						<!-- Upcoming Events: two-column -->
-						<?php if (!empty($UpcomingRsvps) || !empty($KingdomEvents)): ?>
+						<?php if (!empty($UpcomingRsvps) || !empty($KingdomEvents) || $pnTicketOnly): ?>
 						<div class="pna-card">
 							<div class="pna-card-title"><i class="fas fa-ticket-alt"></i> Upcoming Events</div>
 							<div class="pna-ev-cols">
 								<div class="pna-ev-col">
-									<div class="pna-ev-col-hdr">My RSVPs</div>
+									<div class="pna-ev-col-hdr">My Events</div>
+									<?php foreach ($pnTicketOnly as $_ticket) { include __DIR__ . '/_event_ticket_prompt.tpl'; } ?>
 									<?php if (!empty($UpcomingRsvps)): ?>
 									<?php foreach (array_slice($UpcomingRsvps, 0, 4) as $_rv): ?>
 									<div class="pna-feed-row">
 										<span class="pna-feed-date"><?= date('M j', strtotime($_rv['EventStart'])) ?></span>
-										<span class="pna-feed-label"><a href="<?= UIR ?>Event/detail/<?= $_rv['EventId'] ?>/<?= $_rv['EventCalendarDetailId'] ?>"><?= htmlspecialchars($_rv['EventName']) ?></a></span>
+										<span class="pna-feed-label"><?php if (($_rv['OccurrenceStatus'] ?? 'scheduled') !== 'scheduled'): ?><span class="ev-off-pill"><?= $_rv['OccurrenceStatus'] === 'cancelled' ? 'CANCELLED' : 'POSTPONED' ?></span><?php endif; ?><a href="<?= UIR ?>Event/detail/<?= $_rv['EventId'] ?>/<?= $_rv['EventCalendarDetailId'] ?>"><?= htmlspecialchars($_rv['EventName']) ?></a><?php if (!empty($pnTicketsFor[$_rv['EventCalendarDetailId']])): ?> <span class="ev-paid-pill" title="<?= htmlspecialchars(implode(', ', $pnTicketsFor[$_rv['EventCalendarDetailId']]), ENT_QUOTES) ?>">PAID</span><?php endif; ?></span>
 									</div>
 									<?php endforeach; ?>
-									<?php else: ?>
+									<?php elseif (!$pnTicketOnly): ?>
 									<div style="font-size:11px;color:#a0aec0;">No upcoming RSVPs.</div>
 									<?php endif; ?>
 								</div>
@@ -3189,6 +3239,11 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 				</div>
 			</div>
 
+			<?php if (!empty($RecruitmentSourceField)): ?>
+			<?php include_once __DIR__ . '/_recruitment_source_select.tpl'; ?>
+			<?= ork_recruitment_source_select($RecruitmentSourceField, ['id' => 'pn-acct-recruitment', 'name' => 'RecruitmentSource', 'selected' => $RecruitmentSource ?? '', 'wrap_class' => 'pn-acct-field', 'hint_class' => 'pn-acct-hint']) ?>
+			<?php endif; ?>
+
 			<div class="pn-acct-field">
 				<label>
 					<input type="checkbox" name="Restricted" value="Restricted" <?= $Player['Restricted'] == 1 ? 'checked' : '' ?> style="margin-right:6px" />
@@ -3242,6 +3297,12 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 			<div class="pn-acct-field">
 				<label for="pn-acct-member-since">Park Member Since</label>
 				<input type="date" id="pn-acct-member-since" name="ParkMemberSince" value="<?= htmlspecialchars(($Player['ParkMemberSince'] ?? '') === '0000-00-00' ? '' : ($Player['ParkMemberSince'] ?? '')) ?>" />
+			</div>
+
+			<div class="pn-acct-field">
+				<label for="pn-acct-player-since">Player Since (override)</label>
+				<input type="date" id="pn-acct-player-since" name="PlayerSinceOverride" value="<?= htmlspecialchars(($Player['PlayerSinceOverride'] ?? '') === '0000-00-00' ? '' : ($Player['PlayerSinceOverride'] ?? '')) ?>" />
+				<div class="pn-acct-hint">Current first sign-in: <?= !empty($Player['PlayerSinceComputed']) ? htmlspecialchars(date('F j, Y', strtotime($Player['PlayerSinceComputed']))) : 'N/A' ?></div>
 			</div>
 			<?php endif; ?>
 		</div>
