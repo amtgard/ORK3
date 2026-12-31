@@ -232,7 +232,7 @@
 		// LastDuesThrough is the furthest row of any age. Classify the latter.
 		$_duesThrough = ($Player['LastDuesThrough'] ?? '') ?: ($Player['DuesThrough'] ?? '');
 		if ($_pnDuesNotice !== null)
-			$_maAlerts[] = ['type'=>$_pnDuesNotice['State'] === 'lapsed' ? 'danger' : 'warning','icon'=>$_pnDuesNotice['State'] === 'lapsed' ? 'fa-exclamation-circle' : 'fa-receipt','msg'=>htmlspecialchars(DuesNotice::message($_pnDuesNotice)) . ' See your Prime Minister to renew.'];
+			$_maAlerts[] = ['type'=>$_pnDuesNotice['State'] === 'lapsed' ? 'danger' : 'warning','icon'=>$_pnDuesNotice['State'] === 'lapsed' ? 'fa-exclamation-circle' : 'fa-receipt','msg'=>htmlspecialchars(DuesNotice::message($_pnDuesNotice)) . (!empty($DuesPay['Presented']['Configured']) ? (($DuesPay['Presented']['Type'] ?? '') === 'PrimeMinister' ? ' Use How to renew in the Dues card to see how.' : ' Use Pay dues in the Dues card to renew.') : ' See your Prime Minister to renew.')];
 		elseif (!empty($_duesThrough) && $_duesThrough !== '0000-00-00' && strtotime($_duesThrough) < time() && !$_duesForLife)
 			$_maAlerts[] = ['type'=>'warning','icon'=>'fa-exclamation-circle','msg'=>'Your dues have lapsed.'];
 		if (empty($Player['Waivered']))
@@ -1585,6 +1585,9 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 				</table>
 			<?php else: ?>
 				<div class="pn-empty">No dues records</div>
+			<?php endif; ?>
+			<?php if ($isOwnProfile && !empty($DuesPay['Presented']['Configured'])): ?>
+				<div style="margin-top:10px"><button type="button" class="pn-btn pn-btn-sm pn-btn-primary" style="width:100%" onclick="orkDuesPayOpen('profile');return false;"><?php if ($DuesPay['Presented']['Type'] === 'PrimeMinister'): ?><i class="fas fa-info-circle" aria-hidden="true"></i> How to renew<?php else: ?><i class="fas fa-credit-card" aria-hidden="true"></i> Pay dues<?php endif; ?></button></div>
 			<?php endif; ?>
 		</div>
 		<?php endif; // !$isLegend ?>
@@ -3189,6 +3192,11 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 				</div>
 			</div>
 
+			<?php if (!empty($RecruitmentSourceField)): ?>
+			<?php include_once __DIR__ . '/_recruitment_source_select.tpl'; ?>
+			<?= ork_recruitment_source_select($RecruitmentSourceField, ['id' => 'pn-acct-recruitment', 'name' => 'RecruitmentSource', 'selected' => $RecruitmentSource ?? '', 'wrap_class' => 'pn-acct-field', 'hint_class' => 'pn-acct-hint']) ?>
+			<?php endif; ?>
+
 			<div class="pn-acct-field">
 				<label>
 					<input type="checkbox" name="Restricted" value="Restricted" <?= $Player['Restricted'] == 1 ? 'checked' : '' ?> style="margin-right:6px" />
@@ -3242,6 +3250,12 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 			<div class="pn-acct-field">
 				<label for="pn-acct-member-since">Park Member Since</label>
 				<input type="date" id="pn-acct-member-since" name="ParkMemberSince" value="<?= htmlspecialchars(($Player['ParkMemberSince'] ?? '') === '0000-00-00' ? '' : ($Player['ParkMemberSince'] ?? '')) ?>" />
+			</div>
+
+			<div class="pn-acct-field">
+				<label for="pn-acct-player-since">Player Since (override)</label>
+				<input type="date" id="pn-acct-player-since" name="PlayerSinceOverride" value="<?= htmlspecialchars(($Player['PlayerSinceOverride'] ?? '') === '0000-00-00' ? '' : ($Player['PlayerSinceOverride'] ?? '')) ?>" />
+				<div class="pn-acct-hint">Current first sign-in: <?= !empty($Player['PlayerSinceComputed']) ? htmlspecialchars(date('F j, Y', strtotime($Player['PlayerSinceComputed']))) : 'N/A' ?></div>
 			</div>
 			<?php endif; ?>
 		</div>

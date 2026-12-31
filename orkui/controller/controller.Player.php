@@ -222,7 +222,8 @@ class Controller_Player extends Controller
             exit;
         }
         $this->data['Player']['LastSignInDate']   = $this->Player->get_latest_attendance_date($id);
-        $this->data['Player']['PlayerSinceDate']  = $this->Player->get_earliest_attendance_date($id);
+        $this->data['Player']['PlayerSinceDate']     = $this->Player->get_player_since_date($id);
+        $this->data['Player']['PlayerSinceComputed'] = $this->Player->get_earliest_attendance_date($id);
         // Fallback Park Member Since to earliest attendance at the member park
         // when the mundane record has no stored date (legacy imports, older accounts).
         $_pms = $this->data['Player']['ParkMemberSince'] ?? null;
@@ -451,7 +452,8 @@ class Controller_Player extends Controller
         $this->data['AwardOptions']  = $this->Award->fetch_award_option_list($this->session->kingdom_id, 'Awards');
         $this->data['OfficerOptions'] = $this->Award->fetch_award_option_list($this->session->kingdom_id, 'Officers');
         $this->data['Player']['LastSignInDate']  = $this->Player->get_latest_attendance_date($id);
-        $this->data['Player']['PlayerSinceDate'] = $this->Player->get_earliest_attendance_date($id);
+        $this->data['Player']['PlayerSinceDate']     = $this->Player->get_player_since_date($id);
+        $this->data['Player']['PlayerSinceComputed'] = $this->Player->get_earliest_attendance_date($id);
 
         // Custom Title alias dropdown data
         $this->data['CustomAwardId'] = 94;
@@ -581,8 +583,25 @@ class Controller_Player extends Controller
         $this->data['KingdomEvents']   = ($uid === (int)$id) ? $this->Event->get_kingdom_upcoming_events((int)$this->session->kingdom_id, (int)$id) : [];
         // A Legend has no login, so there is no "own" view of the memorial (and no My Amtgard tab).
         $this->data['IsOwnProfile']    = $uid === (int)$id && !$legendView['IsLegend'];
+        // Dues pay helper: the member's own park may offer a way to pay online. Only
+        // the owner sees the button; the theme renders the modal when DuesPay is set.
+        if ($this->data['IsOwnProfile'] && empty($this->data['DuesPay'])) {
+            $this->data['DuesPay'] = $this->Player->get_dues_payment_info($uid);
+        }
         $this->data['Player']['ParkName'] = $this->session->park_name;
 
+        // "How did you find us?" backfill in the Account modal. The domain decides
+        // who may see it (self / park EDIT / admin) and returns null otherwise;
+        // the field is only rendered when the answer was returned, so a refusal
+        // never renders as "Not answered" and clears the stored value on save.
+        // GetPlayer never carries it.
+        if ($uid > 0) {
+            $rs = $this->Player->get_recruitment_source((int)$id, $uid);
+            if ($rs !== null) {
+                $this->data['RecruitmentSource']      = (string)$rs;
+                $this->data['RecruitmentSourceField'] = $this->Player->recruitment_source_field('self');
+            }
+        }
         // Awards planned on future courts: only for a logged-in viewer who is not looking at
         // their own profile (an officer is not spoiled on a surprise award). The lookup is
         // skipped outright otherwise, and Court filters it to the courts the viewer manages.

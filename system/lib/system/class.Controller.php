@@ -209,6 +209,7 @@ class Controller
         // this Key, so a renewal or the slide from expiring to lapsed shows again.
         $this->data['DuesNotice']          = null;
         $this->data['DuesNoticeDismissed'] = false;
+        $this->data['DuesPay']             = null;
         if ($_uid > 0) {
             $this->load_model('Player');
             $prefs = $this->Player->get_viewer_preferences($_uid);
@@ -233,6 +234,8 @@ class Controller
                 $_notice['Key']     = DuesNotice::dismissKey($_notice);
                 $this->data['DuesNotice']          = $_notice;
                 $this->data['DuesNoticeDismissed'] = (string) ($this->session->dues_notice_dismissed ?? '') === $_notice['Key'];
+                // Park's dues-payment helper (Park Administration > Dues Payment), if on.
+                $this->data['DuesPay'] = $this->Player->get_dues_payment_info($_uid);
             }
         }
 
