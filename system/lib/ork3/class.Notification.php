@@ -18,20 +18,52 @@ class Notification
     // Insert one notification. Returns 1 on insert, 0 if the target is invalid or a
     // Legend (In Memoriam): every in-app notice, including the recommendation
     // granted, pass-down and unrecorded-court notices, goes through here, and a
-    // Legend can no longer sign in to read one.
+    // Legend can no longer sign in to read one. Court sums this value.
     public function Add($mundaneId, $type, $message, $link = null)
+    {
+        return $this->AddWithId($mundaneId, $type, $message, $link) > 0 ? 1 : 0;
+    }
+
+    // Insert one notification and return its id; 0 when the target is invalid, a Legend,
+    // or the write failed.
+    public function AddWithId($mundaneId, $type, $message, $link = null): int
     {
         $mundaneId = (int)$mundaneId;
         if ($mundaneId <= 0 || Legend::isLegend($mundaneId)) {
             return 0;
         }
-        $linkSql = ($link === null || $link === '') ? 'NULL' : "'" . $this->esc($link) . "'";
+        $hasLink = ($link !== null && $link !== '');
+        $this->db->Clear();
+        $this->db->type = mb_substr((string)$type, 0, 40);
+        $this->db->message = mb_substr((string)$message, 0, 400);
+        if ($hasLink) {
+            $this->db->link = (string)$link;
+        }
+        $ok = $this->db->ExecuteChecked(
+            'INSERT INTO ' . DB_PREFIX . 'notification (mundane_id, type, message, link, created_at) VALUES ('
+            . $mundaneId . ', :type, :message, ' . ($hasLink ? ':link' : 'NULL') . ', NOW())'
+        );
+        if (!$ok) {
+            return 0;
+        }
+        $this->db->Clear();
+        $rs = $this->db->DataSet('SELECT LAST_INSERT_ID() AS id');
+        return ($rs && $rs->Next()) ? (int)$rs->id : 0;
+    }
+
+    // Dismiss by id with no owner check. Domain code only (a resolved beltline request
+    // retires its notice).
+    public function Retire($notificationId): void
+    {
+        $notificationId = (int)$notificationId;
+        if ($notificationId <= 0) {
+            return;
+        }
         $this->db->Clear();
         $this->db->Execute(
-            'INSERT INTO ' . DB_PREFIX . 'notification (mundane_id, type, message, link, created_at) VALUES ('
-            . $mundaneId . ", '" . $this->esc($type) . "', '" . $this->esc($message) . "', " . $linkSql . ', NOW())'
+            'UPDATE ' . DB_PREFIX . 'notification SET dismissed_at = NOW()
+              WHERE notification_id = ' . $notificationId . ' AND dismissed_at IS NULL'
         );
-        return 1;
     }
 
     // Non-dismissed notifications for a user, newest first (read + unread).
@@ -66,18 +98,34 @@ class Notification
         return $out;
     }
 
-    public function CountUnread($mundaneId)
+    /**
+     * Unread, undismissed notices for a player. $excludeTypes leaves out notices of
+     * those types (e.g. a type the caller already counts another way).
+     *
+     * @param list<string> $excludeTypes
+     */
+    public function CountUnread($mundaneId, array $excludeTypes = [])
     {
         $mundaneId = (int)$mundaneId;
         if ($mundaneId <= 0) {
             return 0;
         }
         $this->db->Clear();
+        $not = '';
+        $i = 0;
+        foreach (array_values(array_unique(array_map('strval', $excludeTypes))) as $type) {
+            $param = 'xt' . $i++;
+            $this->db->$param = $type;
+            $not .= ($not === '' ? '' : ', ') . ':' . $param;
+        }
         $rs = $this->db->DataSet(
             'SELECT COUNT(*) AS c FROM ' . DB_PREFIX . 'notification
               WHERE mundane_id = ' . $mundaneId . ' AND read_at IS NULL AND dismissed_at IS NULL'
+            . ($not !== '' ? ' AND type NOT IN (' . $not . ')' : '')
         );
-        return ($rs && $rs->Next()) ? (int)$rs->c : 0;
+        $count = ($rs && $rs->Next()) ? (int)$rs->c : 0;
+        $this->db->Clear();
+        return $count;
     }
 
     public function MarkAllRead($mundaneId)

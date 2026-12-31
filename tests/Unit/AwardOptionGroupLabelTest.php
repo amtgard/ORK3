@@ -170,4 +170,9 @@ final class AwardOptionGroupLabelTest extends TestCase
             self::assertContains($this->label($probe), $slots, json_encode($probe));
         }
     }
+
+    public function testProtegeApprenticeIsAssociateTitles(): void
+    {
+        $this->assertSame('Associate Titles', Award::OptionGroupLabelFor($this->row(['KingdomAwardName' => 'Protégé', 'AwardName' => 'Protégé', 'Peerage' => 'Apprentice', 'IsTitle' => 1]), $this->pseudo));
+    }
 }

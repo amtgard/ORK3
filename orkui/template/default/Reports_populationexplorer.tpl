@@ -363,7 +363,7 @@ $pe_page_url   = UIR . 'Reports/population_explorer&' . ($pe_is_park ? 'ParkId' 
 					<p>These &ldquo;not&rdquo; rules work the other way and <strong>do</strong> include players who have nothing:</p>
 					<ul>
 						<li><strong>Classes played in last N months</strong> with <em>is not</em> or <em>is none of</em> means &ldquo;did not play these classes in that time&rdquo;, so it also matches players with no sign-ins in that time.</li>
-						<li><strong>Has award</strong>, <strong>Knighthood</strong>, <strong>Masterhood</strong>, <strong>Paragon</strong> and <strong>Squire / Page / Man-At-Arms held</strong> with <em>is not</em>, <em>is none of</em> or <em>has none of</em> also match players who hold none at all.</li>
+						<li><strong>Has award</strong>, <strong>Knighthood</strong>, <strong>Masterhood</strong>, <strong>Paragon</strong> and <strong>Squire / Page / Man-At-Arms / Apprentice held</strong> with <em>is not</em>, <em>is none of</em> or <em>has none of</em> also match players who hold none at all.</li>
 						<li><strong>Ladder award ranks</strong> count &ldquo;no award in this ladder&rdquo; as rank 0, so any rule that rank 0 satisfies includes those players, such as <em>&ne; 5</em>, <em>&lt; 3</em> or <em>= 0</em>.</li>
 					</ul>
 					<p>Counts (Total sign-ins, Sign-ins in last N months, Award count) are 0 for a player with none, so they are never empty.</p>
@@ -385,8 +385,8 @@ $pe_page_url   = UIR . 'Reports/population_explorer&' . ($pe_is_park ? 'ParkId' 
 						<dd>The park of the player&rsquo;s most recent sign-in (the last one entered, if there were several that day). A sign-in at an event with no park counts as no park.</dd>
 						<dt>Held awards and peerages</dt>
 						<dd>Revoked and stripped awards don&rsquo;t count. A knighthood&rsquo;s order is the award itself: Knight of the Flame, of the Sword, of the Crown, and so on.</dd>
-						<dt>Squire / Page / Man-At-Arms held</dt>
-						<dd>Exactly those three. Lords-Page and Apprentice are not included.</dd>
+						<dt>Squire / Page / Man-At-Arms / Apprentice held</dt>
+						<dd>Squire, Page, Man-At-Arms and Apprentice. Lords-Page is not included.</dd>
 						<dt>Any award received date</dt>
 						<dd>Award dates before 1980 (such as 0000-00-00) count as unknown and are ignored.</dd>
 						<dt>Ladder award ranks</dt>

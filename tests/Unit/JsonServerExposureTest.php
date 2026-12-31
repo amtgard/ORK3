@@ -119,6 +119,14 @@ final class JsonServerExposureTest extends TestCase
             'Authorization/IsAuthorized', 'Player/SaveDietaryPreferences', 'Player/GetDietaryPreferences',
             'Player/DismissWhatsNew', 'Player/CheckUsernameAvailable', 'Administration/PurgeLogs',
             'Kingdom/FlushAllCaches',
+            // Beltline self-service + handshake (spec §12): internal domain/lib helpers.
+            'Beltline/request', 'Beltline/confirm', 'Beltline/decline', 'Beltline/withdraw', 'Beltline/end',
+            'Beltline/options', 'Beltline/forPlayer', 'Beltline/pendingFor', 'Beltline/onMerge',
+            'Beltline/sponsorRanks', 'Beltline/pendingIncomingCount',
+            'Notification/AddWithId', 'Notification/Retire',
+            'Award/sqlProtegePredicate', 'Award/sqlProtegePeerage', 'Award/sqlProtegeOrder', 'Award/ProtegePeerageLabels',
+            'Award/BeltlineSponsorMatrix', 'Award/BeltlineSelfServiceRanks', 'Award/BeltlineSponsorRanksFor',
+            'Award/BeltlineSponsorIneligibleText',
         );
         foreach ($hidden as $call) {
             [$class, $method] = explode('/', $call);

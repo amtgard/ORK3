@@ -23,9 +23,11 @@ $WHATS_NEW_ITEMS = [
     // set the real date here and in WHATS_NEW_VERSION above.
     ['version' => '3.5.9 Hydra II', 'date' => '2026-12-31', 'items' => [
         ['icon' => 'fas fa-book-open', 'title' => 'Help, Built Into the ORK', 'body' => 'The ORK now has its own help library. Open ORK Documentation from the book menu at the top of any page to search guides for players, officers and event staff, from signing in to running a court. Look for the small book buttons beside headings too: each one opens the guide to what you are looking at.'],
+        ['icon' => 'fas fa-link', 'title' => 'Manage Your Beltline', 'body' => 'Add your peers and associates from My Amtgard, or relinquish or release one later. The other person confirms from their My Amtgard notification before anything shows on a profile, and a dot on your avatar tells you when a request is waiting. Knights take Squires, Men-at-Arms and Pages; Squires take Men-at-Arms and Pages; Men-at-Arms take Pages; Paragons take Apprentices. Kingdoms keep different traditions, so the ORK offers only these common pathways. Either of you can end an association later; it is kept as a revocation an officer can restore.'],
+        ['icon' => 'fas fa-compass', 'title' => 'Beltline Explorers for Knights and Paragons', 'body' => 'The Knight Beltline Explorer and the new Paragon Beltline Explorer show who took whom, and a Paragon\'s Apprentices now appear alongside Squires, Men-at-Arms and Pages.'],
         ['icon' => 'fas fa-hand-holding-dollar', 'title' => 'Pay Your Dues Online', 'body' => 'Parks can now tell members how to pay dues. If yours has set it up, a Pay dues button on your Dues card and in the dues reminder opens the instructions and a link to PayPal, Venmo, Cash App or another site, or the details to copy for Zelle. Park officers turn it on in the Dues Payment panel of the park\'s Admin window. The ORK never handles the money.'],
-        // Still to come in this list: Event Mode and the site map (#610), regalia (#621) and
-        // beltlines (#612). Each pull request brings its own items when it merges.
+        // Still to come in this list: Event Mode and the site map (#610) and regalia (#621).
+        // Each pull request brings its own items when it merges.
 
         // ----- Items flagged notes_only appear on the Release Notes page but NOT in the
         // What's New modal. Order here is the order both surfaces render in. -----
