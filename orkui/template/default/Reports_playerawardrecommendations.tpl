@@ -260,7 +260,11 @@ html[data-theme="dark"] .rp-rec-filter-help-default { color:#718096; }
 				<tbody>
 <?php if (is_array($AwardRecommendations)) : ?>
 <?php 	foreach ($AwardRecommendations as $rec) : ?>
-<?php 		$_secondDates = array_filter(array_column($rec['Seconds'] ?? [], 'CreatedAt')); ?>
+<?php 		// Seconds carry the database's UTC timestamp while Date is the app's Central
+		// wall-clock date, so convert before taking the day or an evening second
+		// lands on tomorrow.
+		$_secondDates = array_filter(array_column($rec['Seconds'] ?? [], 'CreatedAt'));
+		$_lastSeconded = $_secondDates ? date('Y-m-d', strtotime(max($_secondDates) . ' UTC')) : 'N/A'; ?>
 				<tr data-filter="<?= !empty($rec['AlreadyHas']) ? 'already' : ((array_key_exists('IsLadder', $rec) ? !empty($rec['IsLadder']) : (int)$rec['Rank'] > 0) ? 'below' : 'nonladder') ?>">
 <?php if ($_showKingdom) : ?>
 					<td><a href="<?=UIR.'Kingdom/profile/'.(int)$rec['KingdomId']?>"><?=htmlspecialchars($rec['KingdomName'])?></a></td>
@@ -272,7 +276,7 @@ html[data-theme="dark"] .rp-rec-filter-help-default { color:#718096; }
 					<td><?=htmlspecialchars($rec['AwardName'])?></td>
 					<td><?=valid_id($rec['Rank'])?htmlspecialchars($rec['Rank']):''?></td>
 					<td><?=htmlspecialchars($rec['DateRecommended'])?></td>
-					<td><?=$_secondDates ? htmlspecialchars(substr(max($_secondDates), 0, 10)) : 'N/A'?></td>
+					<td><?=htmlspecialchars($_lastSeconded)?></td>
 					<td><a href="<?=UIR.'Player/profile/'.$rec['RecommendedById']?>"><?=htmlspecialchars($rec['RecommendedByName'])?></a></td>
 					<td><?=htmlspecialchars($rec['Reason'])?></td>
 <?php 		if ($this->__session->user_id) : ?>
