@@ -26,10 +26,6 @@ $scope_qs = ($ScopeType === 'park')
 .cr-badge { display: inline-block; background: var(--ork-alert-info-bg); color: var(--ork-text-info); border-radius: var(--ork-radius-2xl); padding: 2px 10px; font-size: var(--ork-font-size-sm); font-weight: 600; }
 .cr-empty { text-align: center; color: var(--ork-text-muted); padding: 40px 20px; border: 1px dashed var(--ork-border-dark); border-radius: var(--ork-radius-lg); }
 html[data-theme="dark"] .cr-court { background: var(--ork-card-bg); }
-/* orkui.css ships html[data-theme="dark"] h1 (0,1,2) with a #374151 pill box, which
-   outranks a plain .cr-head h1 (0,1,1) — so the reset has to be repeated here with the
-   extra class component or the public title renders boxed in dark mode. */
-html[data-theme="dark"] .cr-head h1 { padding: 0; }
 
 /* Phones: the filter row's side-by-side fields and the court card's baseline-aligned
    name/date both overflow 390px. Stack them and give the controls a 44px hit area. */

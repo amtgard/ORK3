@@ -189,6 +189,18 @@ table.ae-table.dataTable { border-collapse: collapse !important; }
 .ae-help-overlay {
     --ae-help-accent     : var(--ork-report-accent);
     --ae-help-accent-text: var(--ork-report-text);
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-modal);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    box-sizing: border-box;
+    background: var(--ork-scrim);
+    opacity: 0;
+    transition: opacity 0.2s ease;
+    overscroll-behavior: contain;
 }
 
 /* <html> only: it is the one page scroller. --ae-help-gutter is the width of a
@@ -201,20 +213,6 @@ html.ae-help-lock { overflow: hidden; padding-right: var(--ae-help-gutter, 0px);
    paints under it) keeps its items where they were. */
 html.ae-help-lock #newmenu { border-right: var(--ae-help-gutter, 0px) solid transparent; }
 
-.ae-help-overlay {
-    position           : fixed;
-    inset              : 0;
-    z-index            : var(--z-modal, 10100);
-    display            : flex;
-    align-items        : center;
-    justify-content    : center;
-    padding            : 16px;
-    box-sizing         : border-box;
-    background         : var(--ork-scrim);
-    opacity            : 0;
-    transition         : opacity 0.2s ease;
-    overscroll-behavior: contain;
-}
 .ae-help-overlay[hidden] { display: none; }
 .ae-help-overlay.is-open { opacity: 1; }
 .ae-help-box {
@@ -283,14 +281,9 @@ html.ae-help-lock #newmenu { border-right: var(--ae-help-gutter, 0px) solid tran
 .ae-help-body li { margin: 0 0 6px; }
 .ae-help-body em { font-style: normal; font-weight: 600; color: var(--ae-help-accent-text); }
 
-/* orkui.css paints a pill box, border and text-shadow on every bare heading, and
-   its dark-mode rule outranks a plain class -- so the reset must be repeated under
-   html[data-theme="dark"] or the guide turns into a stack of grey bars there while
-   looking correct in light mode. */
+/* orkui.css paints a pill box on every bare heading: reset it. */
 .ae-help-overlay h2.ae-help-title,
-.ae-help-overlay h3.ae-help-h,
-html[data-theme="dark"] .ae-help-overlay h2.ae-help-title,
-html[data-theme="dark"] .ae-help-overlay h3.ae-help-h {
+.ae-help-overlay h3.ae-help-h {
     background   : transparent;
     border       : none;
     border-radius: 0;
@@ -375,10 +368,7 @@ html[data-theme="dark"] .ae-help-overlay h3.ae-help-h {
 .ae-notice-error { background: var(--ork-bg-danger-soft); border: 1px solid var(--ork-line-danger); color: var(--ork-status-danger); }
 
 /* ---- dark mode --------------------------------------------
-   Everything above uses variables that change with the theme. Only rules that
-   must outrank the site-wide dark form and table rules are repeated here. */
-
-
+   Everything above uses variables that change with the theme. */
 
 /* DataTables' own chrome is injected outside our markup, so it has to be named
    explicitly or the length menu, filter box and pager stay black-on-black. */

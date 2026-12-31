@@ -148,7 +148,7 @@
 }
 .hm-stat-item:last-child { border-right: none; }
 .hm-stat-item-link { text-decoration: none; color: inherit; transition: background 0.15s; }
-.hm-stat-item-link:hover { background: var(--ork-bg-tertiary, #edf2f7); }
+.hm-stat-item-link:hover { background: var(--ork-bg-tertiary); }
 .hm-stat-value {
 	font-size: var(--ork-font-size-4xl);
 	font-weight: 700;
@@ -228,7 +228,7 @@
 	left: 0;
 	right: 0;
 	height: 72px;
-	background: linear-gradient(to bottom, rgba(var(--ork-card-bg-rgb,255,255,255),0) 0%, rgba(var(--ork-card-bg-rgb,255,255,255),0.6) 40%, var(--ork-card-bg) 100%);
+	background: linear-gradient(to bottom, rgba(var(--ork-card-bg-rgb),0) 0%, rgba(var(--ork-card-bg-rgb),0.6) 40%, var(--ork-card-bg) 100%);
 	pointer-events: none;
 }
 .hm-card-heraldry {
@@ -581,7 +581,7 @@ html[data-theme="dark"] .hm-prinz-card.hm-pinned {
 				<?php if (!empty($k['_pinned'])): ?><span class="hm-pin-badge">Your Kingdom</span><?php endif; ?>
 				<img class="hm-card-heraldry"
 				     src="<?= htmlspecialchars($k['_heraldry']) ?>"
-				     onerror="this.closest('.hm-card-heraldry-wrap').style.background='var(--ork-bg-tertiary,#edf2f7)'"
+				     onerror="this.closest('.hm-card-heraldry-wrap').style.background='var(--ork-bg-tertiary)'"
 				     alt="<?= htmlspecialchars(stripslashes($k['KingdomName'])) ?> heraldry">
 			</div>
 			<div class="hm-card-body">

@@ -182,7 +182,6 @@ if (!function_exists('cp_track_chip')) {
 <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
 <style>
 
-
 /* Published mode: Grant / Skip */
 .cp-grant-actions { display: flex; gap: 6px; justify-content: flex-end; }
 .cp-btn-grant { background: var(--ork-btn-success-bg); color: var(--ork-text-on-accent); border: none; padding: 5px 12px; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-sm); font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; transition: background .1s; }
@@ -195,7 +194,6 @@ if (!function_exists('cp_track_chip')) {
 .cp-award-row.cp-skipped  .cp-award-row-main { padding-top: 5px; padding-bottom: 5px; }
 .cp-award-row.cp-granted .cp-reorder-btns,
 .cp-award-row.cp-skipped  .cp-reorder-btns { visibility: hidden; }
-
 
 /* Section */
 .cp-section-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
@@ -212,7 +210,8 @@ if (!function_exists('cp_track_chip')) {
 .cp-award-drag { color: var(--ork-border-dark); cursor: grab; font-size: var(--ork-font-size-md); }
 .cp-award-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .cp-award-line1 { display: flex; align-items: center; gap: 6px; font-weight: 700; color: var(--ork-text); font-size: var(--ork-font-size-md); min-width: 0; }
-.cp-award-park { font-weight: 400; color: var(--ork-text-muted); font-size: var(--ork-font-size-xs); letter-spacing: .2px; flex-shrink: 0; }
+.cp-award-park,
+.cp-cell-recipient .cp-award-park { font-weight: 400; color: var(--ork-text-muted); font-size: var(--ork-font-size-xs); letter-spacing: .2px; flex-shrink: 0; }
 .cp-award-line2 { display: flex; align-items: center; gap: 5px; color: var(--ork-text-secondary); font-size: var(--ork-font-size-base); min-width: 0; flex-wrap: wrap; }
 .cp-award-name-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex-shrink: 1; }
 .cp-note-btn { background: none; border: none; cursor: pointer; color: var(--ork-text-hint); font-size: var(--ork-font-size-sm); padding: 0 2px; flex-shrink: 0; line-height: 1; transition: color .15s; }
@@ -356,7 +355,7 @@ button.cp-btn-primary.cp-row-save.is-saved { background: var(--ork-btn-success-b
    reason now lives entirely in the tooltip and the aria-label, which say
    'Cannot be added: <why>' rather than restating the pill next to it. */
 .cp-rm-cantadd { display: inline-flex; align-items: center; justify-content: center; padding: 0; width: 20px; height: 20px; border-radius: 50%; font-size: var(--ork-font-size-xs); }
-.cp-rm-check { width: 20px; height: 20px; border-radius: 50%; background: var(--ork-btn-primary-bg); color: var(--ork-text-on-accent); display: none; align-items: center; justify-content: center; font-size: var(--ork-font-size-xs); }
+.cp-rm-check { width: 20px; height: 20px; border-radius: 50%; background: var(--ork-btn-primary-bg); color: var(--ork-text-on-accent); display: none; align-items: center; justify-content: center; font-size: var(--ork-font-size-xs); order: 2; }
 .cp-rm-row.selected .cp-rm-check { display: flex; }
 .cp-rm-empty { text-align: center; padding: 28px 16px; color: var(--ork-text-hint); font-size: var(--ork-font-size-base); }
 /* A FLEX CHILD, not absolutely positioned. .cp-rm-check is a flex child that
@@ -371,7 +370,6 @@ button.cp-btn-primary.cp-row-save.is-saved { background: var(--ork-btn-success-b
    left. Explicit order puts the pair at the right-hand end, check then trash,
    without touching the two places that render this row. */
 .cp-rm-trash { order: 3; flex: none; position: relative; background: none; border: none; color: var(--ork-status-danger); cursor: pointer; font-size: var(--ork-font-size-base); padding: 3px 5px; border-radius: var(--ork-radius-sm); opacity: 0; transition: opacity .15s, color .15s; }
-.cp-rm-check { order: 2; }
 .cp-rm-row:hover .cp-rm-trash { opacity: 1; }
 .cp-rm-trash:hover { color: var(--ork-red-danger); background: var(--ork-bg-danger-soft); }
 /* Visual spec only -- see the catch-all suppression further down. Nothing here
@@ -441,7 +439,6 @@ button.cp-btn-primary.cp-row-save.is-saved { background: var(--ork-btn-success-b
 /* Snoozed rows render with a slight muting */
 .cp-rm-row.cp-rm-snoozed:not(.already) { opacity: .8; }
 
-
 /* Sidebar layout */
 .cp-body { display: flex; gap: 20px; align-items: flex-start; }
 .cp-sidebar { width: 210px; flex-shrink: 0; }
@@ -472,7 +469,7 @@ button.cp-btn-primary.cp-row-save.is-saved { background: var(--ork-btn-success-b
 /* ---- Court Script preview modal ---- */
 /* --z-modal sits above the fixed top nav (--ork-z-nav: 9999); at 1000 the nav painted
    over the top of the sheet and the backdrop stopped at the nav's bottom edge. */
-.cp-script-overlay { position: fixed; inset: 0; z-index: var(--z-modal, 10100); background: var(--ork-scrim); display: flex; align-items: flex-start; justify-content: center; padding: 30px 16px; overflow: auto; }
+.cp-script-overlay { position: fixed; inset: 0; z-index: var(--z-modal); background: var(--ork-scrim); display: flex; align-items: flex-start; justify-content: center; padding: 30px 16px; overflow: auto; }
 .cp-script-overlay[hidden] { display: none; }
 .cp-script-modal { background: var(--ork-card-bg); color: var(--ork-text-strong); width: 100%; max-width: 760px; border-radius: var(--ork-radius-xl); box-shadow: var(--ork-shadow-dialog); overflow: hidden; }
 .cp-script-chrome { position: relative; padding: 18px 22px; border-bottom: 1px solid var(--ork-divider); }
@@ -579,11 +576,6 @@ html[data-theme="dark"] .cp-rule { border-bottom-color: var(--ork-input-border);
 .cp-prep-group h4 span { color: var(--ork-text-hint); font-weight: 400; }
 .cp-prep-status { color: var(--ork-text-muted); font-size: var(--ork-font-size-xs); }
 html[data-theme="dark"] .cp-prep-head { border-bottom-color: var(--ork-input-border); }
-/* The class-only reset above loses the background-color cascade to the global
-   html[data-theme="dark"] h1..h6 pill-box rule (equal class-count, higher type-
-   selector count breaks the tie in its favor) — these dark-scoped duplicates
-   have one more class component and reliably win. Confirmed via computed style:
-   without this, both headings print/show the dark #374151 pill box (spec 4). */
 /* Court Cards: a 4 x 3.5 in card, six to a Letter page (2 x 3), laid out in physical
    units so the on-screen preview measures exactly as it prints (cpFitCards relies on
    it). Cards are paper in either theme — white, dark ink — like the certificates. */
@@ -669,12 +661,8 @@ html[data-theme="dark"] .cp-script-cite-text { color: var(--ork-text-strong); }
     body.cp-script-open .cp-sheet-record td { border-bottom-color: #999; }
     body.cp-script-open .cp-rec-giver { color: #666; }   /* faint, but legible on paper */
     body.cp-script-open .cp-rule { border-bottom-color: #000; }
-    /* Sheet 3 (Prep Sheet): html[data-theme="dark"] recolors these for on-screen
-       legibility against a dark background — force paper contrast instead, or a
-       print triggered from dark mode leaves faint text on white (matches the
-       cp-sheet-stamp/foot treatment above). Selectors are written to match the
-       dark-mode rule's specificity exactly; source order (this block is later)
-       breaks the tie in favor of print. */
+    /* Sheet 3 (Prep Sheet): force paper contrast, or a print triggered from dark mode
+       leaves faint text on white (matches the cp-sheet-stamp/foot treatment above). */
     body.cp-script-open .cp-prep-head,
     body.cp-script-open .cp-prep-group h4 { color: #000; }
     body.cp-script-open .cp-prep-group h4 span,
@@ -741,7 +729,8 @@ html[data-theme="dark"] .cp-script-cite-text { color: var(--ork-text-strong); }
     color: var(--ork-text-secondary);
     flex-wrap: wrap;
 }
-.cp-list-toolbar-label {
+.cp-list-toolbar-label,
+.cp-sidebar-rail-label {
     font-size: var(--ork-font-size-2xs); font-weight: 700; color: var(--ork-text-hint);
     text-transform: uppercase; letter-spacing: .08em;
 }
@@ -809,7 +798,6 @@ button#cp-expand-all i { font-size: var(--ork-font-size-2xs); }
 .cp-award-list { background: var(--ork-card-bg); }
 /* Override the old per-row border-bottom — single 1px on row instead */
 .cp-award-row { border-bottom: 1px solid var(--ork-divider); background: var(--ork-card-bg); }
-.cp-award-row:last-child { border-bottom: none; }
 
 /* Zebra striping (subtle) — light mode */
 .cp-award-row:nth-child(even) { background: var(--ork-bg-secondary); }
@@ -824,15 +812,13 @@ button#cp-expand-all i { font-size: var(--ork-font-size-2xs); }
     /* Re-declare grid template since this overrides the old flex display */
     display: grid;
 }
-.cp-award-row-main:hover { background: var(--ork-surface-hover); }
 
 /* Cells */
 .cp-cell { min-width: 0; }
-.cp-cell-order  { display: flex; align-items: center; justify-content: flex-start; }
+.cp-cell-order  { display: flex; align-items: center; justify-content: flex-start; position: relative; flex-direction: column; gap: 2px; }
 .cp-cell-num    { color: var(--ork-text-hint); font-variant-numeric: tabular-nums; font-size: var(--cp-row-num, 12px); text-align: right; padding-right: 2px; font-weight: 600; }
 .cp-cell-recipient { display: flex; align-items: baseline; gap: 6px; min-width: 0; font-weight: 700; color: var(--ork-text); overflow: hidden; }
 .cp-cell-recipient .cp-recipient-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.cp-cell-recipient .cp-award-park    { font-weight: 400; color: var(--ork-text-muted); font-size: var(--ork-font-size-xs); letter-spacing: .2px; flex-shrink: 0; }
 .cp-cell-recipient .cp-note-btn      { background: none; border: none; cursor: pointer; color: var(--ork-text-hint); font-size: var(--ork-font-size-xs); padding: 0; flex-shrink: 0; line-height: 1; transition: color .15s; }
 .cp-cell-recipient .cp-note-btn:hover { color: var(--ork-text-secondary); }
 .cp-cell-award   { color: var(--ork-text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: flex; align-items: baseline; gap: 4px; min-width: 0; }
@@ -907,8 +893,6 @@ html[data-theme="dark"] {
 .cp-chip[data-group="inprogress"] { background: var(--cp-trk-inprogress-bg); color: var(--cp-trk-inprogress-fg); border-color: var(--cp-trk-inprogress-bd); }
 .cp-chip[data-group="done"]       { background: var(--cp-trk-done-bg);       color: var(--cp-trk-done-fg);       border-color: var(--cp-trk-done-bd); }
 .cp-chip[data-group="notneeded"]  { background: var(--cp-trk-notneeded-hatch); color: var(--cp-trk-notneeded-fg); border-color: var(--cp-trk-notneeded-bd); border-style: dashed; }
-/* The dark base rule above is (0,2,2); restate the group fills at (0,3,1)+ so they win.
-   The tokens already carry the dark values. */
 /* A Scrollery Print line has no scroll maker; its expand panel hides the field. */
 .cp-scroll-maker-field[hidden] { display: none; }
 /* About-panel legend swatches: the same chip, inert. */
@@ -1034,7 +1018,6 @@ html[data-theme="dark"] .cp-print-bar-close:hover { color: var(--ork-alert-info-
 .cp-award-row.cp-aw-type-title,
 .cp-award-row.cp-aw-type-ladder,
 .cp-award-row.cp-aw-type-award { border-left: none !important; }
-.cp-cell-order { position: relative; }
 .cp-award-row.cp-aw-type-title  .cp-cell-order::before,
 .cp-award-row.cp-aw-type-ladder .cp-cell-order::before,
 .cp-award-row.cp-aw-type-award  .cp-cell-order::before {
@@ -1063,10 +1046,6 @@ html[data-theme="dark"] .cp-print-bar-close:hover { color: var(--ork-alert-info-
 .cp-sidebar-rail {
     display: flex; align-items: center; justify-content: space-between;
     margin-bottom: 8px; padding: 0 2px;
-}
-.cp-sidebar-rail-label {
-    font-size: var(--ork-font-size-2xs); font-weight: 700; color: var(--ork-text-hint);
-    text-transform: uppercase; letter-spacing: .08em;
 }
 .cp-sidebar-collapse-btn {
     background: var(--ork-card-bg); border: 1px solid var(--ork-divider);
@@ -1144,8 +1123,6 @@ html[data-theme="dark"] .cp-sidebar-card hr { border-top-color: var(--ork-divide
 /* About card content */
 html[data-theme="dark"] .cp-about-arrow { color: var(--ork-text-lighter); }
 
-/* Workflow / pill chips — soften the light pastel backgrounds */
-
 /* Type chips in spreadsheet rows — same softening */
 html[data-theme="dark"] .cp-type-note       { background: transparent; }
 
@@ -1161,15 +1138,9 @@ html[data-theme="dark"] .cp-flag-local { border-color: var(--ork-alert-warning-b
 html[data-theme="dark"] .cp-reorder-btn { background: var(--ork-bg-secondary); }
 html[data-theme="dark"] .cp-reorder-btn:hover { background: var(--ork-surface-hover); }
 
-/* Note popup is already dark, but ensure consistency on the trigger button */
-
-/* Award park abbreviation */
-
 /* Buttons */
 html[data-theme="dark"] .cp-btn-skip:hover { color: var(--ork-text-strong); }
 html[data-theme="dark"] .cp-btn-grant:hover { background: var(--ork-badge-green-bg); }
-
-/* Empty state */
 
 /* .cp-rank-pill-selected dark rule lives in the shared court-planner.css. */
 
@@ -1190,15 +1161,12 @@ html[data-theme="dark"] .cp-artisan-row { color: var(--ork-text-secondary); }
 html[data-theme="dark"] .cp-maker-ac    { background: var(--ork-input-bg) !important; border-color: var(--ork-input-border) !important; color: var(--ork-text-strong) !important; }
 html[data-theme="dark"] .cp-maker-ac::placeholder { color: var(--ork-text-lighter); }
 
-
 /* Error inline */
 html[data-theme="dark"] .cp-btn-danger-inline { background: var(--ork-wash-red) !important; border-color: var(--ork-line-danger) !important; }
 
 /* ============================================================
    STAGE / FINALIZE — Court Planner v3 (spec §6)
    ============================================================ */
-
-
 
 /* Prev-court skipped banner (spec §6.5) */
 .cp-prev-banner { display: none; align-items: center; gap: 12px; background: var(--ork-alert-info-bg); border: 1px solid var(--ork-alert-info-border); color: var(--ork-blue-primary); border-radius: var(--ork-radius-lg); padding: 11px 16px; margin-bottom: 14px; font-size: var(--ork-font-size-base); }
@@ -1230,7 +1198,6 @@ html[data-theme="dark"] .cp-award-row.cp-staged .cp-aw-badge { background: var(-
 .cp-award-drag:hover { color: var(--ork-text-muted); }
 .cp-award-drag:active { cursor: grabbing; }
 .cp-list-published .cp-award-drag { display: none; }
-.cp-cell-order { flex-direction: column; gap: 2px; }
 .cp-award-row.cp-cp-dragging { opacity: .5; background: var(--ork-alert-info-bg) !important; }
 .cp-award-drop-line { height: 0; border-top: 2px solid var(--ork-blue-primary); margin: -1px 0; }
 html[data-theme="dark"] .cp-award-drag { color: var(--ork-text-lighter); }
@@ -1243,9 +1210,6 @@ html[data-theme="dark"] .cp-award-row.cp-cp-dragging { background: var(--ork-sur
 /* .cp-giver-pills/.cp-giver-pill (light+dark) live in the shared court-planner.css —
    Task 8 moved them there so Court_record.tpl's giver popover reuses the same rule. */
 
-
-
-
 /* ============================================================
    PHASE 3b — presentation: mobile, tap targets, a11y, un-skip
    ============================================================ */
@@ -1253,7 +1217,6 @@ html[data-theme="dark"] .cp-award-row.cp-cp-dragging { background: var(--ork-sur
 /* QW#7: inline Un-skip on cancelled/skipped rows (mirrors the staged Undo) */
 .cp-btn-unskip { background: var(--ork-bg-secondary); color: var(--ork-text-secondary); border: 1px solid var(--ork-border-dark); padding: 3px 8px; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-xs); font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; transition: background .1s; }
 .cp-btn-unskip:hover { background: var(--ork-btn-secondary-hover-bg); color: var(--ork-text); }
-
 
 /* Published-mode "+ Add award" toolbar (QW#6) — compact/inline */
 #cp-published-add-tools { align-items: center; }
@@ -1283,9 +1246,6 @@ html[data-theme="dark"] .cp-award-row.cp-cp-dragging { background: var(--ork-sur
 .cp-cell-recipient .cp-award-park,
 .cp-rm-park,
 .cp-script-park { color: var(--ork-text-on-ground); }
-
-
-
 
 /* ---- Court notes: non-award line items on the running order ----
    A note shares the list with the award rows but none of their columns, so it gets
@@ -1408,7 +1368,6 @@ html[data-theme="dark"] .cp-cn-row.cp-cp-dragging { background: var(--ork-surfac
     .cp-print-bar-actions > button { justify-content: center; min-height: 44px; font-size: var(--ork-font-size-md); }
     .cp-print-bar-close { min-width: 44px; min-height: 44px; }
 
-
     /* --- Expanded award row: the fixed 2-column grid put Pass to Local and
        Regalia Maker off-screen. One column, and children must be shrinkable. --- */
     .cp-expand-grid { grid-template-columns: 1fr; }
@@ -1430,7 +1389,6 @@ html[data-theme="dark"] .cp-cn-row.cp-cp-dragging { background: var(--ork-surfac
     #cp-mobile-runbar .cp-mrb-sync[data-state="reconnecting"] { color: var(--ork-badge-orange-text); }
     /* Don't let the fixed bar cover the last award row / page footer */
     body:has(#cp-mobile-runbar) { padding-bottom: 48px; }
-
 
     /* --- Recommendation rows: .cp-rm-head was nowrap + overflow:hidden with a fixed-width
        tail, so the award name, rank, date and the colour-coded age badge were destroyed off

@@ -59,10 +59,6 @@
 /* ---- Buttons ---- */
 .cp-btn-primary { background: var(--ork-btn-primary-bg); color: var(--ork-text-on-accent); border: none; padding: 8px 14px; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-base); font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
 .cp-btn-primary:hover:not(:disabled) { background: var(--ork-btn-primary-hover-bg); }
-/* Primary actions can now be genuinely unavailable -- the court modal's
-   Add button is disabled until something is selected -- so the state needs
-   to read as disabled rather than merely not respond. */
-/* A link styled as a button keeps its white text over the dark link colour. */
 .cp-btn-primary:disabled { opacity: .45; cursor: not-allowed; }
 .cp-btn-sm { padding: 5px 10px; font-size: var(--ork-font-size-sm); border-radius: var(--ork-radius-md); border: none; cursor: pointer; font-weight: 600; display: inline-flex; align-items: center; gap: 4px; }
 .cp-btn-outline { background: var(--ork-card-bg); border: 1px solid var(--ork-border-dark); color: var(--ork-text-secondary); padding: 7px 14px; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-base); cursor: pointer; }
@@ -102,12 +98,8 @@
 .cp-fieldbox-internal > .cp-fieldbox-icon { color: var(--ork-badge-gold-text); }
 .cp-fieldbox > textarea:disabled ~ .cp-fieldbox-icon,
 .cp-fieldbox > textarea[readonly] ~ .cp-fieldbox-icon { opacity: .5; }
-/* #theme_container is named to outrank orkui.css's dark textarea rule; the shorter
-   selector covers anything rendered outside it. */
-html[data-theme="dark"] .cp-fieldbox.cp-fieldbox-public > textarea:not([readonly]):not(:disabled),
-html[data-theme="dark"] #theme_container .cp-fieldbox.cp-fieldbox-public > textarea:not([readonly]):not(:disabled) { background-color: var(--ork-wash-green); }
-html[data-theme="dark"] .cp-fieldbox.cp-fieldbox-internal > textarea:not([readonly]):not(:disabled),
-html[data-theme="dark"] #theme_container .cp-fieldbox.cp-fieldbox-internal > textarea:not([readonly]):not(:disabled) { background-color: var(--ork-wash-gold); }
+html[data-theme="dark"] .cp-fieldbox.cp-fieldbox-public > textarea:not([readonly]):not(:disabled) { background-color: var(--ork-wash-green); }
+html[data-theme="dark"] .cp-fieldbox.cp-fieldbox-internal > textarea:not([readonly]):not(:disabled) { background-color: var(--ork-wash-gold); }
 
 /* ---- Tooltips (data-tip, never native title=) ---- */
 /* Generic data-tip tooltips (converted from native title=) — reuses the pattern above */
@@ -171,8 +163,6 @@ html[data-theme="dark"] #theme_container .cp-fieldbox.cp-fieldbox-internal > tex
 .cp-rank-pills .cp-rank-pill.cp-rank-pill-planned { background: var(--ork-btn-warning-bg) !important; color: var(--ork-text-on-accent); opacity: 1; }
 .cp-rank-pill-selected { opacity: 1; box-shadow: 0 0 0 2px var(--ork-card-bg), 0 0 0 4px var(--ork-accent); }
 
-
-
 /* ---- Staged-not-finalized safeguard indicator (spec 5.3) ---- */
 .cp-staged-indicator { display: none; align-items: center; gap: 12px; background: var(--ork-alert-warning-bg); border: 1px solid var(--ork-alert-warning-border); color: var(--ork-badge-gold-text); border-radius: var(--ork-radius-lg); padding: 11px 16px; margin-bottom: 14px; font-size: var(--ork-font-size-base); }
 .cp-staged-indicator.show { display: flex; }
@@ -205,24 +195,12 @@ html[data-theme="dark"] #theme_container .cp-fieldbox.cp-fieldbox-internal > tex
    Dark mode
    ============================================================ */
 
-/* html[data-theme="dark"] h1..h6 in orkui.css (b=1,c=2) outranks a plain
-   class reset (b=1,c=0) and repaints the grey pill box on headings inside
-   this system — every dark-scoped duplicate below carries the extra class
-   component (b=2) needed to reliably win. Confirmed via computed style,
-   not by eye (spec 4's own lesson, repeated twice on this branch already:
-   Court_detail.tpl's .cp-hero-name and .cp-modal-header h3 were both
-   missing this and showed the #374151 pill box until this pass). */
-html[data-theme="dark"] .cp-hero-name { padding: 0; }
-
-
 html[data-theme="dark"] .cp-aw-badge { background: var(--ork-bg-tertiary) !important; color: var(--ork-text-secondary) !important; box-shadow: inset 0 0 0 1px var(--ork-divider); }
 
 html[data-theme="dark"] .cp-btn-outline:hover { background: var(--ork-surface-hover); }
 
-
 /* Fixed here (was color-only): the plain .cp-modal-header h3 class reset in
    each template also loses to the global dark h1..h6 pill-box rule. */
-html[data-theme="dark"] .cp-modal-header h3 { padding: 0; }
 html[data-theme="dark"] .cp-modal-close:hover { color: var(--ork-text-secondary); }
 
 html[data-theme="dark"] .cp-field input::placeholder,
@@ -243,10 +221,8 @@ html[data-theme="dark"] .cp-rank-pill-selected { box-shadow: 0 0 0 2px var(--ork
 
 html[data-theme="dark"] .cp-error-box { background: var(--ork-bg-danger-soft); }
 
-
 html[data-theme="dark"] .cp-complete-opt:hover { border-color: var(--ork-btn-primary-bg); background: var(--ork-surface-hover); }
 html[data-theme="dark"] .cp-complete-fail { background: var(--ork-bg-danger-soft); }
-
 
 /* Complete-court modal: the one-way warning under the lead. Finalize commits every
    staged grant to the permanent record and closes the court to further edits, and
@@ -265,19 +241,8 @@ html[data-theme="dark"] .cp-cite-note i { color: var(--ork-alert-info-text); }
 
 /* ---- Rescued from light-mode section (dedup pass) ---- */
 
-
-
-/* .cp-toast-info MUST be declared after the plain .cp-toast rule above — same
-   specificity (one class each under the same html[data-theme="dark"] prefix),
-   so source order decides the cascade. Task 7 (Record Court) is the first
-   call site to actually exercise cpNotice()'s calm "info" toast in dark mode
-   (the S5 stale-row-changed notice); the dedup pass that split these two
-   rules left .cp-toast-info BEFORE .cp-toast, so the info toast rendered in
-   the alarming red error color instead of navy in dark mode. Caught by
-   computed-style check, not by eye — same failure mode this project's
-   checklist warns about. */
+/* Must stay after the plain .cp-toast rule above: same specificity, so order decides. */
 html[data-theme="dark"] .cp-toast-info { background: var(--ork-btn-primary-bg); }
-
 
 /* ============================================================
    Responsive

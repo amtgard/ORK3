@@ -119,12 +119,11 @@ if (($_SERVER['HTTP_HOST'] ?? '') === 'staging.amtgard.com') {
 	   Without this, the list grew past the modal's max-height and pushed
 	   the footer buttons off-screen with no way to reach them. */
 	.wn-items { list-style:none; margin:0 0 24px; padding:0; display:flex; flex-direction:column; gap:14px; overflow-y:auto; flex-shrink:1; min-height:0; -webkit-overflow-scrolling:touch; }
-	.wn-footer { flex-shrink:0; }
+	.wn-footer { flex-shrink:0; display: flex; align-items: center; justify-content: center; gap: 12px; }
 	.wn-item { display:flex; gap:14px; align-items:flex-start; }
 	.wn-item-icon { color:var(--ork-link-bright); font-size:var(--ork-font-size-2xl); margin-top:2px; min-width:20px; }
 	.wn-item-title { font-weight:600; color:var(--ork-text); font-size:var(--ork-font-size-md); }
 	.wn-item-body { color:var(--ork-text-secondary); font-size:var(--ork-font-size-base); line-height:1.5; margin-top:2px; }
-	.wn-footer { display:flex; align-items:center; justify-content:center; gap:12px; }
 	.wn-all-versions { background:var(--ork-btn-green-bg); color:var(--ork-text-on-accent); border:1px solid var(--ork-btn-green-bg); border-radius:var(--ork-radius-lg); padding:10px 20px; font-size:var(--ork-font-size-lg); cursor:pointer; font-family:inherit; text-decoration:none; display:inline-flex; align-items:center; animation:wnGlowPulse 2.2s ease-in-out infinite; }
 	.wn-all-versions:hover { background:var(--ork-btn-green-hover-bg); border-color:var(--ork-btn-green-hover-bg); }
 	@keyframes wnGlowPulse { 0%, 100% { box-shadow:0 0 0 0 color-mix(in srgb, var(--ork-success-bright) 50%, transparent); } 50% { box-shadow:0 0 14px 3px color-mix(in srgb, var(--ork-success-bright) 50%, transparent); } }
@@ -132,7 +131,6 @@ if (($_SERVER['HTTP_HOST'] ?? '') === 'staging.amtgard.com') {
 	.wn-dismiss { background:var(--ork-btn-bright-bg); color:var(--ork-text-on-accent); border:none; border-radius:var(--ork-radius-lg); padding:10px 32px; font-size:var(--ork-font-size-lg); cursor:pointer; font-family:inherit; }
 	.wn-dismiss:hover { background:var(--ork-btn-bright-hover-bg); }
 
-	/* What's New dark mode */
 	/* Never print the What's New modal over report/page content. */
 	@media print { .wn-overlay { display: none !important; } }
 	html[data-theme="dark"] .wn-all-versions { animation:wnGlowPulseDark 2.2s ease-in-out infinite; }
@@ -183,11 +181,9 @@ if (($_SERVER['HTTP_HOST'] ?? '') === 'staging.amtgard.com') {
 	   side padding keeps the centred text clear of it. */
 	@media (max-width:600px) { #ork-survey-banner { position:relative; flex-direction:column; align-items:stretch; text-align:center; padding:10px 52px; } #ork-survey-banner .svb-cta { width:100%; justify-content:center; } #ork-survey-banner .svb-close { position:absolute; top:0; right:0; width:44px; height:44px; padding:0; } }
 	html[data-theme="dark"] #ork-survey-banner .svb-close:hover { color:var(--ork-text-on-accent); }
-	/* #2b6cb0 rather than #3182ce: white on #3182ce is 4.03:1, under AA for this
-	   13.6px label; #2b6cb0 is 5.43:1. */
 
 	/* Site footer: sits on the page ground in light; keeps its band in dark. */
-	.ork-site-footer { background: transparent; color: var(--ork-text-on-ground, #5f6b7a); }
+	.ork-site-footer { background: transparent; color: var(--ork-text-on-ground); }
 	html[data-theme="dark"] .ork-site-footer { background: var(--ork-bg-secondary); }
 
 	</style>
@@ -327,26 +323,26 @@ if (!function_exists('nav_session_ago')) {
 $__laSessions = Ork3::$Lib->authorization->ListSessionsForToken((string)($this->__session->token ?? ''));
 if (count($__laSessions) > 1) : ?>
 <div id="logout-all-overlay" style="display:none;position:fixed;inset:0;background:var(--ork-scrim);z-index:9999;align-items:center;justify-content:center;" onclick="if(event.target===this)closeLogoutAllDialog();">
-	<div style="background:var(--ork-card-bg,#fff);border-radius:var(--ork-radius-xl);padding:28px 26px 24px;max-width:440px;width:90%;box-shadow:var(--ork-shadow-dialog);font-family:inherit;color:var(--ork-text,#2d3748);">
+	<div style="background:var(--ork-card-bg);border-radius:var(--ork-radius-xl);padding:28px 26px 24px;max-width:440px;width:90%;box-shadow:var(--ork-shadow-dialog);font-family:inherit;color:var(--ork-text);">
 		<div style="font-size:var(--ork-font-size-7xl);text-align:center;margin-bottom:6px;line-height:1;color:var(--ork-status-danger);"><i class="fas fa-power-off"></i></div>
-		<div style="font-size:var(--ork-font-size-xl);font-weight:700;text-align:center;margin-bottom:12px;color:var(--ork-text,#2d3748);">Log Out Everywhere?</div>
-		<div style="font-size:var(--ork-font-size-md);line-height:1.55;margin-bottom:12px;color:var(--ork-text-secondary,#4a5568);text-align:center;">
+		<div style="font-size:var(--ork-font-size-xl);font-weight:700;text-align:center;margin-bottom:12px;color:var(--ork-text);">Log Out Everywhere?</div>
+		<div style="font-size:var(--ork-font-size-md);line-height:1.55;margin-bottom:12px;color:var(--ork-text-secondary);text-align:center;">
 			You&rsquo;re signed in on <strong><?=count($__laSessions)?></strong> devices &amp; apps. This signs you out of all of them.
 		</div>
-		<div style="border:1px solid var(--ork-border,#e2e8f0);border-radius:var(--ork-radius-lg);margin-bottom:18px;overflow:hidden;">
+		<div style="border:1px solid var(--ork-border);border-radius:var(--ork-radius-lg);margin-bottom:18px;overflow:hidden;">
 <?php foreach ($__laSessions as $__i => $__s) : ?>
-			<div style="display:flex;justify-content:space-between;gap:10px;padding:8px 12px;font-size:var(--ork-font-size-base);<?=$__i > 0 ? 'border-top:1px solid var(--ork-border,#e2e8f0);' : ''?><?=$__s['current'] ? 'background:rgba(66,153,225,0.08);' : ''?>">
-				<span style="color:var(--ork-text,#2d3748);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+			<div style="display:flex;justify-content:space-between;gap:10px;padding:8px 12px;font-size:var(--ork-font-size-base);<?=$__i > 0 ? 'border-top:1px solid var(--ork-border);' : ''?><?=$__s['current'] ? 'background:rgba(66,153,225,0.08);' : ''?>">
+				<span style="color:var(--ork-text);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
 					<?=htmlspecialchars(nav_session_client_label($__s['user_agent']))?><?=$__s['current'] ? ' <span style="font-weight:400;color:var(--ork-link-bright);">(this one)</span>' : ''?>
 				</span>
-				<span style="color:var(--ork-text-secondary,#718096);white-space:nowrap;">
+				<span style="color:var(--ork-text-secondary);white-space:nowrap;">
 					<?=htmlspecialchars($__s['ip'])?> &middot; <?=htmlspecialchars(nav_session_ago($__s['last_seen']))?>
 				</span>
 			</div>
 <?php endforeach; ?>
 		</div>
 		<div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
-			<button type="button" onclick="closeLogoutAllDialog()" style="background:transparent;color:var(--ork-text-secondary,#4a5568);border:1px solid var(--ork-border,#cbd5e0);border-radius:var(--ork-radius-md);padding:8px 22px;font-size:var(--ork-font-size-md);cursor:pointer;font-family:inherit;">Cancel</button>
+			<button type="button" onclick="closeLogoutAllDialog()" style="background:transparent;color:var(--ork-text-secondary);border:1px solid var(--ork-border);border-radius:var(--ork-radius-md);padding:8px 22px;font-size:var(--ork-font-size-md);cursor:pointer;font-family:inherit;">Cancel</button>
 			<button type="button" onclick="window.location.href='<?=UIR?>Login/logout_all';" style="background:var(--ork-btn-danger-hover-bg);color:var(--ork-text-on-accent);border:none;border-radius:var(--ork-radius-md);padding:8px 22px;font-size:var(--ork-font-size-md);cursor:pointer;font-family:inherit;"><i class="fas fa-power-off" style="margin-right:6px;"></i>Log Out All <?=count($__laSessions)?></button>
 		</div>
 	</div>
@@ -369,10 +365,10 @@ document.addEventListener('keydown', function (e) {
 <?php endif; ?>
 
 <div id="wx-safety-overlay" style="display:none;position:fixed;inset:0;background:var(--ork-scrim);z-index:9999;align-items:center;justify-content:center;">
-	<div style="background:var(--ork-card-bg,#fff);border-radius:var(--ork-radius-xl);padding:28px 26px 24px;max-width:440px;width:90%;box-shadow:var(--ork-shadow-dialog);font-family:inherit;color:var(--ork-text,#2d3748);">
+	<div style="background:var(--ork-card-bg);border-radius:var(--ork-radius-xl);padding:28px 26px 24px;max-width:440px;width:90%;box-shadow:var(--ork-shadow-dialog);font-family:inherit;color:var(--ork-text);">
 		<div id="wx-safety-icon" style="font-size:var(--ork-font-size-7xl);text-align:center;margin-bottom:6px;line-height:1"></div>
-		<div id="wx-safety-title" style="font-size:var(--ork-font-size-xl);font-weight:700;text-align:center;margin-bottom:12px;color:var(--ork-text,#2d3748);"></div>
-		<div id="wx-safety-body" style="font-size:var(--ork-font-size-md);line-height:1.55;margin-bottom:16px;color:var(--ork-text-secondary,#4a5568);"></div>
+		<div id="wx-safety-title" style="font-size:var(--ork-font-size-xl);font-weight:700;text-align:center;margin-bottom:12px;color:var(--ork-text);"></div>
+		<div id="wx-safety-body" style="font-size:var(--ork-font-size-md);line-height:1.55;margin-bottom:16px;color:var(--ork-text-secondary);"></div>
 		<div id="wx-safety-links" style="font-size:var(--ork-font-size-md);line-height:1.85;margin-bottom:20px;"></div>
 		<div style="text-align:center;">
 			<button type="button" onclick="closeSafetyDialog()" style="background:var(--ork-btn-bright-bg);color:var(--ork-text-on-accent);border:none;border-radius:var(--ork-radius-md);padding:8px 28px;font-size:var(--ork-font-size-md);cursor:pointer;font-family:inherit;">Close</button>
@@ -845,9 +841,9 @@ if (is_array($__dn) && empty($this->__data['DuesNoticeDismissed'])): ?>
 
 	<!-- Simple info dialog -->
 	<div id="nav-info-overlay" style="display:none;position:fixed;inset:0;background:var(--ork-scrim);z-index:9999;align-items:center;justify-content:center;">
-		<div style="background:var(--ork-card-bg,#fff);border-radius:var(--ork-radius-xl);padding:32px 28px;max-width:360px;width:90%;box-shadow:var(--ork-shadow-dialog);text-align:center;font-family:inherit;color:var(--ork-text,#2d3748);">
-			<div style="font-size:var(--ork-font-size-6xl);margin-bottom:12px;color:var(--ork-text-secondary,#4a5568);"><i class="fas fa-book"></i></div>
-			<div id="nav-info-msg" style="font-size:var(--ork-font-size-lg);color:var(--ork-text,#2d3748);line-height:1.5;margin-bottom:12px;"></div>
+		<div style="background:var(--ork-card-bg);border-radius:var(--ork-radius-xl);padding:32px 28px;max-width:360px;width:90%;box-shadow:var(--ork-shadow-dialog);text-align:center;font-family:inherit;color:var(--ork-text);">
+			<div style="font-size:var(--ork-font-size-6xl);margin-bottom:12px;color:var(--ork-text-secondary);"><i class="fas fa-book"></i></div>
+			<div id="nav-info-msg" style="font-size:var(--ork-font-size-lg);color:var(--ork-text);line-height:1.5;margin-bottom:12px;"></div>
 			<div id="nav-info-link" style="font-size:var(--ork-font-size-md);line-height:1.5;margin-bottom:20px;"></div>
 			<button onclick="document.getElementById('nav-info-overlay').style.display='none';" style="background:var(--ork-btn-bright-bg);color:var(--ork-text-on-accent);border:none;border-radius:var(--ork-radius-md);padding:8px 28px;font-size:var(--ork-font-size-md);cursor:pointer;font-family:inherit;">OK</button>
 		</div>
@@ -1075,10 +1071,10 @@ endif;
 </script>
 <?php endif; ?>
 
-<footer class="ork-site-footer" style="margin-top:40px;padding:18px 24px;border-top:1px solid var(--ork-border,#e2e8f0);font-size:var(--ork-font-size-xs);text-align:center;line-height:1.7;">
+<footer class="ork-site-footer" style="margin-top:40px;padding:18px 24px;border-top:1px solid var(--ork-border);font-size:var(--ork-font-size-xs);text-align:center;line-height:1.7;">
   Amtgard is a registered trademark of Amtgard International, Inc., a 501(c)(3) non-profit organization.
   &nbsp;&middot;&nbsp;
-  <a href="<?=UIR?>ReleaseNotes" style="color:var(--ork-text-on-ground,#5f6b7a);text-decoration:none;border-bottom:1px dotted var(--ork-text-on-ground,#5f6b7a);">ORK v<?=ORK_VERSION?></a>
+  <a href="<?=UIR?>ReleaseNotes" style="color:var(--ork-text-on-ground);text-decoration:none;border-bottom:1px dotted var(--ork-text-on-ground);">ORK v<?=ORK_VERSION?></a>
   &nbsp;&middot;&nbsp;
 <?php
     // Pre-render today's E.P. summary so opening the popover doesn't need
@@ -1089,12 +1085,12 @@ endif;
 ?>
   <button type="button" id="ork-ep-footer-btn"
           onclick="orkOpenEpPopover()"
-          style="background:none;border:none;padding:0;font:inherit;color:var(--ork-text-on-ground,#5f6b7a);cursor:pointer;border-bottom:1px dotted var(--ork-text-on-ground,#5f6b7a);">
+          style="background:none;border:none;padding:0;font:inherit;color:var(--ork-text-on-ground);cursor:pointer;border-bottom:1px dotted var(--ork-text-on-ground);">
     <?= htmlspecialchars(EraPhoenice::format($_epToday)) ?>
   </button>
 <?php if (!empty($IsOwnProfile)): ?>
   &nbsp;&middot;&nbsp;
-  <a href="<?=UIR?>Reports/orkremental" aria-label="Back to top" style="color:var(--ork-text-on-ground,#5f6b7a);text-decoration:none;"><i class="fas fa-chevron-up"></i></a>
+  <a href="<?=UIR?>Reports/orkremental" aria-label="Back to top" style="color:var(--ork-text-on-ground);text-decoration:none;"><i class="fas fa-chevron-up"></i></a>
 <?php endif; ?>
 </footer>
 
@@ -1102,14 +1098,14 @@ endif;
 <div id="ork-ep-overlay"
      onclick="if(event.target===this)orkCloseEpPopover()"
      style="display:none;position:fixed;inset:0;background:var(--ork-scrim);z-index:9998;align-items:center;justify-content:center;padding:20px;">
-  <div style="background:var(--ork-card-bg,#fff);color:var(--ork-text,#2d3748);border-radius:var(--ork-radius-2xl);padding:28px 32px 24px;max-width:520px;width:100%;box-shadow:var(--ork-shadow-dialog);text-align:center;font-family:inherit;">
+  <div style="background:var(--ork-card-bg);color:var(--ork-text);border-radius:var(--ork-radius-2xl);padding:28px 32px 24px;max-width:520px;width:100%;box-shadow:var(--ork-shadow-dialog);text-align:center;font-family:inherit;">
     <button type="button" onclick="orkCloseEpPopover()" aria-label="Close"
-            style="float:right;background:none;border:none;font-size:var(--ork-font-size-4xl);line-height:1;cursor:pointer;color:var(--ork-text-muted,#a0aec0);padding:0 4px;">&times;</button>
+            style="float:right;background:none;border:none;font-size:var(--ork-font-size-4xl);line-height:1;cursor:pointer;color:var(--ork-text-muted);padding:0 4px;">&times;</button>
     <div id="ork-ep-body">
-      <div style="font-size:var(--ork-font-size-5xl);font-weight:700;line-height:1.15;margin:6px 0 4px;color:var(--ork-text,#1a202c);">
+      <div style="font-size:var(--ork-font-size-5xl);font-weight:700;line-height:1.15;margin:6px 0 4px;color:var(--ork-text);">
         <?= htmlspecialchars(EraPhoenice::format($_epToday)) ?>
       </div>
-      <div style="font-style:italic;color:var(--ork-text-muted,#718096);margin-bottom:18px;">
+      <div style="font-style:italic;color:var(--ork-text-muted);margin-bottom:18px;">
         (<?= htmlspecialchars(EraPhoenice::imperiumFormat($_epToday)) ?>)
       </div>
       <?php if ($_epLastHol): ?>
@@ -1125,10 +1121,10 @@ endif;
         </div>
       <?php endif; ?>
     </div>
-    <div style="margin-top:22px;padding-top:16px;border-top:1px solid var(--ork-border,#e2e8f0);">
-      <label for="ork-ep-datepick" style="font-size:var(--ork-font-size-sm);color:var(--ork-text-muted,#718096);margin-right:6px;">or find a date:</label>
+    <div style="margin-top:22px;padding-top:16px;border-top:1px solid var(--ork-border);">
+      <label for="ork-ep-datepick" style="font-size:var(--ork-font-size-sm);color:var(--ork-text-muted);margin-right:6px;">or find a date:</label>
       <input type="date" id="ork-ep-datepick" value="<?= $_epToday->format('Y-m-d') ?>"
-             style="padding:4px 6px;border:1px solid var(--ork-border,#cbd5e0);border-radius:var(--ork-radius-sm);background:var(--ork-card-bg,#fff);color:var(--ork-text,#2d3748);font-family:inherit;">
+             style="padding:4px 6px;border:1px solid var(--ork-border);border-radius:var(--ork-radius-sm);background:var(--ork-card-bg);color:var(--ork-text);font-family:inherit;">
     </div>
   </div>
 </div>
@@ -1174,9 +1170,9 @@ endif;
             return;
         }
         var html = '';
-        html += '<div style="font-size:var(--ork-font-size-5xl);font-weight:700;line-height:1.15;margin:6px 0 4px;color:var(--ork-text,#1a202c);">'
+        html += '<div style="font-size:var(--ork-font-size-5xl);font-weight:700;line-height:1.15;margin:6px 0 4px;color:var(--ork-text);">'
               + esc(payload.ep.formatted) + '</div>';
-        html += '<div style="font-style:italic;color:var(--ork-text-muted,#718096);margin-bottom:18px;">('
+        html += '<div style="font-style:italic;color:var(--ork-text-muted);margin-bottom:18px;">('
               + esc(payload.imperium.formatted) + ')</div>';
         if (payload.holiday) {
             html += '<div style="line-height:1.55;margin-bottom:6px;">'
@@ -1199,7 +1195,7 @@ endif;
     pick.addEventListener('change', function() {
         var v = pick.value;
         if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return;
-        body.innerHTML = '<div style="color:var(--ork-text-muted,#718096);padding:24px 0;">Loading&hellip;</div>';
+        body.innerHTML = '<div style="color:var(--ork-text-muted);padding:24px 0;">Loading&hellip;</div>';
         fetch('<?=UIR?>EraPhoenice/date/' + v, { credentials: 'same-origin' })
             .then(function(r) { return r.json(); })
             .then(render)

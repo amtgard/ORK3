@@ -549,7 +549,7 @@ button.ui-button::-moz-focus-inner { border: 0; padding: 0; } /* reset extra pad
  *
  * http://docs.jquery.com/UI/Datepicker#theming
  */
-.ui-datepicker { width: 17em; padding: .2em .2em 0; display: none; }
+.ui-datepicker { width: 17em; padding: .2em .2em 0; display: none; font-size: var(--ork-font-size-sm); }
 .ui-datepicker .ui-datepicker-header { position:relative; padding:.2em 0; }
 .ui-datepicker .ui-datepicker-prev, .ui-datepicker .ui-datepicker-next { position:absolute; top: 2px; width: 1.8em; height: 1.8em; }
 .ui-datepicker .ui-datepicker-prev-hover, .ui-datepicker .ui-datepicker-next-hover { top: 1px; }
@@ -1189,9 +1189,6 @@ td.deletion>a:hover {
 tr.table-data-break:last-child td {
     border-bottom: 1px solid var(--ork-input-border);
 }
-.ui-datepicker {
-    font-size: var(--ork-font-size-sm);
-}
 .heraldry-img {
     display: block;
     clear: both;
@@ -1436,7 +1433,6 @@ table.tablesorter tbody tr.normal-row td {
 
 /* processing background color */
 .tablesorter-jui .tablesorter-processing {
-    background-color: var(--ork-btn-neutral-bg); /* older browsers that don't support rgba */
     background-color: var(--ork-card-bg) !important;
 }
 
@@ -1625,8 +1621,6 @@ html[data-theme="dark"] #ork-lightbox img {
     border-color: var(--ork-border);
 }
 
-/* ---- @media prefers-color-scheme: dark (auto-detect fallback) ---- */
-
 /* =====================================================
    DARK MODE — jQuery UI Autocomplete / Menu
    ===================================================== */
@@ -1724,10 +1718,6 @@ html[data-theme="dark"] .dataTables_info {
 }
 
 /* =====================================================
-   DARK MODE — jQuery UI / DataTables (prefers-color-scheme)
-   ===================================================== */
-
-/* =====================================================
    DARK MODE — Nav search dropdown (nsdd-*)
    ===================================================== */
 html[data-theme="dark"] .nsdd-item:hover,
@@ -1757,20 +1747,11 @@ html[data-theme="dark"] .nav-dropdown-danger:hover {
 }
 
 /* =====================================================
-   DARK MODE — Info containers (Atlas, etc.)
-   ===================================================== */
-/* =====================================================
    DARK MODE — Search pages (sr-*, se-*)
    ===================================================== */
 html[data-theme="dark"] .sr-search-card,
 html[data-theme="dark"] .sr-results-card,
-/* =====================================================
-   DARK MODE — Release Notes (rn-*)
-   ===================================================== */
 html[data-theme="dark"] .rn-release,
-/* =====================================================
-   DARK MODE — Roles & Permissions (ap-*)
-   ===================================================== */
 html[data-theme="dark"] .ap-card,
 html[data-theme="dark"] .ap-role-block,
 html[data-theme="dark"] .at-stats-bar,
@@ -1919,10 +1900,6 @@ html[data-theme="dark"] .uc-btn-secondary {
 }
 
 /* =====================================================
-   DARK MODE — @media fallbacks for above sections
-   ===================================================== */
-
-/* =====================================================
    DARK MODE — Login page extras
    ===================================================== */
 html[data-theme="dark"] .login-box input[type="submit"],
@@ -1966,9 +1943,6 @@ html[data-theme="dark"] .sr-results-title i {
 }
 html[data-theme="dark"] .sr-results-count,
 html[data-theme="dark"] .sr-badge-inactive,
-/* =====================================================
-   DARK MODE — Release notes text extras
-   ===================================================== */
 html[data-theme="dark"] .rn-tag,
 html[data-theme="dark"] .se-date-past {
   background: var(--ork-bg-tertiary);
@@ -2003,10 +1977,6 @@ html[data-theme="dark"] .se-search-icon {
 html[data-theme="dark"] .rn-release-body {
   color: var(--ork-text-secondary);
 }
-
-/* =====================================================
-   @media fallbacks for above sections
-   ===================================================== */
 
 /* =====================================================
    DARK MODE — Search overflow warning
@@ -2071,8 +2041,6 @@ html[data-theme="dark"] .at-map-loading {
   color: var(--ork-text-muted);
 }
 
-/* @media fallbacks for Atlas */
-
 /* =====================================================
    DARK MODE — Login OAuth button border
    ===================================================== */
@@ -2136,8 +2104,6 @@ html[data-theme="dark"] .se-date-badge {
 html[data-theme="dark"] .se-no-date { color: var(--ork-text-muted); }
 html[data-theme="dark"] .se-empty { color: var(--ork-text-muted); }
 html[data-theme="dark"] .se-empty i { color: var(--ork-text-lighter); }
-
-/* @media fallback for Event Search */
 
 /* =====================================================
    DARK MODE — Reports event attendance filter notice

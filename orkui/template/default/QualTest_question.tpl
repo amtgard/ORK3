@@ -86,16 +86,16 @@ html:not([data-theme="dark"]) .rp-table-area {
 /* ── Dark mode ────────────────────────────────────────── */
 html[data-theme="dark"] .qt-nav-link:hover { background: var(--ork-surface-hover); border-color: var(--ork-border-strong); color: var(--ork-link-bright); }
 html[data-theme="dark"] .qt-field label,
-html[data-theme="dark"] .qt-answer-row label { color: var(--ork-text-secondary, #cbd5e0); }
+html[data-theme="dark"] .qt-answer-row label { color: var(--ork-text-secondary); }
 html[data-theme="dark"] .qt-field input[type=text]::placeholder,
-html[data-theme="dark"] .qt-field textarea::placeholder { color: var(--ork-text-muted, #a0aec0); }
+html[data-theme="dark"] .qt-field textarea::placeholder { color: var(--ork-text-muted); }
 html[data-theme="dark"] .qt-remove-btn { color: var(--ork-badge-orange-text); }
 html[data-theme="dark"] .qt-remove-btn:hover { color: var(--ork-text-warn); }
 html[data-theme="dark"] .qt-submit-btn-ghost { border-color: var(--ork-input-focus); }
 html[data-theme="dark"] .qt-submit-btn-ghost:hover { color: var(--ork-link-bright); }
-html[data-theme="dark"] .qt-quick-label { color: var(--ork-text-muted, #a0aec0); }
+html[data-theme="dark"] .qt-quick-label { color: var(--ork-text-muted); }
 html[data-theme="dark"] .qt-quick-pill {
-	background: var(--ork-bg-tertiary, #374151);
+	background: var(--ork-bg-tertiary);
 }
 html[data-theme="dark"] .qt-quick-pill:hover { background: var(--ork-alert-info-bg); color: var(--ork-link-bright); }
 /* Native radios/checkboxes otherwise render as light widgets on the dark card. */
@@ -118,15 +118,15 @@ html[data-theme="dark"] .qt-quick-pill:focus-visible { outline-color: var(--ork-
 	.qt-remove-btn:hover { color: var(--ork-text-warn); }
 	.qt-quick-pill:hover { background: var(--ork-bg-secondary); border-color: var(--ork-border-dark); color: var(--ork-text-secondary); }
 	html[data-theme="dark"] .qt-nav-link:hover {
-		background: var(--ork-bg-secondary, #2d3748);
+		background: var(--ork-bg-secondary);
 		color: var(--ork-link);
 	}
 	html[data-theme="dark"] .qt-submit-btn-ghost:hover { background: transparent; color: var(--ork-link); }
 	html[data-theme="dark"] .qt-cancel-btn:hover { background: var(--ork-btn-secondary-hover-bg); }
 	html[data-theme="dark"] .qt-remove-btn:hover { color: var(--ork-badge-orange-text); }
 	html[data-theme="dark"] .qt-quick-pill:hover {
-		background: var(--ork-bg-tertiary, #374151);
-		color: var(--ork-text-secondary, #cbd5e0);
+		background: var(--ork-bg-tertiary);
+		color: var(--ork-text-secondary);
 	}
 }
 

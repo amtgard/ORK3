@@ -50,9 +50,8 @@
     border-top   : none;
     border-radius: 0 0 var(--ork-radius-lg) var(--ork-radius-lg);
 }
-/* orkui.css paints a pill box on every bare heading — reset it here and in dark mode. */
-.pe-root h3.pe-empty-title,
-html[data-theme="dark"] .pe-root h3.pe-empty-title {
+/* orkui.css paints a pill box on every bare heading: reset it. */
+.pe-root h3.pe-empty-title {
     background   : transparent;
     border       : none;
     padding      : 0;
@@ -262,7 +261,6 @@ html[data-theme="dark"] .pe-root h3.pe-empty-title {
     flex-shrink    : 0;
 }
 .pe-btn-remove:hover { color: var(--pe-danger); border-color: var(--ork-line-danger); background: var(--pe-danger-soft); }
-
 
 /* Visually hidden, still read by screen readers (the #pe-live region). */
 .pe-sr-only {
@@ -774,11 +772,10 @@ html[data-theme="dark"] .pe-seg-btn.is-active { color: var(--ork-text-on-accent)
 html[data-theme="dark"] .pe-rule-error { color: var(--ork-badge-red-text); } /* readable on the invalid tint */
 html[data-theme="dark"] .pe-chip-opt:hover,
 html[data-theme="dark"] .pe-chip-opt.is-active { background: var(--ork-report-tint); }
-/* Outrank orkui.css `html[data-theme=dark] #theme_container input[type=text]` (1,2,2). */
 /* Browser-default #757575 is 2.2:1 on the input bg; --ork-text-muted (#a0aec0) is 4.57:1 on #374151. */
 html[data-theme="dark"] .pe-root .pe-input::placeholder,
 html[data-theme="dark"] .pe-root input.flatpickr-input::placeholder,
-html[data-theme="dark"] .pe-chips input.pe-chip-input::placeholder { color: var(--ork-text-muted, #a0aec0); opacity: 1; }
+html[data-theme="dark"] .pe-chips input.pe-chip-input::placeholder { color: var(--ork-text-muted); opacity: 1; }
 html[data-theme="dark"] .pe-chips.is-open,
 html[data-theme="dark"] .pe-chips:focus-within { border-color: var(--ork-report-accent); }
 html[data-theme="dark"] .pe-btn-add { color: var(--ork-report-accent-mid); }
@@ -833,7 +830,7 @@ html.pe-help-lock #newmenu { border-right: var(--pe-help-gutter, 0px) solid tran
 .pe-help-overlay {
     position       : fixed;
     inset          : 0;
-    z-index        : var(--z-modal, 10100);
+    z-index        : var(--z-modal);
     display        : flex;
     align-items    : center;
     justify-content: center;
@@ -909,14 +906,10 @@ html.pe-help-lock #newmenu { border-right: var(--pe-help-gutter, 0px) solid tran
 .pe-help-body li { margin: 0 0 6px; }
 .pe-help-body em { font-style: normal; font-weight: 600; color: var(--pe-accent-text); }
 
-/* orkui.css paints a pill box on every bare heading, and its dark rule outranks a
-   plain class: reset in both themes (verified on computed styles). */
+/* orkui.css paints a pill box on every bare heading: reset it. */
 .pe-help-overlay h2.pe-help-title,
 .pe-help-overlay h3.pe-help-h,
-.pe-help-overlay h4.pe-help-h4,
-html[data-theme="dark"] .pe-help-overlay h2.pe-help-title,
-html[data-theme="dark"] .pe-help-overlay h3.pe-help-h,
-html[data-theme="dark"] .pe-help-overlay h4.pe-help-h4 {
+.pe-help-overlay h4.pe-help-h4 {
     background   : transparent;
     border       : none;
     border-radius: 0;

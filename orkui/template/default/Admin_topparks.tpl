@@ -28,14 +28,9 @@ $_type_note = ork_attendance_type_note($AttendanceType ?? 'all');
 <link rel="stylesheet" href="<?=HTTP_TEMPLATE?>default/style/reports.css?v=<?=filemtime(__DIR__.'/style/reports.css')?>">
 
 <style>
-.rp-param-form { display: flex; flex-direction: column; gap: 10px; }
-.rp-form-group { display: flex; flex-direction: column; gap: 3px; }
-.rp-form-group label { font-size: var(--ork-font-size-xs); font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--rp-text-muted); }
 .rp-form-input { width: 100%; border: 1px solid var(--rp-border); border-radius: var(--ork-radius-md); padding: 6px 8px; font-size: var(--ork-font-size-base); color: var(--rp-text); box-sizing: border-box; }
 .rp-form-input:focus { outline: none; border-color: var(--ork-report-accent); }
 .rp-form-check { display: flex; align-items: center; gap: 7px; font-size: var(--ork-font-size-base); color: var(--rp-text-body); cursor: pointer; }
-.rp-btn-run { width: 100%; padding: 8px 0; background: var(--ork-report-fill); color: var(--ork-text-on-accent); border: none; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-base); font-weight: 700; cursor: pointer; transition: background 0.15s; }
-.rp-btn-run:hover { background: var(--ork-report-fill-hover); }
 .rp-rank-badge { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%; font-size: var(--ork-font-size-xs); font-weight: 700; background: var(--ork-bg-tertiary); color: var(--ork-text-secondary); }
 .rp-rank-badge.rp-rank-1 { background: var(--ork-place-gold); color: var(--ork-place-ink); }
 .rp-rank-badge.rp-rank-2 { background: var(--ork-place-silver); color: var(--ork-place-ink); }

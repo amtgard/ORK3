@@ -5,13 +5,8 @@ $_has_data = is_array($Parks) && count($Parks) > 0;
 <link rel="stylesheet" href="https://cdn.datatables.net/1.13.8/css/jquery.dataTables.min.css">
 
 <style>
-.rp-param-form { display: flex; flex-direction: column; gap: 10px; }
-.rp-form-group { display: flex; flex-direction: column; gap: 3px; }
-.rp-form-group label { font-size: var(--ork-font-size-xs); font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--rp-text-muted); }
 .rp-form-input { width: 100%; border: 1px solid var(--ork-input-border); border-radius: var(--ork-radius-md); padding: 6px 8px; font-size: var(--ork-font-size-base); color: var(--rp-text); background: var(--ork-input-bg); box-sizing: border-box; }
 .rp-form-input:focus { outline: none; background: var(--ork-card-bg); border-color: var(--ork-report-accent); }
-.rp-btn-run { width: 100%; padding: 8px 0; background: var(--ork-report-fill); color: var(--ork-text-on-accent); border: none; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-base); font-weight: 700; cursor: pointer; transition: background 0.15s; }
-.rp-btn-run:hover { background: var(--ork-report-fill-hover); }
 details > summary { list-style: none; }
 details > summary::-webkit-details-marker { display: none; }
 </style>

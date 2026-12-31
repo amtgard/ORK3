@@ -5,28 +5,13 @@
 ?>
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>default/style/reports.css?v=<?=filemtime(__DIR__.'/style/reports.css')?>">
 
+<link rel="stylesheet" href="<?=HTTP_TEMPLATE?>default/style/permissions.css?v=<?=filemtime(DIR_TEMPLATE.'default/style/permissions.css')?>">
 <style>
-.rp-root { --rp-accent-dark: #1a3d2b; --rp-accent: #276749; --rp-accent-mid: #38a169; }
 
-.ap-card { background:var(--ork-card-bg); border:1px solid var(--ork-border); border-radius:var(--ork-radius-lg); margin-bottom:20px; box-shadow:var(--ork-shadow-card); }
-.ap-card-header { border-radius:var(--ork-radius-lg) var(--ork-radius-lg) 0 0; background:var(--rp-bg-light); border-bottom:1px solid var(--rp-divider); padding:9px 16px; font-size:var(--ork-font-size-xs); font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--rp-text-muted); display:flex; align-items:center; gap:7px; }
-.ap-card-body { padding:16px 18px; }
-.ap-row { display:flex; gap:12px; align-items:flex-end; flex-wrap:wrap; }
-.ap-field { display:flex; flex-direction:column; gap:5px; flex:1; min-width:180px; }
-.ap-field label { font-size:var(--ork-font-size-xs); font-weight:700; color:var(--rp-text-muted); text-transform:uppercase; letter-spacing:.05em; }
 .ap-field input { height:34px; border:1px solid var(--ork-input-border); border-radius:var(--ork-radius-md); padding:0 10px; font-size:var(--ork-font-size-base); color:var(--rp-text); background:var(--ork-input-bg); width:100%; box-sizing:border-box; font-family:inherit; }
 .ap-field input:focus { outline:none; border-color:var(--rp-accent-mid); box-shadow:var(--ork-shadow-focus-green); background:var(--ork-card-bg); }
-.ap-btn { height:34px; padding:0 18px; border-radius:var(--ork-radius-md); font-size:var(--ork-font-size-base); font-weight:600; cursor:pointer; border:none; display:inline-flex; align-items:center; gap:6px; white-space:nowrap; background:var(--rp-accent); color:var(--ork-text-on-accent); font-family:inherit; }
-.ap-btn:hover { background:var(--rp-accent-dark); }
-.ap-btn:disabled { opacity:.5; cursor:not-allowed; }
-.ap-feedback { font-size:var(--ork-font-size-base); font-weight:600; margin-top:10px; display:none; }
-.ap-feedback.ok  { color:var(--rp-accent); }
-.ap-feedback.err { color:var(--ork-red-danger); }
 
-.ap-section { font-size:var(--ork-font-size-base); font-weight:700; color:var(--rp-text-body); margin:24px 0 10px; display:flex; align-items:center; gap:7px; padding-bottom:7px; border-bottom:1px solid var(--rp-border); }
-.ap-section i { color:var(--rp-text-muted); }
 
-.ap-explainer { background:var(--ork-alert-success-bg); border:1px solid var(--ork-alert-success-border); border-radius:var(--ork-radius-lg); padding:14px 16px; margin-bottom:14px; font-size:var(--ork-font-size-base); color:var(--rp-text-body); }
 .ap-explainer-title { font-size:var(--ork-font-size-xs); font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--ork-badge-green-text); margin-bottom:8px; display:flex; align-items:center; gap:6px; }
 /* Guide pointer inside the notice: a button in the box's own green, with a
    three-beat ring pulse on load so the eye lands on it, then still. */
@@ -36,29 +21,14 @@
 .ap-guide-link:hover { background:var(--ork-btn-success-hover-bg); color:var(--ork-text-on-accent); text-decoration:none; animation:none; }
 .ap-guide-link:focus-visible { outline:2px solid var(--ork-success-bright); outline-offset:2px; }
 .ap-guide-note { font-size:var(--ork-font-size-base); color:var(--rp-text-body); }
-/* !important answers orkui.css's global dark link tint, as .pn-crumb does (project pattern). */
-html[data-theme="dark"] .ap-guide-link:hover { color:var(--ork-text-on-accent) !important; }
 html[data-theme="dark"] .ap-guide-note { color:var(--ork-text-secondary); }
 @keyframes ap-guide-pulse { 0% { box-shadow:0 0 0 0 color-mix(in srgb, var(--ork-success-bright) 50%, transparent); } 70% { box-shadow:0 0 0 12px transparent; } 100% { box-shadow:0 0 0 0 transparent; } }
 @media (prefers-reduced-motion: reduce) { .ap-guide-link { animation:none; } }
 @media (max-width:600px) { .ap-guide-link { width:100%; justify-content:center; min-height:44px; } }
 
-.ap-table { width:100%; border-collapse:collapse; font-size:var(--ork-font-size-base); }
-.ap-table th { background:var(--rp-bg-light); border-bottom:2px solid var(--rp-divider); padding:8px 10px; text-align:left; font-size:var(--ork-font-size-xs); font-weight:700; text-transform:uppercase; letter-spacing:.04em; color:var(--rp-text-muted); white-space:nowrap; }
-.ap-table th:last-child { text-align:right; }
-.ap-table td { padding:10px 10px; border-bottom:1px solid var(--ork-divider); vertical-align:middle; color:var(--rp-text); }
-.ap-table tr:last-child td { border-bottom:none; }
-.ap-table tr:hover td { background:var(--ork-bg-secondary); }
 
-.ap-role { display:inline-block; padding:2px 8px; border-radius:var(--ork-radius-xl); font-size:var(--ork-font-size-xs); font-weight:700; letter-spacing:.04em; text-transform:uppercase; }
-.ap-role-admin { background:var(--ork-bg-danger-soft); color:var(--ork-badge-red-text); }
 
-.ap-del { background:none; border:1px solid var(--ork-line-danger-soft); color:var(--ork-red-danger); border-radius:var(--ork-radius-sm); padding:3px 10px; font-size:var(--ork-font-size-sm); cursor:pointer; font-family:inherit; }
-.ap-del:hover { background:var(--ork-alert-danger-bg); }
-.ap-del.ap-del-confirm { background:var(--ork-red-danger); color:var(--ork-text-on-accent); border-color:var(--ork-red-danger); }
 
-.ap-empty { padding:28px; text-align:center; color:var(--rp-text-hint); font-size:var(--ork-font-size-base); }
-.ap-empty i { font-size:var(--ork-font-size-3xl); display:block; margin-bottom:8px; opacity:.4; }
 
 #ap-admin-table th.tablesorter-header:not(.sorter-false) { cursor:pointer; user-select:none; }
 #ap-admin-table th.tablesorter-header:not(.sorter-false) .tablesorter-header-inner::after { font-family:'Font Awesome 7 Free'; font-weight:900; content:'\f0dc'; margin-left:5px; opacity:.35; font-size:var(--ork-font-size-2xs); }
@@ -66,9 +36,7 @@ html[data-theme="dark"] .ap-guide-note { color:var(--ork-text-secondary); }
 #ap-admin-table th.tablesorter-headerDesc .tablesorter-header-inner::after { content:'\f0dd' !important; opacity:1; color:var(--rp-accent); }
 
 .kn-ac-results { position:absolute; top:100%; left:0; right:0; z-index:9999; margin-top:2px; border:1px solid var(--ork-input-border); border-radius:var(--ork-radius-md); background:var(--ork-card-bg); box-shadow:var(--ork-shadow-dropdown); max-height:220px; overflow-y:auto; display:none; }
-.kn-ac-results.kn-ac-open { display:block; }
 .kn-ac-item { padding:8px 12px; font-size:var(--ork-font-size-base); cursor:pointer; color:var(--ork-text); border-bottom:1px solid var(--ork-divider); }
-.kn-ac-item:last-child { border-bottom:none; }
 .kn-ac-item:hover, .kn-ac-item.kn-ac-focused { background:var(--ork-alert-info-bg); color:var(--ork-text-info); }
 
 .gp-kd-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(200px, 1fr)); gap:10px; margin-top:4px; }
@@ -81,13 +49,8 @@ html[data-theme="dark"] .ap-guide-note { color:var(--ork-text-secondary); }
    ===================================================== */
 html[data-theme="dark"] .ap-card-header { background:var(--ork-bg-secondary); color:var(--ork-text-muted); }
 html[data-theme="dark"] .ap-section { color:var(--ork-text-secondary); border-bottom-color:var(--ork-border); }
-html[data-theme="dark"] .ap-explainer { background:var(--ork-alert-success-bg); border-color:var(--ork-alert-success-border); color:var(--ork-text-secondary); }
 html[data-theme="dark"] .ap-table th { background:var(--ork-bg-secondary); color:var(--ork-text-muted); }
-html[data-theme="dark"] .ap-table td { color:var(--ork-text-secondary); }
-html[data-theme="dark"] .ap-table tr:hover td { background:var(--ork-bg-tertiary); }
 html[data-theme="dark"] .ap-role-admin { background:var(--ork-bg-danger-soft); }
-html[data-theme="dark"] .ap-del:hover { background:var(--ork-wash-red); }
-html[data-theme="dark"] .ap-del.ap-del-confirm { background:var(--ork-btn-danger-bg); border-color:var(--ork-btn-danger-bg); }
 html[data-theme="dark"] .ap-empty { color:var(--ork-text-muted); }
 html[data-theme="dark"] .kn-ac-item:hover, html[data-theme="dark"] .kn-ac-item.kn-ac-focused { background:var(--ork-bg-tertiary); color:var(--ork-link-bright); }
 html[data-theme="dark"] .gp-kd-tile { color:var(--ork-text-secondary); }

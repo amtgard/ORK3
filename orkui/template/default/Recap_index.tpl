@@ -72,27 +72,17 @@ $humanize_days = function($days) {
 };
 ?>
 
+<link rel="stylesheet" href="<?=HTTP_TEMPLATE?>default/style/recap.css?v=<?=filemtime(DIR_TEMPLATE.'default/style/recap.css')?>">
 <style>
-.recap-root { max-width: 900px; margin: 1.5em auto 3em; padding: 0 1em;
-	font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
-	color: var(--ork-text-strong); line-height: 1.5;
-	/* White paper surface on the gray page ground (editorial document look) */
-	background: var(--ork-card-bg); border: 1px solid var(--ork-border); border-radius: var(--ork-radius-2xl);
-	box-shadow: var(--ork-shadow-card); padding-inline: 1.5em; padding-bottom: 1.5em; }
 
 /* Hero — eyebrow + the date headline is the focal point */
 .recap-hero { text-align: center; padding: 1.5em 0 1.8em; margin-bottom: 1.5em;
 	border-bottom: 2px solid var(--ork-divider); position: relative; }
-.recap-hero-eyebrow { color: var(--ork-status-warning); font-size: 0.78em; letter-spacing: 0.22em;
-	text-transform: uppercase; font-weight: 700; margin-bottom: 0.4em; }
-.recap-hero-eyebrow .fas { margin-right: 0.4em; }
 .recap-hero-link { color: var(--ork-link); text-decoration: none; font-style: normal; }
 .recap-hero-link:hover { text-decoration: underline; }
 .recap-hero-link .fas { margin-right: 0.3em; color: var(--ork-star); }
 /* The site-wide h1-h6 rule in orkui.css applies a light-gray background, border,
  * and text-shadow to every heading — explicitly reset those for our headings. */
-.recap-root h1, .recap-root h2 { background: transparent; border: none;
-	text-shadow: none; padding: 0; border-radius: 0; }
 .recap-hero h1 { font-size: 1.65em; margin: 0; font-weight: 600; color: var(--ork-text-strong);
 	letter-spacing: -0.01em; line-height: 1.25; }
 .recap-hero-sub { color: var(--ork-text-on-ground); font-size: 0.82em; margin-top: 0.7em;
@@ -104,9 +94,6 @@ $humanize_days = function($days) {
 	box-shadow: none; }
 .recap-section h2 { font-size: 1.08em; margin: 0 0 0.6em 0; color: var(--ork-text-strong);
 	font-weight: 600; display: flex; align-items: center; gap: 0.55em; border: none; padding: 0; }
-.recap-section h2 .recap-section-icon { width: 1.6em; height: 1.6em; display: inline-flex;
-	align-items: center; justify-content: center; border-radius: 50%; background: var(--ork-badge-gold-bg);
-	color: var(--ork-badge-gold-text); font-size: 0.78em; flex-shrink: 0; }
 .recap-section ul { list-style: none; padding-left: 0; margin: 0.4em 0 0; }
 .recap-section li { padding: 0.4em 0; border-bottom: 1px solid var(--ork-divider); line-height: 1.4; }
 .recap-section li:last-child { border-bottom: none; }
@@ -114,7 +101,6 @@ $humanize_days = function($days) {
 
 .recap-rank { display: inline-block; width: 1.6em; color: var(--ork-status-warning); font-weight: 700; }
 .recap-count { color: var(--ork-text-on-ground); font-size: 0.82em; margin-left: 0.3em; font-weight: 400; }
-.recap-muted { color: var(--ork-text-on-ground); font-size: 0.9em; }
 
 .recap-digest { margin: 0.2em 0 0.4em; color: var(--ork-text); line-height: 1.55; }
 .recap-digest strong { color: var(--ork-text-strong); }
@@ -145,12 +131,6 @@ $humanize_days = function($days) {
 .recap-section a { color: var(--ork-link); text-decoration: none; }
 .recap-section a:hover { text-decoration: underline; }
 
-.recap-section details { margin-top: 0.7em; padding-top: 0.4em; border-top: 1px dashed var(--ork-divider); }
-.recap-section details summary { cursor: pointer; color: var(--ork-text-on-ground); font-size: 0.88em;
-	padding: 0.2em 0; user-select: none; list-style: none; }
-.recap-section details summary::-webkit-details-marker { display: none; }
-.recap-section details summary::before { content: '▸ '; color: var(--ork-star); font-size: 0.9em; }
-.recap-section details[open] summary::before { content: '▾ '; }
 .recap-section details summary:hover { color: var(--ork-text); }
 .recap-section details ul { margin-top: 0.4em; }
 
@@ -198,10 +178,7 @@ html[data-theme="dark"] .recap-scope-picker select:hover,
 html[data-theme="dark"] .recap-share-btn:hover {
 	background: var(--ork-btn-secondary-hover-bg); }
 
-/* Dark mode — match the palette used in default.theme (#1a202c body, #2d3748 cards) */
 /* Dark keeps its original layout: no paper surface, sections sit on the page */
-html[data-theme="dark"] .recap-root { background: transparent; border-color: transparent; box-shadow: none;
-	padding-inline: 1em; padding-bottom: 0; }
 html[data-theme="dark"] .recap-section {
 	box-shadow: var(--ork-shadow-tile); }
 html[data-theme="dark"] .recap-section a:hover { color: var(--ork-link-bright); }

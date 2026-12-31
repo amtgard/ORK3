@@ -83,15 +83,6 @@ unset($__a);
 .cp-rec-strip-status { display: block; font-size: var(--ork-font-size-sm); color: var(--ork-text-muted); min-height: 16px; }
 .cp-rec-strip-status.cp-rec-strip-saved { color: var(--ork-status-success); font-weight: 600; }
 .cp-rec-strip-status.cp-rec-strip-error { color: var(--ork-status-danger); font-weight: 600; }
-/* #theme_container carries orkui.css's broad dark-mode input rule
-   (html[data-theme="dark"] #theme_container input[type="text"], ...) — an ID
-   selector, which outranks a same-scoped class selector on specificity
-   regardless of source order (0,2,2 beats 0,2,1). It was silently winning here
-   too (computed-style check, not by eye — same failure mode Task 9/10 already
-   hit twice on this file): the flatpickr alt-input for Court Date is a plain
-   input[type=text] inside #theme_container, so the broad rule's #374151 beat
-   this rule's #1f2733 outright. Matching input[type="text"]/select with the
-   class appended, same as .cp-rec-walkon-input above, guarantees this wins. */
 
 /* ---- Drift warning banner (spec §5) — sits between .rp-context and
    .rp-body, in the rp-* shell's own idiom (compare Reports_eventattendance.tpl's
@@ -281,16 +272,7 @@ unset($__a);
    the giver/rank chips above. ---- */
 .cp-rec-row-walkon { background: var(--ork-alert-info-bg); border-top: 2px dashed var(--ork-input-border); }
 .cp-rec-walkon-input { width: 100%; padding: 8px 10px; border: 1px solid var(--ork-border-dark); border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-base); box-sizing: border-box; min-height: 44px; }
-/* #theme_container wraps every page and already carries orkui.css's broad dark-mode
-   input rule (html[data-theme="dark"] #theme_container input[type="text"]) — an
-   ID selector PLUS a type+attribute selector, which outranks a same-scoped class
-   selector on specificity, not just source order (0,2,2 beats 0,2,1 — adding
-   #theme_container alone still lost). Found the same way Task 9 found the
-   identical citation-textarea bug: a computed-style check, not by eye (the two
-   shades of dark gray were close enough to pass a screenshot). Matching the
-   input[type="text"] shape here, with the class appended on top, guarantees this
-   wins regardless of source order. */
-html[data-theme="dark"] #theme_container input[type="text"].cp-rec-walkon-input::placeholder { color: var(--ork-text-muted); }
+html[data-theme="dark"] .cp-rec-walkon-input::placeholder { color: var(--ork-text-muted); }
 .cp-rec-walkon-add-btn { display: inline-flex; align-items: center; gap: 6px; background: var(--ork-btn-primary-bg); border: 1px solid var(--ork-btn-primary-bg); color: var(--ork-text-on-accent); padding: 0 14px; min-height: 44px; box-sizing: border-box; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-sm); font-weight: 700; cursor: pointer; white-space: nowrap; }
 .cp-rec-walkon-add-btn:hover:not(:disabled) { background: var(--ork-btn-primary-hover-bg); }
 .cp-rec-walkon-add-btn:disabled { opacity: .6; cursor: not-allowed; }
@@ -358,16 +340,8 @@ html[data-theme="dark"] .cp-rec-giver-chip.cp-rec-chip-custom { background: var(
 
 html[data-theme="dark"] .cp-rec-cite-preview:hover { background: var(--ork-surface-hover); }
 html[data-theme="dark"] .cp-rec-cite-tag { border-color: var(--ork-alert-warning-border); }
-/* #theme_container wraps every page and already carries a dark-mode rule for bare
-   textareas (orkui.css: html[data-theme="dark"] #theme_container textarea) — an ID
-   selector, so it beats a plain .cp-rec-cite-textarea override regardless of source
-   order (found by computed-style check, not by eye: the "blue while editing" accent
-   below was silently dead until #theme_container was added to match/exceed its
-   specificity). Its background/text color are left alone here — same tokens as every
-   other dark-mode input on the site — only the border is reasserted, for the same
-   "you're editing this" accent the light-mode rule above gives it. */
-html[data-theme="dark"] #theme_container .cp-rec-cite-textarea:disabled,
-html[data-theme="dark"] #theme_container .cp-rec-cite-textarea[readonly] { border-color: var(--ork-input-border); }
+html[data-theme="dark"] .cp-rec-cite-textarea:disabled,
+html[data-theme="dark"] .cp-rec-cite-textarea[readonly] { border-color: var(--ork-input-border); }
 
 @media (max-width: 600px) {
     /* House rule: >=44px hit area via padding, not larger glyphs. .cp-field's base

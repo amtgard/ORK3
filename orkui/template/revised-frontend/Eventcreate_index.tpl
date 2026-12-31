@@ -265,8 +265,6 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
 <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
 <style>
-.ev-fp-title { background: var(--ork-accent); color: var(--ork-text-on-accent); font-size: var(--ork-font-size-sm); font-weight: 700; padding: 6px 12px; text-align: center; letter-spacing: .04em; }
-html[data-theme="dark"] .ev-fp-title { background: var(--ork-bg-navy); color: var(--ork-link-bright); }
 </style>
 <script>
 function ecFpAddTitle(label, calEl) {
@@ -368,43 +366,26 @@ function ecCancelAndReturn(ev, eventId) {
 	flex-shrink: 0; gap: 6px;
 }
 .ec-add-image-link {
-	display: inline-flex; align-items: center;
-	font-size: var(--ork-font-size-xs); font-weight: 600; color: var(--ork-on-dark-soft);
-	text-decoration: none; cursor: pointer; white-space: nowrap;
+	text-decoration: none;
 	transition: color .15s;
+	display: inline-flex;
+	align-items: center;
+	font-size: var(--ork-font-size-xs);
+	font-weight: 600;
+	color: var(--ork-on-dark-faint);
+	cursor: not-allowed;
+	white-space: nowrap;
 }
 .ec-add-image-link:hover { color: var(--ork-text-on-accent); text-decoration: underline; }
 .ec-add-image-link-disabled { color: var(--ork-on-dark-faint); cursor: not-allowed; }
 .ec-add-image-link-disabled:hover { color: var(--ork-on-dark-faint); text-decoration: none; }
 
-.ev-img-overlay {
-	display: none; position: fixed; inset: 0; background: var(--ork-scrim);
-	z-index: 1500; align-items: center; justify-content: center;
-}
-.ev-img-overlay.ev-open { display: flex; }
-.ev-img-modal {
-	background: var(--ork-card-bg); border-radius: var(--ork-radius-xl); width: min(520px, 96vw);
-	box-shadow: var(--ork-shadow-dialog); overflow: hidden;
-}
-.ev-img-modal-header {
-	display: flex; align-items: center; justify-content: space-between;
-	padding: 14px 18px; border-bottom: 1px solid var(--ork-divider); background: var(--ork-bg-secondary);
-}
-.ev-img-modal-title { font-size: var(--ork-font-size-lg); font-weight: 700; color: var(--ork-text); margin: 0; }
-.ev-img-close-btn { background: none; border: none; font-size: var(--ork-font-size-3xl); color: var(--ork-text-muted); cursor: pointer; padding: 0 4px; }
-.ev-img-modal-body { padding: 20px 22px; }
 .ev-upload-area {
 	display: flex; flex-direction: column; align-items: center; gap: 8px;
 	border: 2px dashed var(--ork-input-border); border-radius: var(--ork-radius-lg); padding: 28px 20px;
 	cursor: pointer; color: var(--ork-text-secondary); font-size: var(--ork-font-size-md); text-align: center;
 	transition: border-color .15s, background .15s;
 }
-.ev-upload-area:hover { border-color: var(--ork-link-bright); background: var(--ork-alert-info-bg); }
-.ev-upload-icon { font-size: var(--ork-font-size-6xl); color: var(--ork-text-hint); }
-.ev-upload-area small { font-size: var(--ork-font-size-sm); color: var(--ork-text-hint); }
-.ev-img-step-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px; }
-.ev-crop-wrap { overflow: auto; max-height: 360px; display: flex; justify-content: center; }
-.ev-img-form-error { background: var(--ork-alert-danger-bg); border: 1px solid var(--ork-line-danger); color: var(--ork-status-danger); padding: 8px 12px; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-base); margin-top: 8px; }
 .ev-btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-base); font-weight: 600; cursor: pointer; border: 1px solid transparent; }
 .ev-btn-outline { background: var(--ork-card-bg); border-color: var(--ork-border-dark); color: var(--ork-text-secondary); }
 .ev-btn-outline:hover { background: var(--ork-bg-secondary); }
@@ -481,15 +462,6 @@ var EvConfig = {
 </div>
 <?php else: ?>
 <style>
-.ec-banner-heraldry-col {
-	display: flex; flex-direction: column; align-items: center;
-	flex-shrink: 0; gap: 6px;
-}
-.ec-add-image-link {
-	display: inline-flex; align-items: center;
-	font-size: var(--ork-font-size-xs); font-weight: 600; color: var(--ork-on-dark-faint);
-	cursor: not-allowed; white-space: nowrap;
-}
 </style>
 <?php endif; ?>
 

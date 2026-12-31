@@ -71,8 +71,7 @@ html[data-theme="dark"] .sv-status-pill-archived { background: var(--ork-card-bg
 /* Both the <a> and the <button> variants land on the same box so the row reads
    as one control strip. 28px on a desktop (spec §7 Density); the touch block
    at the bottom restores the 44px tap-target floor. Colours come from the
-   theme-aware --rp- and --ork- tokens; the only dark rule is the anchor
-   re-assertion below, which beats default.theme's dark link blue. */
+   theme-aware --rp- and --ork- tokens, so there is no dark rule. */
 .sv-row-btn {
 	display: inline-flex; align-items: center; justify-content: center; gap: 5px;
 	padding: 4px 9px; min-height: 28px; box-sizing: border-box; border-radius: var(--ork-radius-md);
@@ -124,15 +123,9 @@ button.rp-filter-pill { font: inherit; font-size: var(--ork-font-size-xs); font-
 .rp-table-area table.dataTable tbody a.sv-row-btn,
 .rp-table-area table.dataTable tbody a.sv-row-btn:hover { color: var(--rp-text-body); text-decoration: none; }
 .rp-table-area table.dataTable tbody a.sv-row-btn:hover { color: var(--rp-text); }
-/* default.theme's `html[data-theme="dark"] #theme_container a` (1,1,2) outranks
-   the class-only rules above, so in dark mode the <a> row buttons (Build,
-   Results, Preview) turned link-blue beside the <button> ones. The ID
-   qualifier outranks it; the colours are the same tokens the buttons use. */
 .sv-survey-meta { font-size: var(--ork-font-size-xs); color: var(--ork-text-secondary); margin-top: 2px; }
-/* #theme_container-qualified for the same reason as a.sv-row-btn above: without
-   it these lost to default.theme's dark link blue. */
-html[data-theme="dark"] #theme_container .rp-table-area table.dataTable tbody .sv-survey-title a { color: var(--ork-text-strong); }
-html[data-theme="dark"] #theme_container .rp-table-area table.dataTable tbody .sv-survey-title a:hover { color: var(--rp-accent); }
+html[data-theme="dark"] .rp-table-area table.dataTable tbody .sv-survey-title a { color: var(--ork-text-strong); }
+html[data-theme="dark"] .rp-table-area table.dataTable tbody .sv-survey-title a:hover { color: var(--rp-accent); }
 
 /* ---- New Survey modal fields ----
    The modal shell itself (.sv-overlay / .sv-modal*) is shared with the
@@ -145,7 +138,7 @@ html[data-theme="dark"] #theme_container .rp-table-area table.dataTable tbody .s
 .sv-toast {
 	position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
 	background: var(--ork-tip-bg); color: var(--ork-tip-text); padding: 9px 18px; border-radius: var(--ork-radius-pill);
-	font-size: var(--ork-font-size-sm); font-weight: 600; z-index: var(--z-modal-top, 10200); opacity: 0; pointer-events: none;
+	font-size: var(--ork-font-size-sm); font-weight: 600; z-index: var(--z-modal-top); opacity: 0; pointer-events: none;
 	transition: opacity 0.2s;
 }
 .sv-toast.sv-toast-show { opacity: 1; }
@@ -209,10 +202,7 @@ html[data-theme="dark"] #theme_container .rp-table-area table.dataTable tbody .s
 	/* A card list, not a table: no table surface behind the sort strip or in the
 	   gaps between cards (dark mode painted a lighter band there). ID + class
 	   outrank the theme's dark table rules. */
-	#theme_container .sv-survey-table, #theme_container .sv-survey-table thead, #theme_container .sv-survey-table thead tr,
-	html[data-theme="dark"] #theme_container .sv-survey-table,
-	html[data-theme="dark"] #theme_container .sv-survey-table thead,
-	html[data-theme="dark"] #theme_container .sv-survey-table thead tr { background: transparent; }
+	#theme_container .sv-survey-table, #theme_container .sv-survey-table thead, #theme_container .sv-survey-table thead tr { background: transparent; }
 	#theme_container .sv-survey-table, #theme_container .sv-survey-table thead, #theme_container .sv-survey-table tbody,
 	#theme_container .sv-survey-table tbody tr, #theme_container .sv-survey-table tbody td {
 		display: block; width: 100%; box-sizing: border-box;
@@ -296,11 +286,9 @@ html[data-theme="dark"] #theme_container .rp-table-area table.dataTable tbody .s
 
 /* ---- Org sections (Amtgard / Kingdom / Park) ----
    The h2 must reset orkui.css's global heading pill box (background, border,
-   padding, radius, box-shadow) in both themes: html[data-theme="dark"]
-   h1..h6 carries more type selectors than a plain class and wins the tie. */
+   padding, radius, box-shadow). */
 .sv-list-section { margin: 0 0 22px; }
-#theme_container .sv-list-section-title,
-html[data-theme="dark"] #theme_container .sv-list-section-title {
+#theme_container .sv-list-section-title {
 	display: flex; align-items: center; gap: 8px; margin: 0 0 10px; padding: 0;
 	background: none; border: 0; border-radius: 0; box-shadow: none;
 	font-size: var(--ork-font-size-md); font-weight: 700; color: var(--rp-text-body, var(--ork-text));

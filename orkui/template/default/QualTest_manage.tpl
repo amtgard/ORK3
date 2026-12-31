@@ -7,6 +7,7 @@
 ?>
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>default/style/reports.css">
 
+<link rel="stylesheet" href="<?=HTTP_TEMPLATE?>default/style/qualtest.css?v=<?=filemtime(DIR_TEMPLATE.'default/style/qualtest.css')?>">
 <style>
 .qt-nav-link { display: flex; align-items: center; gap: 8px; padding: 7px 10px; background: var(--ork-bg-secondary); border: 1px solid var(--ork-divider); border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-base); font-weight: 600; color: var(--ork-link); text-decoration: none; transition: background 0.15s; }
 .qt-nav-link:hover { background: var(--ork-alert-info-bg); border-color: var(--ork-line-info); color: var(--ork-blue-primary); }
@@ -124,62 +125,58 @@ html[data-theme="dark"] .qt-config-card h3 {
 	border-radius: 0 !important;
 	text-shadow: none !important;
 }
-html[data-theme="dark"] .qt-section-header { color: var(--ork-text-muted, #a0aec0); }
+html[data-theme="dark"] .qt-section-header { color: var(--ork-text-muted); }
 html[data-theme="dark"] .qt-form-row label,
 html[data-theme="dark"] .qt-switch-row .qt-switch-label,
 html[data-theme="dark"] .qt-segmented label.qt-radio-opt {
-	color: var(--ork-text-secondary, #cbd5e0);
+	color: var(--ork-text-secondary);
 }
-html[data-theme="dark"] .qt-segmented { background: var(--ork-input-bg, #374151); border-color: var(--ork-border, #4a5568); }
-html[data-theme="dark"] .qt-segmented label.qt-radio-opt { border-right-color: var(--ork-border, #4a5568); }
+html[data-theme="dark"] .qt-segmented { background: var(--ork-input-bg); border-color: var(--ork-border); }
+html[data-theme="dark"] .qt-segmented label.qt-radio-opt { border-right-color: var(--ork-border); }
 html[data-theme="dark"] .qt-segmented label.qt-radio-opt.qt-active { color: var(--ork-text-on-accent); }
 html[data-theme="dark"] .qt-form-row input,
 html[data-theme="dark"] .qt-text-input,
 html[data-theme="dark"] .qt-textarea,
 html[data-theme="dark"] .qt-validity-days,
 html[data-theme="dark"] .qt-validity-until {
-	background: var(--ork-input-bg, #374151);
+	background: var(--ork-input-bg);
 }
 html[data-theme="dark"] .qt-form-row input::placeholder,
 html[data-theme="dark"] .qt-text-input::placeholder,
-html[data-theme="dark"] .qt-textarea::placeholder { color: var(--ork-text-muted, #a0aec0); }
+html[data-theme="dark"] .qt-textarea::placeholder { color: var(--ork-text-muted); }
 html[data-theme="dark"] .qt-hint-inline,
-html[data-theme="dark"] .qt-help-text { color: var(--ork-text-muted, #a0aec0); }
-html[data-theme="dark"] .qt-section { border-top-color: var(--ork-border, #4a5568); }
+html[data-theme="dark"] .qt-help-text { color: var(--ork-text-muted); }
+html[data-theme="dark"] .qt-section { border-top-color: var(--ork-border); }
 html[data-theme="dark"] .qt-save-row,
-html[data-theme="dark"] .qt-link-row { border-top-color: var(--ork-border, #4a5568); }
+html[data-theme="dark"] .qt-link-row { border-top-color: var(--ork-border); }
 html[data-theme="dark"] .qt-link-btn-ghost {
 	border-color: var(--ork-input-focus);
 }
 html[data-theme="dark"] .qt-link-btn-ghost:hover { color: var(--ork-link-bright); }
 /* Test Managers card — autocomplete + manager rows + reset retakes */
 html[data-theme="dark"] #qt-manager-search {
-	background: var(--ork-input-bg, #374151) !important;
-	border-color: var(--ork-input-border, #4a5568) !important;
-	color: var(--ork-text, #e2e8f0) !important;
+	background: var(--ork-input-bg) !important;
+	border-color: var(--ork-input-border) !important;
+	color: var(--ork-text) !important;
 }
-html[data-theme="dark"] #qt-manager-search::placeholder { color: var(--ork-text-muted, #a0aec0); }
+html[data-theme="dark"] #qt-manager-search::placeholder { color: var(--ork-text-muted); }
 html[data-theme="dark"] #qt-manager-ac-results {
-	background: var(--ork-card-bg, #2d3748) !important;
-	border-color: var(--ork-border, #4a5568) !important;
+	background: var(--ork-card-bg) !important;
+	border-color: var(--ork-border) !important;
 }
-html[data-theme="dark"] .qt-ac-item { border-bottom-color: var(--ork-border, #4a5568) !important; }
+html[data-theme="dark"] .qt-ac-item { border-bottom-color: var(--ork-border) !important; }
 html[data-theme="dark"] .qt-ac-item:hover { background: var(--ork-surface-hover); }
 /* Keyboard/pointer highlight is a class, not an inline background — an inline hex cannot be
    reached by the dark rule and measured 1.11:1 against the dark text. */
 .qt-ac-item.qt-ac-active { background: var(--ork-alert-info-bg); }
 html[data-theme="dark"] .qt-ac-item.qt-ac-active { background: var(--ork-badge-gray-bg); }
-html[data-theme="dark"] .qt-manager-row { border-bottom-color: var(--ork-border, #4a5568) !important; }
+html[data-theme="dark"] .qt-manager-row { border-bottom-color: var(--ork-border) !important; }
 html[data-theme="dark"] .qt-reset-retakes-btn {
 	background: var(--ork-badge-purple-bg) !important;
 	color: var(--ork-badge-purple-text) !important;
 }
 html[data-theme="dark"] #qt-manager-error { color: var(--ork-status-danger) !important; }
 /* ── In-product confirm/alert modal (replaces native confirm/alert) ── */
-.qt-confirm-overlay { display:none; position:fixed; inset:0; background:var(--ork-scrim); z-index:9500; align-items:center; justify-content:center; }
-.qt-confirm-overlay.qt-open { display:flex; }
-.qt-confirm-modal { background:var(--ork-card-bg); border-radius:var(--ork-radius-lg); padding:22px 24px; box-sizing:border-box; min-width:0; max-width:420px; width:100%; box-shadow:var(--ork-shadow-dialog); }
-.qt-confirm-title { margin:0 0 10px; font-size:var(--ork-font-size-xl); font-weight:700; color:var(--ork-text); }
 /* orkui.css paints every h1..h6 as a grey "chip" (background + border + white text-shadow).
    On a modal title that reads as a pale box — a glaring white box in dark mode. The config-card
    h3 headers were already stripped for dark above; the confirm dialog title was not. Strip it,
@@ -187,15 +184,6 @@ html[data-theme="dark"] #qt-manager-error { color: var(--ork-status-danger) !imp
 .qt-confirm-title, html[data-theme="dark"] .qt-confirm-title {
 	background:none; border:none; box-shadow:none; text-shadow:none; padding:0; border-radius:0;
 }
-.qt-confirm-body { font-size:var(--ork-font-size-md); color:var(--ork-text-secondary); line-height:1.5; margin-bottom:18px; }
-.qt-confirm-footer { display:flex; gap:10px; justify-content:flex-end; }
-.qt-confirm-btn { padding:7px 16px; border-radius:var(--ork-radius-md); font-size:var(--ork-font-size-md); font-weight:600; cursor:pointer; border:none; }
-.qt-confirm-cancel { background:var(--ork-btn-neutral-bg); color:var(--ork-text); }
-.qt-confirm-cancel:hover { background:var(--ork-btn-neutral-hover-bg); }
-.qt-confirm-ok { background:var(--ork-btn-bright-hover-bg); color:var(--ork-text-on-accent); }
-.qt-confirm-ok:hover { background:var(--ork-btn-primary-bg); }
-.qt-confirm-ok.qt-confirm-danger { background:var(--ork-btn-danger-bg); }
-.qt-confirm-ok.qt-confirm-danger:hover { background:var(--ork-btn-danger-hover-bg); }
 
 /* ── Press / keyboard feedback ─────────────────────────── */
 /* Paired with the :hover rules above, not a replacement — on touch a tap otherwise gets no
@@ -248,8 +236,6 @@ html[data-theme="dark"] .qt-tooltip-icon:focus-visible { outline-color: var(--or
 @media (max-width: 600px) {
 	.qt-confirm-overlay { padding: 12px; }
 	/* column-reverse puts the destructive action furthest from the resting thumb. */
-	.qt-confirm-footer { flex-direction: column-reverse; gap: 12px; }
-	.qt-confirm-btn { width: 100%; min-height: 44px; }
 	.qt-save-btn, .qt-link-btn, #qt-add-manager-btn, #qt-manager-search { min-height: 44px; }
 	.qt-link-btn { display: inline-flex; align-items: center; justify-content: center; }
 	.qt-switch { width: 52px; height: 30px; }

@@ -21,7 +21,6 @@
     --rp-text-hint     : var(--ork-text-lighter);
 }
 
-
 /* ── Header ──────────────────────────────────────────────── */
 
 .rp-header {
@@ -141,7 +140,6 @@
     color       : var(--ork-text-on-accent);
 }
 
-
 /* ── Context strip ───────────────────────────────────────── */
 
 .rp-context {
@@ -163,7 +161,6 @@
     flex-shrink: 0;
     margin-top: 1px;
 }
-
 
 /* ── Stats row ───────────────────────────────────────────── */
 
@@ -243,7 +240,6 @@
     margin-top : 2px;
 }
 
-
 /* ── Charts / graphs placeholder ────────────────────────── */
 /* Hidden by default; show by adding .rp-charts-visible      */
 
@@ -300,7 +296,6 @@
     margin        : 0 0 10px 0;
 }
 
-
 /* ── Body layout ─────────────────────────────────────────── */
 
 .rp-body {
@@ -310,7 +305,6 @@
     min-width  : 0;
     max-width  : 100%;
 }
-
 
 /* ── Sidebar ─────────────────────────────────────────────── */
 
@@ -323,7 +317,6 @@
    fields, a search-backed picker, a rank grid — needs room for two columns of
    controls, or every field wraps to its own line and the page runs long. */
 .rp-sidebar-wide { width: 360px; }
-
 
 /* ── Collapsible filter card ─────────────────────────────────
    Opt-in: a card whose header is a <button aria-expanded>. Cards without one are
@@ -454,7 +447,6 @@ button.rp-filter-card-header[aria-expanded="false"] .rp-filter-card-chevron {
     border-color: var(--rp-border-strong);
     color       : var(--rp-text-body);
 }
-
 
 /* ── Table area ──────────────────────────────────────────── */
 
@@ -665,7 +657,6 @@ button.rp-filter-card-header[aria-expanded="false"] .rp-filter-card-chevron {
     border-right: 2px solid var(--rp-divider);
 }
 
-
 /* ── Responsive breakpoints ──────────────────────────────── */
 
 @media (max-width: 900px) {
@@ -798,7 +789,7 @@ html[data-theme="dark"] .rp-body,
 html[data-theme="dark"] .rp-layout,
 html[data-theme="dark"] .rp-main,
 html[data-theme="dark"] .rp-content {
-  background: var(--ork-bg, #1a202c);
+  background: var(--ork-bg);
 }
 
 /* rp-header title heading reset (fight orkui.css h1-h6 dark override) */
@@ -987,12 +978,12 @@ html[data-theme="dark"] .dtfc-fixed-start tbody tr.rp-row-suspended:hover td {
 /* Filter pills */
 html[data-theme="dark"] .rp-filter-pill {
   background: transparent;
-  color: var(--ork-text-secondary, #94a3b8);
+  color: var(--ork-text-secondary);
 }
 html[data-theme="dark"] .rp-filter-pill:hover:not(.active) {
-  background: var(--ork-bg-secondary, #2d3748);
+  background: var(--ork-bg-secondary);
   border-color: var(--ork-border-strong);
-  color: var(--ork-text, #e2e8f0);
+  color: var(--ork-text);
 }
 html[data-theme="dark"] .rp-filter-pill.active {
   background: var(--ork-accent);
@@ -1012,7 +1003,6 @@ html[data-theme="dark"] .rp-chart-card-title {
 html[data-theme="dark"] .rp-table-area table.dataTable thead th:hover {
   background: var(--ork-surface-hover);
 }
-/* prefers-color-scheme fallback */
 
 /* =====================================================
    DARK MODE — Top Parks report (rp-form-*, rp-rank-*)
@@ -1021,9 +1011,9 @@ html[data-theme="dark"] .rp-form-input,
 html[data-theme="dark"] .be-selector-bar select,
 html[data-theme="dark"] #hw-search,
 html[data-theme="dark"] .lg-search-bar input {
-  background: var(--ork-input-bg, #374151);
-  border-color: var(--ork-input-border, #4a5568);
-  color: var(--ork-text, #e2e8f0);
+  background: var(--ork-input-bg);
+  border-color: var(--ork-input-border);
+  color: var(--ork-text);
 }
 html[data-theme="dark"] .rp-form-input:focus {
   border-color: var(--ork-report-accent);
@@ -1042,7 +1032,6 @@ html[data-theme="dark"] .rp-check { color: var(--ork-success-bright); }
 html[data-theme="dark"] .rp-cross { color: var(--ork-status-danger); }
 html[data-theme="dark"] .rp-warn  { color: var(--ork-text-warn); }
 
-
 html[data-theme="dark"] .rp-filter-pill-active {
   background: var(--ork-wash-strong-purple);
   color: var(--ork-badge-purple-text);
@@ -1054,15 +1043,10 @@ html[data-theme="dark"] .rp-context {
 html[data-theme="dark"] .rp-context-icon {
   color: var(--ork-link);
 }
-/* Links styled as buttons: keep the dark link blue off the coloured header */
-html[data-theme="dark"] #theme_container a.rp-btn-ghost:not(.lg-sc-btn) { color: var(--ork-text-on-accent); }
-/* Qualified with #theme_container so these outrank default.theme's
-   `html[data-theme="dark"] #theme_container a` (1,1,2) — chips render as
-   anchors on most consumers and would otherwise repaint to #63b3ed. */
-html[data-theme="dark"] #theme_container .rp-scope-chip {
+html[data-theme="dark"] .rp-scope-chip {
   color: var(--ork-text-info);
 }
-html[data-theme="dark"] #theme_container .rp-scope-chip:hover {
+html[data-theme="dark"] .rp-scope-chip:hover {
   color: var(--ork-text-on-accent);
 }
 /* =====================================================
@@ -1071,15 +1055,12 @@ html[data-theme="dark"] #theme_container .rp-scope-chip:hover {
 html[data-theme="dark"] .be-selector-bar,
 html[data-theme="dark"] .be-tree-wrap,
 html[data-theme="dark"] .be-table-wrap,
-/* =====================================================
-   DARK MODE — Attendance chart cards (att-chart-*)
-   ===================================================== */
 html[data-theme="dark"] .att-chart-card {
-  background: var(--ork-card-bg, #2d3748);
-  border-color: var(--ork-border, #4a5568);
+  background: var(--ork-card-bg);
+  border-color: var(--ork-border);
 }
 html[data-theme="dark"] .be-selector-bar label {
-  color: var(--ork-text, #e2e8f0);
+  color: var(--ork-text);
 }
 html[data-theme="dark"] .be-selector-bar select:focus {
   border-color: var(--ork-report-accent);
@@ -1210,8 +1191,8 @@ html[data-theme="dark"] .rp-charts-row {
   background: transparent;
 }
 html[data-theme="dark"] .rp-charts-row > div[id] {
-  background: var(--ork-card-bg, #2d3748) !important;
-  border: 1px solid var(--ork-border, #4a5568);
+  background: var(--ork-card-bg) !important;
+  border: 1px solid var(--ork-border);
   border-radius: var(--ork-radius-lg);
 }
 html[data-theme="dark"] .highcharts-container {
@@ -1254,32 +1235,31 @@ html[data-theme="dark"] .be-table-wrap .dataTables_wrapper .dataTables_paginate 
   border-color: var(--ork-report-fill);
 }
 html[data-theme="dark"] .att-chart-title {
-  background: var(--ork-bg-tertiary, #374151);
-  border-color: var(--ork-border, #4a5568);
-  color: var(--ork-text, #e2e8f0);
+  background: var(--ork-bg-tertiary);
+  border-color: var(--ork-border);
+  color: var(--ork-text);
 }
 html[data-theme="dark"] .att-chart-title:hover,
 html[data-theme="dark"] .lg-table tbody tr:nth-child(even) td {
-  background: var(--ork-bg-secondary, #2d3748);
+  background: var(--ork-bg-secondary);
 }
 html[data-theme="dark"] .att-chart-chevron {
-  color: var(--ork-text-muted, #a0aec0);
+  color: var(--ork-text-muted);
 }
 html[data-theme="dark"] .att-del-link {
   color: var(--ork-status-danger);
 }
-
 
 /* =====================================================
    DARK MODE — Ladder Award Grid (lg-*)
    ===================================================== */
 html[data-theme="dark"] .lg-table th.lg-col-player,
 html[data-theme="dark"] .lg-table td.lg-col-player {
-  background: var(--ork-card-bg, #2d3748);
+  background: var(--ork-card-bg);
 }
 html[data-theme="dark"] .lg-table th.lg-col-player,
 html[data-theme="dark"] .lg-table tbody tr:nth-child(even) td.lg-col-player {
-  background: var(--ork-bg-tertiary, #374151);
+  background: var(--ork-bg-tertiary);
 }
 html[data-theme="dark"] .lg-table tbody tr:hover td {
   background: var(--ork-wash-blue) !important;
@@ -1290,21 +1270,21 @@ html[data-theme="dark"] .lg-table tbody tr:hover td.lg-col-player {
   background: var(--ork-report-tint) !important;
 }
 html[data-theme="dark"] .lg-table td.lg-col-award {
-  border-left-color: var(--ork-border, #4a5568);
+  border-left-color: var(--ork-border);
 }
 html[data-theme="dark"] .lg-cell-master {
   color: var(--ork-badge-purple-text);
 }
 html[data-theme="dark"] .lg-cell-rank {
-  color: var(--ork-text-secondary, #cbd5e0);
+  color: var(--ork-text-secondary);
 }
 html[data-theme="dark"] .lg-cell-empty {
-  color: var(--ork-text-muted, #718096);
+  color: var(--ork-text-muted);
 }
 html[data-theme="dark"] .lg-pill {
-  background: var(--ork-card-bg, #2d3748);
-  border-color: var(--ork-border, #4a5568);
-  color: var(--ork-text-muted, #a0aec0);
+  background: var(--ork-card-bg);
+  border-color: var(--ork-border);
+  color: var(--ork-text-muted);
 }
 html[data-theme="dark"] .lg-pill:hover {
   border-color: var(--rp-accent, #48bb78);
@@ -1316,7 +1296,7 @@ html[data-theme="dark"] .lg-pill.lg-pill-active {
   color: var(--ork-text-on-accent);
 }
 html[data-theme="dark"] .lg-search-bar label {
-  color: var(--ork-text-muted, #a0aec0);
+  color: var(--ork-text-muted);
 }
 
 /* ── Ladder Award Grid: Last Award / Last Sign-in columns ── */
@@ -1357,7 +1337,7 @@ html[data-theme="dark"] .lg-age {
 .lg-new-box {
   margin-top: 14px;
 }
-/* Must outrank the global h1-h6 rules in orkui.css, including their dark variant */
+/* Reset the global heading box from orkui.css */
 .rp-root h2.lg-new-title {
   margin: 0 0 2px;
   padding: 0;
@@ -1442,8 +1422,6 @@ html[data-theme="dark"] .lg-sc-tip {
   opacity: 0.7;
   cursor: wait;
 }
-/* The dark .rp-btn-ghost rules would otherwise leave pale text on the white button,
-   and the dark ghost hover's translucent fill would put dark text on a dark button. */
 
 /* Messages: page notice and card notice */
 .lg-sc-msg {
@@ -1611,11 +1589,11 @@ html[data-theme="dark"] .lg-sc-r {
   display: flex;
   flex-direction: column;
   width: 350px;
-  background: var(--ork-card-bg, #fff);
+  background: var(--ork-card-bg);
   border: 1px solid var(--ork-border);
   border-radius: var(--ork-radius-xl);
   box-shadow: var(--ork-shadow-dropdown);
-  color: var(--ork-text, #2d3748);
+  color: var(--ork-text);
   font-size: var(--ork-font-size-base);
   overflow: hidden;
   transform-origin: bottom right;
@@ -1666,7 +1644,7 @@ html[data-theme="dark"] .lg-sc-r {
   padding: 4px 0;
 }
 .lg-sc-row:nth-child(even) {
-  background: var(--ork-bg-secondary, #f7fafc);
+  background: var(--ork-bg-secondary);
 }
 .lg-sc-row-main {
   display: flex;
@@ -1745,8 +1723,8 @@ html[data-theme="dark"] .lg-sc-r {
   align-items: center;
   border: 1px solid var(--ork-input-border);
   border-radius: var(--ork-radius-md);
-  background: var(--ork-card-bg, #fff);
-  color: var(--ork-text, #4a5568);
+  background: var(--ork-card-bg);
+  color: var(--ork-text);
   cursor: pointer;
   font-size: var(--ork-font-size-sm);
   padding: 6px 10px;
@@ -1834,9 +1812,9 @@ html[data-theme="dark"] .lg-sc-row:nth-child(even) {
   max-height: 100%;
   overflow-y: auto;
   border-radius: var(--ork-radius-xl);
-  background: var(--ork-card-bg, #fff);
+  background: var(--ork-card-bg);
   box-shadow: var(--ork-shadow-modal);
-  color: var(--ork-text, #2d3748);
+  color: var(--ork-text);
   font-size: var(--ork-font-size-base);
 }
 .lg-sc-modal-title {
@@ -1858,8 +1836,8 @@ html[data-theme="dark"] .lg-sc-row:nth-child(even) {
   flex: 1;
   border: 2px solid var(--ork-input-border);
   border-radius: var(--ork-radius-lg);
-  background: var(--ork-card-bg, #fff);
-  color: var(--ork-text, #2d3748);
+  background: var(--ork-card-bg);
+  color: var(--ork-text);
   cursor: pointer;
   font-size: var(--ork-font-size-base);
   font-weight: 600;
@@ -1892,8 +1870,8 @@ html[data-theme="dark"] .lg-sc-row:nth-child(even) {
   padding: 7px 8px;
   border: 1px solid var(--ork-input-border);
   border-radius: var(--ork-radius-md);
-  background: var(--ork-input-bg, #fff);
-  color: var(--ork-text, #2d3748);
+  background: var(--ork-input-bg);
+  color: var(--ork-text);
   font-size: var(--ork-font-size-md);
 }
 .lg-sc-mode-opts {
@@ -1927,7 +1905,7 @@ html[data-theme="dark"] .lg-sc-row:nth-child(even) {
   display: flex;
   align-items: center;
   gap: 6px;
-  color: var(--ork-text, #2d3748);
+  color: var(--ork-text);
   font-size: var(--ork-font-size-base);
   font-weight: 700;
 }
@@ -2071,17 +2049,17 @@ html[data-theme="dark"] .lg-sc-fp .flatpickr-day.selected {
 
 /* ── Stat card info tooltip + view toggle (PR #454) ── */
 html[data-theme="dark"] .rp-stat-tip-icon {
-    background: var(--ork-bg-tertiary, #374151);
-    color: var(--ork-text-muted, #a0aec0);
+    background: var(--ork-bg-tertiary);
+    color: var(--ork-text-muted);
 }
 html[data-theme="dark"] .rp-stat-tip-text {
-    background: var(--ork-text, #e2e8f0);
-    color: var(--ork-bg, #1a202c);
+    background: var(--ork-text);
+    color: var(--ork-bg);
     box-shadow: var(--ork-shadow-tooltip);
 }
 html[data-theme="dark"] .rp-view-btn:hover {
-    background: var(--ork-bg-tertiary, #374151);
-    border-color: var(--ork-border-dark, #718096);
+    background: var(--ork-bg-tertiary);
+    border-color: var(--ork-border-dark);
 }
 html[data-theme="dark"] .rp-view-btn-active,
 html[data-theme="dark"] .rp-view-btn-active:hover {
@@ -2091,21 +2069,21 @@ html[data-theme="dark"] .rp-view-btn-active:hover {
 
 /* ── ApexCharts tooltip dark mode ── */
 html[data-theme="dark"] .apexcharts-tooltip {
-    background: var(--ork-card-bg, #2d3748) !important;
-    border-color: var(--ork-border, #4a5568) !important;
-    color: var(--ork-text, #e2e8f0) !important;
+    background: var(--ork-card-bg) !important;
+    border-color: var(--ork-border) !important;
+    color: var(--ork-text) !important;
     box-shadow: var(--ork-shadow-dropdown) !important;
 }
 html[data-theme="dark"] .apexcharts-tooltip-title {
-    background: var(--ork-bg-secondary, #374151) !important;
-    border-color: var(--ork-border, #4a5568) !important;
-    color: var(--ork-text, #e2e8f0) !important;
+    background: var(--ork-bg-secondary) !important;
+    border-color: var(--ork-border) !important;
+    color: var(--ork-text) !important;
 }
 html[data-theme="dark"] .apexcharts-tooltip-text,
 html[data-theme="dark"] .apexcharts-tooltip-y-group,
 html[data-theme="dark"] .apexcharts-tooltip-text-y-label,
 html[data-theme="dark"] .apexcharts-tooltip-text-y-value {
-    color: var(--ork-text, #e2e8f0) !important;
+    color: var(--ork-text) !important;
 }
 
 /*
@@ -2137,3 +2115,11 @@ html[data-theme="dark"] .apexcharts-tooltip-text-y-value {
    form: one row across the narrow sidebar. Colours and dark mode come from orkui.css. */
 .rp-form-group .orn-type-control { display: flex; flex-wrap: nowrap; width: 100%; }
 .rp-form-group .orn-type-control .orn-type-opt { padding: 0 6px; font-size: var(--ork-font-size-base); min-width: 0; }
+
+/* Report filter form (.rp-param-form) */
+
+.rp-param-form { display: flex; flex-direction: column; gap: 10px; }
+.rp-form-group { display: flex; flex-direction: column; gap: 3px; }
+.rp-form-group label { font-size: var(--ork-font-size-xs); font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--rp-text-muted); }
+.rp-btn-run { width: 100%; padding: 8px 0; background: var(--ork-report-fill); color: var(--ork-text-on-accent); border: none; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-base); font-weight: 700; cursor: pointer; transition: background 0.15s; }
+.rp-btn-run:hover { background: var(--ork-report-fill-hover); }

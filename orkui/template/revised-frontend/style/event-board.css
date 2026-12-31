@@ -189,12 +189,12 @@ html[data-theme="dark"] .evb-nownext .evb-nownext-loc { color: var(--ork-text-st
 
 /* ---- Details popover (appended to <body>, positioned by evb-view.js) ---- */
 .evb-popover {
-    position: fixed; z-index: var(--z-dropdown, 300);
+    position: fixed; z-index: var(--z-dropdown);
     width: 320px; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); overflow-y: auto;
     box-sizing: border-box; padding: 12px 14px;
     background: var(--ork-card-bg); color: var(--ork-text);
     border: 1px solid var(--ork-border); border-radius: var(--ork-radius-lg);
-    box-shadow: var(--ork-shadow-dropdown, 0 8px 24px rgba(15, 23, 42, 0.14));
+    box-shadow: var(--ork-shadow-dropdown);
     font-size: var(--ork-font-size-base); line-height: 1.45;
 }
 .evb-popover:focus { outline: none; }
@@ -236,10 +236,10 @@ html[data-theme="dark"] .evb-nownext .evb-nownext-loc { color: var(--ork-text-st
 .evb-share { position: relative; display: none; }
 #ev-tab-schedule.evb-board-mode .evb-share { display: inline-block; }
 .evb-share-menu, .evb-more-menu {
-    position: absolute; top: calc(100% + 6px); right: 0; z-index: var(--z-dropdown, 300);
+    position: absolute; top: calc(100% + 6px); right: 0; z-index: var(--z-dropdown);
     min-width: 190px; padding: 4px; box-sizing: border-box;
     background: var(--ork-card-bg); border: 1px solid var(--ork-border); border-radius: var(--ork-radius-lg);
-    box-shadow: var(--ork-shadow-dropdown, 0 8px 24px rgba(15, 23, 42, 0.14));
+    box-shadow: var(--ork-shadow-dropdown);
 }
 .evb-share-menu[hidden], .evb-more-menu[hidden] { display: none; }
 .evb-share-menu button, .evb-more-menu button {
@@ -273,7 +273,6 @@ html[data-theme="dark"] .evb-share-menu .evb-share-days button[aria-checked="tru
 /* While editing, the board is the only view and the empty-state prompt has done its job. */
 #ev-tab-schedule.evb-edit-mode .ev-grid-view-toggle,
 #ev-tab-schedule.evb-edit-mode #ev-schedule-empty,
-/* "Add Schedule Item" (the form) is the button after "Edit schedule" in the toolbar. */
 #ev-tab-schedule.evb-edit-mode .evb-edit-btn ~ .ev-submit-btn { display: none !important; }
 .evb-empty-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 12px; }
 .evb-empty-actions .evb-past-btn {
@@ -314,7 +313,8 @@ html[data-theme="dark"] .evb-edit-head { box-shadow: 0 4px 12px -6px rgba(0, 0, 
 html[data-theme="dark"] .evb-save[data-state="offline"] .evb-save-state { color: var(--ork-badge-red-text); }
 @keyframes evb-pulse { 50% { opacity: 0.35; } }
 .evb-modebar .evb-save-retry,
-.evb-notice .evb-notice-restore {
+.evb-notice .evb-notice-restore,
+.evb-bulkbar .evb-bulk-more {
     min-height: 0; padding: 0; border: none; background: none; box-shadow: none;
     font-size: var(--ork-font-size-sm); font-weight: 700; color: var(--ork-link); text-decoration: underline; cursor: pointer;
 }
@@ -349,8 +349,8 @@ html[data-theme="dark"] .evb-save[data-state="offline"] .evb-save-state { color:
     background: none; color: var(--ork-text-muted); font-size: var(--ork-font-size-md); font-weight: 600; white-space: nowrap; cursor: pointer;
 }
 .evb-help-tabs .evb-help-tab:hover { color: var(--ork-text); background: none; }
-.evb-help-tabs .evb-help-tab[aria-selected="true"] { color: var(--ork-text); border-bottom-color: var(--ork-link, #2b6cb0); }
-.evb-help-tabs .evb-help-tab:focus-visible { outline: 2px solid var(--ork-link, #2b6cb0); outline-offset: -2px; }
+.evb-help-tabs .evb-help-tab[aria-selected="true"] { color: var(--ork-text); border-bottom-color: var(--ork-link); }
+.evb-help-tabs .evb-help-tab:focus-visible { outline: 2px solid var(--ork-link); outline-offset: -2px; }
 .evb-help-body { font-size: var(--ork-font-size-base); line-height: 1.5; color: var(--ork-text); text-align: left; }
 .evb-help-panel:focus { outline: none; }
 .evb-help-panel:focus-visible { outline: 2px solid var(--ork-link); outline-offset: -2px; }
@@ -412,9 +412,7 @@ html[data-theme="dark"] .evb-help-body code, html[data-theme="dark"] .evb-help-b
 .evb-entry-invalid .evb-entry-input { border-color: var(--ork-red-danger); animation: evb-shake 0.25s; }
 .evb-entry-invalid .evb-entry-input:focus { border-color: var(--ork-red-danger); }
 @keyframes evb-shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
-/* The site's dark input/textarea rule carries an id, so the board entry states need it too; the paste dialog sits outside #theme_container, so its rule does not. */
-html[data-theme="dark"] #theme_container .evb-entry .evb-entry-input:focus { border-color: var(--evb-ring); background-color: var(--ork-card-bg); }
-html[data-theme="dark"] #theme_container .evb-entry-invalid .evb-entry-input, html[data-theme="dark"] #theme_container .evb-entry-invalid .evb-entry-input:focus { border-color: var(--ork-alert-danger-border); }
+html[data-theme="dark"] .evb-entry-invalid .evb-entry-input, html[data-theme="dark"] .evb-entry-invalid .evb-entry-input:focus { border-color: var(--ork-alert-danger-border); }
 @media (prefers-reduced-motion: reduce) {
     .evb-entry-invalid .evb-entry-input, .evb-save[data-state="saving"] .evb-save-dot { animation: none; }
 }
@@ -445,10 +443,10 @@ html[data-theme="dark"] #theme_container .evb-entry-invalid .evb-entry-input, ht
 .evb-chip .evb-chip-x:focus-visible { opacity: 1; outline: 2px solid var(--evb-ring); outline-offset: 0; border-radius: var(--ork-radius-sm); }
 
 .evb-entry-menu {
-    position: absolute; top: calc(100% + 4px); left: 0; z-index: var(--z-dropdown, 300);
+    position: absolute; top: calc(100% + 4px); left: 0; z-index: var(--z-dropdown);
     min-width: 240px; max-width: 100%; box-sizing: border-box; padding: 4px;
     background: var(--ork-card-bg); border: 1px solid var(--ork-border); border-radius: var(--ork-radius-lg);
-    box-shadow: var(--ork-shadow-dropdown, 0 8px 24px rgba(15, 23, 42, 0.14));
+    box-shadow: var(--ork-shadow-dropdown);
 }
 .evb-entry-menu[hidden] { display: none; }
 .evb-entry-menu-head {
@@ -498,8 +496,8 @@ html[data-theme="dark"] .evb-entry-option:hover, html[data-theme="dark"] .evb-en
 
 /* A notice that only brings news (a copy added, a preview discarded). */
 .evb-notice.evb-notice-info {
-    background: var(--ork-alert-info-bg, #ebf8ff); color: var(--ork-alert-info-text, #2c5282);
-    border-color: var(--ork-alert-info-border, #bee3f8);
+    background: var(--ork-alert-info-bg); color: var(--ork-alert-info-text);
+    border-color: var(--ork-alert-info-border);
 }
 html[data-theme="dark"] .evb-notice.evb-notice-info { background: var(--ork-wash-blue); color: var(--ork-text-info); border-color: var(--ork-line-info); }
 .evb-help-warn { color: var(--ork-status-warning); }
@@ -525,22 +523,18 @@ html[data-theme="dark"] .evb-notice.evb-notice-info { background: var(--ork-wash
     background: var(--ork-card-bg); color: var(--ork-text); font-size: var(--ork-font-size-sm); font-weight: 600; line-height: 1; cursor: pointer;
 }
 .evb-bulk-btn:hover:not(:disabled) { border-color: var(--ork-text-muted); background: var(--ork-card-bg); color: var(--ork-text); }
-.evb-bulk-note { margin-top: 6px; font-size: var(--ork-font-size-sm); color: var(--ork-text-secondary, var(--ork-text-muted)); overflow-wrap: anywhere; }
+.evb-bulk-note { margin-top: 6px; font-size: var(--ork-font-size-sm); color: var(--ork-text-secondary); overflow-wrap: anywhere; }
 .evb-bulk-label { font-weight: 700; color: var(--ork-text-muted); }
 .evb-bulk-unread ul { margin: 2px 0 0; padding: 0 0 0 18px; }
 .evb-bulk-unread li { margin: 1px 0; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: var(--ork-font-size-xs); }
 .evb-bulk-leads, .evb-bulk-outside { color: var(--ork-status-warning); }
-.evb-bulkbar .evb-bulk-more {
-    min-height: 0; padding: 0; border: none; background: none; box-shadow: none;
-    font-size: var(--ork-font-size-sm); font-weight: 700; color: var(--ork-link); text-decoration: underline; cursor: pointer;
-}
 .evb-bulk-lock { min-height: 24px; margin-top: 8px; font-size: var(--ork-font-size-sm); line-height: 24px; font-style: italic; color: var(--ork-text-muted); }
 .evb-entry-locked .evb-entry-chips { display: none; }
 .evb-entry .evb-entry-input:disabled { opacity: 0.6; cursor: not-allowed; }
 
 /* Dialogs: the page's modal overlay (.ev-modal-overlay), narrower. */
 .evb-dialog .evb-dialog-box { max-width: 520px; }
-.evb-dialog-intro { margin: 0 0 12px; font-size: var(--ork-font-size-base); color: var(--ork-text-secondary, var(--ork-text-muted)); }
+.evb-dialog-intro { margin: 0 0 12px; font-size: var(--ork-font-size-base); color: var(--ork-text-secondary); }
 .evb-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 .evb-paste-dialog .evb-paste-text {
     display: block; width: 100%; box-sizing: border-box; min-height: 160px; margin: 0; padding: 8px 10px; resize: vertical;
@@ -591,7 +585,7 @@ html[data-theme="dark"] .evb-notice.evb-notice-info { background: var(--ork-wash
 #evb-root:not(.evb-editing) .evb-conflict { display: none; }
 .evb-has-conflict .evb-block-title { padding-right: 16px; }
 .evb-conflict-tip {
-    position: fixed; z-index: var(--z-dropdown, 300); max-width: 260px; padding: 6px 10px; border-radius: var(--ork-radius-sm);
+    position: fixed; z-index: var(--z-dropdown); max-width: 260px; padding: 6px 10px; border-radius: var(--ork-radius-sm);
     background: var(--ork-tip-bg); color: var(--ork-tip-text); font-size: var(--ork-font-size-xs); line-height: 1.4; pointer-events: none;
     box-shadow: var(--ork-shadow-tooltip); overflow-wrap: anywhere;
 }
@@ -635,14 +629,12 @@ html[data-theme="dark"] .evb-type-layer .evb-block.evb-block-editing { box-shado
     background: transparent; color: var(--ork-text-on-accent); caret-color: var(--ork-text-on-accent);
     font-size: var(--ork-font-size-sm); font-weight: 650; line-height: 15px;
 }
-/* The site's dark input rule (html[data-theme="dark"] #theme_container input[type="text"]) carries an id. */
-html[data-theme="dark"] #theme_container .evb-block-editing .evb-entry .evb-entry-input { border: none;
-}
+html[data-theme="dark"] .evb-block-editing .evb-entry .evb-entry-input { border: none; }
 .evb-block-editing .evb-entry .evb-entry-input::placeholder { color: var(--ork-on-dark-soft); }
 .evb-block-editing .evb-entry-invalid .evb-entry-input { border: none; }
 /* The chips and suggestions float just below the block, over the board. */
 .evb-type-pop {
-    position: absolute; z-index: var(--z-dropdown, 300);
+    position: absolute; z-index: var(--z-dropdown);
     width: max-content; min-width: 240px; max-width: min(420px, calc(100vw - 24px)); pointer-events: none;
 }
 .evb-type-pop[hidden] { display: none; }
@@ -679,7 +671,7 @@ html[data-theme="dark"] .evb-editing .evb-block.evb-selected.evb-block-striped {
 .evb-block-toolbar, .evb-sel-badge {
     position: absolute; display: flex; align-items: center; gap: 2px; padding: 3px;
     background: var(--ork-card-bg); border: 1px solid var(--ork-border); border-radius: var(--ork-radius-lg);
-    box-shadow: var(--ork-shadow-dropdown, 0 8px 24px rgba(15, 23, 42, 0.14));
+    box-shadow: var(--ork-shadow-dropdown);
 }
 .evb-block-toolbar[hidden], .evb-sel-badge[hidden] { display: none; }
 .evb-sel-count { padding: 0 6px 0 7px; font-size: var(--ork-font-size-sm); font-weight: 650; line-height: 28px; color: var(--ork-text); white-space: nowrap; }
@@ -704,7 +696,7 @@ html[data-theme="dark"] .evb-tool-swatch { box-shadow: 0 0 0 1px rgba(255, 255, 
     position: absolute; top: calc(100% + 4px); left: 0;
     display: grid; grid-template-columns: repeat(5, 28px); gap: 4px; padding: 6px;
     background: var(--ork-card-bg); border: 1px solid var(--ork-border); border-radius: var(--ork-radius-lg);
-    box-shadow: var(--ork-shadow-dropdown, 0 8px 24px rgba(15, 23, 42, 0.14));
+    box-shadow: var(--ork-shadow-dropdown);
 }
 .evb-cat-menu[hidden] { display: none; }
 .evb-cat-menu.evb-cat-menu-up { top: auto; bottom: calc(100% + 4px); }

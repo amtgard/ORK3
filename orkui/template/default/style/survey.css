@@ -78,7 +78,6 @@ html[data-theme="dark"] {
 
     --sv-line-3: var(--ork-border);
 
-
     --sv-header-base: transparent;          /* the ground — unchanged */
 }
 
@@ -236,11 +235,6 @@ html[data-theme="dark"] :where(.sv-root, .sv-scope, .sv-modal) { color-scheme: d
     text-shadow: none;
     box-shadow: none;
 }
-
-/* orkui.css's dark h1–h6 rule is (0,1,2) and repaints background, border,
-   colour and text-shadow — only those. Undo exactly that, at the same
-   specificity and later in the cascade; margin, line-height and font stay
-   with the light reset above so layout never differs between themes. */
 
 .sv-title {
     font-size: var(--ork-font-size-3xl);
@@ -525,12 +519,6 @@ html[data-theme="dark"] :where(.sv-root, .sv-scope, .sv-modal) { color-scheme: d
     border-color: var(--sv-accent);
     box-shadow: var(--ork-shadow-focus);
 }
-/* orkui.css repaints every text control inside #theme_container in dark mode
-   at (1,2,2), which beats the focus border above; without this the only focus
-   cue left in dark is a 12%-alpha ring. */
-html[data-theme="dark"] #theme_container :is(.sv-input, .sv-textarea, .sv-select):focus {
-    border-color: var(--sv-accent);
-}
 
 /* Scope picker (survey-scope-picker.js): the filter box sits tight above its
    select, and a search input drops the browser's own rounded search chrome so
@@ -579,7 +567,8 @@ html[data-theme="dark"] #theme_container :is(.sv-input, .sv-textarea, .sv-select
 
 .sv-choice:hover { background: var(--sv-l3-hover); border-color: var(--sv-border-strong); }
 
-.sv-choice-input {
+.sv-choice-input,
+.sv-check-input {
     width: 16px;
     height: 16px;
     min-width: 16px;
@@ -1121,7 +1110,6 @@ html[data-theme="dark"] .sv-q-error {
     color: var(--ork-badge-red-text);
 }
 
-
 /* An uploaded figure is most often a transparent PNG of dark line art — a
    heraldic badge, a scroll — which disappears into the dark card. Give it a
    white sheet to sit on, with enough padding that the art is not flush to the
@@ -1131,16 +1119,6 @@ html[data-theme="dark"] .sv-figure-img {
     padding: 6px;
     box-sizing: border-box;   /* the padding must come out of the 100%, not add to it */
 }
-
-/* Dark ink on the accent fill is --sv-accent-contrast's job now (see the dark
-   token block). A link still needs saying twice: an <a class="sv-btn
-   sv-btn-primary"> (the thank-you screen's "Back to My Amtgard") also matches
-   default.theme's `html[data-theme="dark"] #theme_container a` (1,1,2) and its
-   :hover (1,2,2), which outrank .sv-btn-primary and paint the label link-blue
-   on the accent fill — invisible. The same #theme_container qualifier
-   .sv-preview-link uses below restores it. */
-html[data-theme="dark"] #theme_container a.sv-btn-primary,
-html[data-theme="dark"] #theme_container a.sv-btn-primary:hover { color: var(--sv-accent-contrast); }
 
 html[data-theme="dark"] .sv-figure-empty { color: var(--ork-text-muted); }
 
@@ -1309,15 +1287,6 @@ body:has(#sv-root) { background: var(--sv-l0); }
     font-size: var(--ork-font-size-base);
     line-height: 1.45;
     color: var(--sv-text-body);
-    cursor: pointer;
-}
-
-.sv-check-input {
-    width: 16px;
-    height: 16px;
-    min-width: 16px;
-    margin: 0;
-    accent-color: var(--sv-accent);
     cursor: pointer;
 }
 
@@ -1537,12 +1506,6 @@ html[data-theme="dark"] .sv-preview-strip {
     background: var(--ork-wash-gold);
     color: var(--ork-badge-orange-text);
 }
-/* default.theme's `html[data-theme="dark"] #theme_container a` (1,1,2) and its
-   :hover (1,2,2) outrank the plain `.sv-preview-link { color: inherit }`, so
-   "Back to builder" turned link-blue (#63b3ed) on the amber strip. The same
-   #theme_container qualifier the header ghost buttons use below outranks both
-   and hands the link the strip's own colour; the underline still marks it. */
-
 
 /* ── Reports header actions (shared by every .rp-* survey page) ──────────
    The survey list, the builder and the results page all wear the Reports
@@ -1587,28 +1550,15 @@ html[data-theme="dark"] .sv-preview-strip {
     }
 }
 
-/* Dark mode: the header mixes <a> and <button> ghost buttons (builder
-   Preview / Results, results Export CSV / Builder / Preview). default.theme's
-   `html[data-theme="dark"] #theme_container a` (1,1,2) outranks reports.css's
-   `html[data-theme="dark"] .rp-btn-ghost` (0,2,1), so only the anchors turned
-   link-blue (#63b3ed) beside their white <button> siblings. Qualifying with
-   #theme_container outranks it and restores reports.css's dark ghost colours. */
-html[data-theme="dark"] #theme_container .rp-header-actions a.rp-btn-ghost {
-    color: var(--ork-on-dark-soft);
-}
-html[data-theme="dark"] #theme_container .rp-header-actions a.rp-btn-ghost:hover {
-    color: var(--ork-text-on-accent);
-}
-
 /* ---- Modal (shared: list page, builder credit panel) ----
    Non-native modal shell (no alert/confirm/prompt anywhere). Moved verbatim
    from Survey_index.tpl's inline <style> so the builder's Attendance credit
    panel (_survey_credit_modal.tpl) wears the same box. z-index comes from the
    shared --z-* scale in tokens.css, so these sit above the site-wide overlays
    (nav 9999, What's New 10000) like every other modal. */
-.sv-overlay { display: none; position: fixed; inset: 0; background: var(--ork-scrim); z-index: var(--z-modal-backdrop, 10040); align-items: center; justify-content: center; padding: 16px; }
+.sv-overlay { display: none; position: fixed; inset: 0; background: var(--ork-scrim); z-index: var(--z-modal-backdrop); align-items: center; justify-content: center; padding: 16px; }
 .sv-overlay.sv-open { display: flex; }
-.sv-modal { position: relative; z-index: var(--z-modal, 10100); background: var(--sv-l1); border-radius: var(--ork-radius-lg); padding: 18px 20px; box-sizing: border-box; max-width: 440px; width: 100%; box-shadow: var(--ork-shadow-dialog); max-height: 82vh; overflow-y: auto; }
+.sv-modal { position: relative; z-index: var(--z-modal); background: var(--sv-l1); border-radius: var(--ork-radius-lg); padding: 18px 20px; box-sizing: border-box; max-width: 440px; width: 100%; box-shadow: var(--ork-shadow-dialog); max-height: 82vh; overflow-y: auto; }
 /* .sv-scope on the panel already resets the global h1–h6 pill box and
    text-shadow in both themes (above); this only re-states the type scale. */
 .sv-modal > .sv-modal-title { margin: 0 0 12px; font-size: var(--ork-font-size-md); font-weight: 700; color: var(--sv-text); }
@@ -1625,8 +1575,6 @@ html[data-theme="dark"] #theme_container .rp-header-actions a.rp-btn-ghost:hover
 .sv-modal-ok.sv-modal-danger { background: var(--ork-btn-danger-hover-bg); }
 .sv-modal-ok.sv-modal-danger:hover { background: var(--ork-btn-danger-strong-hover-bg); }
 .sv-modal-error { color: var(--ork-status-danger); font-size: var(--ork-font-size-sm); margin-top: 4px; display: none; }
-/* #c53030 is 2.19:1 on the dark panel — the same swap this file makes for
-   .sv-notice-error / .sv-q-error. */
 /* Touch and phone width: the modal buttons go back to a 44px tap target
    (same breakpoint as the list page's other touch rules). */
 @media (pointer: coarse), (max-width: 640px) {
@@ -1698,7 +1646,7 @@ html[data-theme="dark"] .sv-credit-warning { background: var(--ork-wash-gold); }
    the scrolling table areas (and, laid out at opacity 0, grow their scroll
    height). */
 .sv-tip {
-    position: fixed; z-index: var(--z-modal-top, 10200);
+    position: fixed; z-index: var(--z-modal-top);
     width: max-content; max-width: 260px; padding: 6px 9px; border-radius: var(--ork-radius-md);
     background: var(--ork-tip-bg); color: var(--ork-tip-text); font-size: var(--ork-font-size-sm); font-weight: 500;
     line-height: 1.35; text-align: left; white-space: normal;

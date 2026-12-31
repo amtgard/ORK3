@@ -43,74 +43,9 @@ $show_charts = $total > 0;
 <link rel="stylesheet" href="https://cdn.datatables.net/fixedheader/3.4.0/css/fixedHeader.dataTables.min.css">
 <link rel="stylesheet" href="<?=HTTP_TEMPLATE?>default/style/reports.css?v=<?=filemtime(__DIR__.'/style/reports.css')?>">
 
+<link rel="stylesheet" href="<?=HTTP_TEMPLATE?>default/style/attendance.css?v=<?=filemtime(DIR_TEMPLATE.'default/style/attendance.css')?>">
 <style>
 /* ── Attendance-specific styles ───────────────────── */
-.att-form-card {
-	background: var(--ork-card-bg);
-	border: 1px solid var(--ork-border);
-	border-radius: var(--ork-radius-xl);
-	overflow: hidden;
-	margin-bottom: 16px;
-}
-.att-form-card-header {
-	background: var(--ork-bg-secondary);
-	padding: 10px 16px;
-	font-size: var(--ork-font-size-base);
-	font-weight: 600;
-	color: var(--ork-text);
-	border-bottom: 1px solid var(--ork-divider);
-	display: flex;
-	align-items: center;
-	gap: 8px;
-}
-.att-error {
-	color: var(--ork-alert-danger-text);
-	background: var(--ork-alert-danger-bg);
-	border: 1px solid var(--ork-alert-danger-border);
-	font-size: var(--ork-font-size-base);
-	border-radius: var(--ork-radius-md);
-	padding: 8px 10px;
-	margin-bottom: 12px;
-}
-.att-form-card-body { padding: 14px 16px; }
-.att-form-group { margin-bottom: 10px; }
-.att-form-label {
-	display: block;
-	font-size: var(--ork-font-size-sm);
-	font-weight: 600;
-	color: var(--ork-text-on-ground);
-	text-transform: uppercase;
-	letter-spacing: 0.04em;
-	margin-bottom: 3px;
-}
-.att-form-input, .att-form-select {
-	width: 100%;
-	padding: 7px 10px;
-	border: 1px solid var(--ork-input-border);
-	border-radius: var(--ork-radius-md);
-	font-size: var(--ork-font-size-md);
-	color: var(--ork-text);
-	background: var(--ork-input-bg);
-	box-sizing: border-box;
-}
-.att-form-input:focus, .att-form-select:focus {
-	outline: none;
-	background: var(--ork-card-bg);
-	border-color: var(--ork-report-accent);
-	box-shadow: var(--ork-shadow-focus-indigo);
-}
-.att-form-btn {
-	width: 100%;
-	padding: 8px;
-	background: var(--ork-report-fill);
-	color: var(--ork-text-on-accent);
-	border: none;
-	border-radius: var(--ork-radius-md);
-	font-size: var(--ork-font-size-md);
-	font-weight: 600;
-	cursor: pointer;
-	margin-top: 6px;
-}
 .att-form-btn:hover { background: var(--ork-report-fill-hover); }
 .att-charts-row {
 	display: flex;
@@ -138,108 +73,19 @@ $show_charts = $total > 0;
 	user-select: none;
 }
 .att-chart-title:hover { background: var(--ork-bg-tertiary); }
-.att-chart-chevron { margin-left: auto; transition: transform 0.2s ease; color: var(--ork-text-muted); }
-.att-chart-card.att-collapsed .att-chart-chevron { transform: rotate(-90deg); }
-.att-chart-card.att-collapsed .att-chart-body { display: none; }
-.att-chart-body { padding: 12px 8px; }
-.att-del-link {
-	color: var(--ork-status-danger);
-	text-decoration: none;
-	font-size: var(--ork-font-size-xl);
-	font-weight: 700;
-}
-.att-del-link:hover { color: var(--ork-status-danger); }
 /* ── Edit Attendance Modal ───────────────────────── */
 .att-edit-overlay {
 	display: none; position: fixed; inset: 0;
 	background: var(--ork-scrim); z-index: 9990;
 	align-items: center; justify-content: center;
 }
-.att-edit-overlay.att-edit-open { display: flex; }
-.att-edit-modal {
-	background: var(--ork-card-bg); border-radius: var(--ork-radius-xl);
-	box-shadow: var(--ork-shadow-modal);
-	width: 360px; max-width: 96vw;
-}
-.att-edit-modal-header {
-	background: var(--ork-report-header); color: var(--ork-text-on-accent);
-	padding: 14px 18px; border-radius: var(--ork-radius-xl) var(--ork-radius-xl) 0 0;
-	display: flex; align-items: center; justify-content: space-between;
-}
-.att-edit-modal-title { font-size: var(--ork-font-size-md); font-weight: 700; display: flex; align-items: center; gap: 8px; }
-.att-edit-modal-close {
-	background: none; border: none; color: var(--ork-on-dark-soft);
-	font-size: var(--ork-font-size-3xl); cursor: pointer; padding: 0 2px; line-height: 1;
-}
-.att-edit-modal-close:hover { color: var(--ork-text-on-accent); }
-.att-edit-modal-body { padding: 18px 18px 10px; }
-.att-edit-field { margin-bottom: 14px; }
-.att-edit-label {
-	display: block; font-size: var(--ork-font-size-sm); font-weight: 600;
-	color: var(--ork-text-on-ground); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 4px;
-}
-.att-edit-input, .att-edit-select {
-	width: 100%; padding: 7px 10px; border: 1px solid var(--ork-input-border);
-	border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-md); color: var(--ork-text);
-	background: var(--ork-input-bg); box-sizing: border-box;
-}
-.att-edit-input:focus, .att-edit-select:focus {
-	outline: none; background: var(--ork-card-bg); border-color: var(--ork-report-accent);
-	box-shadow: var(--ork-shadow-focus-indigo);
-}
-.att-edit-row { display: flex; gap: 12px; }
-.att-edit-row .att-edit-field { flex: 1; }
-.att-edit-row .att-edit-field.att-edit-field-sm { flex: 0 0 90px; }
-.att-edit-feedback {
-	background: var(--ork-alert-danger-bg); border: 1px solid var(--ork-line-danger); color: var(--ork-badge-red-text);
-	border-radius: var(--ork-radius-md); padding: 8px 12px; font-size: var(--ork-font-size-base); margin-bottom: 12px; display: none;
-}
-.att-edit-modal-footer {
-	padding: 12px 18px; border-top: 1px solid var(--ork-divider);
-	display: flex; justify-content: flex-end; gap: 8px;
-}
-.att-edit-btn-cancel {
-	padding: 7px 16px; background: var(--ork-bg-secondary); color: var(--ork-text);
-	border: 1px solid var(--ork-border-dark); border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-md); cursor: pointer;
-}
-.att-edit-btn-save {
-	padding: 7px 16px; background: var(--ork-report-fill); color: var(--ork-text-on-accent);
-	border: none; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-md); font-weight: 600; cursor: pointer;
-}
-.att-edit-btn-save:hover:not(:disabled) { background: var(--ork-report-fill-hover); }
-.att-edit-btn-save:disabled { opacity: 0.5; cursor: not-allowed; }
 
 /* Active-event banner: surfaced when an event is happening at this scope on
    the rendered date — nudges the user toward Event-attendance instead. */
-.att-event-nudge {
-	display: flex; gap: 10px; align-items: flex-start;
-	padding: 10px 12px; margin-bottom: 12px;
-	background: var(--ork-alert-info-bg, #ebf8ff);
-	border: 1px solid var(--ork-alert-info-border, #90cdf4);
-	border-left: 3px solid var(--ork-alert-info-border, #90cdf4);
-	border-radius: var(--ork-radius-md);
-	color: var(--ork-alert-info-text, #2a4365);
-	font-size: var(--ork-font-size-base); line-height: 1.45;
-}
-.att-event-nudge-icon { font-size: var(--ork-font-size-xl); color: var(--ork-alert-info-text, #2b6cb0); flex-shrink: 0; margin-top: 1px; }
-.att-event-nudge-body { flex: 1; min-width: 0; }
-.att-event-nudge-text { margin: 0 0 8px 0; }
-.att-event-nudge-btn {
-	display: inline-flex; align-items: center; gap: 6px;
-	padding: 6px 12px; border-radius: var(--ork-radius-md);
-	background: var(--ork-btn-bright-hover-bg); color: var(--ork-text-on-accent);
-	font-size: var(--ork-font-size-sm); font-weight: 600; text-decoration: none;
-	transition: background 0.15s;
-}
-.att-event-nudge-btn:hover { background: var(--ork-btn-bright-bg); color: var(--ork-text-on-accent); text-decoration: none; }
-.att-event-nudge-btn i { font-size: var(--ork-font-size-xs); }
 
 /* =====================================================
    DARK MODE — Attendance form + edit modal (.att-*)
    ===================================================== */
-html[data-theme="dark"] .att-form-card-header { background: var(--ork-bg-secondary); color: var(--ork-text-secondary); }
-html[data-theme="dark"] .att-chart-title { background: var(--ork-bg-secondary); color: var(--ork-text-secondary); }
-html[data-theme="dark"] .att-chart-title:hover { background: var(--ork-bg-tertiary); }
 </style>
 
 <div class="rp-root">

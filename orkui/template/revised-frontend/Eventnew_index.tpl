@@ -348,32 +348,12 @@
 .ev-heraldry-edit-btn:hover { background: var(--ork-link); }
 .ev-heraldry-edit-btn i { color: var(--ork-text-on-accent); font-size: var(--ork-font-size-sm); pointer-events: none; }
 /* Image upload modal */
-.ev-img-overlay {
-	display: none; position: fixed; inset: 0; background: var(--ork-scrim);
-	z-index: 1500; align-items: center; justify-content: center;
-}
-.ev-img-overlay.ev-open { display: flex; }
-.ev-img-modal {
-	background: var(--ork-card-bg); border-radius: var(--ork-radius-xl); width: min(520px, 96vw);
-	box-shadow: var(--ork-shadow-dialog); overflow: hidden;
-}
-.ev-img-modal-header {
-	display: flex; align-items: center; justify-content: space-between;
-	padding: 14px 18px; border-bottom: 1px solid var(--ork-divider); background: var(--ork-bg-secondary);
-}
-.ev-img-modal-title { font-size: var(--ork-font-size-lg); font-weight: 700; color: var(--ork-text); margin: 0; }
-.ev-img-close-btn { background: none; border: none; font-size: var(--ork-font-size-3xl); color: var(--ork-text-muted); cursor: pointer; padding: 0 4px; }
-.ev-img-modal-body { padding: 20px 22px; }
 .ev-upload-area {
 	display: flex; flex-direction: column; align-items: center; gap: 8px;
 	border: 2px dashed var(--ork-input-border); border-radius: var(--ork-radius-lg); padding: 28px 20px;
 	cursor: pointer; color: var(--ork-text-body); font-size: var(--ork-font-size-md); text-align: center;
 	transition: border-color .15s, background .15s;
 }
-.ev-upload-area:hover { border-color: var(--ork-link-bright); background: var(--ork-alert-info-bg); }
-.ev-upload-icon { font-size: var(--ork-font-size-6xl); color: var(--ork-text-hint); }
-.ev-upload-area small { font-size: var(--ork-font-size-sm); color: var(--ork-text-hint); }
-.ev-img-step-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px; }
 /* Buttons on white modal surfaces. The base .ev-btn-outline / .ev-btn-white are hero-bar
    styles (white text, white fill) and vanish on the logo/banner modals and modal footers. */
 .ev-img-modal .ev-btn-outline,
@@ -390,14 +370,11 @@ html[data-theme="dark"] .ev-img-modal .ev-btn-outline:hover,
 html[data-theme="dark"] .ev-modal-footer .ev-btn-outline:hover { background: var(--ork-bg-tertiary); }
 html[data-theme="dark"] .ev-img-modal .ev-btn-white { background: var(--ork-btn-primary-bg); color: var(--ork-text-on-accent); border-color: var(--ork-btn-primary-bg); }
 html[data-theme="dark"] .ev-img-modal .ev-btn-white:hover { background: var(--ork-btn-primary-hover-bg); border-color: var(--ork-line-info); }
-.ev-crop-wrap { overflow: auto; max-height: 360px; display: flex; justify-content: center; }
-.ev-img-form-error { background: var(--ork-alert-danger-bg); border: 1px solid var(--ork-line-danger); color: var(--ork-status-danger); padding: 8px 12px; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-base); margin-top: 8px; }
 /* Same treatment as .ev-img-form-error — the schedule / meal modal was
    applying an unstyled class name, rendering the "Please enter a title."
    error as bare text that people missed. */
 .ev-modal-error { background: var(--ork-alert-danger-bg); border: 1px solid var(--ork-line-danger); color: var(--ork-status-danger); padding: 8px 12px; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-base); margin-top: 8px; font-weight: 600; }
 .ev-modal-error i { margin-right: 6px; }
-.ev-fp-title { background: var(--ork-accent); color: var(--ork-text-on-accent); font-size: var(--ork-font-size-sm); font-weight: 700; padding: 6px 12px; text-align: center; letter-spacing: .04em; }
 /* ── Edit Attendance Modal ─────────────────────── */
 .att-edit-overlay { display:none; position:fixed; inset:0; background:var(--ork-scrim); z-index:9990; align-items:center; justify-content:center; }
 .att-edit-overlay.att-edit-open { display:flex; }
@@ -429,7 +406,6 @@ html[data-theme="dark"] .ev-img-modal-header { background: var(--ork-bg-secondar
 html[data-theme="dark"] .ev-upload-area { background: var(--ork-bg-secondary); }
 html[data-theme="dark"] .ev-upload-area:hover { border-color: var(--ork-link); background: var(--ork-bg-tertiary); }
 html[data-theme="dark"] .ev-img-form-error { border-color: var(--ork-line-danger); color: var(--ork-badge-red-text); }
-html[data-theme="dark"] .ev-fp-title { background: var(--ork-bg-navy); color: var(--ork-link-bright); }
 /* RSVP table: sign-in credits input + waivered tooltip (PR #454) */
 html[data-theme="dark"] #ev-rsvp-credits {
 	background: var(--ork-input-bg) !important;
@@ -437,7 +413,7 @@ html[data-theme="dark"] #ev-rsvp-credits {
 	color: var(--ork-text) !important;
 }
 html[data-theme="dark"] #ev-rsvp-table thead th label { color: var(--ork-text-muted) !important; }
-html[data-theme="dark"] .ev-rsvp-th-tip { background: var(--ork-text, #e2e8f0); color: var(--ork-bg, #1a202c); }
+html[data-theme="dark"] .ev-rsvp-th-tip { background: var(--ork-text); color: var(--ork-bg); }
 
 /* Attendance player-search scoped autocomplete */
 .ev-att-form .ev-pn-field { position: relative; }
@@ -452,7 +428,6 @@ html[data-theme="dark"] .ev-rsvp-th-tip { background: var(--ork-text, #e2e8f0); 
 html[data-theme="dark"] .ev-sched-day-header {
 	padding: 3px 0 5px; border-radius: 0;
 }
-/* Inactive filter pill */
 
 /* List rows: each <tr> carries its category's --evb-soft / --evb-soft-dark (EventPlanning::ScheduleCategories) */
 .ev-sched-table tbody tr { background: var(--evb-soft); }
@@ -558,7 +533,6 @@ html[data-theme="dark"] #ev-signin-links-count { color: var(--ork-text-muted) !i
 
 /* QR modal — dark mode */
 html[data-theme="dark"] #ev-qr-img { border-color: var(--ork-border); background: #fff; } /* color-ok: a QR code needs white */
-
 
 .ev-sched-pill {
 	display: inline-flex; align-items: center; padding: 4px 11px;
@@ -945,9 +919,9 @@ html[data-theme="dark"] .ev-ds-pill.ev-ds-pill-severe{background:var(--ork-badge
 	<div class="ev-stat-card">
 		<div class="ev-stat-icon"><?= $evIc ?></div>
 		<div class="ev-stat-value" style="font-size:var(--ork-font-size-lg);padding-top:3px">
-			<?= round($evFC['hi_f']) ?>/<?= $evHiC ?>°<?php if ($evFC['lo_f'] !== null): ?> <span style="font-size:var(--ork-font-size-xs);color:var(--ork-text-muted,#718096)">L <?= round($evFC['lo_f']) ?>/<?= $evLoC ?>°</span><?php endif; ?>
+			<?= round($evFC['hi_f']) ?>/<?= $evHiC ?>°<?php if ($evFC['lo_f'] !== null): ?> <span style="font-size:var(--ork-font-size-xs);color:var(--ork-text-muted)">L <?= round($evFC['lo_f']) ?>/<?= $evLoC ?>°</span><?php endif; ?>
 			<?php if (!empty($evFC['precip_pct']) && $evFC['precip_pct'] >= 20): ?>
-				<div style="font-size:var(--ork-font-size-xs);color:var(--ork-text-muted,#718096);margin-top:2px"><?= (int)$evFC['precip_pct'] ?>% rain</div>
+				<div style="font-size:var(--ork-font-size-xs);color:var(--ork-text-muted);margin-top:2px"><?= (int)$evFC['precip_pct'] ?>% rain</div>
 			<?php endif; ?>
 			<?php if ($evBadges): ?>
 				<div style="margin-top:4px;display:flex;flex-wrap:wrap;gap:3px;justify-content:center">
@@ -961,7 +935,7 @@ html[data-theme="dark"] .ev-ds-pill.ev-ds-pill-severe{background:var(--ork-badge
 			<?= $evWxMode === 'live' ? 'Today' : 'Forecast' ?>
 			<a href="https://open-meteo.com/" target="_blank" rel="noopener"
 			   data-tip="Weather data by Open-Meteo.com" aria-label="Weather data by Open-Meteo.com"
-			   style="font-size:var(--ork-font-size-2xs);color:var(--ork-text-muted,#a0aec0);text-decoration:none;margin-left:4px">ⓘ</a>
+			   style="font-size:var(--ork-font-size-2xs);color:var(--ork-text-muted);text-decoration:none;margin-left:4px">ⓘ</a>
 		</div>
 	</div>
 	<?php elseif ($evWxMode === 'historical'): ?>
@@ -2251,7 +2225,7 @@ var _evRsvpCr = document.getElementById('ev-rsvp-credits'); if (_evRsvpCr && _ev
 <div id="ev-qr-overlay" onclick="if(event.target===this)evCloseQrModal()">
 	<div class="ev-qr-box">
 		<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
-			<span style="font-weight:700;font-size:var(--ork-font-size-lg);color:var(--ork-text,#2d3748)"><i class="fas fa-qrcode" style="margin-right:8px;color:var(--ork-link,#2b6cb0)"></i>Scan to Sign In</span>
+			<span style="font-weight:700;font-size:var(--ork-font-size-lg);color:var(--ork-text)"><i class="fas fa-qrcode" style="margin-right:8px;color:var(--ork-link)"></i>Scan to Sign In</span>
 			<button type="button" onclick="evCloseQrModal()" style="background:none;border:none;font-size:var(--ork-font-size-3xl);cursor:pointer;color:var(--ork-text-hint);line-height:1">&times;</button>
 		</div>
 		<img id="ev-qr-img" src="" alt="QR Code">
@@ -2798,7 +2772,7 @@ html[data-theme="dark"] #ev-attendance-table_wrapper .dataTables_paginate .pagin
 			<button class="kn-modal-close-btn" id="kn-confirm-close-btn" aria-label="Close">&times;</button>
 		</div>
 		<div class="kn-modal-body">
-			<p id="kn-confirm-message" style="margin:0;font-size:var(--ork-font-size-md);color:var(--ork-text,#2d3748);line-height:1.6;white-space:pre-line"></p>
+			<p id="kn-confirm-message" style="margin:0;font-size:var(--ork-font-size-md);color:var(--ork-text);line-height:1.6;white-space:pre-line"></p>
 		</div>
 		<div class="kn-modal-footer" style="justify-content:flex-end;gap:10px">
 			<button class="kn-btn-ghost" id="kn-confirm-cancel-btn">Cancel</button>
@@ -3332,14 +3306,14 @@ var _fpEnd = flatpickr('#ev-fp-end', Object.assign({}, _fpOpts, {
 			document.getElementById('ev-wx-icon').textContent = wxIcon(w.code);
 			document.getElementById('ev-wx-temps').style.opacity = '';
 			document.getElementById('ev-wx-temps').innerHTML = hi + '/' + hiC + '°' +
-				(lo != null ? ' <span style="font-size:var(--ork-font-size-xs);color:var(--ork-text-muted,#718096)">L ' + lo + '/' + loC + '°</span>' : '') +
+				(lo != null ? ' <span style="font-size:var(--ork-font-size-xs);color:var(--ork-text-muted)">L ' + lo + '/' + loC + '°</span>' : '') +
 				(w.precip_inches != null && w.precip_inches >= 0.1
-					? '<div style="font-size:var(--ork-font-size-xs);color:var(--ork-text-muted,#718096);margin-top:2px">' + Number(w.precip_inches).toFixed(2) + '" / ' + Math.round(Number(w.precip_inches) * 25.4) + ' mm rain</div>'
+					? '<div style="font-size:var(--ork-font-size-xs);color:var(--ork-text-muted);margin-top:2px">' + Number(w.precip_inches).toFixed(2) + '" / ' + Math.round(Number(w.precip_inches) * 25.4) + ' mm rain</div>'
 					: '');
 			document.getElementById('ev-wx-label').innerHTML = 'Historical' +
 				' <a href="https://open-meteo.com/" target="_blank" rel="noopener"' +
 				' data-tip="Weather data by Open-Meteo.com" aria-label="Weather data by Open-Meteo.com"' +
-				' style="font-size:var(--ork-font-size-2xs);color:var(--ork-text-muted,#a0aec0);text-decoration:none;margin-left:4px">ⓘ</a>';
+				' style="font-size:var(--ork-font-size-2xs);color:var(--ork-text-muted);text-decoration:none;margin-left:4px">ⓘ</a>';
 		})
 		.catch(showUnavailable);
 })();
@@ -3861,8 +3835,6 @@ var _fpEnd = flatpickr('#ev-fp-end', Object.assign({}, _fpOpts, {
 .ev-sched-copy-btn i { font-size: var(--ork-font-size-xs); }
 html[data-theme="dark"] .ev-sched-copy-btn:hover { background: var(--ork-bg); }
 
-/* Dark mode toggle */
-
 /* Schedule board: day-selector pills (built in evb-view.js only when >1 day) */
 .ev-grid-day-pills {
 	display:flex; flex-wrap:wrap; gap:6px; margin-bottom:16px;
@@ -3913,7 +3885,7 @@ html[data-theme="dark"] #ev-schedule-modal select:disabled { opacity:.6; cursor:
 	.ev-sched-table tr {
 		display:flex; flex-wrap:wrap; align-items:center;
 		padding:10px 12px; margin-bottom:12px; border-radius:var(--ork-radius-lg);
-		border:1px solid var(--ork-border, #e2e8f0);
+		border:1px solid var(--ork-border);
 		border-left:4px solid var(--ork-shade-strong);
 		box-shadow:var(--ork-shadow-card);
 	}
@@ -3937,7 +3909,7 @@ html[data-theme="dark"] #ev-schedule-modal select:disabled { opacity:.6; cursor:
 	.ev-sched-table td:nth-of-type(1),
 	.ev-sched-table td:nth-of-type(2) {
 		flex:0 0 auto; padding:0; gap:5px; white-space:nowrap !important;
-		font-weight:600; color:var(--ork-text-secondary, #4a5568);
+		font-weight:600; color:var(--ork-text-secondary);
 	}
 	.ev-sched-table td:nth-of-type(1) { order:1; }
 	.ev-sched-table td:nth-of-type(2) { order:2; margin-left:5px; }
@@ -3960,12 +3932,12 @@ html[data-theme="dark"] #ev-schedule-modal select:disabled { opacity:.6; cursor:
 	.ev-sched-table tr[data-seg="single"] td:nth-of-type(1)::after,
 	.ev-sched-table tr[data-seg="last"]   td:nth-of-type(1)::after {
 		content:"–"; font-weight:400;
-		color:var(--ork-text-muted, #718096);
+		color:var(--ork-text-muted);
 	}
 	.ev-sched-table td::before {
 		flex-shrink:0; font-size:var(--ork-font-size-2xs); font-weight:700;
 		letter-spacing:.04em; text-transform:uppercase;
-		color:var(--ork-text-muted, #718096);
+		color:var(--ork-text-muted);
 	}
 	.ev-sched-table td:nth-of-type(1)::before { content:"Start"; }
 	.ev-sched-table td:nth-of-type(2)::before { content:"End"; }

@@ -496,7 +496,7 @@ html[data-theme="dark"] .pn-about-content blockquote { background: var(--ork-bg-
 /* On the raised (bg-tertiary) cards, tracks and empty cells recess to the panel colour. */
 html[data-theme="dark"] .pna-bar-wrap { background: var(--ork-card-bg); }
 html[data-theme="dark"] .pna-feed-label a { color: var(--ork-link); }
-html[data-theme="dark"] .pna-alert-info { color: var(--ork-alert-info-text, #90cdf4); }
+html[data-theme="dark"] .pna-alert-info { color: var(--ork-alert-info-text); }
 html[data-theme="dark"] .pna-spark-off,
 html[data-theme="dark"] .pna-spark-swatch-off { background: var(--ork-card-bg); }
 html[data-theme="dark"] .pna-card .pna-survey-credit { background: var(--ork-card-bg); }
@@ -512,7 +512,7 @@ html[data-theme="dark"] .pn-mp-toggle-btn:hover { border-color: var(--ork-text-m
 html[data-theme="dark"] .pn-mp-toggle-btn.pn-mp-active { border-color: var(--ork-btn-primary-bg); }
 html[data-theme="dark"] .pn-mp-cascade-sel { color: var(--ork-text); }
 html[data-theme="dark"] .pn-mp-cascade-sel:disabled { color: var(--ork-text-muted); }
-html[data-theme="dark"] .pn-form-error { background: var(--ork-alert-danger-bg, #742a2a); color: var(--ork-alert-danger-text, #feb2b2); }
+html[data-theme="dark"] .pn-form-error { background: var(--ork-alert-danger-bg); color: var(--ork-alert-danger-text); }
 html[data-theme="dark"] .pn-tab-toolbar { border-color: var(--ork-border); }
 html[data-theme="dark"] .required-indicator { color: var(--ork-badge-red-text); }
 html[data-theme="dark"] .pn-ac-item { border-bottom-color: var(--ork-border); }
@@ -810,9 +810,9 @@ html[data-theme="dark"] .pn-hero-pride .pn-persona{text-shadow:0 0 2px rgba(0,0,
 .pn-bonus-section{margin-top:22px}
 #theme_container .pn-bonus-heading,.pn-bonus-heading{margin:0 0 4px;padding:0;font-size:var(--ork-font-size-md);font-weight:700;display:flex;align-items:center;gap:8px;background:none;border:0;box-shadow:none;text-shadow:none;color:inherit}
 .pn-bonus-heading i{color:var(--ork-star)}
-.pn-bonus-hint{margin:0 0 10px;font-size:var(--ork-font-size-sm);color:var(--ork-text-muted,#718096)}
-.pn-bonus-scope{font-size:var(--ork-font-size-sm);color:var(--ork-text-muted,#718096)}
-.pn-bonus-note{font-size:var(--ork-font-size-sm);color:var(--ork-text-muted,#718096)}
+.pn-bonus-hint{margin:0 0 10px;font-size:var(--ork-font-size-sm);color:var(--ork-text-muted)}
+.pn-bonus-scope{font-size:var(--ork-font-size-sm);color:var(--ork-text-muted)}
+.pn-bonus-note{font-size:var(--ork-font-size-sm);color:var(--ork-text-muted)}
 .pn-bonus-revoke{background:none;border:0;color:var(--ork-status-danger);cursor:pointer;font-size:var(--ork-font-size-sm);padding:2px 6px}
 .pn-bonus-revoke:hover{text-decoration:underline}
 .pn-bonus-edit,.pn-bonus-save,.pn-bonus-cancel{background:none;border:0;color:var(--ork-link);cursor:pointer;font-size:var(--ork-font-size-sm);padding:2px 6px}
@@ -870,11 +870,11 @@ html[data-theme="dark"] .pn-hero-pride .pn-persona{text-shadow:0 0 2px rgba(0,0,
 .pn-design-panel.pn-pride-active #pn-gradient-presets:hover{opacity:1}
 /* Shared section heading + checkbox toggle label inside Design panels */
 .pn-section-heading{font-size:var(--ork-font-size-base);font-weight:700;color:var(--ork-text);margin-bottom:12px;background:transparent;border:none;padding:0;border-radius:0;text-shadow:none}
-.pn-section-toggle-label{display:flex;align-items:center;gap:10px;cursor:pointer;font-size:var(--ork-font-size-base);font-weight:600;color:var(--ork-text-secondary)}
+.pn-section-toggle-label,
+.pn-about-beltline-toggle > label {display:flex;align-items:center;gap:10px;cursor:pointer;font-size:var(--ork-font-size-base);font-weight:600;color:var(--ork-text-secondary)}
 /* Design modal title icon + About → Show Beltline toggle (theme-aware) */
 .pn-modal-title-icon{margin-right:8px;color:var(--pn-accent,#2c5282)}
 .pn-about-beltline-toggle{margin-top:16px;padding-top:16px;border-top:1px solid var(--ork-divider)}
-.pn-about-beltline-toggle > label{display:flex;align-items:center;gap:10px;cursor:pointer;font-size:var(--ork-font-size-base);font-weight:600;color:var(--ork-text-secondary)}
 .pn-about-beltline-toggle input[type="checkbox"]{width:18px;height:18px;accent-color:var(--pn-accent,#4299e1)}
 /* Dark-mode heads-up banner (info tone, used inside Design tabs) */
 .pn-dm-hint{display:flex;gap:10px;align-items:flex-start;background:var(--ork-alert-info-bg);border:1px solid var(--ork-line-info);border-left:4px solid var(--ork-link-bright);border-radius:var(--ork-radius-md);padding:10px 12px;font-size:var(--ork-font-size-sm);line-height:1.5;color:var(--ork-blue-primary);margin-bottom:14px}
@@ -886,7 +886,6 @@ html[data-theme="dark"] .pn-hero-pride .pn-persona{text-shadow:0 0 2px rgba(0,0,
 .pn-name-core{flex:1 1 0;min-width:0}
 .pn-color-row{flex-direction:column;gap:8px}
 }
-
 
 /* ============================================================
    DARK MODE — About tab, Timeline, Design Modal (Welcome, Name,
@@ -908,8 +907,6 @@ html[data-theme="dark"] .pn-timeline::before { background: var(--ork-border); }
 
 /* Design My Profile — tabs */
 html[data-theme="dark"] .pn-design-tabs-chev:hover { color: var(--pn-accent, #4299e1); }
-
-/* Design My Profile — field chrome */
 
 /* Colors tab — swatch selection indicator (flip #fff/#2d3748 contrast) */
 html[data-theme="dark"] .pn-color-input-wrap input[type="color"] { background: var(--ork-input-bg); }
@@ -945,25 +942,20 @@ html[data-theme="dark"] .pn-ms-icon-opt:hover { background: var(--ork-bg-tertiar
 html[data-theme="dark"] .pn-about-visibility-warn,
 html[data-theme="dark"] .pn-warn-banner,
 html[data-theme="dark"] .pn-name-custom-warn,
-html[data-theme="dark"] .pn-reconcile-banner { color: var(--ork-alert-warning-text, #fbd38d); }
+html[data-theme="dark"] .pn-reconcile-banner { color: var(--ork-alert-warning-text); }
 html[data-theme="dark"] .pn-about-visibility-warn i,
 html[data-theme="dark"] .pn-warn-banner i,
 html[data-theme="dark"] .pn-name-custom-warn i { color: var(--ork-text-warn); }
 
-
-/* Colors-tab field labels — promote to secondary text so they stay legible */
 /* Amtpride Nameplate — dark mode */
 html[data-theme="dark"] .pn-amtpride-swatch[data-tip]:hover::after { background: var(--ork-text); color: var(--ork-card-bg); }
 html[data-theme="dark"] .pn-amtpride-swatch[data-tip]:hover::before { border-top-color: var(--ork-text); }
 
 /* Design modal title icon + About→Beltline toggle */
-/* .pn-modal-title-icon already uses --pn-accent via the light rule; no dark override needed */
 
 /* Dark-mode heads-up hint banner */
-html[data-theme="dark"] .pn-dm-hint { border-color: var(--ork-alert-info-border, #2a4365); color: var(--ork-alert-info-text, #90cdf4); }
+html[data-theme="dark"] .pn-dm-hint { border-color: var(--ork-alert-info-border); color: var(--ork-alert-info-text); }
 html[data-theme="dark"] .pn-dm-hint strong { color: var(--ork-text); }
-
-/* Currently-active milestones summary card */
 
 /* ===== Dietary Preferences Card ===== */
 .dp-intro{font-size:var(--ork-font-size-sm);color:var(--ork-text-muted);line-height:1.45;margin:0 0 12px}
@@ -1032,7 +1024,6 @@ a.pna-notif-msg:hover { text-decoration: underline; }
 .pna-notif-time { color: var(--ork-text-hint); font-size: var(--ork-font-size-xs); white-space: nowrap; }
 .pna-notif-x { background: none; border: none; color: var(--ork-text-hint); font-size: var(--ork-font-size-2xl); line-height: 1; cursor: pointer; padding: 0 2px; }
 .pna-notif-x:hover { color: var(--ork-status-danger); }
-/* dark mode */
 </style>
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>revised-frontend/style/revised.css?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/style/revised.css') ?>">
 <link rel="stylesheet" href="https://cdn.datatables.net/1.13.8/css/jquery.dataTables.min.css">
@@ -1277,7 +1268,7 @@ a.pna-notif-msg:hover { text-decoration: underline; }
 			   visitor was handed a valid login name plus the fact that its password had
 			   expired. Gated to the player themselves and their monarchy/admin. */ ?>
 			<?php if ($canSeeAccount && !$isLegend): ?>
-			<div class="pn-detail-row"<?= ($passwordExpired || $passwordSoon) ? ' style="background:var(--ork-alert-warning-bg,#fffbe6);border-left:3px solid var(--ork-alert-warning-border,#f6ad55);padding-left:6px;margin-left:-6px;"' : '' ?>>
+			<div class="pn-detail-row"<?= ($passwordExpired || $passwordSoon) ? ' style="background:var(--ork-alert-warning-bg);border-left:3px solid var(--ork-alert-warning-border);padding-left:6px;margin-left:-6px;"' : '' ?>>
 				<span class="pn-detail-label">Password Expires</span>
 				<span class="pn-detail-value" style="<?= $passwordExpired ? 'color:#c53030;font-weight:600;' : ($passwordSoon ? 'color:#b7791f;font-weight:600;' : '') ?>"><?= $passwordExpiring ?><?= $passwordSoon ? ' <i class="fas fa-exclamation-triangle" style="margin-left:5px;font-size:var(--ork-font-size-sm);" title="Expires within 2 weeks"></i>' : '' ?></span>
 			</div>
@@ -1303,7 +1294,7 @@ a.pna-notif-msg:hover { text-decoration: underline; }
 				$pnRecoveryWhy = empty($Player['Email']) ? 'No email on file, so the forgot-password email cannot reach them.'
 					: ($passwordExpired ? 'Their password has expired.' : '');
 			?>
-			<div class="pn-detail-row pn-recovery-row"<?= $pnRecoveryWhy !== '' ? ' style="background:var(--ork-alert-info-bg,#ebf8ff);border-left:3px solid var(--ork-alert-info-border,#63b3ed);padding-left:6px;margin-left:-6px;"' : '' ?>>
+			<div class="pn-detail-row pn-recovery-row"<?= $pnRecoveryWhy !== '' ? ' style="background:var(--ork-alert-info-bg);border-left:3px solid var(--ork-alert-info-border);padding-left:6px;margin-left:-6px;"' : '' ?>>
 				<span class="pn-detail-label">Can't log in?</span>
 				<span class="pn-detail-value"><a href="#" onclick="pnOpenRecoveryModal();return false;" title="Show a QR code the player scans to set a new password and email"><i class="fas fa-qrcode" style="margin-right:4px"></i>Reset with QR code</a></span>
 			</div>
@@ -2189,17 +2180,17 @@ a.pna-notif-msg:hover { text-decoration: underline; }
 							<div class="pn-belt-card">
 								<div class="pn-belt-card-title"><i class="fas fa-utensils"></i> <?= $isOwnProfile ? 'My' : htmlspecialchars($Player['Persona'] ?? 'Their') . "'s" ?> Feast Preferences</div>
 								<?php if ((int)$_fp['NoRestrictions'] === 1): ?>
-									<div class="pn-belt-row" style="justify-content:flex-start;color:var(--ork-text-secondary,#4a5568);font-style:italic">No dietary restrictions.</div>
+									<div class="pn-belt-row" style="justify-content:flex-start;color:var(--ork-text-secondary);font-style:italic">No dietary restrictions.</div>
 								<?php else: ?>
 									<?php if (!empty($_fpDiets)): ?>
 									<div class="pn-belt-group">Diet</div>
-									<div class="pn-belt-row" style="justify-content:flex-start;flex-wrap:wrap;gap:6px;color:var(--ork-text-secondary,#4a5568)">
+									<div class="pn-belt-row" style="justify-content:flex-start;flex-wrap:wrap;gap:6px;color:var(--ork-text-secondary)">
 										<?= htmlspecialchars(implode(', ', array_keys($_fpDiets))) ?>
 									</div>
 									<?php endif; ?>
 									<?php if (!empty($_fpRestricts)): ?>
 									<div class="pn-belt-group">Won't eat</div>
-									<div class="pn-belt-row" style="justify-content:flex-start;flex-wrap:wrap;gap:6px;color:var(--ork-text-secondary,#4a5568)">
+									<div class="pn-belt-row" style="justify-content:flex-start;flex-wrap:wrap;gap:6px;color:var(--ork-text-secondary)">
 										<?= htmlspecialchars(implode(', ', array_keys($_fpRestricts))) ?>
 									</div>
 									<?php endif; ?>
@@ -3187,7 +3178,7 @@ html[data-theme="dark"] #pn-qual-overlay input[type="date"] { accent-color: var(
 	#pn-qual-overlay .pn-acct-radio-group { flex-wrap: wrap; gap: 10px; }
 	#pn-qual-overlay .pn-acct-radio-group label {
 		min-height: 44px; padding: 0 12px; gap: 8px;
-		border: 1px solid var(--ork-border, #e2e8f0); border-radius: var(--ork-radius-md);
+		border: 1px solid var(--ork-border); border-radius: var(--ork-radius-md);
 	}
 	#pn-qual-overlay .pn-btn { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
 	/* Sole route to editing a qualification on a phone; it measured 17x14. Grow the
@@ -6135,16 +6126,11 @@ function pnaDismissAllNotifs() {
 .pn-qt-rev-opt.correct { background: var(--ork-alert-success-bg); color: var(--ork-badge-green-text); }
 .pn-qt-rev-opt.wrong   { background: var(--ork-bg-danger-soft); color: var(--ork-badge-red-text); }
 .pn-qt-rev-opt em { font-style: normal; font-size: var(--ork-font-size-xs); text-transform: uppercase; letter-spacing: .03em; opacity: .75; }
-/* Attempt-row meta: dim #718096 timestamp and light-mode pass/fail badges are
-   too faint on the navy row — lift to readable brights. */
 /* Dark: clearly-filled pills with near-white text + left accent, matching the
    reeve/corpora results report — high contrast for both answer and label. */
 html[data-theme="dark"] .pn-qt-rev-opt.correct { border-left: 3px solid var(--ork-alert-success-border); }
 html[data-theme="dark"] .pn-qt-rev-opt.wrong   { border-left: 3px solid var(--ork-line-danger); }
 html[data-theme="dark"] .pn-qt-rev-opt em { opacity: 1; }
-/* Un-picked options (neither correct nor the player's pick): the base #4a5568 is
-   near-invisible on the navy card — lift to a readable muted grey. */
-/* Question headers: the light-mode green/red are too dark on the navy card. */
 /* Chooser modal */
 #pn-qt-chooser-overlay .pn-modal-box { width: 720px; max-width: calc(100vw - 40px); }
 .pn-qt-chooser-prompt { font-size: var(--ork-font-size-lg); color: var(--ork-text-secondary); margin-bottom: 14px; }
@@ -6237,9 +6223,6 @@ html[data-theme="dark"] .pn-qt-reset-retakes-btn {
 .pn-quiz-begin-row { text-align: center; }
 
 /* ── Dark mode — quiz modal contents ──────────────────── */
-/* Done/current need brighter fills on the dark modal — the light-mode green/blue
-   and the faint current-glow wash out against #2d3748, so you can't tell which
-   question you're on. */
 /* Answered segments also carry a hatch, so progress isn't signalled by colour alone.
    This has to sit after every `background:` shorthand above (light and dark), or the
    shorthand resets background-image back to none. */
@@ -6254,7 +6237,7 @@ html[data-theme="dark"] .pn-qt-reset-retakes-btn {
    can lift it off the too-dark #4a5568 it used to hard-code. */
 .pn-quiz-multi-hint { color: var(--ork-text-secondary); }
 html[data-theme="dark"] .pn-quiz-answer-label {
-	background: var(--ork-bg-tertiary, #374151);
+	background: var(--ork-bg-tertiary);
 }
 html[data-theme="dark"] .pn-quiz-answer-radio { border-color: var(--ork-border-strong); }
 html[data-theme="dark"] .pn-quiz-answer-label.pn-quiz-correct {
@@ -6263,7 +6246,6 @@ html[data-theme="dark"] .pn-quiz-answer-label.pn-quiz-correct {
 html[data-theme="dark"] .pn-quiz-answer-label.pn-quiz-wrong {
 	background: var(--ork-bg-danger-soft);
 }
-/* Result view */
 /* Instructions / loading / error */
 html[data-theme="dark"] .pn-quiz-instructions-body {
 	border-color: var(--ork-input-focus);
@@ -7754,7 +7736,7 @@ function pnOpenTestChooser() {
 			<h3 class="pn-modal-title"><i class="fas fa-shield-alt pn-modal-title-icon"></i>Create Company or Household</h3>
 			<button class="pn-modal-close-btn" id="pn-unit-create-close-btn" aria-label="Close" onclick="pnCloseUnitCreateModal()">&times;</button>
 		</div>
-		<div style="background:var(--ork-bg-secondary,#ebf8ff);border-bottom:1px solid var(--ork-divider,#bee3f8);padding:10px 16px;display:flex;align-items:flex-start;gap:8px;font-size:var(--ork-font-size-sm);color:var(--ork-text-secondary,#2c5282);line-height:1.5;">
+		<div style="background:var(--ork-bg-secondary);border-bottom:1px solid var(--ork-divider);padding:10px 16px;display:flex;align-items:flex-start;gap:8px;font-size:var(--ork-font-size-sm);color:var(--ork-text-secondary);line-height:1.5;">
 			<i class="fas fa-info-circle" style="margin-top:2px;flex-shrink:0;color:var(--ork-blue-link);"></i>
 			<span>This creates a <strong>brand new</strong> Company or Household with you as the manager. To join an existing unit, ask its manager to add you.</span>
 		</div>
@@ -7792,10 +7774,10 @@ function pnOpenTestChooser() {
 			<h3 class="pn-modal-title"><i class="fas fa-shield-alt pn-modal-title-icon"></i>Confirm Creation</h3>
 		</div>
 		<div class="pn-modal-body" style="padding:20px;">
-			<p style="margin:0 0 8px;font-size:var(--ork-font-size-md);color:var(--ork-text,#2d3748);">
+			<p style="margin:0 0 8px;font-size:var(--ork-font-size-md);color:var(--ork-text);">
 				You are about to create a new <strong id="pn-unit-confirm-type"></strong> named <strong id="pn-unit-confirm-name"></strong>.
 			</p>
-			<p style="margin:0;font-size:var(--ork-font-size-base);color:var(--ork-text-muted,#718096);">
+			<p style="margin:0;font-size:var(--ork-font-size-base);color:var(--ork-text-muted);">
 				You will become its manager. Other players must be added by a manager — they cannot join on their own.
 			</p>
 		</div>

@@ -166,7 +166,7 @@ $_canRemoveMap = is_array($RosterCanRemoveMap ?? null) ? $RosterCanRemoveMap : [
 				</div>
 				<div class="rp-filter-card-body">
 <?php if ($is_suspended) : ?>
-					<label style="display:flex;align-items:center;gap:8px;font-size:.9em;color:var(--ork-text-secondary,#4a5568);cursor:pointer;user-select:none;">
+					<label style="display:flex;align-items:center;gap:8px;font-size:.9em;color:var(--ork-text-secondary);cursor:pointer;user-select:none;">
 						<input type="checkbox" id="rp-propagates-filter" style="width:14px;height:14px;accent-color:var(--ork-btn-danger-bg);cursor:pointer;">
 						Propagating suspensions only
 					</label>
@@ -354,7 +354,7 @@ $_canRemoveMap = is_array($RosterCanRemoveMap ?? null) ? $RosterCanRemoveMap : [
 					<td><?php
 					$_prop = $player['SuspensionPropagates'] ?? null;
 					if ($_prop === null)  echo '<span style="color:var(--ork-text-hint)">—</span>';
-					elseif ($_prop)       echo '<span title="Propagates to all Kingdoms" style="color:var(--ork-text,#2d3748)">Yes</span>';
+					elseif ($_prop)       echo '<span title="Propagates to all Kingdoms" style="color:var(--ork-text)">Yes</span>';
 					else                  echo '<span title="Local only" style="color:var(--ork-text-hint)">No</span>';
 				?></td>
 					<td><?=htmlspecialchars($player['Suspendator'] ?? '')?></td>

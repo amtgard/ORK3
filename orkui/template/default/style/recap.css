@@ -1,0 +1,29 @@
+/* Shared by Recap_index.tpl and Recap_trends.tpl. */
+
+.recap-root { max-width: 900px; margin: 1.5em auto 3em; padding: 0 1em;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    color: var(--ork-text-strong); line-height: 1.5;
+    /* White paper surface on the gray page ground (editorial document look) */
+    background: var(--ork-card-bg); border: 1px solid var(--ork-border); border-radius: var(--ork-radius-2xl);
+    box-shadow: var(--ork-shadow-card); padding-inline: 1.5em; padding-bottom: 1.5em; }
+.recap-hero-eyebrow { color: var(--ork-status-warning); font-size: 0.78em; letter-spacing: 0.22em;
+    text-transform: uppercase; font-weight: 700; margin-bottom: 0.4em; }
+.recap-hero-eyebrow .fas { margin-right: 0.4em; }
+/* The site-wide h1-h6 rule in orkui.css applies a light-gray background, border,
+ * and text-shadow to every heading — explicitly reset those for our headings. */
+.recap-root h1,
+.recap-root h2 { background: transparent; border: none;
+    text-shadow: none; padding: 0; border-radius: 0; }
+.recap-section h2 .recap-section-icon { width: 1.6em; height: 1.6em; display: inline-flex;
+    align-items: center; justify-content: center; border-radius: 50%; background: var(--ork-badge-gold-bg);
+    color: var(--ork-badge-gold-text); font-size: 0.78em; flex-shrink: 0; }
+.recap-root .recap-muted { color: var(--ork-text-on-ground); font-size: 0.9em; }
+.recap-section details { margin-top: 0.7em; padding-top: 0.4em; border-top: 1px dashed var(--ork-divider); }
+.recap-section details summary { cursor: pointer; color: var(--ork-text-on-ground); font-size: 0.88em;
+    padding: 0.2em 0; user-select: none; list-style: none; }
+.recap-section details summary::-webkit-details-marker { display: none; }
+.recap-section details summary::before { content: '▸ '; color: var(--ork-star); font-size: 0.9em; }
+.recap-section details[open] summary::before { content: '▾ '; }
+/* Dark keeps its original layout: no paper surface, sections sit on the page */
+html[data-theme="dark"] .recap-root { background: transparent; border-color: transparent; box-shadow: none;
+    padding-inline: 1em; padding-bottom: 0; }

@@ -109,8 +109,6 @@ html[data-theme="dark"] .rp-rev-opt.wrong   { border-left: 3px solid var(--ork-l
 /* The global .75 opacity on the (their pick)/(correct) labels washes them out on
    the fills; make them full-opacity and a light neutral so they stay legible. */
 html[data-theme="dark"] .rp-rev-opt em { opacity: 1; }
-/* Un-picked options (neither correct nor their pick): the base #4a5568 is
-   near-invisible on the navy card — lift to a readable muted grey. */
 /* Question headers: the light-mode green/red are too dark on the navy card. */
 html[data-theme="dark"] .rp-rev-q.ok  .rp-rev-qh { color: var(--ork-success-bright); }
 html[data-theme="dark"] .rp-rev-q.bad .rp-rev-qh { color: var(--ork-status-danger); }

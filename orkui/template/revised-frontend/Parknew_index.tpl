@@ -494,13 +494,13 @@
 		<div class="pk-stat-label">
 			<?= htmlspecialchars($wxLabel) ?>
 			<?php if ($wxTodayHi !== null && $wxTodayLo !== null): ?>
-				<br><span style="font-size:.85em;color:var(--ork-text-muted,#718096)">H <?= round($wxTodayHi) ?>/<?= round($wxTodayHiC) ?>° · L <?= round($wxTodayLo) ?>/<?= round($wxTodayLoC) ?>°<?php
+				<br><span style="font-size:.85em;color:var(--ork-text-muted)">H <?= round($wxTodayHi) ?>/<?= round($wxTodayHiC) ?>° · L <?= round($wxTodayLo) ?>/<?= round($wxTodayLoC) ?>°<?php
 					if (!empty($wx['today_precip_pct'])) echo ' · ' . (int)$wx['today_precip_pct'] . '% rain';
 				?></span>
 			<?php endif; ?>
 			<a href="https://open-meteo.com/" target="_blank" rel="noopener"
 			   title="Weather data by Open-Meteo.com" aria-label="Weather data by Open-Meteo.com"
-			   style="font-size:var(--ork-font-size-2xs);color:var(--ork-text-muted,#a0aec0);text-decoration:none;margin-left:4px;opacity:.6">ⓘ</a>
+			   style="font-size:var(--ork-font-size-2xs);color:var(--ork-text-muted);text-decoration:none;margin-left:4px;opacity:.6">ⓘ</a>
 		</div>
 	</div>
 	<?php endif; ?>
@@ -790,8 +790,8 @@
 								<div class="pk-schedule-time"><?= date('g:i A', strtotime($day['Time'])) ?></div>
 								<?php $_pdNextDate = $pdNextDateById[(int)$day['ParkDayId']] ?? null; ?>
 								<?php if ($_pdNextDate): ?>
-									<div class="pk-schedule-next" style="font-size:var(--ork-font-size-sm);color:var(--ork-text-muted,#718096);margin-top:2px">
-										<i class="fas fa-calendar-day" style="margin-right:4px;opacity:.7"></i>Next: <strong style="color:var(--ork-text,#2d3748);font-weight:600"><?= ($_pdNextDate === $parkLocalToday) ? 'Today' : date('D, M j', strtotime($_pdNextDate)) ?></strong>
+									<div class="pk-schedule-next" style="font-size:var(--ork-font-size-sm);color:var(--ork-text-muted);margin-top:2px">
+										<i class="fas fa-calendar-day" style="margin-right:4px;opacity:.7"></i>Next: <strong style="color:var(--ork-text);font-weight:600"><?= ($_pdNextDate === $parkLocalToday) ? 'Today' : date('D, M j', strtotime($_pdNextDate)) ?></strong>
 									</div>
 								<?php endif; ?>
 								<span class="pk-schedule-purpose <?= $purposeCls ?>"><?= $purposeLabel ?></span>
@@ -829,10 +829,10 @@
 									$loC = $_pdFC['lo_f'] !== null ? round(($_pdFC['lo_f']-32)*5/9) : null;
 							?>
 								<?php $_pdBadges = wx_badges_for_date($park_id, $_pdNext); ?>
-								<div class="pk-schedule-forecast" style="margin-top:6px;padding:6px 8px;background:var(--ork-card-bg,#fff);border-radius:var(--ork-radius-sm);font-size:var(--ork-font-size-xs);color:var(--ork-text-muted,#718096)">
+								<div class="pk-schedule-forecast" style="margin-top:6px;padding:6px 8px;background:var(--ork-card-bg);border-radius:var(--ork-radius-sm);font-size:var(--ork-font-size-xs);color:var(--ork-text-muted)">
 									<?php if ($_pdNext !== $parkLocalToday): ?><em style="opacity:.75;margin-right:3px">forecast</em><?php endif; ?>
 									<span style="font-size:var(--ork-font-size-base)"><?= $ic ?></span>
-									<span style="color:var(--ork-text,#2d3748);font-weight:600;margin-left:4px"><?= round($_pdFC['hi_f']) ?>/<?= $hiC ?>°</span>
+									<span style="color:var(--ork-text);font-weight:600;margin-left:4px"><?= round($_pdFC['hi_f']) ?>/<?= $hiC ?>°</span>
 									<?php if ($_pdFC['lo_f'] !== null): ?>
 										<span style="margin-left:6px">L <?= round($_pdFC['lo_f']) ?>/<?= $loC ?>°</span>
 									<?php endif; ?>
@@ -844,7 +844,7 @@
 									<?php endforeach; ?>
 									<a href="https://open-meteo.com/" target="_blank" rel="noopener"
 									   title="Weather data by Open-Meteo.com" aria-label="Weather data by Open-Meteo.com"
-									   style="font-size:var(--ork-font-size-2xs);color:var(--ork-text-muted,#a0aec0);text-decoration:none;margin-left:6px;opacity:.6">ⓘ</a>
+									   style="font-size:var(--ork-font-size-2xs);color:var(--ork-text-muted);text-decoration:none;margin-left:6px;opacity:.6">ⓘ</a>
 								</div>
 							<?php endif; ?>
 							<?php if (!empty($day['Description'])): ?>
@@ -956,7 +956,7 @@
 													$ic = ($c===0)?'☀️':(($c===1)?'🌤️':(($c===2)?'⛅':(($c===3)?'☁️':(($c>=51&&$c<=67)?'🌧️':(($c>=71&&$c<=77)?'❄️':(($c>=80&&$c<=82)?'🌦️':(($c>=95)?'⛈️':'🌡️')))))));
 													$hiC = round(($evFC['hi_f']-32)*5/9);
 											?>
-											<br><span style="font-size:var(--ork-font-size-xs);color:var(--ork-text-muted,#718096)"><?php if ($evDateStr !== $parkLocalToday): ?><em style="opacity:.7;margin-right:2px">forecast</em> <?php endif; ?><?= $ic ?> <?= round($evFC['hi_f']) ?>/<?= $hiC ?>°<?php
+											<br><span style="font-size:var(--ork-font-size-xs);color:var(--ork-text-muted)"><?php if ($evDateStr !== $parkLocalToday): ?><em style="opacity:.7;margin-right:2px">forecast</em> <?php endif; ?><?= $ic ?> <?= round($evFC['hi_f']) ?>/<?= $hiC ?>°<?php
 												if (!empty($evFC['precip_pct']) && $evFC['precip_pct'] >= 20) echo ' · ' . (int)$evFC['precip_pct'] . '%';
 											?><?php foreach (wx_badges_for_date($park_id, $evDateStr) as $_b): ?> <span class="pk-wx-badge pk-wx-<?= $_b['severity'] ?>" title="<?= htmlspecialchars($_b['label']) ?>"<?= wx_safety_attrs($_b['label']) ?>><?= $_b['icon'] ?></span><?php endforeach; ?></span>
 											<?php endif; ?>
@@ -1248,8 +1248,8 @@
 			<!-- Reports Tab -->
 			<div class="pk-tab-panel" id="pk-tab-reports" style="display:none">
 				<?php if (!$IsLoggedIn): ?>
-				<div style="background:var(--ork-alert-info-bg,#eaf4fb);border:1px solid var(--ork-alert-info-border,#b0d4ea);border-radius:var(--ork-radius-sm);padding:8px 14px;margin-bottom:10px;font-size:0.9em;color:var(--ork-alert-info-text,#1a5276);">
-					<i class="fas fa-info-circle"></i> <a href="<?= UIR ?>Login" style="color:var(--ork-alert-info-text,#1a5276);font-weight:600;">Log in</a> to see the full list of available reports.
+				<div style="background:var(--ork-alert-info-bg);border:1px solid var(--ork-alert-info-border);border-radius:var(--ork-radius-sm);padding:8px 14px;margin-bottom:10px;font-size:0.9em;color:var(--ork-alert-info-text);">
+					<i class="fas fa-info-circle"></i> <a href="<?= UIR ?>Login" style="color:var(--ork-alert-info-text);font-weight:600;">Log in</a> to see the full list of available reports.
 				</div>
 				<?php endif; ?>
 				<div class="pk-reports-mobile-notice">
@@ -2383,7 +2383,7 @@ var PkBannerConfig = {
 <div id="pk-qr-overlay" style="display:none;position:fixed;inset:0;background:var(--ork-scrim);z-index:var(--z-modal-top);align-items:center;justify-content:center" onclick="if(event.target===this)pkCloseQrModal()">
 	<div style="background:var(--ork-card-bg);border-radius:var(--ork-radius-2xl);padding:28px 28px 20px;box-shadow:var(--ork-shadow-dialog);max-width:320px;width:calc(100vw - 40px);text-align:center">
 		<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
-			<span style="font-weight:700;font-size:var(--ork-font-size-lg);color:var(--ork-text,#2d3748)"><i class="fas fa-qrcode" style="margin-right:8px;color:var(--ork-link,#2b6cb0)"></i>Scan to Sign In</span>
+			<span style="font-weight:700;font-size:var(--ork-font-size-lg);color:var(--ork-text)"><i class="fas fa-qrcode" style="margin-right:8px;color:var(--ork-link)"></i>Scan to Sign In</span>
 			<button onclick="pkCloseQrModal()" style="background:none;border:none;font-size:var(--ork-font-size-3xl);cursor:pointer;color:var(--ork-text-hint);line-height:1">&times;</button>
 		</div>
 		<img id="pk-qr-img" src="" alt="QR Code" style="width:220px;height:220px;border:1px solid var(--ork-border);border-radius:var(--ork-radius-md);display:block;margin:0 auto 14px">
@@ -2493,7 +2493,7 @@ var PkBannerConfig = {
 				<label class="pk-emod-label">Name <span style="color:var(--ork-red-danger)">*</span></label>
 				<input type="text" class="pk-emod-input" id="pk-event-name" autocomplete="off" placeholder="e.g. Summer Dragonmaster">
 			</div>
-			<div id="pk-emod-date-row" style="display:none;font-size:var(--ork-font-size-sm);color:var(--ork-alert-info-text,#2b6cb0);margin-top:8px;padding:5px 8px;background:var(--ork-alert-info-bg,#ebf8ff);border-radius:var(--ork-radius-md);border-left:3px solid var(--ork-alert-info-border,#90cdf4)">
+			<div id="pk-emod-date-row" style="display:none;font-size:var(--ork-font-size-sm);color:var(--ork-alert-info-text);margin-top:8px;padding:5px 8px;background:var(--ork-alert-info-bg);border-radius:var(--ork-radius-md);border-left:3px solid var(--ork-alert-info-border)">
 				<i class="fas fa-calendar-alt" style="margin-right:5px"></i><span id="pk-emod-date-text"></span>
 			</div>
 			<!-- Copy from past event (collapsible, event-mode only) -->
@@ -3198,7 +3198,7 @@ tr:hover .pk-copy-link { opacity: 1; }
 				<button type="button" id="pk-heraldry-remove-btn" class="pn-btn pn-btn-ghost" style="color:var(--ork-red-danger);border-color:var(--ork-line-danger);font-size:var(--ork-font-size-sm);padding:4px 14px">
 					<i class="fas fa-trash"></i> Remove Heraldry
 				</button>
-				<div id="pk-heraldry-remove-confirm" style="display:none;margin-top:10px;padding:10px;background:var(--ork-alert-danger-bg,#fff5f5);border:1px solid var(--ork-alert-danger-border,#fed7d7);border-radius:var(--ork-radius-md);font-size:var(--ork-font-size-base);color:var(--ork-alert-danger-text,#c53030);text-align:left">
+				<div id="pk-heraldry-remove-confirm" style="display:none;margin-top:10px;padding:10px;background:var(--ork-alert-danger-bg);border:1px solid var(--ork-alert-danger-border);border-radius:var(--ork-radius-md);font-size:var(--ork-font-size-base);color:var(--ork-alert-danger-text);text-align:left">
 					Remove this park's heraldry image?
 					<div style="margin-top:8px;display:flex;gap:8px">
 						<button type="button" class="pn-btn pn-btn-ghost pn-btn-sm" onclick="document.getElementById('pk-heraldry-remove-confirm').style.display='none'">Cancel</button>
@@ -3238,14 +3238,14 @@ tr:hover .pk-copy-link { opacity: 1; }
    DARK MODE OVERRIDES — Parknew profile
    Activated by: html[data-theme="dark"]
    =================================================================== */
-html[data-theme="dark"] .pk-stat-number { color: hsl(var(--pk-hue), var(--pk-sat), var(--ork-accent-lightness, 65%)); }
+html[data-theme="dark"] .pk-stat-number { color: hsl(var(--pk-hue), var(--pk-sat), var(--ork-accent-lightness)); }
 html[data-theme="dark"] .pk-stat-label { color: var(--ork-text-secondary); }
-html[data-theme="dark"] .pk-card { background: var(--ork-card-bg, #2d3748) !important; border-color: var(--ork-border, #4a5568) !important; }
+html[data-theme="dark"] .pk-card { background: var(--ork-card-bg) !important; border-color: var(--ork-border) !important; }
 html[data-theme="dark"] .pk-card-header { border-color: var(--ork-border); }
 html[data-theme="dark"] .pk-sidebar { background: var(--ork-bg-secondary); border-color: var(--ork-border); }
 html[data-theme="dark"] .pk-tab-nav { border-color: var(--ork-border); }
 html[data-theme="dark"] .pk-tab-nav li { color: var(--ork-text-secondary); }
-html[data-theme="dark"] .pk-tab-nav li.pk-tab-active { color: hsl(var(--pk-hue), var(--pk-sat), var(--ork-accent-lightness, 65%)); border-color: var(--ork-border); border-bottom-color: hsl(var(--pk-hue), var(--pk-sat), var(--ork-accent-lightness, 65%)); }
+html[data-theme="dark"] .pk-tab-nav li.pk-tab-active { color: hsl(var(--pk-hue), var(--pk-sat), var(--ork-accent-lightness)); border-color: var(--ork-border); border-bottom-color: hsl(var(--pk-hue), var(--pk-sat), var(--ork-accent-lightness)); }
 html[data-theme="dark"] .pk-tab-nav li:hover:not(.pk-tab-active) { color: var(--ork-text); }
 html[data-theme="dark"] .pk-table th { border-color: var(--ork-border); }
 html[data-theme="dark"] .pk-table td { border-color: var(--ork-border); }
@@ -3265,7 +3265,7 @@ html[data-theme="dark"] .pk-mp-toggle-btn:hover { border-color: var(--ork-text-m
 html[data-theme="dark"] .pk-mp-toggle-btn.pk-mp-active { border-color: var(--ork-btn-primary-bg); }
 html[data-theme="dark"] .pk-officer-item { border-color: var(--ork-border); }
 html[data-theme="dark"] .pk-officer-label { color: var(--ork-text-muted); }
-html[data-theme="dark"] #theme_container .pk-officer-name a { color: hsl(calc(var(--pk-hue) + 35), 65%, var(--ork-accent-mid-lightness, 58%)); }
+html[data-theme="dark"] .pk-officer-name a { color: hsl(calc(var(--pk-hue) + 35), 65%, var(--ork-accent-mid-lightness)); }
 /* FullCalendar dark overrides */
 html[data-theme="dark"] .fc-toolbar { background: var(--ork-bg-secondary); }
 html[data-theme="dark"] .fc-toolbar-title { color: var(--ork-text); }
@@ -3348,7 +3348,6 @@ html[data-theme="dark"] .pk-cfe-chip { background: var(--ork-bg-navy); border-co
 html[data-theme="dark"] .pk-cfe-chip-clear:hover { color: var(--ork-alert-info-text); }
 html[data-theme="dark"] .pk-cfe-mod-title { color: var(--ork-text-secondary); }
 html[data-theme="dark"] #pk-cfe-results .kn-ac-row:hover, html[data-theme="dark"] #pk-cfe-results .kn-ac-row.kn-ac-active { background: var(--ork-bg-tertiary); }
-
 
 /* ---- Park Day modal: "Every X Weeks" interval + start-date fields ---- */
 /* The shared .pk-addday-field rule in revised.css covers input[type=text|time]
@@ -3461,7 +3460,7 @@ html[data-theme="dark"] #pk-addday-startdate { color-scheme:dark; }
 			<button class="kn-modal-close-btn" id="kn-confirm-close-btn" aria-label="Close">&times;</button>
 		</div>
 		<div class="kn-modal-body">
-			<p id="kn-confirm-message" style="margin:0;font-size:var(--ork-font-size-md);color:var(--ork-text,#2d3748);line-height:1.6;white-space:pre-line"></p>
+			<p id="kn-confirm-message" style="margin:0;font-size:var(--ork-font-size-md);color:var(--ork-text);line-height:1.6;white-space:pre-line"></p>
 		</div>
 		<div class="kn-modal-footer" style="justify-content:flex-end;gap:10px">
 			<button class="kn-btn-ghost" id="kn-confirm-cancel-btn">Cancel</button>

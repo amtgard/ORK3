@@ -347,7 +347,6 @@
    survey-build.js alignOverflow() measures on open and flips the anchor. */
 .svb-overflow-menu[data-align="start"]:not([hidden]) { left: 0; right: auto; }
 
-/* #theme_container outranks default.theme's link colour on the Results <a>. */
 #theme_container .svb-overflow-item {
     display: flex;
     align-items: center;
@@ -462,7 +461,6 @@
    survey-build.js measures that on load, resize and drag and writes
    data-svb-toc-room; the media query is a floor for the moment before it runs. */
 .svb-root[data-svb-toc-room="no"] .svb-toc { display: none; }
-
 
 /* ── Outline (right rail) ─────────────────────────────────────────────── */
 
@@ -1172,7 +1170,6 @@ body:has(#svb-toc) { overflow-x: clip; }
 .svb-optrow .svb-optlabel {
     flex: 1 1 auto;
     min-width: 0;
-    background: transparent;
     /* Borderless in BOTH themes: .sv-input paints --sv-input-bg, which is
        invisible on a white card but a distinct dark fill under
        html[data-theme="dark"] — the row would read as a boxed field instead
@@ -1332,8 +1329,6 @@ body:has(#svb-toc) { overflow-x: clip; }
     background: var(--ork-bg-secondary);
 }
 
-/* Two classes: the dark heading reset in survey.css is (0,1,2) and would
-   otherwise repaint this muted label the full text colour in dark mode. */
 .svb-more .svb-sub {
     font-family: var(--ork-font-heading);
     font-size: var(--ork-font-size-xs);
@@ -2117,7 +2112,6 @@ body:has(#svb-toc) { overflow-x: clip; }
 
 /* ── Dark mode ────────────────────────────────────────────────────────── */
 
-
 /* survey.css paints the dark error notice as a 14% red wash — translucent,
    which a pinned notice cannot be (the canvas would scroll through it). The
    same wash laid over the page ground keeps the colour and goes opaque. */
@@ -2125,21 +2119,13 @@ html[data-theme="dark"] .svb-notice-slot.sv-notice-error {
     background: linear-gradient(var(--ork-wash-red), var(--ork-wash-red)), var(--ork-bg);
 }
 
-
-
 /* A transparent PNG drawn in dark ink disappears against the dark card, so the
    thumbnails carry their own white backdrop the way a print proof would. */
 html[data-theme="dark"] :where(.svb-cardimg-thumb, .svb-imgpick-thumb) { background: #fff; } /* color-ok: white backing for clear images */
 
-
 html[data-theme="dark"] .svb-prompt[aria-invalid="true"],
 html[data-theme="dark"] .svb-optrow .svb-optlabel[aria-invalid="true"],
 html[data-theme="dark"] .svb-page-title[aria-invalid="true"] { border-bottom-color: var(--ork-alert-danger-border); }
-
-
-
-
-
 
 html[data-theme="dark"] .svb-viewseg-btn:hover { background: var(--ork-surface-hover); }
 
@@ -2183,7 +2169,6 @@ html[data-theme="dark"] .svb-prompt {
     border-bottom-color: var(--ork-text-muted);
 }
 
-
 html[data-theme="dark"] .svb-typesel:hover:not([disabled]) { border-color: var(--ork-text-muted); }
 html[data-theme="dark"] .svb-switch-track { background: var(--ork-text-muted); }
 html[data-theme="dark"] .svb-switch-track::after { background: var(--ork-card-bg); }
@@ -2205,7 +2190,6 @@ html[data-theme="dark"] .svb-modal-body h4 {
     padding: 0;
 }
 
-
 /* Sidebar sections. reports.css already paints .rp-filter-card and its header
    dark; only the pieces this file added need a dark rule of their own. */
 html[data-theme="dark"] .svb-sec-head:hover { background: var(--ork-border); }
@@ -2213,7 +2197,6 @@ html[data-theme="dark"] .svb-sec-head:hover { background: var(--ork-border); }
 html[data-theme="dark"] .svb-scope-chip {
     background: var(--ork-surface-hover);
 }
-
 
 /* Outline. --ork-card-bg and --ork-bg-secondary both collapse onto #2d3748 in
    dark mode, so the card header needs the one step lighter that still reads as
@@ -2227,15 +2210,6 @@ html[data-theme="dark"] .svb-toc-card {
 html[data-theme="dark"] .svb-toc-head {
     background: var(--ork-surface-hover);
 }
-
-/* Every row colour below is qualified with #theme_container so it outranks
-   default.theme's `html[data-theme="dark"] #theme_container a` (1,1,2) — the
-   same trap reports.css documents for .rp-scope-chip. A bare class pair is
-   (0,2,0) and loses, which repaints every row link-blue. Read off computed
-   styles: without the id the rows compute to #63b3ed, with it to #cbd5e0. */
-
-
-
 
 /* --ork-surface-light, --ork-bg-secondary and --ork-card-bg all collapse onto
    #2d3748 in dark mode, so the quote would vanish into the card it sits on.

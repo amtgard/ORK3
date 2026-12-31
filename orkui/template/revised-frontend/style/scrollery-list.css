@@ -41,10 +41,6 @@ label.sc-opt-check,
                margin-bottom: 12px; text-align: left; }
 .sc-alert-error { border-left-color: var(--ork-status-danger); }
 
-/* Surface and border follow the dark --rp-* tokens on their own. Only the text and
-   the error edge need lifting — and the edge is a longhand, so nothing here resets
-   the left accent the way a dark `border-color` shorthand would. */
-
 /* Stacked-card mode on a phone — the shell has no opinion about these tables. */
 @media (max-width: 600px) {
     .sc-table thead { display: none; }

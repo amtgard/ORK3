@@ -28,7 +28,6 @@ if ($kingdom_id && !empty($knights)) {
 
 <style>
 /* ── Beltline Explorer specific styles ───────────────────── */
-.be-root { }
 
 .be-selector-bar {
 	display: flex;
@@ -104,7 +103,8 @@ if ($kingdom_id && !empty($knights)) {
 }
 
 /* ── Tree view ───────────────────────────────────────────── */
-.be-tree-wrap {
+.be-tree-wrap,
+.be-table-wrap {
 	background: var(--ork-card-bg);
 	border: 1px solid var(--ork-border);
 	border-radius: var(--ork-radius-lg);
@@ -217,15 +217,6 @@ if ($kingdom_id && !empty($knights)) {
 .be-date {
 	font-size: var(--ork-font-size-xs);
 	color: var(--ork-text-hint);
-}
-
-/* ── Table view ──────────────────────────────────────────── */
-.be-table-wrap {
-	background: var(--ork-card-bg);
-	border: 1px solid var(--ork-border);
-	border-radius: var(--ork-radius-lg);
-	padding: 20px 24px;
-	overflow-x: auto;
 }
 
 /* ── No-lineage notice ───────────────────────────────────── */

@@ -82,13 +82,6 @@ $backUrl = $context === 'park'
 .cp-mode-opt.cp-mode-sel { border-color: var(--ork-blue-primary); background: var(--ork-alert-info-bg); box-shadow: 0 0 0 1px var(--ork-blue-primary); }
 
 /* ----- Dark mode (list-only rules; the shared chrome brings its own) ----- */
-/* orkui.css's html[data-theme="dark"] h1..h6 (b=1,c=2) outranks a plain class
-   reset (b=1,c=0) and repaints the grey #374151 pill box, so this dark-scoped
-   duplicate carries the extra class component (b=2) AND repeats every box
-   property — not just color. Verified with getComputedStyle in both themes,
-   never by eye; the same pattern court-planner.css uses for .cp-hero-name.
-   (.cp-modal-header h3's dark reset now comes from the shared file.) */
-html[data-theme="dark"] .cp-header h1 { padding: 0; }
 html[data-theme="dark"] .cp-header h1 i { color: var(--ork-text-muted) !important; }
 html[data-theme="dark"] .cp-court-card:hover { border-color: var(--ork-border-strong); }
 html[data-theme="dark"] .cp-btn-link { background: var(--ork-bg-secondary); }

@@ -188,7 +188,6 @@ $_show_claim    = !$_is_retired && $_logged_in && $_mgr_count === 0;
 	padding: 0;
 	border-radius: 0;
 }
-/* Override dark-mode h1 rule which has higher specificity (html[data-theme] h1 > .class) */
 .un-hero-actions {
 	flex-shrink: 0;
 	display: flex;
@@ -1872,7 +1871,7 @@ html[data-theme="dark"] #un-roster-table_wrapper .dataTables_paginate .paginate_
 .un-card-section {
   margin-top: 14px;
   padding-top: 14px;
-  border-top: 1px solid var(--ork-border, #e2e8f0);
+  border-top: 1px solid var(--ork-border);
 }
 .un-card-subhead {
   font-size: var(--ork-font-size-sm);
@@ -1904,15 +1903,15 @@ html[data-theme="dark"] #un-roster-table_wrapper .dataTables_paginate .paginate_
   top: 50%;
   width: 34%;
   height: 1px;
-  background: var(--ork-border, #e2e8f0);
+  background: var(--ork-border);
 }
 .un-mg-or-divider::before { left: 0; }
 .un-mg-or-divider::after  { right: 0; }
 .un-retire-note {
   font-size: var(--ork-font-size-sm);
   color: var(--ork-text-secondary);
-  background: var(--ork-alert-warning-bg, #fffaf0);
-  border: 1px solid var(--ork-alert-warning-border, #f6e05e);
+  background: var(--ork-alert-warning-bg);
+  border: 1px solid var(--ork-alert-warning-border);
   border-radius: var(--ork-radius-md);
   padding: 10px;
   margin-bottom: 12px;

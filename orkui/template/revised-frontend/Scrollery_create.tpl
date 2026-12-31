@@ -317,7 +317,7 @@ $awardOption = static function (array $c) use ($awardLumAttr, $prefillKaId): str
    above are the compact ones. 44px still applies where the pointer is a finger. */
 #sc-design .sc-field   { margin-bottom: 12px; }
 #sc-design .sc-field:last-child { margin-bottom: 0; }
-#sc-design .sc-opt--after-seg { margin-top: 8px; }
+#sc-design .sc-opt--after-seg { margin-top: 8px; position: relative; }
 #sc-design .sc-opt-info { font-size: var(--ork-font-size-sm); color: var(--rp-text-hint); cursor: help; }
 /* The info icons sit mid-row, where a 220px bubble anchored to the icon runs off one
    side of the card or the other. So the icon is NOT the bubble's containing block: it is
@@ -326,7 +326,6 @@ $awardOption = static function (array $c) use ($awardLumAttr, $prefillKaId): str
    font-family, which is Font Awesome's, so the text face is restated or it falls back to
    a serif. Shown on keyboard focus too. */
 #sc-design .sc-opt-info[data-tip] { position: static !important; }
-#sc-design .sc-opt--after-seg { position: relative; }
 #sc-design .sc-opt-info[data-tip]:hover::after,
 #sc-design .sc-opt-info[data-tip]:focus-visible::after {
                   content: attr(data-tip); position: absolute; bottom: calc(100% + 4px);
@@ -377,7 +376,6 @@ $awardOption = static function (array $c) use ($awardLumAttr, $prefillKaId): str
 .sc-hex[aria-invalid="true"] { border-color: var(--ork-red-danger); }
 .sc-hex-err     { color: var(--ork-status-danger); }
 html[data-theme="dark"] .sc-seg-btn[aria-pressed="true"] { background: var(--ork-report-fill); border-color: var(--ork-report-accent); }
-
 
 /* Below the two-column break the sidebar is full width, so the preview stops
    being sticky (it would pin a full-height page) and the paired rows unstack

@@ -9,6 +9,7 @@
 ?>
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>default/style/reports.css">
 
+<link rel="stylesheet" href="<?=HTTP_TEMPLATE?>default/style/qualtest.css?v=<?=filemtime(DIR_TEMPLATE.'default/style/qualtest.css')?>">
 <style>
 .qt-nav-link { display: flex; align-items: center; gap: 8px; padding: 7px 10px; background: var(--ork-bg-secondary); border: 1px solid var(--ork-divider); border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-base); font-weight: 600; color: var(--ork-link); text-decoration: none; transition: background 0.15s; }
 .qt-nav-link:hover { background: var(--ork-alert-info-bg); border-color: var(--ork-line-info); color: var(--ork-blue-primary); }
@@ -16,7 +17,8 @@
 <link rel="stylesheet" href="https://cdn.datatables.net/1.13.8/css/jquery.dataTables.min.css">
 
 <style>
-.qt-badge { display: inline-block; padding: 2px 8px; border-radius: var(--ork-radius-xl); font-size: var(--ork-font-size-sm); font-weight: 600; }
+.qt-badge,
+.qt-success-badge { display: inline-block; padding: 2px 8px; border-radius: var(--ork-radius-xl); font-size: var(--ork-font-size-sm); font-weight: 600; }
 .qt-badge-green { background: var(--ork-badge-green-bg); color: var(--ork-status-success); }
 .qt-badge-gray  { background: var(--ork-badge-gray-bg); color: var(--ork-text-secondary); }
 .qt-badge-red   { background: var(--ork-badge-red-bg); color: var(--ork-badge-red-text); }
@@ -40,7 +42,6 @@
 .qt-action-btn-clear { background: var(--ork-alert-danger-bg); color: var(--ork-status-danger); border: 1px solid var(--ork-line-danger); }
 .qt-action-btn-clear:hover { background: var(--ork-badge-red-bg); }
 .qt-correct-answer { font-size: var(--ork-font-size-sm); color: var(--ork-badge-green-text); margin-top: 3px; font-style: italic; }
-.qt-success-badge { display: inline-block; padding: 2px 8px; border-radius: var(--ork-radius-xl); font-size: var(--ork-font-size-sm); font-weight: 600; }
 .qt-success-green  { background: var(--ork-badge-green-bg); color: var(--ork-badge-green-text); }
 .qt-success-yellow { background: var(--ork-badge-gold-bg); color: var(--ork-badge-gold-text); }
 .qt-success-red    { background: var(--ork-badge-red-bg); color: var(--ork-badge-red-text); }
@@ -97,8 +98,8 @@
 	font-weight:700; text-transform:uppercase; background:var(--ork-badge-red-bg); color:var(--ork-alert-danger-text); }
 /* Retired-version rows and the read-only question cards in the Version Contents modal both
    defaulted to #fff — a wall of white slabs inside a dark card. */
-html[data-theme="dark"] .qt-ver-past { background:var(--ork-bg-tertiary, #374151); }
-html[data-theme="dark"] .qt-vq { background:var(--ork-bg-tertiary, #374151); }
+html[data-theme="dark"] .qt-ver-past { background:var(--ork-bg-tertiary); }
+html[data-theme="dark"] .qt-vq { background:var(--ork-bg-tertiary); }
 html[data-theme="dark"] .qt-vq-ans.qt-vq-correct::before { color:var(--ork-success-bright); }
 html[data-theme="dark"] .qt-vq-archived { color:var(--ork-badge-red-text); }
 /* The kingdom hasn't switched the test on — a published version still reaches nobody. */
@@ -273,23 +274,9 @@ html[data-theme="dark"] .qt-confirm-title {
 .qt-preview-btn-draw:hover { background:var(--ork-btn-primary-bg); }
 
 /* ── In-product confirm/alert modal (replaces native confirm/alert) ── */
-.qt-confirm-overlay { display:none; position:fixed; inset:0; background:var(--ork-scrim); z-index:9500; align-items:center; justify-content:center; }
-.qt-confirm-overlay.qt-open { display:flex; }
-.qt-confirm-modal { background:var(--ork-card-bg); border-radius:var(--ork-radius-lg); padding:22px 24px; box-sizing:border-box; min-width:0; max-width:420px; width:100%; box-shadow:var(--ork-shadow-dialog); }
-.qt-confirm-title { margin:0 0 10px; font-size:var(--ork-font-size-xl); font-weight:700; color:var(--ork-text); }
-.qt-confirm-body { font-size:var(--ork-font-size-md); color:var(--ork-text-secondary); line-height:1.5; margin-bottom:18px; }
-.qt-confirm-footer { display:flex; gap:10px; justify-content:flex-end; }
-.qt-confirm-btn { padding:7px 16px; border-radius:var(--ork-radius-md); font-size:var(--ork-font-size-md); font-weight:600; cursor:pointer; border:none; }
-.qt-confirm-cancel { background:var(--ork-btn-neutral-bg); color:var(--ork-text); }
-.qt-confirm-cancel:hover { background:var(--ork-btn-neutral-hover-bg); }
-.qt-confirm-ok { background:var(--ork-btn-bright-hover-bg); color:var(--ork-text-on-accent); }
-.qt-confirm-ok:hover { background:var(--ork-btn-primary-bg); }
-.qt-confirm-ok.qt-confirm-danger { background:var(--ork-btn-danger-bg); }
-.qt-confirm-ok.qt-confirm-danger:hover { background:var(--ork-btn-danger-hover-bg); }
 
 /* ── Dark mode ────────────────────────────────────────── */
 html[data-theme="dark"] .qt-nav-link:hover { background: var(--ork-surface-hover); border-color: var(--ork-border-strong); color: var(--ork-link-bright); }
-/* Status badges */
 /* Action buttons */
 html[data-theme="dark"] .qt-action-btn-clear   { background: var(--ork-bg-danger-soft); }
 html[data-theme="dark"] .qt-action-btn-clear:hover { background: var(--ork-alert-danger-bg); }
@@ -301,11 +288,9 @@ html[data-theme="dark"] #qt-library-search:focus { border-color: var(--ork-input
 /* "N shared questions already in your bank are hidden" note — color moved off the
    inline style so dark mode can lift it off the too-dim #718096. */
 .qt-lib-note { color: var(--ork-text-muted); }
-/* Report-question modal */
-/* Bulk bar (already dark-friendly bg) — preserve high-contrast inner buttons */
 /* Bulk import modal */
 html[data-theme="dark"] .qt-bulk-import-instructions {
-	background: var(--ork-bg-tertiary, #374151);
+	background: var(--ork-bg-tertiary);
 }
 /* Test preview modal */
 html[data-theme="dark"] .qt-preview-info {
@@ -360,7 +345,7 @@ html[data-theme="dark"] .qt-ver-past:focus-visible { outline-color:var(--ork-inp
 	.qt-flag-btn:hover { color:var(--ork-red-danger); }
 	html[data-theme="dark"] .qt-flag-btn:hover { color:var(--ork-status-danger); }
 	.qt-ver-past:hover { border-color:var(--ork-border); background:var(--ork-bg-inset); }
-	html[data-theme="dark"] .qt-ver-past:hover { background:var(--ork-bg-tertiary, #374151); }
+	html[data-theme="dark"] .qt-ver-past:hover { background:var(--ork-bg-tertiary); }
 }
 @media (prefers-reduced-motion: reduce) {
 	.qt-nav-link, [data-tip]::after, .qt-ver-caret, #qt-archived-chevron,
@@ -448,8 +433,6 @@ html[data-theme="dark"] .qt-ver-past:focus-visible { outline-color:var(--ork-inp
 		padding:10px 12px; text-align:center; }
 	#qt-report-archive { order:99; }
 	/* column-reverse puts the destructive OK furthest from the resting thumb. */
-	.qt-confirm-footer { flex-direction:column-reverse; gap:12px; }
-	.qt-confirm-btn { width:100%; min-height:44px; }
 	.qt-bulk-bar { left:8px; right:8px; transform:none; flex-wrap:wrap; justify-content:center;
 		bottom:max(20px, env(safe-area-inset-bottom, 20px)); }
 	.qt-bulk-bar button { min-height:44px; }

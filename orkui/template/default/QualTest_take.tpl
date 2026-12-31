@@ -839,7 +839,7 @@ html[data-theme="dark"] .qt-review-toggle:hover { background: var(--ork-bg-terti
 		bottom: 0;
 		z-index: 5;
 		padding: 10px 0;
-		background: var(--ork-card-bg, #fff);
+		background: var(--ork-card-bg);
 		box-shadow: var(--ork-shadow-bar);
 	}
 }
@@ -878,30 +878,30 @@ html[data-theme="dark"] .qt-review-toggle:hover { background: var(--ork-bg-terti
 html[data-theme="dark"] .qt-overview,
 html[data-theme="dark"] .qt-question-card,
 html[data-theme="dark"] .qt-result-card {
-	border-color: var(--ork-border, #4a5568);
+	border-color: var(--ork-border);
 }
-html[data-theme="dark"] .qt-overview-header { background: var(--ork-bg-tertiary, #374151); }
-html[data-theme="dark"] .qt-stat-chip       { background: var(--ork-bg-tertiary, #374151); border-color: var(--ork-border, #4a5568); }
+html[data-theme="dark"] .qt-overview-header { background: var(--ork-bg-tertiary); }
+html[data-theme="dark"] .qt-stat-chip       { background: var(--ork-bg-tertiary); border-color: var(--ork-border); }
 html[data-theme="dark"] .qt-instructions-box {
 	border-color: var(--ork-input-focus);
 	border-left-color: var(--ork-input-focus);
 	color: var(--ork-alert-info-text);
 }
 html[data-theme="dark"] .qt-expect-blurb {
-	background: var(--ork-bg-tertiary, #374151);
-	color: var(--ork-text-secondary, #cbd5e0);
+	background: var(--ork-bg-tertiary);
+	color: var(--ork-text-secondary);
 }
 html[data-theme="dark"] .qt-expect-blurb-icon { color: var(--ork-link-bright); }
 html[data-theme="dark"] .qt-blocked-msg {
 	border-color: var(--ork-alert-danger-border);
 }
-html[data-theme="dark"] .qt-cta-back { color: var(--ork-text-muted, #a0aec0); }
+html[data-theme="dark"] .qt-cta-back { color: var(--ork-text-muted); }
 html[data-theme="dark"] .qt-cta-back:hover { color: var(--ork-link-bright); }
 html[data-theme="dark"] .qt-q-text {
-	border-bottom-color: var(--ork-border, #4a5568);
+	border-bottom-color: var(--ork-border);
 }
-html[data-theme="dark"] .qt-progress-text  { color: var(--ork-text-muted, #a0aec0); }
-html[data-theme="dark"] .qt-progress-score { color: var(--ork-text-muted, #a0aec0); }
+html[data-theme="dark"] .qt-progress-text  { color: var(--ork-text-muted); }
+html[data-theme="dark"] .qt-progress-score { color: var(--ork-text-muted); }
 /* background-COLOR, not the shorthand: the shorthand resets background-image and
    would wipe the mobile non-colour stripe on .qt-progress-seg-done (it out-specifies
    and post-dates the 600px rule). */
@@ -910,7 +910,7 @@ html[data-theme="dark"] .qt-progress-seg   { background-color: var(--ork-toggle-
    and the faint current-glow both wash out against #2d3748, so you can't tell
    which question you're on. */
 html[data-theme="dark"] .qt-answer-label {
-	background: var(--ork-bg-tertiary, #374151);
+	background: var(--ork-bg-tertiary);
 }
 html[data-theme="dark"] .qt-answer-radio { border-color: var(--ork-border-strong); }
 html[data-theme="dark"] .qt-answer-label.qt-ans-correct {
@@ -920,14 +920,14 @@ html[data-theme="dark"] .qt-answer-label.qt-ans-wrong {
 	background: var(--ork-bg-danger-soft);
 }
 html[data-theme="dark"] .qt-card-footer {
-	color: var(--ork-text-muted, #a0aec0);
-	border-top-color: var(--ork-border, #4a5568);
+	color: var(--ork-text-muted);
+	border-top-color: var(--ork-border);
 }
 /* Result card */
-html[data-theme="dark"] .qt-result-heading { color: var(--ork-text, #e2e8f0); }
+html[data-theme="dark"] .qt-result-heading { color: var(--ork-text); }
 html[data-theme="dark"] .qt-result-breakdown,
-html[data-theme="dark"] .qt-result-detail  { color: var(--ork-text-secondary, #cbd5e0); }
-html[data-theme="dark"] .qt-back-link { color: var(--ork-text-muted, #a0aec0); }
+html[data-theme="dark"] .qt-result-detail  { color: var(--ork-text-secondary); }
+html[data-theme="dark"] .qt-back-link { color: var(--ork-text-muted); }
 html[data-theme="dark"] .qt-back-link:hover { color: var(--ork-link-bright); }
 /* Inline error context strip from $Error branch */
 html[data-theme="dark"] .rp-context[style*="fed7d7"] {
@@ -940,11 +940,10 @@ html[data-theme="dark"] .rp-context[style*="fed7d7"] .rp-context-icon { color: v
    Scoped to the ghost controls — the blanket `.qt-report-area button` also hit
    the red Submit button and washed its white label down to 2.78:1. */
 html[data-theme="dark"] .qt-report-toggle-btn,
-html[data-theme="dark"] .qt-report-cancel { color: var(--ork-text-secondary, #cbd5e0); }
-html[data-theme="dark"] .qt-loading { color: var(--ork-text-muted, #a0aec0); }
-html[data-theme="dark"] .qt-exit-link { color: var(--ork-text-muted, #a0aec0); }
+html[data-theme="dark"] .qt-report-cancel { color: var(--ork-text-secondary); }
+html[data-theme="dark"] .qt-loading { color: var(--ork-text-muted); }
+html[data-theme="dark"] .qt-exit-link { color: var(--ork-text-muted); }
 html[data-theme="dark"] .qt-exit-link:hover { color: var(--ork-link-bright); }
-/* #718096 is only 2.99:1 on the dark card — muted text needs the lighter token. */
 /* ── In-product confirm modal (replaces native confirm) ── */
 .qt-confirm-overlay { display:none; position:fixed; inset:0; background:var(--ork-scrim); z-index:9500; align-items:center; justify-content:center; overscroll-behavior:contain; }
 .qt-confirm-overlay.qt-open { display:flex; }

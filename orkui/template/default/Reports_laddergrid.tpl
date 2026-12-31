@@ -218,7 +218,7 @@ td:is(.lg-group-battle, .lg-group-sword, .lg-group-crown, .lg-group-flame, .lg-g
 	white-space: normal; word-break: break-word;
 }
 .lg-table th.lg-col-player { z-index: 3; background: var(--rp-bg-light); vertical-align: middle; }
-.lg-table th.lg-col-park   { background: var(--rp-bg-light); vertical-align: middle; }
+.lg-table th.lg-col-park   { vertical-align: middle; background: var(--rp-bg-light); }
 
 /* Park column (kingdom view only) */
 .lg-table th.lg-col-park,
@@ -229,7 +229,6 @@ td:is(.lg-group-battle, .lg-group-sword, .lg-group-crown, .lg-group-flame, .lg-g
 	white-space: normal; word-break: break-word;
 	font-size: var(--ork-font-size-md);
 }
-.lg-table th.lg-col-park { background: var(--rp-bg-light); }
 .lg-table tbody tr:nth-child(even) td.lg-col-park { background: var(--ork-bg-secondary); }
 .lg-table tbody tr:hover td.lg-col-park { background: var(--ork-report-tint) !important; }
 
@@ -447,7 +446,6 @@ html[data-theme="dark"] .lg-table td.lg-col-player { background: var(--ork-card-
 html[data-theme="dark"] .lg-table tbody tr:nth-child(even) td.lg-col-player { background: var(--ork-bg-secondary); }
 html[data-theme="dark"] .lg-award-filter { border-color: var(--ork-border); }
 html[data-theme="dark"] .lg-pill { color: var(--ork-text-muted); }
-/* Active state must out-rank the dark inactive tints above (same specificity, later wins) */
 html[data-theme="dark"] .lg-dual-range-track { background: var(--ork-border); }
 html[data-theme="dark"] .lg-showing-inactive tr[data-recent="0"] td.lg-col-player::after { background: var(--ork-bg-secondary); }
 

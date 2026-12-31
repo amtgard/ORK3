@@ -193,7 +193,6 @@ $atKingdomCount = count($atKingdomIds);
 .at-park-body {
 	padding:14px 16px; flex:1; display:flex; flex-direction:column; gap:12px;
 }
-.at-park-section {}
 .at-park-section-label {
 	font-size:var(--ork-font-size-2xs); font-weight:700; text-transform:uppercase;
 	letter-spacing:.08em; color:var(--ork-text-hint); margin-bottom:4px;

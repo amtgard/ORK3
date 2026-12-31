@@ -26,7 +26,7 @@ static $_svcCssDone = false;
 <style>
 .svc-list .pna-feed-row{display:flex;flex-direction:column;align-items:stretch;gap:2px;padding:5px 0;border-bottom:1px solid var(--ork-divider);font-size:var(--ork-font-size-sm)}
 .svc-list .pna-feed-row:last-child{border-bottom:none}
-.svc-list .pna-feed-label{flex:0 0 auto;color:var(--ork-text,#2d3748);font-weight:500;min-width:0;white-space:normal}
+.svc-list .pna-feed-label{flex:0 0 auto;color:var(--ork-text);font-weight:500;min-width:0;white-space:normal}
 .svc-list .pna-survey-credit{display:inline-flex;align-self:flex-start;align-items:center;gap:4px;padding:1px 8px;border:1px solid var(--ork-border);border-radius:var(--ork-radius-lg);font-size:var(--ork-font-size-xs);font-weight:600;background:var(--ork-surface-hover);color:var(--ork-text-secondary)}
 .svc-list .pna-survey-meta{display:flex;align-items:center;gap:8px;min-height:44px}
 .svc-list .pna-survey-meta .pna-feed-sub{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;color:var(--ork-text-muted);font-size:var(--ork-font-size-xs)}

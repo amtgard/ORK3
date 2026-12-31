@@ -106,7 +106,6 @@ $pageQuery = static function (string $cursor) use ($base, $EventId, $From, $To):
                      font-weight: 600; padding: 1px 5px; border-radius: var(--ork-radius-xs); }
 .sc-chip-inactive  { margin-left: 6px; color: var(--ork-red-danger); font-size: var(--ork-font-size-2xs); font-weight: 600; }
 
-
 /* "Can't find the event?" — the raw event-id fallback, folded away. */
 .sc-event-more > summary { cursor: pointer; font-size: var(--ork-font-size-sm); color: var(--rp-text-muted); margin-bottom: 6px; }
 .sc-event-more > summary:hover,

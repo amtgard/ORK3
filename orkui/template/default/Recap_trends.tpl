@@ -76,38 +76,18 @@ $_fmt = function ($n) {
 	return (string)$n;
 };
 ?>
+<link rel="stylesheet" href="<?=HTTP_TEMPLATE?>default/style/recap.css?v=<?=filemtime(DIR_TEMPLATE.'default/style/recap.css')?>">
 <style>
-.recap-root { max-width: 900px; margin: 1.5em auto 3em; padding: 0 1em;
-	font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
-	color: var(--ork-text-strong); line-height: 1.5;
-	/* White paper surface on the gray page ground (editorial document look) */
-	background: var(--ork-card-bg); border: 1px solid var(--ork-border); border-radius: var(--ork-radius-2xl);
-	box-shadow: var(--ork-shadow-card); padding-inline: 1.5em; padding-bottom: 1.5em; }
-.recap-root h1, .recap-root h2 { background: transparent; border: none;
-	text-shadow: none; padding: 0; border-radius: 0; }
 .recap-hero { text-align: center; padding: 1.5em 0 1.8em; margin-bottom: 1.5em;
 	border-bottom: 2px solid var(--ork-divider); }
-.recap-hero-eyebrow { color: var(--ork-status-warning); font-size: 0.78em; letter-spacing: 0.22em;
-	text-transform: uppercase; font-weight: 700; margin-bottom: 0.4em; }
-.recap-hero-eyebrow .fas { margin-right: 0.4em; }
 .recap-hero h1 { font-size: 1.65em; margin: 0; font-weight: 600; color: var(--ork-text-strong); }
 .recap-hero-sub { color: var(--ork-text-on-ground); font-size: 0.82em; margin-top: 0.7em; font-style: italic; }
 .recap-section { background: var(--ork-bg-inset); border: 1px solid var(--ork-border);
 	border-radius: var(--ork-radius-xl); padding: 1.1em 1.4em 1em; margin-bottom: 1em; }
 .recap-section h2 { font-size: 1.08em; margin: 0 0 0.6em 0; color: var(--ork-text-strong);
 	font-weight: 600; display: flex; align-items: center; gap: 0.55em; }
-.recap-section h2 .recap-section-icon { width: 1.6em; height: 1.6em; display: inline-flex;
-	align-items: center; justify-content: center; border-radius: 50%; background: var(--ork-badge-gold-bg);
-	color: var(--ork-badge-gold-text); font-size: 0.78em; flex-shrink: 0; }
 .recap-digest { margin: 0.2em 0 0.6em; color: var(--ork-text); line-height: 1.55; }
-.recap-muted { color: var(--ork-text-on-ground); font-size: 0.9em; }
 .trends-chart { width: 100%; height: 280px; }
-.recap-section details { margin-top: 0.7em; padding-top: 0.4em; border-top: 1px dashed var(--ork-divider); }
-.recap-section details summary { cursor: pointer; color: var(--ork-text-on-ground); font-size: 0.88em;
-	padding: 0.2em 0; user-select: none; list-style: none; }
-.recap-section details summary::-webkit-details-marker { display: none; }
-.recap-section details summary::before { content: '▸ '; color: var(--ork-star); font-size: 0.9em; }
-.recap-section details[open] summary::before { content: '▾ '; }
 .trends-subhead { margin: 1.2em 0 0.2em; font-size: 1em; color: var(--ork-text-secondary); }
 .trends-table { width: 100%; border-collapse: collapse; font-size: 0.85em; margin-top: 0.5em; }
 .trends-table th, .trends-table td { text-align: right; padding: 3px 8px; border-bottom: 1px solid var(--ork-divider); }
@@ -119,8 +99,6 @@ $_fmt = function ($n) {
 
 html[data-theme="dark"] .recap-root { color: var(--ork-text-secondary); }
 /* Dark keeps its original layout: no paper surface, sections sit on the page */
-html[data-theme="dark"] .recap-root { background: transparent; border-color: transparent; box-shadow: none;
-	padding-inline: 1em; padding-bottom: 0; }
 </style>
 
 <div class="recap-root">

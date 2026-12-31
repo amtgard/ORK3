@@ -219,17 +219,17 @@
 /* Dark mode */
 /* The site gives dark headings a grey box; these sit on their own background. */
 html[data-theme="dark"] .sr-intro {
-	border-color: var(--ork-border, #4a5568);
+	border-color: var(--ork-border);
 	border-left-color: var(--ork-success-bright);
 }
-html[data-theme="dark"] .sr-intro div { color: var(--ork-text-muted, #a0aec0) !important; }
+html[data-theme="dark"] .sr-intro div { color: var(--ork-text-muted) !important; }
 html[data-theme="dark"] .sr-error,
 html[data-theme="dark"] .sr-inline-error {
-	color: var(--ork-alert-danger-text, #feb2b2);
+	color: var(--ork-alert-danger-text);
 }
-html[data-theme="dark"] .sr-field-hint { color: var(--ork-text-lighter, #718096); }
-html[data-theme="dark"] .sr-btn-primary:disabled { background: var(--ork-bg-tertiary, #4a5568); color: var(--ork-text-muted, #a0aec0); }
-html[data-theme="dark"] .sr-timer.sr-timer-expired { background: var(--ork-alert-danger-bg, #742a2a); color: var(--ork-alert-danger-text, #feb2b2); }
+html[data-theme="dark"] .sr-field-hint { color: var(--ork-text-lighter); }
+html[data-theme="dark"] .sr-btn-primary:disabled { background: var(--ork-bg-tertiary); color: var(--ork-text-muted); }
+html[data-theme="dark"] .sr-timer.sr-timer-expired { background: var(--ork-alert-danger-bg); color: var(--ork-alert-danger-text); }
 
 </style>
 

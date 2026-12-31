@@ -22,14 +22,6 @@ $c = $Court;
 .cr-maker { display: block; font-size: var(--ork-font-size-sm); color: var(--ork-text-muted); }
 .cr-none { color: var(--ork-text-hint); font-style: italic; }
 .cr-empty { text-align: center; color: var(--ork-text-muted); padding: 40px 20px; border: 1px dashed var(--ork-border-dark); border-radius: var(--ork-radius-lg); }
-/* Qualified with #theme_container so these outrank default.theme's
-   `html[data-theme="dark"] #theme_container a { color:#63b3ed }` (1,1,2) — an
-   unqualified `html[data-theme="dark"] .cr-giver a` is only (0,2,2) and loses,
-   same gotcha reports.css records at its .rp-scope-chip dark rule. */
-/* orkui.css ships html[data-theme="dark"] h1 (0,1,2) with a #374151 pill box, which
-   outranks a plain .cr-head h1 (0,1,1) — so the reset has to be repeated here with the
-   extra class component or the public title renders boxed in dark mode. */
-html[data-theme="dark"] .cr-head h1 { padding: 0; }
 
 /* Phones: the 4-column table squeezed the award name over five lines and the citation
    into a ~6-character ribbon. Stack each row into a labelled card instead. */
