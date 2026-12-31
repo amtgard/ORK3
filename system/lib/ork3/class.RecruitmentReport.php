@@ -250,8 +250,12 @@ class RecruitmentReport extends Ork3
             $parkScope = "p.kingdom_id IN ($kids)";
         }
         // $start/$end are regex + checkdate validated above (mysql_real_escape_string is a no-op).
-        // The candidate IN() narrows the range scan to players who signed in somewhere in
-        // scope during the range: anyone credited to an in-scope park must have done so.
+        // Candidates first: the distinct players who signed in somewhere in scope during
+        // the range (anyone credited to an in-scope park must have done so), then their
+        // in-range sign-ins by player. Written as a derived table rather than IN(): the
+        // optimizer turns the IN() into a semi-join that probes a_in once per candidate
+        // sign-in (~59k probes for ~5k candidates on a 5-year kingdom run), which was
+        // ~90% of the run time. Same rows either way.
         // Credit = MIN(park_id) over the in-range sign-ins, exactly as New Player Attendance.
         // "No sign-in before the range" is a correlated MIN(date) per candidate: a NOT EXISTS
         // here gets materialized as an anti-join over the whole attendance index.
@@ -266,18 +270,17 @@ class RecruitmentReport extends Ork3
                     WHERE d.mundane_id = np.mundane_id AND d.revoked = 0
                       AND COALESCE(d.created_on, d.dues_from) >= np.first_date) AS first_dues
             FROM (
-                SELECT a_in.mundane_id, MIN(a_in.park_id) AS first_park_id, MIN(a_in.date) AS first_date
-                FROM $A a_in
-                WHERE a_in.mundane_id > 0
+                SELECT c.mundane_id, MIN(a_in.park_id) AS first_park_id, MIN(a_in.date) AS first_date
+                FROM (
+                    SELECT DISTINCT a_k.mundane_id FROM $A a_k
+                    WHERE $candScope AND a_k.date >= '$start' AND a_k.date <= '$end' AND a_k.mundane_id > 0
+                ) c
+                INNER JOIN $A a_in ON a_in.mundane_id = c.mundane_id
                   AND a_in.park_id > 0
                   AND a_in.date >= '$start'
                   AND a_in.date <= '$end'
-                  AND a_in.mundane_id IN (
-                      SELECT a_k.mundane_id FROM $A a_k
-                      WHERE $candScope AND a_k.date >= '$start' AND a_k.date <= '$end' AND a_k.mundane_id > 0
-                  )
-                  AND (SELECT MIN(a_pre.date) FROM $A a_pre WHERE a_pre.mundane_id = a_in.mundane_id) >= '$start'
-                GROUP BY a_in.mundane_id
+                WHERE (SELECT MIN(a_pre.date) FROM $A a_pre WHERE a_pre.mundane_id = c.mundane_id) >= '$start'
+                GROUP BY c.mundane_id
             ) np
             INNER JOIN $P p ON p.park_id = np.first_park_id
                 AND p.active = 'Active' AND p.name IS NOT NULL AND p.name != '' AND $parkScope";
