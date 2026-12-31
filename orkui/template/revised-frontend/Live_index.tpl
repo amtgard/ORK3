@@ -86,7 +86,6 @@
 .lv-pi-key { background: var(--ork-card-bg); border: 1px solid var(--ork-border); color: var(--ork-text-muted); padding: 1px 5px; border-radius: var(--ork-radius-xs); font-size: var(--ork-font-size-2xs); font-family: 'SF Mono', Menlo, monospace; line-height: 1.2; }
 /* Key caps: raised white in light; dark keeps its original recessed --ork-bg fill (card-bg would vanish on the #2d3748 box). */
 /* The site gives dark headings a grey box; these sit on their own background. */
-html[data-theme="dark"] .lv-header h1 { background: none; }
 html[data-theme="dark"] .lv-search-box kbd, html[data-theme="dark"] .lv-pi-key { background: var(--ork-bg); }
 .lv-pi-loc { font-size: var(--ork-font-size-xs); color: var(--ork-text-muted); margin-bottom: 10px; }
 .lv-pi-stats { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }

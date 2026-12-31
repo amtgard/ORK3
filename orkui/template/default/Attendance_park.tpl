@@ -408,23 +408,11 @@ $show_chart = $total > 0;
 /* =====================================================
    DARK MODE — Attendance form + edit modal (.att-*)
    ===================================================== */
-html[data-theme="dark"] .att-form-card-header { background: var(--ork-bg-secondary); color: var(--ork-text-secondary); border-bottom-color: var(--ork-border); }
-html[data-theme="dark"] .att-form-label { color: var(--ork-text-muted); }
-html[data-theme="dark"] .att-form-input, html[data-theme="dark"] .att-form-select { background: var(--ork-input-bg); border-color: var(--ork-input-border); color: var(--ork-text); }
-html[data-theme="dark"] .att-chart-card { background: var(--ork-card-bg); border-color: var(--ork-border); }
-html[data-theme="dark"] .att-chart-title { background: var(--ork-bg-secondary); color: var(--ork-text-secondary); border-bottom-color: var(--ork-border); }
+html[data-theme="dark"] .att-form-card-header { background: var(--ork-bg-secondary); color: var(--ork-text-secondary); }
+html[data-theme="dark"] .att-chart-title { background: var(--ork-bg-secondary); color: var(--ork-text-secondary); }
 html[data-theme="dark"] .att-chart-title:hover { background: var(--ork-bg-tertiary); }
-html[data-theme="dark"] .att-edit-label { color: var(--ork-text-muted); }
-html[data-theme="dark"] .att-edit-input, html[data-theme="dark"] .att-edit-select { background: var(--ork-input-bg); border-color: var(--ork-input-border); color: var(--ork-text); }
-html[data-theme="dark"] .att-edit-modal-footer { border-top-color: var(--ork-border); }
-html[data-theme="dark"] .att-edit-btn-cancel { border-color: var(--ork-border); }
-html[data-theme="dark"] .att-qa-open-btn { background: var(--ork-bg-secondary); color: var(--ork-link); border-color: var(--ork-border); }
-html[data-theme="dark"] .att-qa-feedback.att-qa-fb-err { color: var(--ork-badge-red-text); border-color: var(--ork-line-danger); }
-html[data-theme="dark"] .att-qa-feedback.att-qa-fb-ok  { border-color: var(--ork-alert-success-border); }
-html[data-theme="dark"] .att-qa-table th { color: var(--ork-text-secondary); border-bottom-color: var(--ork-border); }
-html[data-theme="dark"] .att-qa-table td { border-bottom-color: var(--ork-border); }
-html[data-theme="dark"] .att-qa-select,
-html[data-theme="dark"] .att-qa-credits-input { color: var(--ork-text); }
+html[data-theme="dark"] .att-qa-open-btn { color: var(--ork-link); border-color: var(--ork-border); }
+html[data-theme="dark"] .att-qa-table th { color: var(--ork-text-secondary); }
 </style>
 
 <div class="rp-root">

@@ -84,42 +84,20 @@ html:not([data-theme="dark"]) .rp-table-area {
 .qt-add-answer-btn:focus-visible, .qt-quick-pill:focus-visible { outline: 2px solid var(--ork-accent); outline-offset: 2px; }
 
 /* ── Dark mode ────────────────────────────────────────── */
-html[data-theme="dark"] .qt-nav-link {
-	background: var(--ork-bg-secondary, #2d3748);
-	border-color: var(--ork-border, #4a5568);
-	color: var(--ork-link);
-}
 html[data-theme="dark"] .qt-nav-link:hover { background: var(--ork-surface-hover); border-color: var(--ork-border-strong); color: var(--ork-link-bright); }
-html[data-theme="dark"] .qt-form-card {
-	background: var(--ork-card-bg, #2d3748);
-	border-color: var(--ork-border, #4a5568);
-}
 html[data-theme="dark"] .qt-field label,
 html[data-theme="dark"] .qt-answer-row label { color: var(--ork-text-secondary, #cbd5e0); }
-html[data-theme="dark"] .qt-field input[type=text],
-html[data-theme="dark"] .qt-field textarea {
-	background: var(--ork-input-bg, #374151);
-	border-color: var(--ork-input-border, #4a5568);
-	color: var(--ork-text, #e2e8f0);
-}
 html[data-theme="dark"] .qt-field input[type=text]::placeholder,
 html[data-theme="dark"] .qt-field textarea::placeholder { color: var(--ork-text-muted, #a0aec0); }
-html[data-theme="dark"] .qt-field textarea:focus,
-html[data-theme="dark"] .qt-field input[type=text]:focus { border-color: var(--ork-input-focus); box-shadow: var(--ork-shadow-focus-wide); }
 html[data-theme="dark"] .qt-remove-btn { color: var(--ork-badge-orange-text); }
 html[data-theme="dark"] .qt-remove-btn:hover { color: var(--ork-text-warn); }
 html[data-theme="dark"] .qt-submit-btn-ghost { border-color: var(--ork-input-focus); }
-html[data-theme="dark"] .qt-submit-btn-ghost:hover { background: var(--ork-alert-info-bg); color: var(--ork-link-bright); }
-html[data-theme="dark"] .qt-cancel-btn { background: var(--ork-btn-neutral-bg); color: var(--ork-text-strong); }
-html[data-theme="dark"] .qt-cancel-btn:hover { background: var(--ork-btn-neutral-hover-bg); }
-html[data-theme="dark"] .qt-error-banner { background: var(--ork-alert-danger-bg); }
+html[data-theme="dark"] .qt-submit-btn-ghost:hover { color: var(--ork-link-bright); }
 html[data-theme="dark"] .qt-quick-label { color: var(--ork-text-muted, #a0aec0); }
 html[data-theme="dark"] .qt-quick-pill {
 	background: var(--ork-bg-tertiary, #374151);
-	border-color: var(--ork-border, #4a5568);
-	color: var(--ork-text-secondary, #cbd5e0);
 }
-html[data-theme="dark"] .qt-quick-pill:hover { background: var(--ork-alert-info-bg); border-color: var(--ork-input-focus); color: var(--ork-link-bright); }
+html[data-theme="dark"] .qt-quick-pill:hover { background: var(--ork-alert-info-bg); color: var(--ork-link-bright); }
 /* Native radios/checkboxes otherwise render as light widgets on the dark card. */
 html[data-theme="dark"] .qt-form-card { color-scheme: dark; }
 html[data-theme="dark"] .qt-form-card input[type=radio],
@@ -141,7 +119,6 @@ html[data-theme="dark"] .qt-quick-pill:focus-visible { outline-color: var(--ork-
 	.qt-quick-pill:hover { background: var(--ork-bg-secondary); border-color: var(--ork-border-dark); color: var(--ork-text-secondary); }
 	html[data-theme="dark"] .qt-nav-link:hover {
 		background: var(--ork-bg-secondary, #2d3748);
-		border-color: var(--ork-border, #4a5568);
 		color: var(--ork-link);
 	}
 	html[data-theme="dark"] .qt-submit-btn-ghost:hover { background: transparent; color: var(--ork-link); }
@@ -149,7 +126,6 @@ html[data-theme="dark"] .qt-quick-pill:focus-visible { outline-color: var(--ork-
 	html[data-theme="dark"] .qt-remove-btn:hover { color: var(--ork-badge-orange-text); }
 	html[data-theme="dark"] .qt-quick-pill:hover {
 		background: var(--ork-bg-tertiary, #374151);
-		border-color: var(--ork-border, #4a5568);
 		color: var(--ork-text-secondary, #cbd5e0);
 	}
 }

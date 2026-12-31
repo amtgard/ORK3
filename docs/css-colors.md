@@ -6,7 +6,9 @@ Use a `--ork-*` variable for every ordinary colour. That is what lets dark mode,
 
 ## Which variable to use
 
-All of them have light and dark values. They live in `orkui/template/default/style/tokens.css` and at the top of `orkui.css` in the same folder.
+They all live in `orkui/template/default/style/tokens.css`: the light values first, then a dark block that holds only what differs.
+
+A rule that uses variables is already right in dark mode. Do not write a `html[data-theme="dark"]` copy of it. Write one only when dark mode needs a *different variable*, and put it next to the rule it changes. The site-wide dark defaults for links, headings and form fields sit in `orkui.css` inside `:where()`, so any class overrides them.
 
 | For | Use |
 |---|---|

@@ -95,16 +95,10 @@ table.psr-table td input[type="checkbox"] { margin: 0; vertical-align: middle; }
 /* =====================================================
    DARK MODE — Player status reconciliation (.psr-*)
    ===================================================== */
-html[data-theme="dark"] .psr-reactivate-header { background: var(--ork-bg-secondary); color: var(--ork-link-bright); border-color: var(--ork-border); border-left: 3px solid var(--ork-input-focus); }
+html[data-theme="dark"] .psr-reactivate-header { background: var(--ork-bg-secondary); border-color: var(--ork-border); border-left: 3px solid var(--ork-input-focus); }
 html[data-theme="dark"] .psr-reactivate-header h3 { color: var(--ork-link-bright) !important; }
-html[data-theme="dark"] .psr-deactivate-header { background: var(--ork-bg-secondary); color: var(--ork-status-danger); border-color: var(--ork-border); border-left: 3px solid var(--ork-alert-danger-border); }
+html[data-theme="dark"] .psr-deactivate-header { background: var(--ork-bg-secondary); border-color: var(--ork-border); border-left: 3px solid var(--ork-alert-danger-border); }
 html[data-theme="dark"] .psr-deactivate-header h3 { color: var(--ork-status-danger) !important; }
-html[data-theme="dark"] .psr-bulk-bar { background: var(--ork-bg-secondary); border-color: var(--ork-border); }
-html[data-theme="dark"] .psr-bulk-bar .psr-selected-count,
-html[data-theme="dark"] .psr-bulk-bar .psr-select-all-label { color: var(--ork-text-secondary); }
-html[data-theme="dark"] .psr-done-icon { color: var(--ork-success-bright); }
-html[data-theme="dark"] .psr-error-msg { color: var(--ork-badge-red-text); }
-html[data-theme="dark"] .psr-empty { color: var(--ork-text-muted); }
 html[data-theme="dark"] #psr-table-reactivate_wrapper .dataTables_filter input,
 html[data-theme="dark"] #psr-table-deactivate_wrapper .dataTables_filter input,
 html[data-theme="dark"] #psr-table-reactivate_wrapper .dataTables_length select,

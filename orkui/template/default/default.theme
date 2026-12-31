@@ -133,11 +133,9 @@ if (($_SERVER['HTTP_HOST'] ?? '') === 'staging.amtgard.com') {
 	.wn-dismiss:hover { background:var(--ork-btn-bright-hover-bg); }
 
 	/* What's New dark mode */
-	html[data-theme="dark"] .wn-overlay { background: var(--ork-scrim); }
 	/* Never print the What's New modal over report/page content. */
 	@media print { .wn-overlay { display: none !important; } }
-	html[data-theme="dark"] .wn-modal { background: var(--ork-card-bg); color: var(--ork-text-strong); }
-	html[data-theme="dark"] .wn-all-versions { color:var(--ork-text-on-accent); animation:wnGlowPulseDark 2.2s ease-in-out infinite; }
+	html[data-theme="dark"] .wn-all-versions { animation:wnGlowPulseDark 2.2s ease-in-out infinite; }
 	@keyframes wnGlowPulseDark { 0%, 100% { box-shadow:0 0 0 0 color-mix(in srgb, var(--ork-success-bright) 50%, transparent); } 50% { box-shadow:0 0 16px 4px color-mix(in srgb, var(--ork-success-bright) 50%, transparent); } }
 	
 	/* Dark mode toggle button */
@@ -159,15 +157,12 @@ if (($_SERVER['HTTP_HOST'] ?? '') === 'staging.amtgard.com') {
 	}
 
 	/* Dark mode global overrides */
-	html[data-theme="dark"] body { background-color: var(--ork-bg); color: var(--ork-text-strong); }
+	html[data-theme="dark"] body { color: var(--ork-text-strong); }
 	#theme_container:focus { outline: none; }
-	html[data-theme="dark"] #theme_container { background-color: var(--ork-bg); }
-	html[data-theme="dark"] .information-table { background-color: var(--ork-card-bg); border-color: var(--ork-border); }
-	html[data-theme="dark"] .information-table th { background-color: var(--ork-bg-tertiary); color: var(--ork-text-strong); }
+	html[data-theme="dark"] .information-table { background-color: var(--ork-card-bg); }
+	html[data-theme="dark"] .information-table th { color: var(--ork-text-strong); }
 	html[data-theme="dark"] .information-table td { border-color: var(--ork-border); color: var(--ork-text-secondary); }
-	html[data-theme="dark"] #theme_container a { color: var(--ork-link); }
-	html[data-theme="dark"] #theme_container a:hover { color: var(--ork-link-bright); }
-	html[data-theme="dark"] #nav-maintenance-pop { background:var(--ork-card-bg);color:var(--ork-text-strong);border-color:var(--ork-border); }
+	html[data-theme="dark"] #nav-maintenance-pop { background:var(--ork-card-bg);border-color:var(--ork-border); }
 
 	/* Survey promotion banner (site-wide, dismissable) */
 	#ork-survey-banner { display:flex; align-items:center; flex-wrap:wrap; gap:10px 16px; background:var(--ork-alert-info-bg); border-bottom:1px solid var(--ork-line-info); color:var(--ork-text-info); padding:10px 16px; font-size:var(--ork-font-size-md); }
@@ -187,13 +182,9 @@ if (($_SERVER['HTTP_HOST'] ?? '') === 'staging.amtgard.com') {
 	/* Phones: the close button is a 44px corner icon, not a full-width row; the
 	   side padding keeps the centred text clear of it. */
 	@media (max-width:600px) { #ork-survey-banner { position:relative; flex-direction:column; align-items:stretch; text-align:center; padding:10px 52px; } #ork-survey-banner .svb-cta { width:100%; justify-content:center; } #ork-survey-banner .svb-close { position:absolute; top:0; right:0; width:44px; height:44px; padding:0; } }
-	html[data-theme="dark"] #ork-survey-banner { background:var(--ork-alert-info-bg); border-color:var(--ork-line-info); color:var(--ork-text-info); }
-	html[data-theme="dark"] #ork-survey-banner .svb-close { color:var(--ork-text-info); }
 	html[data-theme="dark"] #ork-survey-banner .svb-close:hover { color:var(--ork-text-on-accent); }
 	/* #2b6cb0 rather than #3182ce: white on #3182ce is 4.03:1, under AA for this
 	   13.6px label; #2b6cb0 is 5.43:1. */
-	html[data-theme="dark"] #ork-survey-banner .svb-cta { background:var(--ork-btn-primary-bg); border-color:var(--ork-btn-primary-bg); color:var(--ork-text-on-accent); }
-	html[data-theme="dark"] #ork-survey-banner .svb-cta:hover { background:var(--ork-btn-primary-hover-bg); border-color:var(--ork-btn-primary-hover-bg); color:var(--ork-text-on-accent); }
 
 	/* Site footer: sits on the page ground in light; keeps its band in dark. */
 	.ork-site-footer { background: transparent; color: var(--ork-text-on-ground, #5f6b7a); }
@@ -507,7 +498,7 @@ document.addEventListener('keydown', function (e) {
 				<i class="fas fa-tools"></i> Scheduled Maintenance <i class="fas fa-info-circle" style="font-size:var(--ork-font-size-sm);opacity:0.85"></i>
 			</button>
 			<div id="nav-maintenance-pop" style="display:none;position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);background:var(--ork-card-bg);color:var(--ork-text-strong);border:1px solid var(--ork-divider);border-radius:var(--ork-radius-lg);box-shadow:var(--ork-shadow-dropdown);padding:12px 16px;font-size:var(--ork-font-size-base);white-space:nowrap;z-index:100001;">
-				<strong style="display:block;margin-bottom:4px;color:var(--ork-badge-yellow-text);"><i class="fas fa-tools" style="margin-right:5px"></i>Scheduled Maintenance</strong>
+				<strong style="display:block;margin-bottom:4px;color:var(--ork-badge-gold-text);"><i class="fas fa-tools" style="margin-right:5px"></i>Scheduled Maintenance</strong>
 				<span id="nav-maintenance-time"
 					data-start="<?= htmlspecialchars($downtime_start) ?>"
 					data-end="<?= htmlspecialchars($downtime_end) ?>">
@@ -953,7 +944,6 @@ endif;
 .emp-header { display:flex; align-items:center; gap:10px; margin-bottom:14px; }
 .emp-header-icon { font-size:var(--ork-font-size-5xl); color:var(--ork-link-bright); flex-shrink:0; }
 .emp-title { font-size:var(--ork-font-size-xl); font-weight:700; color:var(--ork-text); background:transparent; border:none; padding:0; border-radius:0; text-shadow:none; margin:0; }
-html[data-theme="dark"] .emp-title { background:transparent; }
 .emp-body { font-size:var(--ork-font-size-base); color:var(--ork-text-secondary); line-height:1.6; margin-bottom:14px; }
 .emp-field { margin-bottom:12px; }
 .emp-field label { display:block; font-size:var(--ork-font-size-sm); font-weight:600; color:var(--ork-text-secondary); margin-bottom:4px; }

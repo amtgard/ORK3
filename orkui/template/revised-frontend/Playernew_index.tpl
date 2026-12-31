@@ -463,48 +463,28 @@ if (!in_array($_pnNameFont, $_pnFontAllowed)) $_pnNameFont = '';
    html[data-theme="dark"] overrides
    ============================================================ */
 html[data-theme="dark"] .pn-avatar { border-color: var(--ork-glass-line); }
-html[data-theme="dark"] .pn-stat-card { background: var(--ork-card-bg); border-color: var(--ork-border); }
+html[data-theme="dark"] .pn-stat-card { border-color: var(--ork-border); }
 html[data-theme="dark"] .pn-stat-number { color: var(--ork-link-bright); }
-html[data-theme="dark"] .pn-stat-icon { color: var(--ork-text-muted); }
 html[data-theme="dark"] .pn-stat-label { color: var(--ork-text-secondary); }
-html[data-theme="dark"] .pn-card { background: var(--ork-card-bg); border-color: var(--ork-border); color: var(--ork-text); }
-html[data-theme="dark"] .pn-card h4 { color: var(--ork-text); background: transparent; border: none; border-bottom: 1px solid var(--ork-border); padding: 0 0 8px 0; border-radius: 0; text-shadow: none; }
-html[data-theme="dark"] .pn-detail-label { color: var(--ork-text-muted); }
-html[data-theme="dark"] .pn-detail-value { color: var(--ork-text); }
+html[data-theme="dark"] .pn-card h4 { padding: 0 0 8px 0; border-radius: 0; }
 html[data-theme="dark"] .pn-detail-row { border-color: var(--ork-border); }
-html[data-theme="dark"] .pn-tab-nav { background: var(--ork-bg-secondary); border-color: var(--ork-border); }
+html[data-theme="dark"] .pn-tab-nav { border-color: var(--ork-border); }
 html[data-theme="dark"] .pn-tab-nav li { color: var(--ork-text-secondary); }
-html[data-theme="dark"] .pn-tab-nav li.pn-tab-active { background: var(--ork-card-bg); color: var(--pn-accent, var(--ork-link-bright)); /* keep accent color on active tab + let light rule supply --pn-accent bottom border */ }
-html[data-theme="dark"] .pn-tab-nav li:hover:not(.pn-tab-active) { background: var(--ork-bg-tertiary); color: var(--ork-text); }
-html[data-theme="dark"] .pn-tab-count { color: var(--ork-text-muted); }
+html[data-theme="dark"] .pn-tab-nav li.pn-tab-active { color: var(--pn-accent, var(--ork-link-bright)); /* keep accent color on active tab + let light rule supply --pn-accent bottom border */ }
+html[data-theme="dark"] .pn-tab-nav li:hover:not(.pn-tab-active) { color: var(--ork-text); }
 html[data-theme="dark"] .pn-mini-table { background: var(--ork-card-bg); border-color: var(--ork-border); }
 html[data-theme="dark"] .pn-mini-table th { background: var(--ork-bg-secondary); color: var(--ork-text-secondary); border-color: var(--ork-border); }
 html[data-theme="dark"] .pn-mini-table td { color: var(--ork-text); border-color: var(--ork-border); }
 html[data-theme="dark"] .pn-mini-table tbody tr:hover { background: var(--ork-bg-tertiary); }
-html[data-theme="dark"] .pn-badge-green { background: var(--ork-badge-green-bg, #1c4532); color: var(--ork-badge-green-text, #9ae6b4); }
-html[data-theme="dark"] .pn-badge-red { background: var(--ork-badge-red-bg, #742a2a); color: var(--ork-badge-red-text, #feb2b2); }
 html[data-theme="dark"] .pn-badge-gray { background: var(--ork-bg-tertiary); color: var(--ork-text-hint); }
-html[data-theme="dark"] .pn-badge-blue { background: var(--ork-bg-navy); color: var(--ork-link-bright); }
+html[data-theme="dark"] .pn-badge-blue { background: var(--ork-bg-navy); }
 html[data-theme="dark"] .pn-badge-yellow { background: var(--ork-badge-gold-bg); color: var(--ork-badge-orange-text); }
-html[data-theme="dark"] .pn-badge-orange { background: var(--ork-badge-orange-bg); color: var(--ork-badge-orange-text); }
-html[data-theme="dark"] .pn-badge-gold { background: var(--ork-badge-gold-bg); color: var(--ork-badge-orange-text); }
-html[data-theme="dark"] .pn-badge-purple { background: var(--ork-badge-purple-bg); color: var(--ork-badge-purple-text); }
-html[data-theme="dark"] .pn-modal-box { background: var(--ork-card-bg); border-color: var(--ork-border); color: var(--ork-text); }
+html[data-theme="dark"] .pn-badge-gold { color: var(--ork-badge-orange-text); }
+html[data-theme="dark"] .pn-modal-box { border-color: var(--ork-border); }
 html[data-theme="dark"] .pn-modal-header { border-color: var(--ork-border); background: var(--ork-bg-secondary); }
-html[data-theme="dark"] .pn-modal-title { color: var(--ork-text); }
-html[data-theme="dark"] .pn-modal-body { background: var(--ork-card-bg); color: var(--ork-text); }
+html[data-theme="dark"] .pn-modal-body { background: var(--ork-card-bg); }
 html[data-theme="dark"] .pn-modal-footer { background: var(--ork-bg-secondary); border-color: var(--ork-border); }
-html[data-theme="dark"] .pn-modal-close-btn { color: var(--ork-text-muted); }
 html[data-theme="dark"] .pn-modal-close-btn:hover { color: var(--ork-text); background: var(--ork-bg-tertiary); }
-html[data-theme="dark"] .pn-overlay { background: var(--ork-scrim); }
-html[data-theme="dark"] .pn-acct-field label { color: var(--ork-text-secondary); }
-html[data-theme="dark"] .pn-acct-field input[type="text"],
-html[data-theme="dark"] .pn-acct-field input[type="date"],
-html[data-theme="dark"] .pn-acct-field input[type="number"],
-html[data-theme="dark"] .pn-acct-field input[type="url"],
-html[data-theme="dark"] .pn-acct-field input[type="password"],
-html[data-theme="dark"] .pn-acct-field select,
-html[data-theme="dark"] .pn-acct-field textarea { background: var(--ork-input-bg); border-color: var(--ork-input-border); color: var(--ork-text); }
 /* Profile cards (My Amtgard dashboard, About tab sidebar + My Story quote):
    light mode sets them off the white panel with --ork-bg-inset, which is the
    panel colour in dark mode; --ork-bg-tertiary is dark mode's one-step-up
@@ -513,67 +493,38 @@ html[data-theme="dark"] .pna-card,
 html[data-theme="dark"] .pn-belt-card,
 html[data-theme="dark"] .pn-cms-card { background: var(--ork-bg-tertiary); }
 html[data-theme="dark"] .pn-about-content blockquote { background: var(--ork-bg-tertiary); } /* keeps its accent left border */
-html[data-theme="dark"] .pna-tenure-years { color: var(--ork-link); }
-html[data-theme="dark"] .pna-tenure-label,
-html[data-theme="dark"] .pna-tenure-since { color: var(--ork-text-muted); }
-html[data-theme="dark"] .pna-class-level { color: var(--ork-success-bright); }
 /* On the raised (bg-tertiary) cards, tracks and empty cells recess to the panel colour. */
 html[data-theme="dark"] .pna-bar-wrap { background: var(--ork-card-bg); }
-html[data-theme="dark"] .pna-bar { background: linear-gradient(90deg,var(--ork-success-bright),var(--ork-success-bright)) !important; }
-html[data-theme="dark"] .pna-bar-max { background: linear-gradient(90deg,var(--ork-text-warn),var(--ork-text-warn)) !important; }
-html[data-theme="dark"] .pna-class-credits { color: var(--ork-text-muted); }
-html[data-theme="dark"] .pna-officer-row { border-color: var(--ork-border); }
-html[data-theme="dark"] .pna-feed-row { border-color: var(--ork-border); }
-html[data-theme="dark"] .pna-feed-date { color: var(--ork-text-muted); }
 html[data-theme="dark"] .pna-feed-label a { color: var(--ork-link); }
-html[data-theme="dark"] .pna-ev-col-hdr { color: var(--ork-text-secondary); border-color: var(--ork-border); }
-html[data-theme="dark"] .pna-assoc-group { color: var(--ork-text-muted); border-color: var(--ork-border); }
-html[data-theme="dark"] .pna-alert-warning { background: var(--ork-alert-warning-bg, #744210); border-color: var(--ork-alert-warning-border, #975a16); color: var(--ork-alert-warning-text, #fbd38d); }
-html[data-theme="dark"] .pna-alert-danger { background: var(--ork-alert-danger-bg, #742a2a); border-color: var(--ork-alert-danger-border, #9b2c2c); color: var(--ork-alert-danger-text, #feb2b2); }
-html[data-theme="dark"] .pna-alert-info { background: var(--ork-alert-info-bg, #1a365d); border-color: var(--ork-alert-info-border, #2a4365); color: var(--ork-alert-info-text, #90cdf4); }
+html[data-theme="dark"] .pna-alert-info { color: var(--ork-alert-info-text, #90cdf4); }
 html[data-theme="dark"] .pna-spark-off,
-html[data-theme="dark"] .pna-spark-swatch-off { background: var(--ork-card-bg); border-color: var(--ork-border); }
+html[data-theme="dark"] .pna-spark-swatch-off { background: var(--ork-card-bg); }
 html[data-theme="dark"] .pna-card .pna-survey-credit { background: var(--ork-card-bg); }
-html[data-theme="dark"] .pna-tenure-info-btn { background: var(--ork-bg-navy); color: var(--ork-link-bright); }
-html[data-theme="dark"] .pn-ladder-item { background: var(--ork-bg-secondary); border-color: var(--ork-border); }
+html[data-theme="dark"] .pna-tenure-info-btn { background: var(--ork-bg-navy); }
 html[data-theme="dark"] .pn-ladder-name { color: var(--ork-text); }
-html[data-theme="dark"] .pn-ladder-rank { color: var(--ork-text-muted); }
-html[data-theme="dark"] .pn-ladder-bar-track { background: var(--ork-bg-tertiary); }
-html[data-theme="dark"] .pn-table { background: var(--ork-card-bg); border-color: var(--ork-border); }
 html[data-theme="dark"] .pn-table th { background: var(--ork-bg-secondary); color: var(--ork-text-secondary); border-color: var(--ork-border); }
-html[data-theme="dark"] .pn-table td { color: var(--ork-text); border-color: var(--ork-border); }
-html[data-theme="dark"] .pn-table tbody tr:hover { background: var(--ork-bg-tertiary); }
-html[data-theme="dark"] .pn-empty { color: var(--ork-text-muted); }
-html[data-theme="dark"] .pn-unit-link { color: var(--ork-link); }
-html[data-theme="dark"] .pn-unit-type { color: var(--ork-text-muted); }
+html[data-theme="dark"] .pn-table td { border-color: var(--ork-border); }
 html[data-theme="dark"] .pn-unit-row { border-color: var(--ork-border); }
 html[data-theme="dark"] .pn-suspended-detail { background: var(--ork-alert-danger-bg); color: var(--ork-badge-red-text); border-color: var(--ork-line-danger); }
-html[data-theme="dark"] .pn-revoke-all-warning { background: var(--ork-alert-danger-bg); border-color: var(--ork-line-danger); color: var(--ork-badge-red-text); }
-html[data-theme="dark"] .pn-move-warning { background: var(--ork-badge-gold-bg); border-color: var(--ork-alert-warning-border); color: var(--ork-badge-orange-text); }
-html[data-theme="dark"] .pn-mp-player-locked { background: var(--ork-bg-secondary); color: var(--ork-text-secondary); }
-html[data-theme="dark"] .pn-mp-toggle-btn { background: var(--ork-bg-secondary); color: var(--ork-text-secondary); border-color: var(--ork-border); }
+html[data-theme="dark"] .pn-revoke-all-warning { background: var(--ork-alert-danger-bg); color: var(--ork-badge-red-text); }
+html[data-theme="dark"] .pn-move-warning { color: var(--ork-badge-orange-text); }
 html[data-theme="dark"] .pn-mp-toggle-btn:hover { border-color: var(--ork-text-muted); }
-html[data-theme="dark"] .pn-mp-toggle-btn.pn-mp-active { background: var(--ork-btn-primary-bg); color: var(--ork-text-on-accent); border-color: var(--ork-btn-primary-bg); }
-html[data-theme="dark"] .pn-mp-cascade-sel { background: var(--ork-input-bg); color: var(--ork-text); border-color: var(--ork-input-border); }
-html[data-theme="dark"] .pn-mp-cascade-sel:disabled { background: var(--ork-bg-tertiary); color: var(--ork-text-muted); }
-html[data-theme="dark"] .pn-char-count { color: var(--ork-text-muted); }
-html[data-theme="dark"] .pn-revoke-award-name { color: var(--ork-text); }
+html[data-theme="dark"] .pn-mp-toggle-btn.pn-mp-active { border-color: var(--ork-btn-primary-bg); }
+html[data-theme="dark"] .pn-mp-cascade-sel { color: var(--ork-text); }
+html[data-theme="dark"] .pn-mp-cascade-sel:disabled { color: var(--ork-text-muted); }
 html[data-theme="dark"] .pn-form-error { background: var(--ork-alert-danger-bg, #742a2a); color: var(--ork-alert-danger-text, #feb2b2); }
 html[data-theme="dark"] .pn-tab-toolbar { border-color: var(--ork-border); }
 html[data-theme="dark"] .required-indicator { color: var(--ork-badge-red-text); }
-html[data-theme="dark"] .pn-ac-results { background: var(--ork-card-bg); border-color: var(--ork-border); box-shadow: var(--ork-shadow-dropdown); }
-html[data-theme="dark"] .pn-ac-item { color: var(--ork-text); border-bottom-color: var(--ork-border); }
+html[data-theme="dark"] .pn-ac-item { border-bottom-color: var(--ork-border); }
 html[data-theme="dark"] .pn-ac-item:hover,
 html[data-theme="dark"] .pn-ac-item:focus,
 html[data-theme="dark"] .pn-ac-item.pn-ac-focused { background: var(--ork-bg-tertiary); color: var(--ork-link-bright); }
-html[data-theme="dark"] .pn-award-type-btn { background: var(--ork-bg-secondary); border-color: var(--ork-border); color: var(--ork-text-secondary); }
-html[data-theme="dark"] .pn-award-type-btn:hover { background: var(--ork-bg-tertiary); color: var(--ork-text); }
+html[data-theme="dark"] .pn-award-type-btn:hover { color: var(--ork-text); }
 html[data-theme="dark"] .pn-award-type-btn.pn-active { background: var(--ork-btn-primary-bg); border-color: var(--ork-btn-primary-bg); color: var(--ork-text-on-accent); }
-html[data-theme="dark"] .pn-officer-chip { background: var(--ork-bg-secondary); border-color: var(--ork-border); color: var(--ork-text-secondary); }
-html[data-theme="dark"] .pn-officer-chip span { color: var(--ork-text-muted); }
-html[data-theme="dark"] .pn-officer-chip:hover { background: var(--ork-bg-tertiary); border-color: var(--ork-link); color: var(--ork-link); }
-html[data-theme="dark"] .pn-officer-chip.pn-selected { background: var(--ork-bg-tertiary); border-color: var(--ork-link); color: var(--ork-link); font-weight: 600; }
-html[data-theme="dark"] .pn-active-tab-label { background: var(--ork-card-bg); color: var(--ork-text); }
+html[data-theme="dark"] .pn-officer-chip { background: var(--ork-bg-secondary); color: var(--ork-text-secondary); }
+html[data-theme="dark"] .pn-officer-chip:hover { background: var(--ork-bg-tertiary); color: var(--ork-link); }
+html[data-theme="dark"] .pn-officer-chip.pn-selected { background: var(--ork-bg-tertiary); color: var(--ork-link); font-weight: 600; }
+html[data-theme="dark"] .pn-active-tab-label { color: var(--ork-text); }
 html[data-theme="dark"] .pn-persona { color: var(--ork-text-on-accent) !important; background: transparent !important; border: none !important; padding: 0 !important; border-radius: 0 !important; text-shadow: 0 1px 3px rgba(0,0,0,0.4) !important; }
 
 /* ===== About Tab ===== */
@@ -600,7 +551,7 @@ html[data-theme="dark"] .pn-persona { color: var(--ork-text-on-accent) !importan
 .pn-about-main{flex:1;min-width:0;position:relative}
 .pn-about-edit-btn{position:absolute;top:0;right:0;width:30px;height:30px;border:1px solid var(--ork-input-border);border-radius:var(--ork-radius-md);background:var(--ork-card-bg);color:var(--ork-link-bright);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;font-size:var(--ork-font-size-base);transition:background 0.15s,color 0.15s;z-index:5}
 .pn-about-edit-btn:hover,.pn-about-edit-btn:focus{background:var(--ork-btn-bright-bg);color:var(--ork-text-on-accent);border-color:var(--ork-btn-bright-bg);outline:none}
-html[data-theme="dark"] .pn-about-edit-btn{border-color:var(--ork-border);color:var(--pn-accent,#63b3ed)}
+html[data-theme="dark"] .pn-about-edit-btn{color:var(--pn-accent,#63b3ed)}
 html[data-theme="dark"] .pn-about-edit-btn:hover,html[data-theme="dark"] .pn-about-edit-btn:focus{background:var(--pn-accent,#63b3ed);color:var(--ork-card-bg);border-color:var(--pn-accent,#63b3ed)}
 .pn-about-sidebar{flex:0 0 240px}
 .pn-belt-card{background:var(--ork-bg-inset);border:1px solid var(--ork-border);border-radius:var(--ork-radius-lg);padding:14px 16px;margin-bottom:12px}
@@ -851,6 +802,7 @@ html[data-theme="dark"] .pn-hero-pride .pn-persona{text-shadow:0 0 2px rgba(0,0,
 .pn-font-card:hover{border-color:var(--ork-border-strong);background:var(--ork-card-bg)}
 .pn-font-card.pn-active{border-color:var(--pn-accent,#4299e1);box-shadow:0 0 0 2px color-mix(in srgb, var(--ork-link) 25%, transparent);background:var(--ork-alert-info-bg)}
 .pn-font-card-sample{font-size:var(--ork-font-size-xl);line-height:1.3;margin-bottom:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 4px}
+.pn-font-card.pn-active .pn-font-card-label{color:var(--ork-alert-info-text)}
 .pn-font-card-label{font-size:var(--ork-font-size-2xs);font-weight:600;color:var(--ork-text-muted);text-transform:uppercase;letter-spacing:.04em}
 /* Bonus credits on the Class Levels tab */
 .pn-bonus-badge{display:inline-flex;align-items:center;gap:4px;margin-left:6px;padding:1px 7px;border-radius:var(--ork-radius-pill);font-size:var(--ork-font-size-xs);font-weight:600;background:var(--ork-badge-gold-bg);color:var(--ork-badge-gold-text);vertical-align:middle;white-space:nowrap}
@@ -941,131 +893,77 @@ html[data-theme="dark"] .pn-hero-pride .pn-persona{text-shadow:0 0 2px rgba(0,0,
    Hero, Colors, Font, Milestones), and related previews.
    ============================================================ */
 /* About tab */
-html[data-theme="dark"] .pn-about-heading { color: var(--ork-text); }
-html[data-theme="dark"] .pn-about-content h1,
-html[data-theme="dark"] .pn-about-content h2,
-html[data-theme="dark"] .pn-about-content h3,
-html[data-theme="dark"] .pn-about-content h4,
-html[data-theme="dark"] .pn-about-content h5,
-html[data-theme="dark"] .pn-about-content h6 { color: var(--ork-text); }
-html[data-theme="dark"] .pn-about-content blockquote { color: var(--ork-text-muted); /* background: the profile-cards rule; --pn-accent flows through from the light rule */ }
-html[data-theme="dark"] .pn-about-content code { background: var(--ork-bg-tertiary); color: var(--ork-text); }
-html[data-theme="dark"] .pn-about-content pre { background: var(--ork-bg); color: var(--ork-text-strong); }
-html[data-theme="dark"] .pn-about-empty { color: var(--ork-text-muted); }
-html[data-theme="dark"] .pn-belt-group { color: var(--ork-text-muted); border-top-color: var(--ork-border); }
+html[data-theme="dark"] .pn-about-content code { color: var(--ork-text); }
+html[data-theme="dark"] .pn-about-content pre { background: var(--ork-bg); }
+html[data-theme="dark"] .pn-belt-group { border-top-color: var(--ork-border); }
 
 /* Icons tab — design modal preview + option cards */
-html[data-theme="dark"] .pn-icons-preview { background: var(--ork-bg-secondary); }
-html[data-theme="dark"] .pn-icons-preview-empty { color: var(--ork-text-muted); }
 html[data-theme="dark"] .pn-icons-option { background: var(--ork-card-bg); }
 
 /* Award-alias subtitle */
 html[data-theme="dark"] .pn-award-alias-sub { color: var(--ork-text-muted); }
 
 /* Timeline (My Milestones) */
-html[data-theme="dark"] .pn-timeline-section { border-top-color: var(--ork-border); }
-html[data-theme="dark"] .pn-timeline-heading { color: var(--ork-text); }
 html[data-theme="dark"] .pn-timeline::before { background: var(--ork-border); }
-html[data-theme="dark"] .pn-tl-empty { color: var(--ork-text-muted); }
 
 /* Design My Profile — tabs */
-html[data-theme="dark"] .pn-design-tabs { border-bottom-color: var(--ork-border); }
-html[data-theme="dark"] .pn-design-tab:hover { color: var(--ork-text); }
-html[data-theme="dark"] .pn-design-tabs-chev-left { background: linear-gradient(to right, var(--ork-card-bg) 55%, transparent); }
-html[data-theme="dark"] .pn-design-tabs-chev-right { background: linear-gradient(to left, var(--ork-card-bg) 55%, transparent); }
 html[data-theme="dark"] .pn-design-tabs-chev:hover { color: var(--pn-accent, #4299e1); }
 
 /* Design My Profile — field chrome */
-html[data-theme="dark"] .pn-design-field label { color: var(--ork-text-secondary); }
-html[data-theme="dark"] .pn-design-field textarea,
-html[data-theme="dark"] .pn-design-field input[type="text"],
-html[data-theme="dark"] .pn-design-field select { background: var(--ork-input-bg); border-color: var(--ork-input-border); color: var(--ork-text); }
-html[data-theme="dark"] .pn-design-hint { color: var(--ork-text-muted); }
 
 /* Colors tab — swatch selection indicator (flip #fff/#2d3748 contrast) */
-html[data-theme="dark"] .pn-color-swatch.pn-selected { box-shadow: 0 0 0 2px var(--ork-card-bg), 0 0 0 4px var(--ork-text); }
-html[data-theme="dark"] .pn-color-input-wrap input[type="color"] { background: var(--ork-input-bg); border-color: var(--ork-input-border); }
-html[data-theme="dark"] .pn-color-input-wrap input[type="text"] { background: var(--ork-input-bg); border-color: var(--ork-input-border); color: var(--ork-text); }
+html[data-theme="dark"] .pn-color-input-wrap input[type="color"] { background: var(--ork-input-bg); }
 
 /* Overlay-strength buttons (heraldry + gradient) */
-html[data-theme="dark"] .pn-overlay-btn { border-color: var(--ork-border); }
 html[data-theme="dark"] .pn-overlay-btn:hover { border-color: var(--ork-text-muted); }
-html[data-theme="dark"] .pn-overlay-btn.pn-active { background: var(--pn-accent, #4299e1); border-color: var(--pn-accent, #4299e1); }
 
 /* Name builder — comma toggle + constructed preview */
-html[data-theme="dark"] .pn-comma-toggle { border-color: var(--ork-border); color: var(--ork-text-muted); }
-html[data-theme="dark"] .pn-comma-toggle:hover { background: var(--ork-bg-tertiary); border-color: var(--ork-text-muted); }
+html[data-theme="dark"] .pn-comma-toggle:hover { border-color: var(--ork-text-muted); }
 html[data-theme="dark"] .pn-name-constructed { background: var(--ork-bg-tertiary); }
 
 /* Markdown preview (About tab split-pane preview) */
-html[data-theme="dark"] .pn-md-toggle-btn { border-color: var(--ork-border); }
-html[data-theme="dark"] .pn-md-preview { background: var(--ork-bg-secondary); }
 html[data-theme="dark"] .pn-md-quick-btn:hover { color: var(--ork-text); }
 
 /* Welcome tab */
-html[data-theme="dark"] .pn-welcome-hero { background: linear-gradient(135deg, var(--ork-alert-info-bg), var(--ork-soft-purple)); }
-html[data-theme="dark"] .pn-welcome-hero-text h4 { color: var(--ork-text); }
-html[data-theme="dark"] .pn-welcome-hero-text p { color: var(--ork-text-secondary); }
-html[data-theme="dark"] .pn-welcome-card { background: var(--ork-card-bg); }
-html[data-theme="dark"] .pn-welcome-mock { background: var(--ork-bg-tertiary); border-color: var(--ork-border); }
+html[data-theme="dark"] .pn-welcome-mock { background: var(--ork-bg-tertiary); }
 html[data-theme="dark"] .pn-wm-colors span { border-color: var(--ork-card-bg); }
 html[data-theme="dark"] .pn-welcome-tips { border-left-color: var(--ork-alert-warning-border); }
 html[data-theme="dark"] .pn-welcome-tips-title { color: var(--ork-badge-orange-text); }
-html[data-theme="dark"] .pn-welcome-tips ul { color: var(--ork-badge-gold-text); }
 
 /* Font picker cards */
-html[data-theme="dark"] .pn-font-card { background: var(--ork-card-bg); }
 html[data-theme="dark"] .pn-font-card:hover { background: var(--ork-bg-tertiary); border-color: var(--ork-text-muted); }
-html[data-theme="dark"] .pn-font-card.pn-active { background: var(--ork-bg-tertiary); /* --pn-accent border + ring flow through from light rule */ }
-html[data-theme="dark"] .pn-font-card-sample { color: var(--ork-text); }
 
 /* Milestones — toggle list, custom list, add form, icon picker */
-html[data-theme="dark"] .pn-ms-toggle i { color: var(--ork-text-muted); }
 html[data-theme="dark"] .pn-ms-custom-row { background: var(--ork-bg-tertiary); }
-html[data-theme="dark"] .pn-ms-custom-actions button { color: var(--ork-text-muted); }
-html[data-theme="dark"] .pn-ms-custom-actions button:hover { background: var(--ork-bg-secondary); color: var(--ork-text); }
+html[data-theme="dark"] .pn-ms-custom-actions button:hover { background: var(--ork-bg-secondary); }
 html[data-theme="dark"] .pn-ms-add-form { background: var(--ork-bg-tertiary); }
-html[data-theme="dark"] .pn-ms-add-row .pn-ms-field label { color: var(--ork-text-muted); }
 html[data-theme="dark"] .pn-ms-add-row .pn-ms-field input,
-html[data-theme="dark"] .pn-ms-add-row .pn-ms-field select { background: var(--ork-input-bg); border-color: var(--ork-input-border); color: var(--ork-text); }
-html[data-theme="dark"] .pn-ms-icon-opt { border-color: var(--ork-border); }
-html[data-theme="dark"] .pn-ms-icon-opt:hover { background: var(--ork-bg-tertiary); border-color: var(--ork-text-muted); color: var(--ork-text-secondary); }
-html[data-theme="dark"] .pn-ms-icon-opt.pn-ms-icon-active { background: var(--ork-bg-tertiary); border-color: var(--pn-accent, #4299e1); color: var(--pn-accent, #4299e1); }
+html[data-theme="dark"] .pn-ms-add-row .pn-ms-field select { background: var(--ork-input-bg); }
+html[data-theme="dark"] .pn-ms-icon-opt:hover { background: var(--ork-bg-tertiary); border-color: var(--ork-text-muted); }
 
 /* Yellow warning banners share an alert-warning palette in dark mode */
 html[data-theme="dark"] .pn-about-visibility-warn,
 html[data-theme="dark"] .pn-warn-banner,
 html[data-theme="dark"] .pn-name-custom-warn,
-html[data-theme="dark"] .pn-reconcile-banner { background: var(--ork-alert-warning-bg, #3d3300); border-color: var(--ork-alert-warning-border, #975a16); color: var(--ork-alert-warning-text, #fbd38d); }
+html[data-theme="dark"] .pn-reconcile-banner { color: var(--ork-alert-warning-text, #fbd38d); }
 html[data-theme="dark"] .pn-about-visibility-warn i,
 html[data-theme="dark"] .pn-warn-banner i,
 html[data-theme="dark"] .pn-name-custom-warn i { color: var(--ork-text-warn); }
-html[data-theme="dark"] .pn-reconcile-banner > label { color: var(--ork-alert-warning-text, #fbd38d); }
-html[data-theme="dark"] .pn-reconcile-fields { border-top-color: var(--ork-alert-warning-border, #975a16); }
 
-html[data-theme="dark"] .pn-ms-custom-wrap { border-top-color: var(--ork-border); }
 
 /* Colors-tab field labels — promote to secondary text so they stay legible */
 /* Amtpride Nameplate — dark mode */
-html[data-theme="dark"] .pn-amtpride-section { background: var(--ork-card-bg); }
-html[data-theme="dark"] .pn-amtpride-toggle:hover { background: var(--ork-wash-blue); }
-html[data-theme="dark"] .pn-amtpride-swatch.pn-selected { box-shadow: 0 0 0 2px var(--ork-card-bg), 0 0 0 3px var(--ork-text); }
 html[data-theme="dark"] .pn-amtpride-swatch[data-tip]:hover::after { background: var(--ork-text); color: var(--ork-card-bg); }
 html[data-theme="dark"] .pn-amtpride-swatch[data-tip]:hover::before { border-top-color: var(--ork-text); }
 
 /* Design modal title icon + About→Beltline toggle */
 /* .pn-modal-title-icon already uses --pn-accent via the light rule; no dark override needed */
-html[data-theme="dark"] .pn-about-beltline-toggle { border-top-color: var(--ork-border); }
-html[data-theme="dark"] .pn-about-beltline-toggle > label { color: var(--ork-text-secondary); }
 
 /* Dark-mode heads-up hint banner */
-html[data-theme="dark"] .pn-dm-hint { background: var(--ork-alert-info-bg, #1a365d); border-color: var(--ork-alert-info-border, #2a4365); border-left-color: var(--ork-link-bright); color: var(--ork-alert-info-text, #90cdf4); }
-html[data-theme="dark"] .pn-dm-hint i { color: var(--ork-link-bright); }
+html[data-theme="dark"] .pn-dm-hint { border-color: var(--ork-alert-info-border, #2a4365); color: var(--ork-alert-info-text, #90cdf4); }
 html[data-theme="dark"] .pn-dm-hint strong { color: var(--ork-text); }
 
 /* Currently-active milestones summary card */
-html[data-theme="dark"] .pn-cms-item { border-bottom-color: var(--ork-border); }
-html[data-theme="dark"] .pn-cms-line strong { color: var(--ork-text-muted); }
 
 /* ===== Dietary Preferences Card ===== */
 .dp-intro{font-size:var(--ork-font-size-sm);color:var(--ork-text-muted);line-height:1.45;margin:0 0 12px}
@@ -1087,8 +985,7 @@ html[data-theme="dark"] .pn-cms-line strong { color: var(--ork-text-muted); }
 .dp-sl-severe{background:var(--ork-badge-red-bg);color:var(--ork-badge-red-text)}
 html[data-theme="dark"] .dp-info-btn{background:var(--ork-toggle-off);}
 html[data-theme="dark"] .dp-info-btn:hover{background:var(--ork-btn-neutral-hover-bg);color:var(--ork-text-strong)}
-html[data-theme="dark"] #dp-info-pop{background:var(--ork-card-bg);border-color:var(--ork-border);color:var(--ork-text-strong)}
-html[data-theme="dark"] #dp-info-pop .dp-pop-title{color:var(--ork-text-strong)}
+html[data-theme="dark"] #dp-info-pop{color:var(--ork-text-strong)}
 html[data-theme="dark"] #dp-info-pop a{color:var(--ork-link)}
 .dp-toggles{display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px 10px;margin-bottom:2px}
 .dp-toggle-row{display:flex;align-items:center;gap:8px;cursor:pointer;padding:3px 0}
@@ -1108,10 +1005,8 @@ html[data-theme="dark"] #dp-info-pop a{color:var(--ork-link)}
 .dp-al-seg.dp-active[data-v="0"]{background:var(--ork-badge-gray-bg);color:var(--ork-badge-gray-text);box-shadow:var(--ork-shadow-raised)}
 .dp-al-seg.dp-active[data-v="1"]{background:var(--ork-badge-gold-bg);color:var(--ork-badge-gold-text);box-shadow:var(--ork-shadow-raised)}
 .dp-al-seg.dp-active[data-v="2"]{background:var(--ork-badge-red-bg);color:var(--ork-badge-red-text);box-shadow:var(--ork-shadow-raised)}
-html[data-theme="dark"] .dp-intro{color:var(--ork-text-secondary)}
 html[data-theme="dark"] .dp-al-slider{background:var(--ork-card-bg)}
 html[data-theme="dark"] .dp-al-seg.dp-active[data-v="0"]{box-shadow:none}
-html[data-theme="dark"] .dp-anon-row{border-bottom-color:var(--ork-border)}
 .dp-no-restrict-row{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:var(--ork-radius-md);background:var(--ork-bg-inset);border:1px solid var(--ork-border);margin:8px 0 12px;cursor:pointer;transition:background .15s}
 .dp-no-restrict-row:hover{background:var(--ork-bg-tertiary)}
 .dp-no-restrict-label{font-size:var(--ork-font-size-base);font-weight:600;color:var(--ork-text)}
@@ -1138,10 +1033,6 @@ a.pna-notif-msg:hover { text-decoration: underline; }
 .pna-notif-x { background: none; border: none; color: var(--ork-text-hint); font-size: var(--ork-font-size-2xl); line-height: 1; cursor: pointer; padding: 0 2px; }
 .pna-notif-x:hover { color: var(--ork-status-danger); }
 /* dark mode */
-html[data-theme="dark"] .pna-notif-head { border-color: var(--ork-border-dark); }
-html[data-theme="dark"] .pna-notif-title { color: var(--ork-text-strong); }
-html[data-theme="dark"] .pna-notif-item { border-color: var(--ork-divider); }
-html[data-theme="dark"] .pna-notif-msg { color: var(--ork-text-strong); }
 </style>
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>revised-frontend/style/revised.css?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/style/revised.css') ?>">
 <link rel="stylesheet" href="https://cdn.datatables.net/1.13.8/css/jquery.dataTables.min.css">
@@ -6224,9 +6115,6 @@ function pnaDismissAllNotifs() {
 /* Third nested scroller inside the modal body — give it a floor so it doesn't
    collapse to 179px in landscape, and a dvh pass for mobile browser chrome. */
 #pn-qt-history-panel-body { padding: 12px 14px; max-height: max(220px, 46vh); max-height: max(220px, 46dvh); overflow-y: auto; overscroll-behavior: contain; }
-html[data-theme="dark"] .pn-qt-history-panel { background: var(--ork-card-bg); }
-html[data-theme="dark"] .pn-qt-history-panel-head { border-color: var(--ork-border); }
-html[data-theme="dark"] .pn-qt-history-panel-title { color: var(--ork-text-strong); }
 .pn-qt-hist-empty { color: var(--ork-text-muted); padding: 4px 2px; }
 .pn-qt-hist-row { border: 1px solid var(--ork-border); border-radius: var(--ork-radius-lg); overflow: hidden; margin-bottom: 6px; }
 .pn-qt-hist-row.pass { border-left: 3px solid var(--ork-success-bright); }
@@ -6247,38 +6135,22 @@ html[data-theme="dark"] .pn-qt-history-panel-title { color: var(--ork-text-stron
 .pn-qt-rev-opt.correct { background: var(--ork-alert-success-bg); color: var(--ork-badge-green-text); }
 .pn-qt-rev-opt.wrong   { background: var(--ork-bg-danger-soft); color: var(--ork-badge-red-text); }
 .pn-qt-rev-opt em { font-style: normal; font-size: var(--ork-font-size-xs); text-transform: uppercase; letter-spacing: .03em; opacity: .75; }
-html[data-theme="dark"] .pn-qt-hist-detail { background: var(--ork-card-bg); }
-html[data-theme="dark"] .pn-qt-hist-score { color: var(--ork-text-strong); }
 /* Attempt-row meta: dim #718096 timestamp and light-mode pass/fail badges are
    too faint on the navy row — lift to readable brights. */
-html[data-theme="dark"] .pn-qt-hist-row.pass .pn-qt-hist-badge { color: var(--ork-badge-green-text); }
-html[data-theme="dark"] .pn-qt-hist-row.fail .pn-qt-hist-badge { color: var(--ork-badge-red-text); }
 /* Dark: clearly-filled pills with near-white text + left accent, matching the
    reeve/corpora results report — high contrast for both answer and label. */
-html[data-theme="dark"] .pn-qt-rev-opt.correct { color: var(--ork-badge-green-text); border-left: 3px solid var(--ork-alert-success-border); }
-html[data-theme="dark"] .pn-qt-rev-opt.wrong   { color: var(--ork-badge-red-text); border-left: 3px solid var(--ork-line-danger); }
-html[data-theme="dark"] .pn-qt-rev-opt em { opacity: 1; color: var(--ork-text-secondary); }
+html[data-theme="dark"] .pn-qt-rev-opt.correct { border-left: 3px solid var(--ork-alert-success-border); }
+html[data-theme="dark"] .pn-qt-rev-opt.wrong   { border-left: 3px solid var(--ork-line-danger); }
+html[data-theme="dark"] .pn-qt-rev-opt em { opacity: 1; }
 /* Un-picked options (neither correct nor the player's pick): the base #4a5568 is
    near-invisible on the navy card — lift to a readable muted grey. */
-html[data-theme="dark"] .pn-qt-rev-opt { color: var(--ork-text-muted); }
 /* Question headers: the light-mode green/red are too dark on the navy card. */
-html[data-theme="dark"] .pn-qt-rev-q.ok  .pn-qt-rev-qh { color: var(--ork-badge-green-text); }
-html[data-theme="dark"] .pn-qt-rev-q.bad .pn-qt-rev-qh { color: var(--ork-badge-red-text); }
 /* Chooser modal */
 #pn-qt-chooser-overlay .pn-modal-box { width: 720px; max-width: calc(100vw - 40px); }
 .pn-qt-chooser-prompt { font-size: var(--ork-font-size-lg); color: var(--ork-text-secondary); margin-bottom: 14px; }
 .pn-qt-chooser-empty { padding: 18px; text-align: center; color: var(--ork-text-muted); font-size: var(--ork-font-size-md); }
 
 /* Dark mode — chooser cards */
-html[data-theme="dark"] .pn-qt-card {
-	background: var(--ork-bg-secondary, #2d3748);
-	border-color: var(--ork-border, #4a5568);
-}
-html[data-theme="dark"] .pn-qt-card-title { color: var(--ork-text, #e2e8f0); }
-html[data-theme="dark"] .pn-qt-status-none    { color: var(--ork-text-muted, #a0aec0); }
-html[data-theme="dark"] .pn-qt-detail,
-html[data-theme="dark"] .pn-qt-meta { color: var(--ork-text-muted, #a0aec0); }
-html[data-theme="dark"] .pn-qt-meta strong { color: var(--ork-text, #e2e8f0); }
 html[data-theme="dark"] .pn-qt-retake-warning {
 	border-color: var(--ork-alert-danger-border);
 }
@@ -6287,8 +6159,6 @@ html[data-theme="dark"] .pn-qt-reset-retakes-btn {
 	border-color: var(--ork-badge-purple-text) !important;
 	color: var(--ork-badge-purple-text) !important;
 }
-html[data-theme="dark"] .pn-qt-chooser-prompt { color: var(--ork-text-secondary, #cbd5e0); }
-html[data-theme="dark"] .pn-qt-chooser-empty  { color: var(--ork-text-muted, #a0aec0); }
 /* Quiz modal */
 #pn-quiz-overlay .pn-modal-box { width: 640px; max-width: calc(100vw - 40px); }
 
@@ -6367,8 +6237,6 @@ html[data-theme="dark"] .pn-qt-chooser-empty  { color: var(--ork-text-muted, #a0
 .pn-quiz-begin-row { text-align: center; }
 
 /* ── Dark mode — quiz modal contents ──────────────────── */
-html[data-theme="dark"] .pn-quiz-progress         { color: var(--ork-text-muted, #a0aec0); }
-html[data-theme="dark"] .pn-quiz-progress-score   { color: var(--ork-text-muted, #a0aec0); }
 /* Done/current need brighter fills on the dark modal — the light-mode green/blue
    and the faint current-glow wash out against #2d3748, so you can't tell which
    question you're on. */
@@ -6385,52 +6253,23 @@ html[data-theme="dark"] .pn-quiz-progress-score   { color: var(--ork-text-muted,
 /* "Select all that apply" hint — color moved off the inline style so dark mode
    can lift it off the too-dark #4a5568 it used to hard-code. */
 .pn-quiz-multi-hint { color: var(--ork-text-secondary); }
-html[data-theme="dark"] .pn-quiz-q-text {
-	color: var(--ork-text, #e2e8f0);
-	border-bottom-color: var(--ork-border, #4a5568);
-}
 html[data-theme="dark"] .pn-quiz-answer-label {
 	background: var(--ork-bg-tertiary, #374151);
-	border-color: var(--ork-border, #4a5568);
-	color: var(--ork-text, #e2e8f0);
 }
 html[data-theme="dark"] .pn-quiz-answer-radio { border-color: var(--ork-border-strong); }
-html[data-theme="dark"] .pn-quiz-answer-label:hover:not(.pn-quiz-disabled):not(.pn-quiz-correct):not(.pn-quiz-wrong) {
-	background: var(--ork-bg-secondary);
-	border-color: var(--ork-line-info);
-}
-html[data-theme="dark"] .pn-quiz-answer-label:hover:not(.pn-quiz-disabled):not(.pn-quiz-correct):not(.pn-quiz-wrong) .pn-quiz-answer-radio { border-color: var(--ork-link); }
-html[data-theme="dark"] .pn-quiz-answer-label.pn-quiz-selected:not(.pn-quiz-correct):not(.pn-quiz-wrong) {
-	background: var(--ork-alert-info-bg);
-	border-color: var(--ork-link);
-}
-html[data-theme="dark"] .pn-quiz-answer-label.pn-quiz-selected:not(.pn-quiz-correct):not(.pn-quiz-wrong) .pn-quiz-answer-radio { border-color: var(--ork-link); }
 html[data-theme="dark"] .pn-quiz-answer-label.pn-quiz-correct {
 	background: var(--ork-alert-success-bg);
-	border-color: var(--ork-success-bright);
-	color: var(--ork-badge-green-text);
 }
 html[data-theme="dark"] .pn-quiz-answer-label.pn-quiz-wrong {
 	background: var(--ork-bg-danger-soft);
-	border-color: var(--ork-red-danger);
-	color: var(--ork-badge-red-text);
 }
 /* Result view */
-html[data-theme="dark"] .pn-quiz-result-score     { color: var(--ork-text, #e2e8f0); }
-html[data-theme="dark"] .pn-quiz-result-breakdown { color: var(--ork-text-secondary, #cbd5e0); }
-html[data-theme="dark"] .pn-quiz-result-detail    { color: var(--ork-text-muted, #a0aec0); }
 /* Instructions / loading / error */
-html[data-theme="dark"] .pn-quiz-loading { color: var(--ork-text-muted, #a0aec0); }
-html[data-theme="dark"] .pn-quiz-error-msg {
-	background: var(--ork-alert-danger-bg);
-}
 html[data-theme="dark"] .pn-quiz-instructions-body {
 	border-color: var(--ork-input-focus);
 	border-left-color: var(--ork-input-focus);
 	color: var(--ork-alert-info-text);
 }
-html[data-theme="dark"] .pn-quiz-instructions-meta { color: var(--ork-text-muted, #a0aec0); }
-html[data-theme="dark"] .pn-quiz-instructions-meta strong { color: var(--ork-text, #e2e8f0); }
 /* Report-question form inside the quiz modal. Styling lives here rather than
    inline so the mobile block immediately below can override it — same specificity,
    so it only wins by coming later in this stylesheet. */
@@ -6447,14 +6286,7 @@ html[data-theme="dark"] .pn-quiz-instructions-meta strong { color: var(--ork-tex
 #pn-quiz-report-submit { margin-left: 6px; font-size: var(--ork-font-size-base); }
 #pn-quiz-report-cancel { margin-left: 4px; font-size: var(--ork-font-size-base); }
 #pn-quiz-report-thanks { font-size: var(--ork-font-size-base); color: var(--ork-status-success); }
-html[data-theme="dark"] #pn-quiz-report-reason,
-html[data-theme="dark"] #pn-quiz-report-comment {
-	background: var(--ork-input-bg, #374151);
-	border-color: var(--ork-input-border, #4a5568);
-	color: var(--ork-text, #e2e8f0);
-}
 /* #276749 on the dark card is 1.80:1 — the only success signal for a report. */
-html[data-theme="dark"] #pn-quiz-report-thanks { color: var(--ork-success-bright); }
 @media (max-width: 600px) {
 	/* Report form — a native select takes its width from its longest option, which
 	   ran 105px past the modal on a 320px viewport; 16px also stops iOS zooming on focus. */
@@ -6484,8 +6316,6 @@ html[data-theme="dark"] #pn-quiz-report-thanks { color: var(--ork-success-bright
 		margin: 12px -20px -20px; padding: 10px 20px 20px;
 		background: var(--ork-card-bg); box-shadow: var(--ork-shadow-bar);
 	}
-	html[data-theme="dark"] #pn-quiz-overlay #pn-quiz-multi-submit-row,
-	html[data-theme="dark"] #pn-quiz-overlay .pn-quiz-nav.pn-quiz-nav-pinned { background: var(--ork-card-bg, #2d3748); }
 	/* Don't nest a third scroll region inside a 291px modal body. */
 	#pn-qt-history-panel-body { max-height: none; overflow-y: visible; }
 }
@@ -7498,7 +7328,7 @@ function pnOpenTestChooser() {
 			}
 			var html = '';
 			attempt.Questions.forEach(function(q, i) {
-				var archived = (q.Archived ? ' <span style="font-size:var(--ork-font-size-xs);font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:var(--ork-badge-yellow-text);background:var(--ork-badge-yellow-bg);padding:1px 6px;border-radius:var(--ork-radius-sm);margin-left:4px;white-space:nowrap;">Archived</span>' : '') + (q.NotInLiveSet ? ' <span style="font-size:var(--ork-font-size-2xs);font-weight:600;text-transform:uppercase;letter-spacing:.03em;color:var(--ork-text-muted);background:var(--ork-bg-secondary);border:1px solid var(--ork-divider);padding:0 6px;border-radius:var(--ork-radius-sm);margin-left:4px;white-space:nowrap;">Not in current test</span>' : '');
+				var archived = (q.Archived ? ' <span style="font-size:var(--ork-font-size-xs);font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:var(--ork-badge-gold-text);background:var(--ork-badge-gold-bg);padding:1px 6px;border-radius:var(--ork-radius-sm);margin-left:4px;white-space:nowrap;">Archived</span>' : '') + (q.NotInLiveSet ? ' <span style="font-size:var(--ork-font-size-2xs);font-weight:600;text-transform:uppercase;letter-spacing:.03em;color:var(--ork-text-muted);background:var(--ork-bg-secondary);border:1px solid var(--ork-divider);padding:0 6px;border-radius:var(--ork-radius-sm);margin-left:4px;white-space:nowrap;">Not in current test</span>' : '');
 				html += '<div class="pn-qt-rev-q ' + (q.Correct ? 'ok' : 'bad') + '">';
 				html += '<div class="pn-qt-rev-qh">' + (q.Correct ? '✓' : '✗') + ' ' + (i + 1) + '. ' + esc(q.QuestionText) + archived + '</div>';
 				(q.Options || []).forEach(function(o) {

@@ -803,11 +803,7 @@ html[data-theme="dark"] .rp-content {
 
 /* rp-header title heading reset (fight orkui.css h1-h6 dark override) */
 html[data-theme="dark"] .rp-header-title {
-  background-color: transparent !important;
-  border: none !important;
   padding: 0 !important;
-  color: var(--ork-text-on-accent) !important;
-  text-shadow: 0 1px 3px rgba(0,0,0,0.25) !important;
 }
 
 /* Attendance form card */
@@ -841,7 +837,6 @@ html[data-theme="dark"] .att-no-records,
 html[data-theme="dark"] .att-records-area {
   background: var(--ork-card-bg);
   border-color: var(--ork-border);
-  color: var(--ork-text-strong);
 }
 
 /* Report table area */
@@ -858,11 +853,7 @@ html[data-theme="dark"] .rp-table-area table.dataTable tbody tr:hover > td {
   background: var(--ork-surface-hover);
 }
 /* Sidebar */
-html[data-theme="dark"] .rp-sidebar {
-  background: transparent;
-}
 html[data-theme="dark"] .rp-filter-card {
-  background: var(--ork-card-bg);
   border-color: var(--ork-border);
 }
 html[data-theme="dark"] .rp-filter-card-header,
@@ -872,9 +863,6 @@ html[data-theme="dark"] .be-view-btn {
   color: var(--ork-text-muted);
 }
 html[data-theme="dark"] button.rp-filter-card-header:hover { color: var(--ork-text-strong); }
-html[data-theme="dark"] .rp-col-guide-name {
-  color: var(--ork-text-strong);
-}
 html[data-theme="dark"] .rp-col-guide-desc {
   color: var(--ork-text-muted);
 }
@@ -999,7 +987,6 @@ html[data-theme="dark"] .dtfc-fixed-start tbody tr.rp-row-suspended:hover td {
 /* Filter pills */
 html[data-theme="dark"] .rp-filter-pill {
   background: transparent;
-  border-color: var(--ork-border, #4a5568);
   color: var(--ork-text-secondary, #94a3b8);
 }
 html[data-theme="dark"] .rp-filter-pill:hover:not(.active) {
@@ -1041,12 +1028,6 @@ html[data-theme="dark"] .lg-search-bar input {
 html[data-theme="dark"] .rp-form-input:focus {
   border-color: var(--ork-report-accent);
 }
-html[data-theme="dark"] .rp-form-group label {
-  color: var(--rp-text-muted);
-}
-html[data-theme="dark"] .rp-form-check {
-  color: var(--rp-text-body);
-}
 html[data-theme="dark"] .rp-btn-run {
   background: var(--ork-report-fill);
 }
@@ -1073,16 +1054,8 @@ html[data-theme="dark"] .rp-context {
 html[data-theme="dark"] .rp-context-icon {
   color: var(--ork-link);
 }
-html[data-theme="dark"] .rp-btn-ghost {
-  color: var(--ork-on-dark);
-  border-color: var(--ork-glass-line);
-}
 /* Links styled as buttons: keep the dark link blue off the coloured header */
 html[data-theme="dark"] #theme_container a.rp-btn-ghost:not(.lg-sc-btn) { color: var(--ork-text-on-accent); }
-html[data-theme="dark"] .rp-btn-ghost:hover {
-  background: var(--ork-glass);
-  color: var(--ork-text-on-accent);
-}
 /* Qualified with #theme_container so these outrank default.theme's
    `html[data-theme="dark"] #theme_container a` (1,1,2) — chips render as
    anchors on most consumers and would otherwise repaint to #63b3ed. */
@@ -1211,7 +1184,6 @@ html[data-theme="dark"] .pdm-table td {
 }
 html[data-theme="dark"] .pdm-table td.pdm-rowhead {
   background: var(--ork-card-bg);
-  color: var(--ork-text-strong);
 }
 html[data-theme="dark"] .pdm-table td.pdm-rowhead a {
   color: var(--rp-accent);
@@ -1222,7 +1194,6 @@ html[data-theme="dark"] .pdm-table td.pdm-location {
 }
 html[data-theme="dark"] .pdm-table th.pdm-colhead {
   background: var(--ork-card-bg);
-  color: var(--ork-text-strong);
 }
 html[data-theme="dark"] .pdm-table td.pdm-self {
   background: var(--ork-bg-tertiary);
@@ -1381,9 +1352,6 @@ html[data-theme="dark"] .lg-search-bar label {
 html[data-theme="dark"] .lg-age {
   background: hsl(calc(120 * (1 - var(--lg-age))) 55% 26%);
 }
-html[data-theme="dark"] .lg-age[data-date=""] {
-  background: none;
-}
 
 /* ── Ladder Award Grid: New Players box ── */
 .lg-new-box {
@@ -1476,22 +1444,6 @@ html[data-theme="dark"] .lg-sc-tip {
 }
 /* The dark .rp-btn-ghost rules would otherwise leave pale text on the white button,
    and the dark ghost hover's translucent fill would put dark text on a dark button. */
-html[data-theme="dark"] .rp-btn-ghost.lg-sc-btn {
-  background: #fff; /* color-ok: white button on the report header */
-  border-color: #fff; /* color-ok: white button on the report header */
-  color: #1e1b4b; /* color-ok: white button on the report header */
-}
-html[data-theme="dark"] .rp-btn-ghost.lg-sc-btn:hover {
-  background: #eef2ff; /* color-ok: white button on the report header */
-  border-color: #fff; /* color-ok: white button on the report header */
-  color: #1e1b4b; /* color-ok: white button on the report header */
-}
-html[data-theme="dark"] .rp-btn-ghost.lg-sc-btn.lg-sc-btn-on,
-html[data-theme="dark"] .rp-btn-ghost.lg-sc-btn.lg-sc-btn-on:hover {
-  background: var(--ork-btn-success-bg);
-  border-color: var(--ork-btn-success-bg);
-  color: var(--ork-text-on-accent);
-}
 
 /* Messages: page notice and card notice */
 .lg-sc-msg {
@@ -1524,9 +1476,6 @@ html[data-theme="dark"] .lg-sc-msg.lg-sc-msg-error {
   cursor: pointer;
   font-size: var(--ork-font-size-sm);
   padding: 0 2px;
-}
-html[data-theme="dark"] .lg-sc-msg {
-  border-bottom-color: var(--ork-report-line);
 }
 
 /* Bar under the header */
@@ -1610,14 +1559,6 @@ html[data-theme="dark"] .lg-sc-on .lg-table tbody td.lg-col-award:hover {
 .rp-root table.lg-table tbody tr:nth-child(n) td.lg-sc-gray.lg-col-award .lg-cell-rank,
 .rp-root table.lg-table tbody tr:nth-child(n) td.lg-sc-gray.lg-col-award .lg-cell-master,
 .rp-root table.lg-table tbody tr:nth-child(n) td.lg-sc-gray.lg-col-award .lg-cell-empty {
-  color: var(--ork-text-muted);
-}
-html[data-theme="dark"] .rp-root table.lg-table tbody tr:nth-child(n) td.lg-sc-gray.lg-col-award {
-  background: var(--ork-bg-tertiary) !important;
-}
-html[data-theme="dark"] .rp-root table.lg-table tbody tr:nth-child(n) td.lg-sc-gray.lg-col-award .lg-cell-rank,
-html[data-theme="dark"] .rp-root table.lg-table tbody tr:nth-child(n) td.lg-sc-gray.lg-col-award .lg-cell-master,
-html[data-theme="dark"] .rp-root table.lg-table tbody tr:nth-child(n) td.lg-sc-gray.lg-col-award .lg-cell-empty {
   color: var(--ork-text-muted);
 }
 
@@ -1845,9 +1786,6 @@ html[data-theme="dark"] .lg-sc-r {
 html[data-theme="dark"] .lg-sc-row:nth-child(even) {
   background: var(--ork-bg-tertiary);
 }
-html[data-theme="dark"] .lg-sc-row-x:hover:not(:disabled) {
-  color: var(--ork-status-danger);
-}
 
 /* Minimized card */
 .lg-sc-fab {
@@ -2004,17 +1942,6 @@ html[data-theme="dark"] .lg-sc-row-x:hover:not(:disabled) {
   color: var(--ork-status-danger);
   font-size: var(--ork-font-size-sm);
 }
-html[data-theme="dark"] .lg-sc-choice button.lg-sc-choice-sel,
-html[data-theme="dark"] .lg-sc-field label.lg-sc-mode-opt.lg-sc-mode-sel {
-  border-color: var(--ork-report-accent);
-  background: var(--ork-report-tint);
-}
-html[data-theme="dark"] .lg-sc-field label.lg-sc-mode-opt.lg-sc-mode-sel {
-  box-shadow: 0 0 0 1px var(--ork-report-accent);
-}
-html[data-theme="dark"] .lg-sc-mode-opt:focus-within {
-  outline-color: var(--ork-report-accent);
-}
 
 /* Flatpickr calendar in the modal */
 html[data-theme="dark"] .flatpickr-calendar.lg-sc-fp {
@@ -2152,11 +2079,6 @@ html[data-theme="dark"] .rp-stat-tip-text {
     color: var(--ork-bg, #1a202c);
     box-shadow: var(--ork-shadow-tooltip);
 }
-html[data-theme="dark"] .rp-view-btn {
-    background: var(--ork-card-bg, #2d3748);
-    color: var(--ork-text-secondary, #cbd5e0);
-    border-color: var(--ork-border, #4a5568);
-}
 html[data-theme="dark"] .rp-view-btn:hover {
     background: var(--ork-bg-tertiary, #374151);
     border-color: var(--ork-border-dark, #718096);
@@ -2164,7 +2086,6 @@ html[data-theme="dark"] .rp-view-btn:hover {
 html[data-theme="dark"] .rp-view-btn-active,
 html[data-theme="dark"] .rp-view-btn-active:hover {
     background: var(--ork-report-fill);
-    color: var(--ork-text-on-accent);
     border-color: var(--ork-report-fill);
 }
 

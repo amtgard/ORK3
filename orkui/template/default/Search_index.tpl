@@ -18,9 +18,6 @@
 	font-size:var(--ork-font-size-4xl); font-weight:700; color:var(--ork-text); margin:0;
 	background:transparent; border:none; padding:0; border-radius:0; text-shadow:none;
 }
-html[data-theme="dark"] .sr-header-title {
-	background:transparent; border:none; color:var(--ork-text-strong); text-shadow:none;
-}
 .sr-header-sub { font-size:var(--ork-font-size-base); color:var(--ork-text-on-ground); margin-top:1px; }
 
 /* ── Search bar ── */
@@ -143,22 +140,10 @@ html[data-theme="dark"] .sr-header-title {
 	.sr-table td:first-child { display:none; } /* hide Kingdom on mobile */
 }
 
-html[data-theme="dark"] .sr-search-card,
-html[data-theme="dark"] .sr-results-card { background: var(--ork-bg-secondary); border-color: var(--ork-border); }
-html[data-theme="dark"] .sr-results-header { background: var(--ork-bg-tertiary); border-color: var(--ork-border); }
-html[data-theme="dark"] .sr-results-title { color: var(--ork-text); }
-html[data-theme="dark"] .sr-results-count { background: var(--ork-bg-tertiary); color: var(--ork-text-muted); }
-html[data-theme="dark"] .sr-search-label { color: var(--ork-text-secondary); }
-html[data-theme="dark"] .sr-search-input { background: var(--ork-bg); border-color: var(--ork-border); color: var(--ork-text); }
-html[data-theme="dark"] .sr-search-hint { color: var(--ork-text-muted); }
+html[data-theme="dark"] .sr-results-header { background: var(--ork-bg-tertiary); }
+html[data-theme="dark"] .sr-search-input { background: var(--ork-bg); }
 html[data-theme="dark"] .sr-table thead tr { background: var(--ork-bg-tertiary); }
-html[data-theme="dark"] .sr-table th { color: var(--ork-text-muted); border-color: var(--ork-border); }
-html[data-theme="dark"] .sr-table td { color: var(--ork-text-secondary); border-color: var(--ork-border); }
 html[data-theme="dark"] .sr-table tbody tr:hover { background: var(--ork-bg-tertiary); }
-html[data-theme="dark"] .sr-table tbody tr:hover td { color: var(--ork-text); }
-html[data-theme="dark"] .sr-player-name { color: var(--ork-text); }
-html[data-theme="dark"] .sr-row-inactive td { color: var(--ork-text-muted); }
-html[data-theme="dark"] .sr-row-inactive:hover td { color: var(--ork-text-secondary); }
 
 </style>
 

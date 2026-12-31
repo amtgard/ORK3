@@ -121,7 +121,6 @@ $humanize_days = function($days) {
 .recap-digest a { color: var(--ork-link); text-decoration: none; font-weight: 500; }
 .recap-digest a:hover { text-decoration: underline; }
 .recap-trend { margin: 0.5em 0 0; color: var(--ork-text-on-ground); font-size: 0.9em; }
-html[data-theme="dark"] .recap-trend { color: var(--ork-text-on-ground); }
 
 .recap-tip { position: relative; display: inline-block; color: var(--ork-text-hint);
 	cursor: help; margin-left: 6px; vertical-align: middle; font-size: 0.85em; }
@@ -192,53 +191,23 @@ html[data-theme="dark"] .recap-trend { color: var(--ork-text-on-ground); }
 .recap-share-btn:hover { background: var(--ork-bg-secondary); border-color: var(--ork-border-strong); }
 .recap-share-btn:disabled { cursor: default; }
 .recap-share-btn .fas { color: var(--ork-star); }
-html[data-theme="dark"] .recap-actions { color: var(--ork-text-secondary); }
 html[data-theme="dark"] .recap-scope-picker select,
 html[data-theme="dark"] .recap-share-btn {
-	background: var(--ork-card-bg); color: var(--ork-text-strong); border-color: var(--ork-border); }
+	background: var(--ork-card-bg); }
 html[data-theme="dark"] .recap-scope-picker select:hover,
 html[data-theme="dark"] .recap-share-btn:hover {
-	background: var(--ork-btn-secondary-hover-bg); border-color: var(--ork-border-strong); }
+	background: var(--ork-btn-secondary-hover-bg); }
 
 /* Dark mode — match the palette used in default.theme (#1a202c body, #2d3748 cards) */
-html[data-theme="dark"] .recap-root { color: var(--ork-text-strong); }
-html[data-theme="dark"] .recap-root h1, html[data-theme="dark"] .recap-root h2 { background: transparent; border: none; }
 /* Dark keeps its original layout: no paper surface, sections sit on the page */
 html[data-theme="dark"] .recap-root { background: transparent; border-color: transparent; box-shadow: none;
 	padding-inline: 1em; padding-bottom: 0; }
-html[data-theme="dark"] .recap-hero { border-bottom-color: var(--ork-divider); }
-html[data-theme="dark"] .recap-hero-eyebrow { color: var(--ork-status-warning); }
-html[data-theme="dark"] .recap-hero h1 { color: var(--ork-text-strong); }
-html[data-theme="dark"] .recap-hero-sub { color: var(--ork-text-on-ground); }
-html[data-theme="dark"] .recap-hero-link { color: var(--ork-link); }
-html[data-theme="dark"] .recap-section { background: var(--ork-card-bg); border-color: var(--ork-border);
+html[data-theme="dark"] .recap-section {
 	box-shadow: var(--ork-shadow-tile); }
-html[data-theme="dark"] .recap-section h2 { color: var(--ork-text-strong); }
-html[data-theme="dark"] .recap-section h2 .recap-section-icon {
-	background: var(--ork-badge-gold-bg); color: var(--ork-badge-gold-text); }
-html[data-theme="dark"] .recap-section li { border-bottom-color: var(--ork-divider); }
-html[data-theme="dark"] .recap-section a { color: var(--ork-link); }
 html[data-theme="dark"] .recap-section a:hover { color: var(--ork-link-bright); }
-html[data-theme="dark"] .recap-rank { color: var(--ork-status-warning); }
-html[data-theme="dark"] .recap-count,
-html[data-theme="dark"] .recap-muted { color: var(--ork-text-muted); }
-html[data-theme="dark"] .recap-digest { color: var(--ork-text-secondary); }
-html[data-theme="dark"] .recap-digest strong { color: var(--ork-text-strong); }
-html[data-theme="dark"] .recap-digest a { color: var(--ork-link); }
-html[data-theme="dark"] .recap-section details { border-top-color: var(--ork-border); }
-html[data-theme="dark"] .recap-section details summary { color: var(--ork-text-muted); }
 html[data-theme="dark"] .recap-section details summary:hover { color: var(--ork-text-secondary); }
 html[data-theme="dark"] .recap-section details summary::before { color: var(--ork-star); }
-html[data-theme="dark"] .recap-empty { background: var(--ork-card-bg); border-color: var(--ork-border); color: var(--ork-text-muted); }
-html[data-theme="dark"] .recap-nav { background: var(--ork-card-bg); border-color: var(--ork-border); }
-html[data-theme="dark"] .recap-nav a { color: var(--ork-link); }
 html[data-theme="dark"] .recap-nav a:hover { color: var(--ork-link-bright); }
-html[data-theme="dark"] .recap-nav .recap-nav-mid { color: var(--ork-text-lighter); }
-html[data-theme="dark"] .recap-archive { background: var(--ork-card-bg); border-color: var(--ork-border); color: var(--ork-text-muted); }
-html[data-theme="dark"] .recap-archive a { color: var(--ork-link); }
-html[data-theme="dark"] .recap-archive a.current { color: var(--ork-status-warning); }
-html[data-theme="dark"] .recap-foot,
-html[data-theme="dark"] .recap-foot a { color: var(--ork-text-on-ground); }
 </style>
 
 <div class="recap-root">

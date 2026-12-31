@@ -393,7 +393,6 @@ function _cp_trend($cur, $prev, $fmt = 'number') {
 .cp-field-ac .kn-ac-results { position: absolute; left: 0; right: 0; z-index: 9999; }
 .cp-mp-cascade { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:6px; }
 .cp-mp-cascade-sel { flex:1 1 140px; min-width:0; font-size:var(--ork-font-size-sm); padding:6px 8px; border:1px solid var(--ork-input-border); border-radius:var(--ork-radius-md); background:var(--ork-input-bg); color:var(--ork-text-secondary); }
-html[data-theme="dark"] .cp-mp-cascade-sel { background: var(--ork-input-bg); color: var(--ork-text); border-color: var(--ork-input-border); }
 /* Feedback */
 .cp-feedback { padding: 10px 14px; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-base); font-weight: 500; margin-bottom: 14px; display: none; }
 .cp-feedback-ok  { background: var(--ork-badge-green-bg); color: var(--ork-status-success); border: 1px solid var(--ork-alert-success-border); }
@@ -408,22 +407,9 @@ html[data-theme="dark"] .cp-mp-cascade-sel { background: var(--ork-input-bg); co
 /* =====================================================
    DARK MODE — Admin award modals (.cp-*)
    ===================================================== */
-html[data-theme="dark"] .cp-modal-box { border-color: var(--ork-border); color: var(--ork-text); }
-html[data-theme="dark"] .cp-modal-header { border-bottom-color: var(--ork-border); }
-html[data-theme="dark"] .cp-modal-title { color: var(--ork-text); }
-html[data-theme="dark"] .cp-modal-close { color: var(--ork-text-muted); }
-html[data-theme="dark"] .cp-modal-close:hover { color: var(--ork-text); }
-html[data-theme="dark"] .cp-modal-footer { border-top-color: var(--ork-border); }
-html[data-theme="dark"] .cp-field label { color: var(--ork-text-secondary); }
-html[data-theme="dark"] .cp-radio-group label { color: var(--ork-text); }
-html[data-theme="dark"] .cp-field input[type=text], html[data-theme="dark"] .cp-field input[type=email],
-html[data-theme="dark"] .cp-field input[type=password], html[data-theme="dark"] .cp-field input[type=date],
-html[data-theme="dark"] .cp-field select, html[data-theme="dark"] .cp-field textarea {
-  background: var(--ork-input-bg); border-color: var(--ork-input-border); color: var(--ork-text);
-}
+html[data-theme="dark"] .cp-modal-box { border-color: var(--ork-border); }
 html[data-theme="dark"] .cp-feedback-ok  { background: var(--ork-alert-success-bg); }
-html[data-theme="dark"] .cp-feedback-err { background: var(--ork-alert-danger-bg); }
-html[data-theme="dark"] .cp-warning { background: var(--ork-badge-gold-bg); color: var(--ork-badge-orange-text); }
+html[data-theme="dark"] .cp-warning { color: var(--ork-badge-orange-text); }
 </style>
 
 <!-- ---- Create Player ---- -->

@@ -65,9 +65,6 @@ $atKingdomCount = count($atKingdomIds);
 	background:transparent; border:none; padding:0; border-radius:0;
 	text-shadow:none;
 }
-html[data-theme="dark"] .at-header-title {
-	background:transparent; border:none; color:var(--ork-text-strong); text-shadow:none;
-}
 .at-header-sub { font-size:var(--ork-font-size-base); color:var(--ork-text-on-ground); margin-top:1px; }
 
 /* ── Stats bar ── */

@@ -37,9 +37,7 @@
 .ap-guide-link:focus-visible { outline:2px solid var(--ork-success-bright); outline-offset:2px; }
 .ap-guide-note { font-size:var(--ork-font-size-base); color:var(--rp-text-body); }
 /* !important answers orkui.css's global dark link tint, as .pn-crumb does (project pattern). */
-html[data-theme="dark"] .ap-guide-link { background:var(--ork-btn-success-bg); color:var(--ork-text-on-accent) !important; box-shadow:0 0 0 0 color-mix(in srgb, var(--ork-success-bright) 50%, transparent); }
-html[data-theme="dark"] .ap-guide-link strong { color:var(--ork-text-on-accent); }
-html[data-theme="dark"] .ap-guide-link:hover { background:var(--ork-btn-success-hover-bg); color:var(--ork-text-on-accent) !important; }
+html[data-theme="dark"] .ap-guide-link:hover { color:var(--ork-text-on-accent) !important; }
 html[data-theme="dark"] .ap-guide-note { color:var(--ork-text-secondary); }
 @keyframes ap-guide-pulse { 0% { box-shadow:0 0 0 0 color-mix(in srgb, var(--ork-success-bright) 50%, transparent); } 70% { box-shadow:0 0 0 12px transparent; } 100% { box-shadow:0 0 0 0 transparent; } }
 @media (prefers-reduced-motion: reduce) { .ap-guide-link { animation:none; } }
@@ -81,23 +79,19 @@ html[data-theme="dark"] .ap-guide-note { color:var(--ork-text-secondary); }
 /* =====================================================
    DARK MODE
    ===================================================== */
-html[data-theme="dark"] .ap-card-header { background:var(--ork-bg-secondary); border-bottom-color:var(--ork-border); color:var(--ork-text-muted); }
-html[data-theme="dark"] .ap-field input { background:var(--ork-input-bg); border-color:var(--ork-input-border); color:var(--ork-text); }
+html[data-theme="dark"] .ap-card-header { background:var(--ork-bg-secondary); color:var(--ork-text-muted); }
 html[data-theme="dark"] .ap-section { color:var(--ork-text-secondary); border-bottom-color:var(--ork-border); }
 html[data-theme="dark"] .ap-explainer { background:var(--ork-alert-success-bg); border-color:var(--ork-alert-success-border); color:var(--ork-text-secondary); }
-html[data-theme="dark"] .ap-table th { background:var(--ork-bg-secondary); border-bottom-color:var(--ork-border); color:var(--ork-text-muted); text-shadow:none; }
-html[data-theme="dark"] .ap-table td { border-bottom-color:var(--ork-border); color:var(--ork-text-secondary); }
+html[data-theme="dark"] .ap-table th { background:var(--ork-bg-secondary); color:var(--ork-text-muted); }
+html[data-theme="dark"] .ap-table td { color:var(--ork-text-secondary); }
 html[data-theme="dark"] .ap-table tr:hover td { background:var(--ork-bg-tertiary); }
 html[data-theme="dark"] .ap-role-admin { background:var(--ork-bg-danger-soft); }
-html[data-theme="dark"] .ap-del { border-color:var(--ork-line-danger); color:var(--ork-status-danger); }
 html[data-theme="dark"] .ap-del:hover { background:var(--ork-wash-red); }
-html[data-theme="dark"] .ap-del.ap-del-confirm { background:var(--ork-btn-danger-bg); border-color:var(--ork-btn-danger-bg); color:var(--ork-text-on-accent); }
+html[data-theme="dark"] .ap-del.ap-del-confirm { background:var(--ork-btn-danger-bg); border-color:var(--ork-btn-danger-bg); }
 html[data-theme="dark"] .ap-empty { color:var(--ork-text-muted); }
-html[data-theme="dark"] .kn-ac-results { border-color:var(--ork-border); }
-html[data-theme="dark"] .kn-ac-item { border-bottom-color:var(--ork-border); }
 html[data-theme="dark"] .kn-ac-item:hover, html[data-theme="dark"] .kn-ac-item.kn-ac-focused { background:var(--ork-bg-tertiary); color:var(--ork-link-bright); }
-html[data-theme="dark"] .gp-kd-tile { background:var(--ork-card-bg); border-color:var(--ork-border); color:var(--ork-text-secondary); }
-html[data-theme="dark"] .gp-kd-tile:hover { border-color:var(--rp-accent); box-shadow:var(--ork-shadow-card-hover); color:var(--ork-text); }
+html[data-theme="dark"] .gp-kd-tile { color:var(--ork-text-secondary); }
+html[data-theme="dark"] .gp-kd-tile:hover { color:var(--ork-text); }
 </style>
 
 <div class="rp-root">

@@ -382,7 +382,6 @@
 .ev-modal-footer .ev-btn-outline:hover { background: var(--ork-bg-inset); }
 .ev-modal-footer .ev-sched-delete-btn { color: var(--ork-status-danger); border-color: var(--ork-status-danger); margin-right: 8px; }
 .ev-modal-footer .ev-sched-delete-btn:hover { background: var(--ork-wash-red); }
-html[data-theme="dark"] .ev-modal-footer .ev-sched-delete-btn:hover { background: var(--ork-wash-red); }
 .ev-img-modal .ev-btn-white { background: var(--ork-btn-bright-hover-bg); color: var(--ork-text-on-accent); border: 1px solid var(--ork-accent); }
 .ev-img-modal .ev-btn-white:hover { background: var(--ork-blue-primary); border-color: var(--ork-btn-primary-bg); }
 html[data-theme="dark"] .ev-img-modal .ev-btn-outline,
@@ -424,21 +423,13 @@ html[data-theme="dark"] .ev-img-modal .ev-btn-white:hover { background: var(--or
 /* ==============================================   DARK MODE — Eventnew components
    ===================================================== */
 html[data-theme="dark"] .ev-checkin-locked i { color: var(--ork-alert-warning-border); }
-html[data-theme="dark"] .ev-icon-btn { background: var(--ork-bg-secondary); border-color: var(--ork-border); color: var(--ork-text-secondary); }
-html[data-theme="dark"] .ev-icon-btn:hover { background: var(--ork-bg-tertiary); border-color: var(--ork-border); }
 html[data-theme="dark"] .ev-modal-btn-delete { background: var(--ork-alert-danger-bg); border-color: var(--ork-line-danger); color: var(--ork-badge-red-text); }
 html[data-theme="dark"] .ev-modal-btn-delete:hover:not(:disabled) { background: var(--ork-btn-danger-hover-bg); }
-html[data-theme="dark"] .ev-img-modal-header { background: var(--ork-bg-secondary); border-bottom-color: var(--ork-border); }
-html[data-theme="dark"] .ev-upload-area { border-color: var(--ork-border); color: var(--ork-text-secondary); background: var(--ork-bg-secondary); }
+html[data-theme="dark"] .ev-img-modal-header { background: var(--ork-bg-secondary); }
+html[data-theme="dark"] .ev-upload-area { background: var(--ork-bg-secondary); }
 html[data-theme="dark"] .ev-upload-area:hover { border-color: var(--ork-link); background: var(--ork-bg-tertiary); }
-html[data-theme="dark"] .ev-upload-icon { color: var(--ork-text-muted); }
 html[data-theme="dark"] .ev-img-form-error { border-color: var(--ork-line-danger); color: var(--ork-badge-red-text); }
-html[data-theme="dark"] .ev-modal-error   { color: var(--ork-badge-red-text); }
 html[data-theme="dark"] .ev-fp-title { background: var(--ork-bg-navy); color: var(--ork-link-bright); }
-html[data-theme="dark"] .att-edit-label { color: var(--ork-text-muted); }
-html[data-theme="dark"] .att-edit-input, html[data-theme="dark"] .att-edit-select { background: var(--ork-input-bg); border-color: var(--ork-input-border); color: var(--ork-text); }
-html[data-theme="dark"] .att-edit-modal-footer { border-top-color: var(--ork-border); }
-html[data-theme="dark"] .att-edit-btn-cancel { background: var(--ork-bg-secondary); }
 /* RSVP table: sign-in credits input + waivered tooltip (PR #454) */
 html[data-theme="dark"] #ev-rsvp-credits {
 	background: var(--ork-input-bg) !important;
@@ -453,20 +444,15 @@ html[data-theme="dark"] .ev-rsvp-th-tip { background: var(--ork-text, #e2e8f0); 
 .ev-att-form #ev-PlayerName-results { position: fixed; top: 0; left: 0; right: auto; width: min(320px, calc(100vw - 24px)); max-height: 360px; margin: 0; }
 .ev-ac-section { padding: 4px 10px; font-size: var(--ork-font-size-xs); font-weight: 700; letter-spacing: .04em; color: var(--ork-text-muted); background: var(--ork-bg-secondary); text-transform: uppercase; border-bottom: 1px solid var(--ork-divider); }
 .ev-ac-empty { padding: 8px 12px; font-size: var(--ork-font-size-base); color: var(--ork-text-hint); cursor: default; }
-html[data-theme="dark"] .ev-ac-section { border-bottom-color: var(--ork-border); }
-html[data-theme="dark"] .ev-ac-empty { color: var(--ork-text-muted); }
 
 /* Schedule pills + day-section table layout */
 /* ==============================================   DARK MODE — Schedule tab (list)
    Category palette: darkened, hue-tinted bgs w/ lighter text
    ===================================================== */
-html[data-theme="dark"] .ev-sched-day-header { border-bottom-color: var(--ork-border);
-	background: transparent; border-top: none; border-left: none; border-right: none;
-	padding: 3px 0 5px; border-radius: 0; text-shadow: none;
+html[data-theme="dark"] .ev-sched-day-header {
+	padding: 3px 0 5px; border-radius: 0;
 }
 /* Inactive filter pill */
-html[data-theme="dark"] .ev-sched-pill-inactive { background: var(--ork-bg-secondary) !important; color: var(--ork-text-muted) !important; }
-html[data-theme="dark"] .ev-sched-pill-inactive i { color: var(--ork-text-muted) !important; }
 
 /* List rows: each <tr> carries its category's --evb-soft / --evb-soft-dark (EventPlanning::ScheduleCategories) */
 .ev-sched-table tbody tr { background: var(--evb-soft); }
@@ -563,25 +549,14 @@ html[data-theme="dark"] .flatpickr-time .numInputWrapper span.arrowUp:after { bo
 html[data-theme="dark"] .flatpickr-time .numInputWrapper span.arrowDown:after { border-top-color: var(--ork-link-bright) !important; }
 
 /* Sign-in link modal — dark mode */
-html[data-theme="dark"] .ev-signin-link-modal-header { border-bottom-color: var(--ork-border); }
 html[data-theme="dark"] .ev-signin-link-close:hover { color: var(--ork-text); }
-html[data-theme="dark"] .ev-signin-link-field label { color: var(--ork-text-muted); }
-html[data-theme="dark"] .ev-signin-link-field input,
-html[data-theme="dark"] .ev-signin-link-url-row input { background: var(--ork-input-bg); border-color: var(--ork-input-border); color: var(--ork-text); }
-html[data-theme="dark"] #ev-signin-link-expires { color: var(--ork-text-muted); }
-html[data-theme="dark"] #ev-signin-links-wrap { border-top-color: var(--ork-border); }
-html[data-theme="dark"] #ev-signin-links-toggle { color: var(--ork-text-secondary); }
-html[data-theme="dark"] #ev-signin-links-loading,
-html[data-theme="dark"] #ev-signin-links-empty { color: var(--ork-text-muted); }
-html[data-theme="dark"] #ev-signin-links-table th { color: var(--ork-text-secondary); }
-html[data-theme="dark"] #ev-signin-links-table td { color: var(--ork-text); border-color: var(--ork-border); }
+html[data-theme="dark"] #ev-signin-links-table td { border-color: var(--ork-border); }
 /* "Active Links" section label uses inline #4a5568 which is unreadable
    on the dark modal background — promote it to bright body text. */
 html[data-theme="dark"] #ev-signin-links-wrap > div:first-child { color: var(--ork-text) !important; }
 html[data-theme="dark"] #ev-signin-links-count { color: var(--ork-text-muted) !important; }
 
 /* QR modal — dark mode */
-html[data-theme="dark"] #ev-qr-overlay .ev-qr-box { color: var(--ork-text); }
 html[data-theme="dark"] #ev-qr-img { border-color: var(--ork-border); background: #fff; } /* color-ok: a QR code needs white */
 
 
@@ -642,20 +617,12 @@ html[data-theme="dark"] #ev-qr-img { border-color: var(--ork-border); background
 html[data-theme="dark"] .ev-meal-card {
 	background: var(--ork-card-bg);
 }
-html[data-theme="dark"] .ev-meal-card-header {
-	border-bottom-color: var(--ork-line-orange);
-}
-html[data-theme="dark"] .ev-meal-title { color: var(--ork-text-secondary); }
-html[data-theme="dark"] .ev-meal-footer { border-top-color: var(--ork-line-orange); }
 
 /* Banner / heraldry upload modal body copy and resize notice — use tokens
    so the muted helper text stays readable in both themes. */
 .ev-img-modal-body p { color: var(--ork-text-secondary); }
-html[data-theme="dark"] .ev-img-modal-body p { color: var(--ork-text-secondary); }
 #ev-banner-resize-notice,
 #ev-img-resize-notice { color: var(--ork-text-muted); }
-html[data-theme="dark"] #ev-banner-resize-notice,
-html[data-theme="dark"] #ev-img-resize-notice { color: var(--ork-text-muted); }
 
 /* Sign-in link active links revoke button. The button HTML is built in
    revised.js with inline `background:#fed7d7;border-color:#fc8181;color:#c53030`
@@ -669,8 +636,6 @@ html[data-theme="dark"] #ev-img-resize-notice { color: var(--ork-text-muted); }
 }
 html[data-theme="dark"] .ev-signin-links-revoke {
 	background: var(--ork-wash-red) !important;
-	border-color: var(--ork-status-danger) !important;
-	color: var(--ork-status-danger) !important;
 }
 /* ===== Feast Dietary Summary ===== */
 .ev-ds-card{background:var(--ork-alert-success-bg);border:1px solid var(--ork-alert-success-border);border-radius:var(--ork-radius-lg);padding:14px 16px;margin-top:14px}
@@ -690,10 +655,7 @@ html[data-theme="dark"] .ev-signin-links-revoke {
 .ev-ds-action-btn:hover{background:var(--ork-surface-hover)}
 .ev-ds-named-details{color:var(--ork-status-success);line-height:1.4}
 html[data-theme="dark"] .ev-ds-card{background:var(--ork-wash-green);}
-html[data-theme="dark"] .ev-ds-title{color:var(--ork-success-bright)}
 html[data-theme="dark"] .ev-ds-pill{background:var(--ork-wash-green);}
-html[data-theme="dark"] .ev-ds-named{border-top-color:var(--ork-alert-success-border)}
-html[data-theme="dark"] .ev-ds-named-persona{color:var(--ork-success-bright)}
 html[data-theme="dark"] .ev-ds-pill.ev-ds-pill-mild{background:var(--ork-badge-gold-bg);}
 html[data-theme="dark"] .ev-ds-pill.ev-ds-pill-severe{background:var(--ork-badge-red-bg);}
 </style>
@@ -3897,17 +3859,9 @@ var _fpEnd = flatpickr('#ev-fp-end', Object.assign({}, _fpOpts, {
 }
 .ev-sched-copy-btn:hover { color: var(--ork-text); background: var(--ork-bg-secondary); }
 .ev-sched-copy-btn i { font-size: var(--ork-font-size-xs); }
-html[data-theme="dark"] .ev-sched-copy-btn {
-	background: var(--ork-bg-secondary); border-color: var(--ork-border);
-}
-html[data-theme="dark"] .ev-sched-copy-btn:hover { color: var(--ork-text); background: var(--ork-bg); }
+html[data-theme="dark"] .ev-sched-copy-btn:hover { background: var(--ork-bg); }
 
 /* Dark mode toggle */
-html[data-theme="dark"] .ev-grid-view-toggle {
-	background: var(--ork-bg-secondary);
-	border-color: var(--ork-border);
-}
-html[data-theme="dark"] .ev-grid-view-btn:hover { color: var(--ork-text); }
 
 /* Schedule board: day-selector pills (built in evb-view.js only when >1 day) */
 .ev-grid-day-pills {
@@ -3928,13 +3882,7 @@ html[data-theme="dark"] .ev-grid-view-btn:hover { color: var(--ork-text); }
 	width:6px; height:6px; border-radius:50%; background:var(--ork-btn-danger-bg); display:inline-block;
 }
 .ev-grid-day-pill.ev-grid-day-pill-active .ev-grid-day-pill-today { background:var(--ork-card-bg); }
-html[data-theme="dark"] .ev-grid-day-pill {
-	background:var(--ork-bg-secondary); border-color:var(--ork-border); color:var(--ork-text-muted);
-}
-html[data-theme="dark"] .ev-grid-day-pill:hover { color:var(--ork-text); border-color:var(--ork-text-muted); }
-html[data-theme="dark"] .ev-grid-day-pill.ev-grid-day-pill-active {
-	background:var(--ork-btn-primary-bg); border-color:var(--ork-btn-primary-bg); color:var(--ork-text-on-accent);
-}
+html[data-theme="dark"] .ev-grid-day-pill:hover { border-color:var(--ork-text-muted); }
 
 /* Auto-linked URLs in description fields. --ork-link is defined for both themes,
    so this needs no separate html[data-theme="dark"] rule. Pasted URLs run long,
@@ -4040,7 +3988,6 @@ html[data-theme="dark"] #ev-schedule-modal select:disabled { opacity:.6; cursor:
 		border-color:var(--ork-border);
 		border-left-color:var(--ork-glass-line);
 	}
-	html[data-theme="dark"] .ev-sched-table td::before { color:var(--ork-text-muted); }
 	html[data-theme="dark"] .ev-sched-table .ev-edit-link { color:var(--ork-text-secondary) !important; }
 
 	/* Banner/image modal mobile fit */

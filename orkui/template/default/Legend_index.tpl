@@ -41,8 +41,6 @@ a.lgr-entry:hover, a.lgr-entry:focus-visible { border-color: var(--ork-parchment
 .lgr-home, .lgr-memories { margin-top: 3px; color: var(--ork-parchment-ink-soft); font-size: var(--ork-font-size-sm); line-height: 1.4; overflow-wrap: anywhere; }
 .lgr-memories i { font-size: var(--ork-font-size-xs); }
 .lgr-empty { color: var(--ork-text-muted); font-size: var(--ork-font-size-md); text-align: center; }
-html[data-theme="dark"] a.lgr-entry { background: var(--ork-parchment-card); border-color: var(--ork-parchment-line); }
-html[data-theme="dark"] a.lgr-entry:hover, html[data-theme="dark"] a.lgr-entry:focus-visible { border-color: var(--ork-parchment-gold); }
 @media (max-width: 600px) {
 	.lgr-card { padding: 14px 16px 15px; }
 	.lgr-words { font-size: var(--ork-font-size-lg); }

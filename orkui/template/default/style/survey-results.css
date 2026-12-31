@@ -769,8 +769,6 @@
 
 /* default.theme's `html[data-theme="dark"] #theme_container a` (1,1,2)
    repaints every anchor link-blue; these are a link row and menu items. */
-html[data-theme="dark"] #theme_container .svr-actions a.svr-hdr-link { color: var(--ork-on-dark); }
-html[data-theme="dark"] #theme_container .svr-actions a.svr-hdr-link:hover { color: var(--ork-text-on-accent); }
 html[data-theme="dark"] #theme_container .svr-actions a.svr-export-item { color: var(--svr-text); }
 
 
@@ -1086,7 +1084,7 @@ html[data-theme="dark"] .svr-consent-part b { color: var(--rp-accent-mid, #a5b4f
 html[data-theme="dark"] .svr-root { --svr-text-muted: var(--ork-text-muted, #a0aec0); }
 
 html[data-theme="dark"] .svr-status-pill { color: var(--ork-text-on-accent); }
-html[data-theme="dark"] .svr-empty-held { background: var(--ork-glass-faint); border-color: var(--ork-glass-line); border-left-color: var(--svr-accent); }
+html[data-theme="dark"] .svr-empty-held { background: var(--ork-glass-faint); border-color: var(--ork-glass-line); }
 
 /* reports.css's `html[data-theme="dark"] .rp-context { border-color }` (0,2,1)
    repaints all four sides grey; restate the accent edge above it (0,3,1).
@@ -1103,9 +1101,9 @@ html[data-theme="dark"] .svr-root .rp-header-actions .rp-btn-ghost[aria-pressed=
     color       : #1e1b4b; /* color-ok: on the dark page header */
 }
 html[data-theme="dark"] .svr-panel { box-shadow: -8px 0 24px rgba(0,0,0,0.5); }
-html[data-theme="dark"] .svr-root .rp-header-actions .rp-btn-ghost.svr-btn-danger { color: var(--ork-badge-red-text); border-color: var(--ork-line-danger); }
+html[data-theme="dark"] .svr-root .rp-header-actions .rp-btn-ghost.svr-btn-danger { color: var(--ork-badge-red-text); }
 html[data-theme="dark"] .svr-root .rp-header-actions .rp-btn-ghost.svr-btn-danger:hover,
-html[data-theme="dark"] .svr-root .rp-header-actions .rp-btn-ghost.svr-btn-danger:focus-visible { background: var(--ork-wash-strong-red); color: var(--ork-text-on-accent); }
+html[data-theme="dark"] .svr-root .rp-header-actions .rp-btn-ghost.svr-btn-danger:focus-visible { color: var(--ork-text-on-accent); }
 @media (prefers-reduced-motion: reduce) {
     .svr-root .rp-header-actions .rp-btn-ghost.svr-btn-danger { transition: none; }
 }

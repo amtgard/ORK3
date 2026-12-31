@@ -66,7 +66,7 @@ html[data-theme="dark"] .rp-filter-pill[data-sv-filter].active {
    (#b7791f on #fef3c7 was 3.27:1; #718096 on #e2e8f0 was 3.26:1.) */
 .sv-status-pill-closed   { background: var(--ork-badge-gold-bg); color: var(--ork-badge-gold-text); }
 .sv-status-pill-archived { background: var(--ork-badge-gray-bg); color: var(--ork-text-secondary); }
-html[data-theme="dark"] .sv-status-pill-archived { background: var(--ork-card-bg); color: var(--ork-text-muted); }
+html[data-theme="dark"] .sv-status-pill-archived { background: var(--ork-card-bg); }
 
 /* Both the <a> and the <button> variants land on the same box so the row reads
    as one control strip. 28px on a desktop (spec §7 Density); the touch block
@@ -128,10 +128,7 @@ button.rp-filter-pill { font: inherit; font-size: var(--ork-font-size-xs); font-
    the class-only rules above, so in dark mode the <a> row buttons (Build,
    Results, Preview) turned link-blue beside the <button> ones. The ID
    qualifier outranks it; the colours are the same tokens the buttons use. */
-html[data-theme="dark"] #theme_container a.sv-row-btn { color: var(--rp-text-body); }
-html[data-theme="dark"] #theme_container a.sv-row-btn:hover { color: var(--rp-text); }
 .sv-survey-meta { font-size: var(--ork-font-size-xs); color: var(--ork-text-secondary); margin-top: 2px; }
-html[data-theme="dark"] .sv-survey-meta { color: var(--ork-text-muted); }
 /* #theme_container-qualified for the same reason as a.sv-row-btn above: without
    it these lost to default.theme's dark link blue. */
 html[data-theme="dark"] #theme_container .rp-table-area table.dataTable tbody .sv-survey-title a { color: var(--ork-text-strong); }

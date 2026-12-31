@@ -142,47 +142,11 @@
 /* ===========================
    Dark Mode
    =========================== */
-html[data-theme="dark"] .fp-wrap {
-	background: var(--ork-card-bg);
-	box-shadow: var(--ork-shadow-panel);
-}
-html[data-theme="dark"] .fp-logo-icon {
-	color: var(--ork-link-bright);
-}
-html[data-theme="dark"] .fp-logo-text {
-	color: var(--ork-text);
-}
-html[data-theme="dark"] .fp-logo-text span {
-	color: var(--ork-link-bright);
-}
-html[data-theme="dark"] .fp-heading {
-	color: var(--ork-text);
-}
-html[data-theme="dark"] .fp-subheading {
-	color: var(--ork-text-secondary);
-}
-html[data-theme="dark"] .fp-label {
-	color: var(--ork-text-secondary);
-}
 html[data-theme="dark"] .fp-input {
 	background: var(--ork-bg-secondary);
-	border-color: var(--ork-border);
-	color: var(--ork-text);
 }
 html[data-theme="dark"] .fp-input:focus {
 	background: var(--ork-bg-tertiary);
-	border-color: var(--ork-input-focus);
-	box-shadow: var(--ork-shadow-focus-wide);
-}
-html[data-theme="dark"] .fp-divider {
-	color: var(--ork-text-muted);
-}
-html[data-theme="dark"] .fp-divider::before,
-html[data-theme="dark"] .fp-divider::after {
-	background: var(--ork-border);
-}
-html[data-theme="dark"] .fp-back {
-	color: var(--ork-link-bright);
 }
 </style>
 

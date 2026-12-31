@@ -534,15 +534,6 @@ button.cp-btn-primary.cp-row-save.is-saved { background: var(--ork-btn-success-b
 .cp-script-skipped .cp-rec-award { text-decoration: line-through; }
 .cp-script-skipmark { font-size: var(--ork-font-size-xs); font-style: italic; color: var(--ork-text-muted); text-decoration: none; }
 /* dark mode (on-screen preview only) */
-html[data-theme="dark"] .cp-script-chrome { border-color: var(--ork-divider); }
-html[data-theme="dark"] .cp-script-h1 { color: var(--ork-text-strong); }
-html[data-theme="dark"] .cp-script-x:hover { background: var(--ork-surface-hover); color: var(--ork-text-strong); }
-html[data-theme="dark"] .cp-script-density { border-color: var(--ork-divider); }
-html[data-theme="dark"] .cp-script-density button { background: var(--ork-bg-secondary); color: var(--ork-text-secondary); }
-html[data-theme="dark"] .cp-script-density button + button { border-color: var(--ork-divider); }
-html[data-theme="dark"] .cp-script-density button.active { background: var(--ork-btn-primary-bg); color: var(--ork-text-on-accent); }
-html[data-theme="dark"] .cp-script-compact td,
-html[data-theme="dark"] .cp-script-cite { border-color: var(--ork-divider); }
 /* The packet: all three sheets are always in the DOM (so "Print all 3 sheets" has
    something to print and the printed packet is exactly what was previewed); the
    segmented control only chooses which one is VISIBLE on screen. */
@@ -576,9 +567,7 @@ html[data-theme="dark"] .cp-script-cite { border-color: var(--ork-divider); }
 .cp-rec-sep td { font-size: var(--ork-font-size-2xs); letter-spacing: .08em; font-weight: 700; color: var(--ork-text-secondary); border-bottom: 1.5px solid var(--ork-text); padding-top: 14px; }
 .cp-rec-citelabel { font-size: var(--ork-font-size-3xs); text-transform: uppercase; letter-spacing: .06em; color: var(--ork-text-hint); }
 .cp-rec-walkon td, .cp-rec-walkon-cite td { border-bottom: none; height: 1.9em; }
-html[data-theme="dark"] .cp-sheet-record th { color: var(--ork-text-secondary); border-bottom-color: var(--ork-input-border); }
-html[data-theme="dark"] .cp-sheet-record td { border-bottom-color: var(--ork-divider); }
-html[data-theme="dark"] .cp-rec-giver { color: var(--ork-text-secondary); }
+html[data-theme="dark"] .cp-sheet-record th { border-bottom-color: var(--ork-input-border); }
 html[data-theme="dark"] .cp-rule { border-bottom-color: var(--ork-input-border); }
 /* Sheet 3 (Prep Sheet) groups scroll/regalia work BY MAKER — see the "background:
    none; border: none; padding: 0; border-radius: 0" resets below: global h1-h6
@@ -589,10 +578,7 @@ html[data-theme="dark"] .cp-rule { border-bottom-color: var(--ork-input-border);
 .cp-prep-group h4 { font-size: var(--ork-font-size-base); margin: 8px 0 2px; background: none; border: none; padding: 0; border-radius: 0; }
 .cp-prep-group h4 span { color: var(--ork-text-hint); font-weight: 400; }
 .cp-prep-status { color: var(--ork-text-muted); font-size: var(--ork-font-size-xs); }
-html[data-theme="dark"] .cp-prep-head { color: var(--ork-text-secondary); border-bottom-color: var(--ork-input-border); background: none; }
-html[data-theme="dark"] .cp-prep-group h4 { background: none; }
-html[data-theme="dark"] .cp-prep-group h4 span,
-html[data-theme="dark"] .cp-prep-status { color: var(--ork-text-on-ground); }
+html[data-theme="dark"] .cp-prep-head { border-bottom-color: var(--ork-input-border); }
 /* The class-only reset above loses the background-color cascade to the global
    html[data-theme="dark"] h1..h6 pill-box rule (equal class-count, higher type-
    selector count breaks the tie in its favor) — these dark-scoped duplicates
@@ -635,17 +621,11 @@ html[data-theme="dark"] .cp-prep-status { color: var(--ork-text-on-ground); }
 /* Shared chrome (printed stamp + court URL footer) every sheet embeds. */
 .cp-sheet-stamp { text-align: right; font-size: var(--ork-font-size-xs); color: var(--ork-text-muted); margin-bottom: 6px; }
 .cp-sheet-foot { margin-top: 14px; padding-top: 8px; border-top: 1px solid var(--ork-divider); font-size: var(--ork-font-size-xs); color: var(--ork-text-muted); word-break: break-all; }
-html[data-theme="dark"] .cp-sheet-stamp,
-html[data-theme="dark"] .cp-sheet-foot { color: var(--ork-text-on-ground); }
-html[data-theme="dark"] .cp-sheet-foot { border-top-color: var(--ork-divider); }
 html[data-theme="dark"] .cp-script-recip,
 html[data-theme="dark"] .cp-script-award,
 html[data-theme="dark"] .cp-script-cite-recip,
 html[data-theme="dark"] .cp-script-cite-award,
 html[data-theme="dark"] .cp-script-cite-text { color: var(--ork-text-strong); }
-html[data-theme="dark"] .cp-script-cite-artisans { color: var(--ork-text-muted); }
-html[data-theme="dark"] .cp-script-cite-inherited { color: var(--ork-text-muted); }
-html[data-theme="dark"] .cp-rec-giver-own { color: var(--ork-text-strong); }
 /* print: show only the rendered script body, force light, avoid page breaks mid-entry */
 @media print {
     html { color-scheme: light; }
@@ -892,7 +872,6 @@ button.cp-chip, .cp-chip {
 /* Hover outranks every per-status colour rule: (0,4,1) over the light (0,3,0) ones,
    and the dark twin (0,5,2) over html[data-theme="dark"] .cp-chip[..][..] (0,4,1). */
 .cp-cell-tracking button.cp-chip[data-status]:hover { border-color: currentColor; }
-html[data-theme="dark"] .cp-cell-tracking button.cp-chip[data-status]:hover { border-color: currentColor; }
 button.cp-chip:focus-visible, button.cp-chip[aria-expanded="true"] { outline: none; box-shadow: 0 0 0 2px var(--ork-input-focus); }
 button.cp-chip[aria-busy="true"] { opacity: .6; cursor: progress; }
 :root {
@@ -963,12 +942,6 @@ html[data-theme="dark"] {
 .cp-track-dot[data-group="done"]       { background: var(--cp-trk-done-mark); }
 /* Not Needed: a hatched ring, so it never reads as the solid slate Pending dot. */
 .cp-track-dot[data-group="notneeded"]  { background: var(--cp-trk-notneeded-hatch); border: 1px solid var(--cp-trk-notneeded-bd); }
-html[data-theme="dark"] .cp-track-menu { background: var(--ork-bg-secondary); color: var(--ork-text-strong); }
-html[data-theme="dark"] .cp-track-menu-head { color: var(--ork-text-muted); }
-html[data-theme="dark"] .cp-track-opt:hover, html[data-theme="dark"] .cp-track-opt:focus { background: var(--ork-surface-hover); }
-html[data-theme="dark"] .cp-track-opt[aria-disabled="true"]:hover { background: none; }
-html[data-theme="dark"] .cp-track-opt-text small { color: var(--ork-text-muted); }
-html[data-theme="dark"] .cp-track-opt-check { color: var(--ork-link-bright); }
 /* Dark dots: the --cp-trk-*-mark tokens carry the dark steps. */
 
 /* Print Scrollery scrolls (N): sized to sit in the toolbar beside the density control. */
@@ -1004,8 +977,6 @@ html[data-theme="dark"] .cp-print-bar { color: var(--ork-alert-info-text); }
 html[data-theme="dark"] .cp-print-bar-icon { color: var(--ork-alert-info-text); }
 html[data-theme="dark"] .cp-print-bar-close { color: var(--ork-link-bright); }
 html[data-theme="dark"] .cp-print-bar-close:hover { color: var(--ork-alert-info-text); }
-html[data-theme="dark"] .cp-print-bar-skipped,
-html[data-theme="dark"] .cp-print-bar-note { color: var(--ork-text-strong); border-top-color: var(--ork-line-info); }
 
 /* Reorder arrows compact in spreadsheet */
 .cp-row-grid .cp-reorder-btns { gap: 0; }
@@ -1152,43 +1123,26 @@ html[data-theme="dark"] .cp-print-bar-note { color: var(--ork-text-strong); bord
 
 /* ----- Dark-mode pre-emptive overrides ----- */
 /* New spreadsheet surfaces */
-html[data-theme="dark"] .cp-list-toolbar-label,
-html[data-theme="dark"] .cp-sidebar-rail-label { color: var(--ork-text-muted); }
-html[data-theme="dark"] .cp-density-seg button { color: var(--ork-text-secondary); }
-html[data-theme="dark"] .cp-density-seg button.active { color: var(--ork-text-on-accent); }
 html[data-theme="dark"] .cp-density-seg button:hover { background: var(--ork-surface-hover); }
-html[data-theme="dark"] .cp-list-header { color: var(--ork-text-muted); border-color: var(--ork-divider); }
-html[data-theme="dark"] .cp-award-row { border-color: var(--ork-divider); }
-html[data-theme="dark"] .cp-award-row:nth-child(even) { background: var(--ork-bg-secondary); }
-html[data-theme="dark"] .cp-award-row-main:hover { background: var(--ork-surface-hover); }
-html[data-theme="dark"] .cp-cell-recipient { color: var(--ork-text-strong); }
-html[data-theme="dark"] .cp-cell-award     { color: var(--ork-text-muted); }
-html[data-theme="dark"] .cp-cell-num,
 html[data-theme="dark"] .cp-cell-chevron   { color: var(--ork-text-lighter); }
-html[data-theme="dark"] .cp-award-row-expand { border-color: var(--ork-divider); }
-html[data-theme="dark"] .cp-sidebar-collapse-btn { background: var(--ork-bg-secondary); color: var(--ork-text-secondary); }
 html[data-theme="dark"] .cp-sidebar-collapse-btn:hover { background: var(--ork-surface-hover); }
 /* Collapsed rail: the state rule re-sizes the button at higher specificity, so restate
    the dark palette at that specificity or the chevron reads as a light-grey box. */
-html[data-theme="dark"] .cp-body.cp-sidebar-collapsed .cp-sidebar-collapse-btn { background: var(--ork-bg-secondary); border-color: var(--ork-divider); color: var(--ork-text-secondary); }
+html[data-theme="dark"] .cp-body.cp-sidebar-collapsed .cp-sidebar-collapse-btn { color: var(--ork-text-secondary); }
 
 /* Status bar + section heading */
 html[data-theme="dark"] .cp-status-sep { color: var(--ork-text-lighter); }
 html[data-theme="dark"] .cp-stat-sep::before { color: var(--ork-text-secondary); }
-html[data-theme="dark"] .cp-stat-none { color: var(--ork-text-muted); }
 html[data-theme="dark"] #cp-award-count { color: var(--ork-text-muted) !important; }
 
 /* Sidebar cards */
 html[data-theme="dark"] .cp-sidebar-card { box-shadow: none; }
-html[data-theme="dark"] .cp-sidebar-card-header { border-color: var(--ork-divider); color: var(--ork-text-muted); }
 html[data-theme="dark"] .cp-sb-sort-btn,
 html[data-theme="dark"] .cp-sb-sort-btn:hover,
 html[data-theme="dark"] .cp-sidebar-card hr { border-top-color: var(--ork-divider) !important; }
 
 /* About card content */
-html[data-theme="dark"] .cp-about-section { color: var(--ork-text-muted); }
 html[data-theme="dark"] .cp-about-arrow { color: var(--ork-text-lighter); }
-html[data-theme="dark"] .cp-about-legend { color: var(--ork-text-muted); }
 
 /* Workflow / pill chips — soften the light pastel backgrounds */
 
@@ -1205,61 +1159,39 @@ html[data-theme="dark"] .cp-flag-local { border-color: var(--ork-alert-warning-b
 
 /* Reorder arrows */
 html[data-theme="dark"] .cp-reorder-btn { background: var(--ork-bg-secondary); }
-html[data-theme="dark"] .cp-reorder-btn:hover { background: var(--ork-surface-hover); color: var(--ork-text-secondary); }
+html[data-theme="dark"] .cp-reorder-btn:hover { background: var(--ork-surface-hover); }
 
 /* Note popup is already dark, but ensure consistency on the trigger button */
-html[data-theme="dark"] .cp-note-btn { color: var(--ork-text-muted); }
-html[data-theme="dark"] .cp-note-btn:hover { color: var(--ork-text-secondary); }
 
 /* Award park abbreviation */
-html[data-theme="dark"] .cp-award-park { color: var(--ork-text-muted); }
 
 /* Buttons */
-html[data-theme="dark"] .cp-btn-skip   { border-color: var(--ork-divider); color: var(--ork-text-secondary); }
-html[data-theme="dark"] .cp-btn-skip:hover { background: var(--ork-surface-hover); color: var(--ork-text-strong); }
+html[data-theme="dark"] .cp-btn-skip:hover { color: var(--ork-text-strong); }
 html[data-theme="dark"] .cp-btn-grant:hover { background: var(--ork-badge-green-bg); }
 
 /* Empty state */
-html[data-theme="dark"] .cp-award-empty { color: var(--ork-text-lighter); }
 
 /* .cp-rank-pill-selected dark rule lives in the shared court-planner.css. */
 
 /* Recommendation modal */
-html[data-theme="dark"] .cp-rm-search { background: var(--ork-input-bg); border-color: var(--ork-input-border); color: var(--ork-text-strong); }
+html[data-theme="dark"] .cp-rm-search { background: var(--ork-input-bg); }
 html[data-theme="dark"] .cp-rm-search::placeholder { color: var(--ork-text-lighter); }
-html[data-theme="dark"] .cp-rm-search-wrap i { color: var(--ork-text-lighter); }
-html[data-theme="dark"] .cp-rm-meta strong { color: var(--ork-link-bright); }
 html[data-theme="dark"] .cp-rm-list { background: var(--ork-card-bg); }
-html[data-theme="dark"] .cp-rm-row { border-bottom-color: var(--ork-divider); }
-html[data-theme="dark"] .cp-rm-row:hover:not(.already) { background: var(--ork-surface-hover); }
 html[data-theme="dark"] .cp-rm-row.selected { background: var(--ork-wash-blue); }
 html[data-theme="dark"] .cp-rm-row.selected::before { background: var(--ork-link); }
-html[data-theme="dark"] .cp-rm-row.already { background: var(--ork-card-bg); opacity: .55; }
-html[data-theme="dark"] .cp-rm-park    { color: var(--ork-text-muted); }
-html[data-theme="dark"] .cp-rm-date    { color: var(--ork-text-muted); }
+html[data-theme="dark"] .cp-rm-row.already { opacity: .55; }
 html[data-theme="dark"] .cp-rm-sep     { color: var(--ork-text-lighter); }
-html[data-theme="dark"] .cp-rm-empty   { color: var(--ork-text-muted); }
-html[data-theme="dark"] .cp-rm-sort-btn:hover { background: var(--ork-surface-hover); }
-html[data-theme="dark"] .cp-rm-view-btn:hover { background: var(--ork-surface-hover); }
-html[data-theme="dark"] .cp-rm-snooze-chip { background: var(--ork-glass); border-color: var(--ork-input-border); }
+html[data-theme="dark"] .cp-rm-snooze-chip { background: var(--ork-glass); }
 
 /* Expand area inner controls */
-html[data-theme="dark"] .cp-expand-label { color: var(--ork-text-muted); }
-html[data-theme="dark"] .cp-expand-val   { color: var(--ork-text-strong); }
-html[data-theme="dark"] .cp-notes-area   { background: var(--ork-bg-secondary); border-color: var(--ork-input-border); color: var(--ork-badge-gray-text); }
+html[data-theme="dark"] .cp-notes-area   { background: var(--ork-bg-secondary); }
 html[data-theme="dark"] .cp-notes-area::placeholder { color: var(--ork-text-lighter); }
-html[data-theme="dark"] #theme_container .cp-pubcomment-wrap .cp-notes-area { border-color: var(--ork-alert-success-border); }
-html[data-theme="dark"] #theme_container .cp-notes-area.cp-notes-internal { border-color: var(--ork-alert-warning-border); }
-html[data-theme="dark"] .cp-rec-hint-btn { color: var(--ork-link); }
-html[data-theme="dark"] .cp-pc-monarchy i { color: var(--ork-mark-purple); }
-html[data-theme="dark"] .cp-pc-cleared i { color: var(--ork-badge-gold-text); }
 html[data-theme="dark"] .cp-artisan-row { color: var(--ork-text-secondary); }
 html[data-theme="dark"] .cp-maker-ac    { background: var(--ork-input-bg) !important; border-color: var(--ork-input-border) !important; color: var(--ork-text-strong) !important; }
 html[data-theme="dark"] .cp-maker-ac::placeholder { color: var(--ork-text-lighter); }
 
 
 /* Error inline */
-html[data-theme="dark"] .cp-h2-icon { color: var(--ork-text-muted); }
 html[data-theme="dark"] .cp-btn-danger-inline { background: var(--ork-wash-red) !important; border-color: var(--ork-line-danger) !important; }
 
 /* ============================================================
@@ -1285,7 +1217,6 @@ html[data-theme="dark"] .cp-prev-banner .cp-pb-dismiss:hover { color: var(--ork-
 /* Undo control on staged rows (spec §6.3) */
 .cp-btn-undo { background: var(--ork-alert-warning-bg); color: var(--ork-badge-gold-text); border: 1px solid var(--ork-alert-warning-border); padding: 3px 10px; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-xs); font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; transition: background .1s; }
 .cp-btn-undo:hover { background: var(--ork-badge-gold-bg); }
-html[data-theme="dark"] .cp-btn-undo:hover { background: var(--ork-badge-gold-bg); }
 
 /* Staged rows keep full opacity (active), but tint the badge in dark mode */
 html[data-theme="dark"] .cp-award-row.cp-staged .cp-aw-badge { background: var(--ork-badge-gold-bg) !important; color: var(--ork-badge-gold-text) !important; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ork-star) 25%, transparent); }
@@ -1305,15 +1236,12 @@ html[data-theme="dark"] .cp-award-row.cp-staged .cp-aw-badge { background: var(-
 html[data-theme="dark"] .cp-award-drag { color: var(--ork-text-lighter); }
 html[data-theme="dark"] .cp-award-drag:hover { color: var(--ork-text-muted); }
 html[data-theme="dark"] .cp-award-row.cp-cp-dragging { background: var(--ork-surface-hover) !important; }
-html[data-theme="dark"] .cp-award-drop-line { border-top-color: var(--ork-input-focus); }
 
 /* Grant modal — giver pills + fields */
 .cp-grant-ro { background: var(--ork-bg-secondary); border: 1px solid var(--ork-divider); border-radius: var(--ork-radius-md); padding: 9px 12px; font-size: var(--ork-font-size-md); color: var(--ork-text); }
 .cp-grant-ro .cp-grant-ro-award { color: var(--ork-text-secondary); font-size: var(--ork-font-size-base); margin-top: 2px; }
 /* .cp-giver-pills/.cp-giver-pill (light+dark) live in the shared court-planner.css —
    Task 8 moved them there so Court_record.tpl's giver popover reuses the same rule. */
-html[data-theme="dark"] .cp-grant-ro { color: var(--ork-text-strong); }
-html[data-theme="dark"] .cp-grant-ro .cp-grant-ro-award { color: var(--ork-text-muted); }
 
 
 
@@ -1325,8 +1253,6 @@ html[data-theme="dark"] .cp-grant-ro .cp-grant-ro-award { color: var(--ork-text-
 /* QW#7: inline Un-skip on cancelled/skipped rows (mirrors the staged Undo) */
 .cp-btn-unskip { background: var(--ork-bg-secondary); color: var(--ork-text-secondary); border: 1px solid var(--ork-border-dark); padding: 3px 8px; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-xs); font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; transition: background .1s; }
 .cp-btn-unskip:hover { background: var(--ork-btn-secondary-hover-bg); color: var(--ork-text); }
-html[data-theme="dark"] .cp-btn-unskip { border-color: var(--ork-divider); }
-html[data-theme="dark"] .cp-btn-unskip:hover { background: var(--ork-surface-hover); color: var(--ork-text-strong); }
 
 
 /* Published-mode "+ Add award" toolbar (QW#6) — compact/inline */
@@ -1357,15 +1283,6 @@ html[data-theme="dark"] .cp-btn-unskip:hover { background: var(--ork-surface-hov
 .cp-cell-recipient .cp-award-park,
 .cp-rm-park,
 .cp-script-park { color: var(--ork-text-on-ground); }
-html[data-theme="dark"] .cp-cell-num,
-html[data-theme="dark"] .cp-cell-award .cp-award-rank:not(.ladder-rank),
-html[data-theme="dark"] .cp-award-rank:not(.ladder-rank),
-html[data-theme="dark"] .cp-rm-date,
-html[data-theme="dark"] .cp-script-num,
-html[data-theme="dark"] .cp-award-park,
-html[data-theme="dark"] .cp-cell-recipient .cp-award-park,
-html[data-theme="dark"] .cp-rm-park,
-html[data-theme="dark"] .cp-script-park { color: var(--ork-text-on-ground); }
 
 
 
@@ -1407,11 +1324,8 @@ html[data-theme="dark"] .cp-script-park { color: var(--ork-text-on-ground); }
 .cp-cn-person-wrap { flex: 1 1 140px; min-width: 140px; }
 .cp-cn-people-box input#cp-cn-person { border: none; outline: none; box-shadow: none; width: 100%; padding: 4px 2px; background: transparent; }
 .cp-optional { font-weight: 400; color: var(--ork-text-hint); }
-html[data-theme="dark"] .cp-cn-person { background: var(--ork-bg-tertiary); color: var(--ork-text-strong); }
-html[data-theme="dark"] .cp-cn-people-box { background: var(--ork-bg); border-color: var(--ork-divider); }
-html[data-theme="dark"] .cp-cn-pill-x:hover, html[data-theme="dark"] .cp-cn-pill-x:focus-visible { background: var(--ork-wash-blue); }
+html[data-theme="dark"] .cp-cn-people-box { background: var(--ork-bg); }
 html[data-theme="dark"] .cp-cn-pill { background: var(--ork-wash-strong-blue); color: var(--ork-text-info); }
-html[data-theme="dark"] .cp-cn-people-box input#cp-cn-person { color: var(--ork-text-strong); background: transparent; border: none; box-shadow: none; }
 .cp-cn-details { margin-top: 2px; font-size: var(--ork-font-size-sm); line-height: 1.45; color: var(--ork-text-secondary); white-space: pre-line; overflow-wrap: anywhere; }
 .cp-cn-actions { display: flex; align-items: center; gap: 2px; }
 .cp-cn-act { background: none; border: none; border-radius: var(--ork-radius-sm); width: 26px; height: 26px; color: var(--ork-text-hint); font-size: var(--ork-font-size-sm); cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; }
@@ -1421,19 +1335,11 @@ html[data-theme="dark"] .cp-cn-people-box input#cp-cn-person { color: var(--ork-
 #cp-cn-details { resize: vertical; }
 /* Three actions in a 420px modal: let them wrap rather than squeeze. */
 .cp-cn-footer { flex-wrap: wrap; }
-html[data-theme="dark"] .cp-cn-row { border-color: var(--ork-divider); }
 html[data-theme="dark"] .cp-cn-row .cp-cell-order::before { background: var(--ork-bg-tertiary); }
-html[data-theme="dark"] .cp-cn-row .cp-cn-mark { color: var(--ork-text-muted); }
-html[data-theme="dark"] .cp-cn-title { color: var(--ork-text-strong); }
-html[data-theme="dark"] .cp-cn-details { color: var(--ork-text-muted); }
-html[data-theme="dark"] .cp-cn-act { color: var(--ork-text-muted); }
-html[data-theme="dark"] .cp-cn-act:hover { background: var(--ork-surface-hover); color: var(--ork-text-secondary); }
-html[data-theme="dark"] .cp-cn-act-danger:hover { color: var(--ork-status-danger); }
 html[data-theme="dark"] .cp-cn-row.cp-cp-dragging { background: var(--ork-surface-hover) !important; }
 /* Order of Court sheet: a note prints in place, unnumbered and without a tick box. */
 .cp-script-note-title { font-weight: 700; }
 .cp-script-note .cp-script-cite-text { white-space: pre-line; }
-html[data-theme="dark"] .cp-script-note-title { color: var(--ork-text-strong); }
 @media print {
     body.cp-script-open .cp-script-note-title { color: #000; }
 }
@@ -1561,7 +1467,6 @@ html[data-theme="dark"] .cp-script-note-title { color: var(--ork-text-strong); }
     .cp-script-compact .cp-script-check { display: inline-block; width: auto; font-size: var(--ork-font-size-5xl); line-height: 1; margin-right: 8px; vertical-align: middle; }
     .cp-script-compact .cp-script-recip { display: inline; white-space: normal; width: auto; font-size: var(--ork-font-size-2xl); line-height: 1.45; }
     .cp-script-compact .cp-script-award { font-size: var(--ork-font-size-xl); line-height: 1.45; margin-top: 3px; }
-    html[data-theme="dark"] .cp-script-compact tr { border-color: var(--ork-input-border); }
 }
 
 html[data-theme="dark"] #cp-mobile-runbar { background: var(--ork-bg-secondary); color: var(--ork-text-secondary); box-shadow: var(--ork-shadow-bar-strong); }
@@ -1590,9 +1495,6 @@ button.cp-view-tab[aria-selected="false"] .cp-h2-icon { color: var(--ork-text-hi
 .cp-main-content[data-cp-view="resources"] .cp-section-header .cp-header-actions,
 .cp-main-content[data-cp-view="resources"] .cp-section-header #cp-script-btn { display: none !important; }
 .cp-view-panel[hidden] { display: none !important; }
-html[data-theme="dark"] button.cp-view-tab:hover { color: var(--ork-text-strong); background: var(--ork-surface-hover); }
-html[data-theme="dark"] button.cp-view-tab[aria-selected="true"] { color: var(--ork-text-strong); }
-html[data-theme="dark"] button.cp-view-tab[aria-selected="false"] .cp-h2-icon { color: var(--ork-text-muted); }
 
 /* ============================================================
    RESOURCE PLANNING — status bars, filters and the grid
@@ -1759,7 +1661,6 @@ button.cp-rp-fchip:hover i { color: var(--ork-status-danger); }
 .cp-rp-award .cp-award-rank.ladder-rank { font-size: var(--ork-font-size-xs); flex-shrink: 0; font-weight: 600; }
 .cp-rp-row .cp-rp-scroll, .cp-rp-row .cp-rp-regalia { display: flex; }
 .cp-rp-grid button.cp-chip[data-status]:hover { border-color: currentColor; }
-html[data-theme="dark"] .cp-rp-grid button.cp-chip[data-status]:hover { border-color: currentColor; }
 
 /* Maker cell: a persona, a muted "Assign…", or the Scrollery's own line. */
 button.cp-rp-maker {
@@ -1811,44 +1712,18 @@ button.cp-rp-maker-clear:hover, button.cp-rp-maker-clear:focus-visible { backgro
 .cp-rp-nomatch { text-align: center; padding: 36px 24px; color: var(--ork-text-hint); font-size: var(--ork-font-size-md); }
 
 html[data-theme="dark"] .cp-rp-bars { --cp-rp-sel: #edf2f7; }
-html[data-theme="dark"] .cp-rp-bar-label i,
-html[data-theme="dark"] .cp-rp-leg-key,
-html[data-theme="dark"] .cp-rp-sum-note { color: var(--ork-text-muted); }
-html[data-theme="dark"] .cp-rp-bar-label b,
-html[data-theme="dark"] .cp-rp-leg-item b { color: var(--ork-text-strong); }
 html[data-theme="dark"] button.cp-rp-blk:focus-visible,
 html[data-theme="dark"] button.cp-rp-need-btn:focus-visible,
 html[data-theme="dark"] button.cp-rp-fchip:focus-visible { outline-color: var(--ork-line-info); }
 html[data-theme="dark"] button.cp-rp-need-btn { border-color: var(--ork-alert-warning-border); }
-html[data-theme="dark"] button.cp-rp-need-btn:hover { border-color: var(--ork-text-warn); }
-html[data-theme="dark"] button.cp-rp-need-btn.active { background: var(--ork-btn-warning-bg); border-color: var(--ork-btn-warning-bg); }
-html[data-theme="dark"] .cp-rp-need-ok i { color: var(--ork-badge-green-text); }
+html[data-theme="dark"] button.cp-rp-need-btn.active { border-color: var(--ork-btn-warning-bg); }
 html[data-theme="dark"] button.cp-rp-fchip { border-color: var(--ork-text-muted); }
-html[data-theme="dark"] button.cp-rp-fchip:hover { background: var(--ork-surface-hover); }
-html[data-theme="dark"] button.cp-rp-fchip i { color: var(--ork-text-muted); }
-html[data-theme="dark"] button.cp-rp-fchip:hover i { color: var(--ork-badge-red-text); }
-html[data-theme="dark"] .cp-rp-paused i { color: var(--ork-text-muted); }
-html[data-theme="dark"] button.cp-rp-filter:hover { background: var(--ork-surface-hover); border-color: var(--ork-divider); }
 html[data-theme="dark"] button.cp-rp-filter.active,
-html[data-theme="dark"] button.cp-rp-filter.active:hover { background: var(--ork-btn-primary-bg); border-color: var(--ork-btn-primary-bg); color: var(--ork-text-on-accent); }
-html[data-theme="dark"] .cp-rp-filter-n { background: var(--ork-bg-tertiary); color: var(--ork-text-secondary); }
-html[data-theme="dark"] button.cp-rp-filter.active .cp-rp-filter-n { background: var(--ork-glass-strong); color: var(--ork-text-on-accent); }
-html[data-theme="dark"] .cp-rp-head { border-color: var(--ork-divider); color: var(--ork-text-muted); }
-html[data-theme="dark"] .cp-rp-row { border-color: var(--ork-divider); }
-html[data-theme="dark"] .cp-rp-row:nth-child(odd) { background: var(--ork-bg-secondary); }
-html[data-theme="dark"] .cp-rp-persona { color: var(--ork-text-strong); }
-html[data-theme="dark"] .cp-rp-row .cp-rp-award { color: var(--ork-text-muted); }
-html[data-theme="dark"] button.cp-rp-maker { color: var(--ork-text-strong); }
-html[data-theme="dark"] button.cp-rp-maker:not(:disabled):hover { background: var(--ork-surface-hover); border-color: var(--ork-divider); }
-html[data-theme="dark"] button.cp-rp-maker[data-state="empty"] { color: var(--ork-text-lighter); }
-html[data-theme="dark"] button.cp-rp-maker.cp-rp-maker-need { color: var(--ork-badge-orange-text); }
-html[data-theme="dark"] button.cp-rp-maker[data-state="auto"] { color: var(--ork-text-muted); }
-html[data-theme="dark"] button.cp-rp-maker-clear { color: var(--ork-text-muted); }
+html[data-theme="dark"] button.cp-rp-filter.active:hover { background: var(--ork-btn-primary-bg); }
 html[data-theme="dark"] button.cp-rp-maker-clear:hover,
-html[data-theme="dark"] button.cp-rp-maker-clear:focus-visible { background: var(--ork-wash-strong-red); border-color: var(--ork-line-danger); color: var(--ork-badge-red-text); }
-html[data-theme="dark"] .cp-rp-grid input.cp-rp-maker-input { background: var(--ork-input-bg); border-color: var(--ork-input-focus); box-shadow: var(--ork-shadow-focus); color: var(--ork-text-strong); }
+html[data-theme="dark"] button.cp-rp-maker-clear:focus-visible { background: var(--ork-wash-strong-red); color: var(--ork-badge-red-text); }
+html[data-theme="dark"] .cp-rp-grid input.cp-rp-maker-input { background: var(--ork-input-bg); }
 html[data-theme="dark"] .cp-rp-grid input.cp-rp-maker-input::placeholder { color: var(--ork-text-lighter); }
-html[data-theme="dark"] .cp-rp-nomatch { color: var(--ork-text-muted); }
 
 /* Below 1280px the seven columns no longer fit beside the sidebar: each line takes two
    rows — recipient over award, each chip over its maker. */

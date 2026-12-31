@@ -377,9 +377,6 @@ html[data-theme="dark"] .ae-help-overlay h3.ae-help-h {
 /* ---- dark mode --------------------------------------------
    Everything above uses variables that change with the theme. Only rules that
    must outrank the site-wide dark form and table rules are repeated here. */
-html[data-theme="dark"] .ae-rule select,
-html[data-theme="dark"] .ae-rule input,
-html[data-theme="dark"] .ae-srch input { background: var(--ork-input-bg); border-color: var(--ork-input-border); color: var(--ork-text-strong); }
 
 
 

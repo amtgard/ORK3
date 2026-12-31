@@ -28,7 +28,7 @@ $adgSections = count(array_filter($adgToc, static fn ($t) => (int) $t['level'] =
 .adg-toc li.adg-sub a { padding-left: 24px; font-size: var(--ork-font-size-sm); }
 .adg-toc a:hover { color: var(--ork-text); text-decoration: none; }
 .adg-toc a.adg-current { color: var(--ork-link); border-left-color: var(--ork-accent); font-weight: 700; }
-html[data-theme="dark"] .adg-toc a.adg-current { color: var(--ork-link-bright); border-left-color: var(--ork-link-bright); }
+html[data-theme="dark"] .adg-toc a.adg-current { border-left-color: var(--ork-link-bright); }
 .adg-toc-print { margin-top: 14px; }
 .adg-print-btn { background: none; border: 0; padding: 6px 12px; font: inherit; font-size: var(--ork-font-size-base); color: var(--ork-text-secondary); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; border-radius: var(--ork-radius-md); }
 .adg-print-btn:hover { color: var(--ork-text); background: var(--ork-bg-secondary); }
@@ -52,7 +52,6 @@ html[data-theme="dark"] .adg-md h2, html[data-theme="dark"] .adg-md h3, html[dat
 .adg-md li { margin-bottom: 6px; }
 .adg-md li > p { margin: 0; }
 .adg-md a { color: var(--ork-link); }
-html[data-theme="dark"] .adg-md a { color: var(--ork-link-bright); }
 .adg-md strong { color: var(--ork-text); }
 .adg-md code { background: var(--ork-bg-secondary); padding: 1px 5px; border-radius: var(--ork-radius-sm); font-size: .92em; }
 .adg-md blockquote { margin: 12px 0; padding: 8px 14px; border-left: 4px solid var(--ork-link); background: var(--ork-bg-secondary); border-radius: 0 var(--ork-radius-md) var(--ork-radius-md) 0; }

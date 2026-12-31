@@ -88,21 +88,13 @@ $backUrl = $context === 'park'
    property — not just color. Verified with getComputedStyle in both themes,
    never by eye; the same pattern court-planner.css uses for .cp-hero-name.
    (.cp-modal-header h3's dark reset now comes from the shared file.) */
-html[data-theme="dark"] .cp-header h1 { color: var(--ork-text-strong); background: none; border: none; padding: 0; border-radius: 0; text-shadow: none; }
+html[data-theme="dark"] .cp-header h1 { padding: 0; }
 html[data-theme="dark"] .cp-header h1 i { color: var(--ork-text-muted) !important; }
-html[data-theme="dark"] .cp-h1-icon { color: var(--ork-text-muted); }
-html[data-theme="dark"] .cp-list-page .cp-back { color: var(--ork-text-muted); }
-html[data-theme="dark"] .cp-list-page .cp-back:hover { color: var(--ork-text-strong); }
 html[data-theme="dark"] .cp-court-card:hover { border-color: var(--ork-border-strong); }
-html[data-theme="dark"] .cp-court-name { color: var(--ork-text-strong); }
-html[data-theme="dark"] .cp-btn-link { background: var(--ork-bg-secondary); border-color: var(--ork-divider); }
-html[data-theme="dark"] .cp-btn-link:hover { background: var(--ork-surface-hover); color: var(--ork-text-strong); }
+html[data-theme="dark"] .cp-btn-link { background: var(--ork-bg-secondary); }
+html[data-theme="dark"] .cp-btn-link:hover { background: var(--ork-surface-hover); }
 html[data-theme="dark"] .cp-unrecorded-banner { border-color:var(--ork-line-orange); }
-html[data-theme="dark"] .cp-mode-opt { border-color: var(--ork-divider); }
-html[data-theme="dark"] .cp-mode-title { color: var(--ork-text-strong); }
-html[data-theme="dark"] .cp-mode-desc { color: var(--ork-text-muted); }
 html[data-theme="dark"] .cp-mode-sel .cp-mode-desc { color: var(--ork-text-secondary); }
-html[data-theme="dark"] .cp-mode-opt.cp-mode-sel { border-color: var(--ork-link); box-shadow: 0 0 0 1px var(--ork-link); }
 /* Status badges carry inline pastel background/color — soften the edge only. */
 html[data-theme="dark"] .cp-badge { box-shadow: inset 0 0 0 1px rgba(255,255,255,.06); }
 

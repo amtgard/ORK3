@@ -520,9 +520,6 @@ html[data-theme="dark"] .hm-section-title i {
 html[data-theme="dark"] .hm-card-heraldry-wrap::after {
   background: linear-gradient(to bottom, transparent 0%, var(--ork-scrim) 40%, var(--ork-card-bg) 100%);
 }
-html[data-theme="dark"] .hm-kingdom-card:hover {
-  border-color: var(--ork-border-dark);
-}
 html[data-theme="dark"] .hm-kingdom-card.hm-pinned,
 html[data-theme="dark"] .hm-prinz-card.hm-pinned {
   border-color: var(--ork-link);

@@ -346,19 +346,8 @@
    DARK MODE — Login page (.lg-*)
    Left panel (form) goes dark; right panel already dark.
    ===================================================== */
-html[data-theme="dark"] .lg-logo-sword { color: var(--ork-link-bright); }
-html[data-theme="dark"] .lg-logo-text { color: var(--ork-text); }
-html[data-theme="dark"] .lg-logo-text span { color: var(--ork-link-bright); }
-html[data-theme="dark"] .lg-heading { color: var(--ork-text) !important; }
-html[data-theme="dark"] .lg-label { color: var(--ork-text-secondary); }
-html[data-theme="dark"] .lg-input { background: var(--ork-input-bg); border-color: var(--ork-input-border); color: var(--ork-text); }
-html[data-theme="dark"] .lg-input:focus { background: var(--ork-input-bg); border-color: var(--ork-link); }
-html[data-theme="dark"] .lg-divider { color: var(--ork-text-muted); }
-html[data-theme="dark"] .lg-divider::before,
-html[data-theme="dark"] .lg-divider::after { background: var(--ork-border); }
-html[data-theme="dark"] .lg-btn-oauth { background: var(--ork-bg-secondary); border-color: var(--ork-border); }
+html[data-theme="dark"] .lg-input:focus { background: var(--ork-input-bg); }
 html[data-theme="dark"] .lg-btn-oauth:hover { background: var(--ork-bg-tertiary); border-color: var(--ork-border); }
-html[data-theme="dark"] .lg-links a { color: var(--ork-link); }
 </style>
 
 <div class="lg-wrap">

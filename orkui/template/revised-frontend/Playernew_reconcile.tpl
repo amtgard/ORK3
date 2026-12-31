@@ -79,17 +79,9 @@
 /* =====================================================
    DARK MODE — Player reconcile table (.rc-*)
    ===================================================== */
-html[data-theme="dark"] .rc-group-hdr td { background: var(--ork-bg-navy); color: var(--ork-link-bright); border-top-color: var(--ork-line-info); }
-html[data-theme="dark"] .rc-real-badge { background: var(--ork-bg-secondary); border-color: var(--ork-line-info); color: var(--ork-link-bright); }
-html[data-theme="dark"] .rc-table input[type="text"],
-html[data-theme="dark"] .rc-table input[type="number"],
-html[data-theme="dark"] .rc-table input[type="date"],
-html[data-theme="dark"] .rc-table select { background: var(--ork-input-bg); border-color: var(--ork-input-border); color: var(--ork-text); }
-html[data-theme="dark"] .rc-ac-results { border-color: var(--ork-border); }
+html[data-theme="dark"] .rc-group-hdr td { background: var(--ork-bg-navy); }
+html[data-theme="dark"] .rc-real-badge { border-color: var(--ork-line-info); }
 html[data-theme="dark"] .rc-ac-item:hover { background: var(--ork-bg-secondary); }
-html[data-theme="dark"] .rc-ac-item-sub { color: var(--ork-text-muted); }
-html[data-theme="dark"] .rc-row-error td { background: var(--ork-alert-danger-bg) !important; }
-html[data-theme="dark"] .rc-row-errmsg { color: var(--ork-badge-red-text); }
 </style>
 
 <div class="rc-wrap">

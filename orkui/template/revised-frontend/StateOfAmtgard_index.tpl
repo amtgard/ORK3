@@ -2158,7 +2158,6 @@ html[data-theme="dark"] .sor-table tbody tr[class*="sor-rank-"] { --sor-on: var(
 .sor-ret-lbl { font-size:var(--ork-font-size-xs); color:var(--ork-text-muted); margin-top:4px; line-height:1.3; }
 .sor-ret-sub { font-size:var(--ork-font-size-base); font-weight:600; color:var(--ork-text-secondary); margin-top:6px; }
 html[data-theme="dark"] .sor-ret-card { background:var(--ork-bg-tertiary); }
-html[data-theme="dark"] .sor-ret-lbl { color:var(--ork-text-muted,#a0aec0); }
 html[data-theme="dark"] .sor-ret-sub { color:var(--ork-text,#e2e8f0); }
 
 /* ===== Longevity Section ===== */
@@ -2366,17 +2365,10 @@ html[data-theme="dark"] .sor-ret-sub { color:var(--ork-text,#e2e8f0); }
   }
 }
 html[data-theme="dark"] .sor-filter-heading {
-  color: var(--ork-text);
   border-bottom-color: var(--ork-border) !important;
-}
-html[data-theme="dark"] .sor-filter-group label {
-  color: var(--ork-text-secondary);
 }
 html[data-theme="dark"] .sor-filter-group input[type="date"],
 html[data-theme="dark"] .sor-filter-kingdoms select {
-  background: var(--ork-input-bg);
-  border-color: var(--ork-input-border);
-  color: var(--ork-text);
   color-scheme: dark;
 }
 html[data-theme="dark"] .sor-filter-group input[type="date"]:focus,
@@ -2385,85 +2377,40 @@ html[data-theme="dark"] .sor-filter-kingdoms select:focus {
 }
 html[data-theme="dark"] .sor-filter-kingdoms select option {
   background: var(--ork-input-bg);
-  color: var(--ork-text);
 }
 html[data-theme="dark"] .sor-btn-sm {
   background: var(--ork-bg-tertiary);
-  border-color: var(--ork-border);
 }
 html[data-theme="dark"] .sor-btn-sm:hover {
   background: var(--ork-bg-secondary);
-}
-html[data-theme="dark"] .sor-btn-generate:disabled {
-  color: var(--ork-text-muted);
 }
 html[data-theme="dark"] .sor-help-text {
   color: var(--ork-text-muted);
 }
 
 /* ---- Section heading colors ---- */
-html[data-theme="dark"] .sor-section-heading {
-  color: var(--ork-text);
-}
-html[data-theme="dark"] .sor-toc {
-  background: var(--ork-card-bg);
-}
 html[data-theme="dark"] .sor-toc-list a {
   background: var(--ork-bg, #1e2329);
-  border-color: var(--ork-border);
-  color: var(--ork-text);
 }
 html[data-theme="dark"] .sor-toc-list a:hover {
   background: var(--ork-card-bg);
-  border-color: var(--ork-soa-accent);
-  color: var(--ork-soa-accent);
-}
-html[data-theme="dark"] .sor-back-to-top {
-  border-top-color: var(--ork-border);
 }
 html[data-theme="dark"] .sor-back-to-top a {
   color: var(--ork-text-secondary);
 }
 html[data-theme="dark"] .sor-back-to-top a:hover {
   color: var(--ork-soa-accent);
-  background: var(--ork-card-bg);
-}
-html[data-theme="dark"] .sor-section-subtitle {
-  color: var(--ork-text-muted);
 }
 
 /* ---- Executive Scorecard / KPI cards ---- */
-html[data-theme="dark"] .sor-kpi-sub {
-  color: var(--ork-text-lighter);
-}
 
 /* ---- Cohort funnel wrap ---- */
 
 /* ---- Parks net/health chart cards ---- */
-html[data-theme="dark"] #sor-parks-net-chart,
-html[data-theme="dark"] #sor-parks-health-chart {
-  background: var(--ork-card-bg);
-}
 
 /* ---- Diversity Index Card ---- */
-html[data-theme="dark"] .sor-diversity-card {
-  background: var(--ork-bg-secondary);
-}
 
 /* ---- Kingdoms table (.sor-table) ---- */
-html[data-theme="dark"] .sor-table {
-  background: var(--ork-card-bg);
-  box-shadow: var(--ork-shadow-tile);
-}
-html[data-theme="dark"] .sor-table tbody tr {
-  border-bottom-color: var(--ork-border);
-}
-html[data-theme="dark"] .sor-table tbody tr:nth-child(odd) {
-  background: var(--ork-card-bg);
-}
-html[data-theme="dark"] .sor-table tbody tr:nth-child(even) {
-  background: var(--ork-bg-secondary);
-}
 html[data-theme="dark"] .sor-table tbody tr:hover {
   background: var(--ork-bg-tertiary) !important;
 }
@@ -2471,64 +2418,22 @@ html[data-theme="dark"] .sor-rank-badge {
   background: var(--ork-bg-tertiary);
   color: var(--ork-text);
 }
-html[data-theme="dark"] .sor-count-cell {
-  color: var(--ork-text-secondary);
-}
 
 /* ---- Chart card (.sor-chart-card) ---- */
 
 /* ---- Class table (.sor-class-table) ---- */
-html[data-theme="dark"] .sor-class-table {
-  background: var(--ork-card-bg);
-  box-shadow: var(--ork-shadow-tile);
-}
-html[data-theme="dark"] .sor-class-table caption {
-  color: var(--ork-text-muted);
-}
-html[data-theme="dark"] .sor-class-table tbody tr {
-  border-bottom-color: var(--ork-border);
-}
-html[data-theme="dark"] .sor-class-table tbody tr:hover {
-  background: var(--ork-bg-tertiary);
-}
-html[data-theme="dark"] .sor-class-table tbody td {
-  color: var(--ork-text);
-}
 html[data-theme="dark"] .sor-class-table .sor-rank-badge {
   color: var(--ork-text-secondary);
-}
-html[data-theme="dark"] .sor-pct-label {
-  color: var(--ork-text-secondary);
-}
-html[data-theme="dark"] #sor-classes-chart {
-  background: var(--ork-card-bg);
-  box-shadow: var(--ork-shadow-tile);
-}
-html[data-theme="dark"] .sor-note,
-html[data-theme="dark"] .sor-table-label {
-  color: var(--ork-text-muted);
 }
 
 /* ---- Parks stat cards ---- */
 html[data-theme="dark"] .sor-parks-stat-card {
   box-shadow: var(--ork-shadow-tile);
 }
-html[data-theme="dark"] .sor-parks-stat-card .sor-parks-stat-label {
-  color: var(--ork-text-muted);
-}
 
 /* ---- Parks narrative ---- */
-html[data-theme="dark"] .sor-parks-narrative p {
-  color: var(--ork-text);
-}
 
 /* ---- Parks expandable lists ---- */
-html[data-theme="dark"] .sor-parks-expandable-header:hover {
-  background: var(--ork-bg-tertiary);
-}
-html[data-theme="dark"] .sor-parks-kingdom-label {
-  border-bottom-color: var(--ork-border);
-}
 /* Pills: darken pastel backgrounds */
 
 /* ---- At-risk alert ---- */
@@ -2538,43 +2443,22 @@ html[data-theme="dark"] .sor-parks-kingdom-label {
 html[data-theme="dark"] .sor-parks-table-wrap {
   background: transparent;
 }
-html[data-theme="dark"] .sor-parks-table tbody tr:nth-child(even) {
-  background: var(--ork-bg-secondary);
-}
-html[data-theme="dark"] .sor-parks-table tbody tr:hover {
-  background: var(--ork-bg-tertiary);
-}
-html[data-theme="dark"] .sor-parks-table td {
-  color: var(--ork-text);
-  border-bottom-color: var(--ork-border);
-}
 
 /* ---- Parks chart ---- */
-html[data-theme="dark"] .sor-parks-chart-title {
-  color: var(--ork-text-secondary);
-}
 
 /* ---- Skeleton loaders (all variants) ---- */
 
 /* ---- Players stat cards ---- */
-html[data-theme="dark"] .sor-players-card-value {
-  color: var(--ork-text);
-}
 
 /* ---- Players prose cols ---- */
 html[data-theme="dark"] .sor-players-prose-col h4 {
-  color: var(--ork-text);
   border-bottom-color: var(--ork-border) !important;
-}
-html[data-theme="dark"] .sor-players-prose-col strong {
-  color: var(--ork-text);
 }
 
 /* ---- Normal-player callout ---- */
 
 /* ---- Players chart wrap & title ---- */
 html[data-theme="dark"] .sor-players-chart-title {
-  color: var(--ork-text);
   border-bottom-color: var(--ork-border) !important;
 }
 
@@ -2588,16 +2472,6 @@ html[data-theme="dark"] .sor-players-tenyear-toggle:hover {
 }
 
 /* ---- Longevity chart wrap & legend ---- */
-html[data-theme="dark"] #sor-longevity-chart {
-  background: var(--ork-card-bg);
-  box-shadow: var(--ork-shadow-tile);
-}
-html[data-theme="dark"] .sor-lon-legend-item {
-  border-bottom-color: var(--ork-border);
-}
-html[data-theme="dark"] .sor-lon-pct {
-  color: var(--ork-link-bright);
-}
 
 /* ============================================================
    Award Grants Section
@@ -2770,35 +2644,9 @@ html[data-theme="dark"] .sor-lon-pct {
 }
 
 /* ---- Dark mode overrides ---- */
-html[data-theme="dark"] #sor-section-awards .sor-section-subtitle,
-html[data-theme="dark"] .sor-awards-chart-sub {
-  color: var(--ork-text-muted);
-}
 html[data-theme="dark"] .sor-awards-data-note {
   background: var(--ork-wash-blue);
   border-color: var(--ork-border);
-  border-left-color: var(--ork-blue-link);
-  color: var(--ork-text-secondary);
-}
-html[data-theme="dark"] .sor-awards-data-note strong {
-  color: var(--ork-text);
-}
-html[data-theme="dark"] .sor-awards-table thead th {
-  color: var(--ork-text-secondary);
-  border-bottom-color: var(--ork-border);
-}
-html[data-theme="dark"] .sor-awards-table tbody td {
-  color: var(--ork-text);
-  border-bottom-color: var(--ork-border);
-}
-html[data-theme="dark"] .sor-awards-table tbody tr:nth-child(even) {
-  background: var(--ork-bg-secondary);
-}
-html[data-theme="dark"] .sor-awards-table tbody tr:hover {
-  background: var(--ork-bg-tertiary);
-}
-html[data-theme="dark"] .sor-awards-recipient-link {
-  color: var(--ork-link, #4fb3c6);
 }
 html[data-theme="dark"] .sor-awards-recipient-link:hover {
   color: var(--ork-link-bright, #7fd4e6);

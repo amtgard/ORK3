@@ -52,14 +52,13 @@ html[data-theme="dark"] .ul-badge-retired { background: var(--ork-bg-tertiary); 
 .ul-limit-warn {
 	display: none; align-items: flex-start; gap: 10px;
 	background: var(--ork-alert-warning-bg); border: 1px solid var(--ork-alert-warning-border); border-radius: var(--ork-radius-md);
-	padding: 10px 14px; margin-bottom: 12px; font-size: var(--ork-font-size-base); color: var(--ork-badge-yellow-text);
+	padding: 10px 14px; margin-bottom: 12px; font-size: var(--ork-font-size-base); color: var(--ork-badge-gold-text);
 }
 .ul-limit-warn i { color: var(--ork-status-warning); margin-top: 2px; flex-shrink: 0; }
 .ul-default-note { display: flex; background: var(--ork-alert-info-bg); border-color: var(--ork-line-info); color: var(--ork-blue-primary); }
 .ul-default-note i { color: var(--ork-blue-link); }
 html[data-theme="dark"] .ul-limit-warn { background: var(--ork-bg-secondary); border-color: var(--ork-border); color: var(--ork-text-secondary); }
 html[data-theme="dark"] .ul-default-note { background: var(--ork-bg-secondary); border-color: var(--ork-border); color: var(--ork-text-secondary); }
-html[data-theme="dark"] .ul-default-note i { color: var(--ork-link, #63b3ed); }
 
 .ul-loading { text-align: center; padding: 32px; color: var(--rp-text-muted); font-size: var(--ork-font-size-md); }
 
@@ -95,15 +94,8 @@ html[data-theme="dark"] .ul-default-note i { color: var(--ork-link, #63b3ed); }
 	background: transparent !important; border: none !important; padding: 0 !important;
 	border-radius: 0 !important; text-shadow: none !important;
 }
-html[data-theme="dark"] .uc-modal-title {
-	background: transparent !important; border: none !important; color: var(--ork-text-strong); text-shadow: none !important;
-}
-html[data-theme="dark"] .uc-modal-header { border-bottom-color: var(--ork-border); }
-html[data-theme="dark"] .uc-modal-footer { border-top-color: var(--ork-border); }
-html[data-theme="dark"] .uc-field label { color: var(--ork-text-muted); }
 html[data-theme="dark"] .uc-field input,
-html[data-theme="dark"] .uc-field select { background: var(--ork-bg-secondary); border-color: var(--ork-border); color: var(--ork-text); }
-html[data-theme="dark"] .uc-btn-secondary { background: var(--ork-bg-secondary); }
+html[data-theme="dark"] .uc-field select { background: var(--ork-bg-secondary); }
 html[data-theme="dark"] .uc-btn-secondary:hover { background: var(--ork-bg-tertiary); }
 .uc-close-btn { background: none; border: none; font-size: var(--ork-font-size-3xl); color: var(--ork-text-muted); cursor: pointer; line-height: 1; padding: 0 4px; }
 .uc-close-btn:hover { color: var(--ork-text); }

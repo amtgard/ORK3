@@ -531,12 +531,7 @@ html[data-theme="dark"] .rm-trk-dot { box-shadow: 0 0 0 1.5px color-mix(in srgb,
    class, so it wins the tie and the pill returns in dark mode. Repeat the
    reset at matching specificity for both headings. */
 html[data-theme="dark"] .rm-modal-title {
-    background: transparent;
-    border: none;
     padding: 0;
-    border-radius: 0;
-    text-shadow: none;
-    color: var(--rm-fg);
 }
 .rm-modal-sub { font-size: var(--ork-font-size-base); color: var(--rm-muted); margin-bottom: 12px; }
 .rm-modal-modes {

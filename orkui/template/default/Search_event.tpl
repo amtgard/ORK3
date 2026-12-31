@@ -18,9 +18,6 @@
 	font-size:var(--ork-font-size-4xl); font-weight:700; color:var(--ork-text); margin:0;
 	background:transparent; border:none; padding:0; border-radius:0; text-shadow:none;
 }
-html[data-theme="dark"] .se-header-title {
-	background:transparent; border:none; color:var(--ork-text); text-shadow:none;
-}
 .se-header-sub { font-size:var(--ork-font-size-base); color:var(--ork-text-on-ground); margin-top:1px; }
 
 /* ── Search bar ── */
@@ -139,22 +136,12 @@ html[data-theme="dark"] .se-header-title {
 }
 
 /* ── Dark mode overrides ── */
-html[data-theme="dark"] .se-results-header { background: var(--ork-bg-secondary); border-color: var(--ork-border); }
-html[data-theme="dark"] .se-results-count { background: var(--ork-bg-tertiary); color: var(--ork-text-on-ground); }
-html[data-theme="dark"] .se-search-input { background: var(--ork-input-bg); border-color: var(--ork-input-border); color: var(--ork-text); }
+html[data-theme="dark"] .se-results-header { background: var(--ork-bg-secondary); }
+html[data-theme="dark"] .se-results-count { background: var(--ork-bg-tertiary); }
 html[data-theme="dark"] .se-search-input::placeholder { color: var(--ork-text-muted); }
-html[data-theme="dark"] .se-search-hint,
-html[data-theme="dark"] .se-all-toggle { color: var(--ork-text-muted); }
-html[data-theme="dark"] .se-table th { background: var(--ork-bg-secondary); color: var(--ork-text-muted); border-color: var(--ork-border); }
-html[data-theme="dark"] .se-table td { color: var(--ork-text-secondary); border-color: var(--ork-border); }
 html[data-theme="dark"] .se-table tbody tr:hover { background: var(--ork-bg-tertiary); }
-html[data-theme="dark"] .se-table tbody tr:hover td { color: var(--ork-text); }
-html[data-theme="dark"] .se-date-badge { background: var(--ork-wash-strong-blue); color: var(--ork-link-bright); }
-html[data-theme="dark"] .se-rsvp-none,
-html[data-theme="dark"] .se-no-date { color: var(--ork-text-muted); }
+html[data-theme="dark"] .se-date-badge { background: var(--ork-wash-strong-blue); }
 html[data-theme="dark"] .se-type-badge { background: var(--ork-wash-strong-purple); }
-html[data-theme="dark"] .se-empty,
-html[data-theme="dark"] .se-empty i { color: var(--ork-text-muted); }
 </style>
 
 <div class="se-page">

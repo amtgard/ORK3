@@ -93,15 +93,8 @@ if ($_su_park_id)    $_su_ajax_params .= '&ParkId='    . $_su_park_id;
 	background: transparent !important; border: none !important; padding: 0 !important;
 	border-radius: 0 !important; text-shadow: none !important;
 }
-html[data-theme="dark"] .uc-modal-title {
-	background: transparent !important; border: none !important; color: var(--ork-text-strong); text-shadow: none !important;
-}
-html[data-theme="dark"] .uc-modal-header { border-bottom-color: var(--ork-border); }
-html[data-theme="dark"] .uc-modal-footer { border-top-color: var(--ork-border); }
-html[data-theme="dark"] .uc-field label { color: var(--ork-text-muted); }
 html[data-theme="dark"] .uc-field input,
-html[data-theme="dark"] .uc-field select { background: var(--ork-bg-secondary); border-color: var(--ork-border); color: var(--ork-text); }
-html[data-theme="dark"] .uc-btn-secondary { background: var(--ork-bg-secondary); }
+html[data-theme="dark"] .uc-field select { background: var(--ork-bg-secondary); }
 html[data-theme="dark"] .uc-btn-secondary:hover { background: var(--ork-bg-tertiary); }
 .uc-close-btn { background: none; border: none; font-size: var(--ork-font-size-3xl); color: var(--ork-text-muted); cursor: pointer; line-height: 1; padding: 0 4px; }
 .uc-close-btn:hover { color: var(--ork-text); }

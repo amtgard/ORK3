@@ -15,8 +15,7 @@ button.ork-dt-csv:focus-visible { outline:2px solid var(--ork-focus-ring); outli
 
 /* Dark mode */
 html[data-theme="dark"] .ork-dt-top .dataTables_filter input,
-html[data-theme="dark"] .ork-dt-top .dataTables_length select {
-    background:var(--ork-input-bg); color:var(--ork-text); border-color:var(--ork-input-border); }
+html[data-theme="dark"] .ork-dt-top .dataTables_length select { color:var(--ork-text); }
 html[data-theme="dark"] .ork-dt-top .dataTables_filter input::placeholder { color:var(--ork-text-muted); }
 html[data-theme="dark"] .dataTables_wrapper .dataTables_info,
 html[data-theme="dark"] .dataTables_wrapper .dataTables_length,

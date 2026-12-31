@@ -55,8 +55,7 @@ if (($report_type ?? null) === 'Park' && !empty($report_id)) {
 .rp-guild-pill:hover { background: var(--ork-report-tint); }
 .rp-guild-pill.rp-guild-pill-active { background: var(--ork-report-fill); color: var(--ork-text-on-accent); border-color: var(--ork-report-accent); }
 
-html[data-theme="dark"] .rp-guild-pill {
-	background: var(--ork-bg-secondary); color: var(--ork-text-secondary); border-color: var(--ork-border);
+html[data-theme="dark"] .rp-guild-pill { color: var(--ork-text-secondary); border-color: var(--ork-border);
 }
 html[data-theme="dark"] .rp-guild-pill:hover {
 	background: var(--ork-bg-tertiary); color: var(--ork-text); border-color: var(--ork-text-muted);

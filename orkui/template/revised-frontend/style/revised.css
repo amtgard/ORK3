@@ -11,17 +11,6 @@
    silently keep its old value in the other. Removed — single source of truth. */
 
 /* Button dark mode overrides */
-html[data-theme="dark"] .pn-btn-primary,
-html[data-theme="dark"] .kn-btn-primary,
-html[data-theme="dark"] .pk-btn-primary {
-  background: var(--ork-btn-primary-bg);
-  color: var(--ork-text-on-accent);
-}
-html[data-theme="dark"] .pn-btn-primary:hover:not(:disabled),
-html[data-theme="dark"] .kn-btn-primary:hover:not(:disabled),
-html[data-theme="dark"] .pk-btn-primary:hover:not(:disabled) {
-  background: var(--ork-btn-primary-hover-bg);
-}
 /* "Manage Recommendations" is an <a> styled as a button; beat the global
    dark-mode link color (html[data-theme="dark"] #theme_container a -> cyan)
    so its text stays white. */
@@ -29,21 +18,6 @@ html[data-theme="dark"] .pk-manage-recs,
 html[data-theme="dark"] .kn-manage-recs,
 html[data-theme="dark"] .pk-manage-recs:hover,
 html[data-theme="dark"] .kn-manage-recs:hover { color: var(--ork-text-on-accent) !important; }
-html[data-theme="dark"] .pn-btn-secondary,
-html[data-theme="dark"] .kn-btn-secondary,
-html[data-theme="dark"] .pk-btn-secondary,
-html[data-theme="dark"] .pn-btn-white,
-html[data-theme="dark"] .kn-btn-white,
-html[data-theme="dark"] .pk-btn-white {
-  background: var(--ork-bg-secondary);
-  color: var(--ork-text);
-  border-color: var(--ork-border);
-}
-html[data-theme="dark"] .pn-btn-secondary:hover:not(:disabled),
-html[data-theme="dark"] .kn-btn-secondary:hover:not(:disabled),
-html[data-theme="dark"] .pk-btn-secondary:hover:not(:disabled) {
-  background: var(--ork-bg-tertiary);
-}
 html[data-theme="dark"] .pn-btn-ghost,
 html[data-theme="dark"] .kn-btn-ghost,
 html[data-theme="dark"] .pk-btn-ghost {
@@ -224,7 +198,7 @@ html[data-theme="dark"] .pn-crumb i {
 .pn-badge-gray   { background: var(--ork-badge-gray-bg); color: var(--ork-badge-gray-text); }
 .pn-badge-purple { background: var(--ork-badge-purple-bg); color: var(--ork-badge-purple-text); }
 .pn-badge-gold   { background: var(--ork-badge-gold-bg); color: var(--ork-badge-gold-text); }
-.pn-badge-yellow { background: var(--ork-badge-yellow-bg); color: var(--ork-badge-yellow-text); }
+.pn-badge-yellow { background: var(--ork-badge-gold-bg); color: var(--ork-badge-gold-text); }
 .pn-badge-sub    { opacity: 0.7; font-weight: 400; margin-left: 4px; text-transform: none; letter-spacing: 0; }
 
 .pn-suspended-detail {
@@ -689,9 +663,6 @@ html[data-theme="dark"] .pn-crumb i {
     flex-shrink: 0;
 }
 .pn-ladder-rank strong { color: var(--ork-text); }
-html[data-theme="dark"] .pn-ladder-item { background: var(--ork-bg-secondary); }
-html[data-theme="dark"] .pn-ladder-name { color: var(--ork-text); }
-html[data-theme="dark"] .pn-ladder-rank strong { color: var(--ork-text); }
 /* Tile click filters the awards table to that ladder's rows */
 .pn-ladder-item[role="button"] { cursor: pointer; }
 .pn-ladder-item[role="button"]:hover { border-color: var(--ork-link-bright); }
@@ -726,7 +697,6 @@ html[data-theme="dark"] .pn-ladder-item[aria-pressed="true"] {
     cursor: pointer;
 }
 .pn-award-filter-clear:hover { border-color: var(--ork-link-bright); }
-html[data-theme="dark"] .pn-award-filter-clear { background: var(--ork-bg-secondary); }
 .pn-ladder-bar-track {
     height: 6px;
     background: var(--ork-bg-tertiary);
@@ -861,7 +831,6 @@ html[data-theme="dark"] .pn-award-filter-clear { background: var(--ork-bg-second
     color: var(--ork-text-secondary);
     margin-bottom: 4px;
 }
-html[data-theme="dark"] .pn-rec-field label { color: var(--ork-text); }
 .pn-modal-title-icon { margin-right: 10px; }
 .pn-rec-award-desc {
     font-size: var(--ork-font-size-sm);
@@ -1053,16 +1022,11 @@ html[data-theme="dark"] .pn-rec-field label { color: var(--ork-text); }
 }
 html[data-theme="dark"] .pn-form-error {
     background: var(--ork-wash-red);
-    border-color: var(--ork-line-danger);
     color: var(--ork-badge-red-text);
 }
 html[data-theme="dark"] .pn-form-error.pn-rec-suggest {
     background: var(--ork-wash-strong-blue);
-    border-color: var(--ork-line-info);
     color: var(--ork-text-info);
-}
-html[data-theme="dark"] .pn-form-error.pn-rec-suggest .pn-rec-suggest-link {
-    color: var(--ork-link-bright);
 }
 html[data-theme="dark"] .pn-form-error.pn-rec-suggest .pn-rec-suggest-link:hover {
     color: var(--ork-text-info);
@@ -1211,8 +1175,7 @@ html[data-theme="dark"] .pn-rec-planned:focus-visible { outline-color: var(--ork
     z-index: calc(var(--z-modal) + 1); /* above the modal overlay */
     box-shadow: var(--ork-shadow-tooltip);
 }
-html[data-theme="dark"] .pn-acct-help-tip { color: var(--ork-text-muted); }
-html[data-theme="dark"] .pn-acct-help-tip:hover { background: var(--ork-surface-hover); color: var(--ork-text); }
+html[data-theme="dark"] .pn-acct-help-tip:hover { background: var(--ork-surface-hover); }
 .pn-acct-two-col {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -1662,14 +1625,7 @@ html[data-theme="dark"] .pn-acct-help-tip:hover { background: var(--ork-surface-
    beating the global `html[data-theme="dark"] a { color:#63b3ed }` link tint — the
    same pattern .pn-crumb and the .ev-table / .en-table overrides use. Without it the
    icon renders in the generic link blue; confirmed by computed style, not by eye. */
-html[data-theme="dark"] .pn-award-print-icon,
-html[data-theme="dark"] .pn-award-print-icon:link,
-html[data-theme="dark"] .pn-award-print-icon:visited {
-    color: var(--ork-link-bright) !important;
-    border-color: var(--ork-border, #4a5568);
-}
 html[data-theme="dark"] .pn-award-print-icon:hover {
-    background: var(--ork-bg-secondary, #2d3748);
     color: var(--ork-text-info) !important;
 }
 /* The icon sits at the modal's bottom edge, so the generic [data-tip] tooltip's
@@ -1726,17 +1682,7 @@ html[data-theme="dark"] .ork-award-court-note {
     background: var(--ork-wash-blue);
     color: var(--ork-text-info);
 }
-html[data-theme="dark"] .ork-award-print-run {
-    background: var(--ork-bg-secondary, #2d3748);
-    border-color: var(--ork-border, #4a5568);
-    color: var(--ork-text-secondary, #cbd5e0);
-}
 /* !important beats the global dark `a` tint, as .pn-award-print-icon does above. */
-html[data-theme="dark"] .ork-award-print-run-link,
-html[data-theme="dark"] .ork-award-print-run-link:link,
-html[data-theme="dark"] .ork-award-print-run-link:visited {
-    color: var(--ork-link-bright) !important;
-}
 .pn-btn-ghost,
 .kn-btn-ghost { background:transparent; border:1px solid transparent; color:var(--ork-text-secondary); padding:7px 14px; border-radius:var(--ork-radius-md); cursor:pointer; font-size:var(--ork-font-size-base); }
 .pn-btn-ghost:hover { background:var(--ork-bg-secondary); border-color:var(--ork-divider); }
@@ -2112,10 +2058,8 @@ html[data-theme="dark"] .ork-award-print-run-link:visited {
 .kn-md-help-table tr:last-child td { border-bottom:none; }
 .kn-md-help-table code { background:var(--ork-bg-secondary); border:1px solid var(--ork-divider); border-radius:var(--ork-radius-xs); padding:1px 4px; font-size:var(--ork-font-size-sm); }
 
-html[data-theme="dark"] .kn-md-help-table th { color:var(--ork-text-muted); border-bottom-color:var(--ork-border); }
-html[data-theme="dark"] .kn-md-help-table td { color:var(--ork-text-secondary); border-bottom-color:var(--ork-border); }
-html[data-theme="dark"] .kn-md-help-table code { background:var(--ork-bg-tertiary); border-color:var(--ork-border); color:var(--ork-text); }
-html[data-theme="dark"] .kn-md-help-btn { border-color:var(--ork-border); }
+html[data-theme="dark"] .kn-md-help-table td { color:var(--ork-text-secondary); }
+html[data-theme="dark"] .kn-md-help-table code { background:var(--ork-bg-tertiary); }
 html[data-theme="dark"] .kn-md-help-btn:hover { background:var(--ork-bg-tertiary); border-color:var(--ork-link-bright); color:var(--ork-link-bright); }
 .kn-officer-name a,
 .kn-link-list a,
@@ -2489,11 +2433,6 @@ html[data-theme="dark"] .kn-md-help-btn:hover { background:var(--ork-bg-tertiary
 }
 html[data-theme="dark"] .kn-events-loadmore {
     background: var(--ork-bg-tertiary, #2d3748);
-    border-color: var(--ork-border, #4a5568);
-    color: var(--ork-text-secondary, #a0aec0);
-}
-html[data-theme="dark"] .kn-events-loadmore .kn-events-loadmore-msg strong {
-    color: var(--ork-text, #e2e8f0);
 }
 /* Override the late-cascade `.kn-card a` rule that otherwise re-tints this link
    with --ork-link-bright in dark mode. */
@@ -2668,6 +2607,7 @@ html[data-theme="dark"] .kn-events-loadmore .kn-events-loadmore-link:hover {
 }
 .kn-map-directions-wrap { width: 230px; flex-shrink: 0; }
 .kn-map-directions-wrap .kn-card { margin-bottom: 0; background: #fdf5e6; border-color: #c8a84b; }
+html[data-theme="dark"] .kn-map-directions-wrap .kn-card { background: var(--ork-card-bg); border-color: var(--ork-border); }
 #kn-map-directions { font-size: var(--ork-font-size-base); color: #5c3a00; max-height: 460px; overflow-y: auto; }
 #kn-map-directions h4 { font-size: var(--ork-font-size-sm); font-weight: 700; color: #5c3a00; margin: 10px 0 4px; }
 #kn-map-directions img { max-width: 80px; border-radius: var(--ork-radius-sm); }
@@ -2932,7 +2872,7 @@ html[data-theme="dark"] .kn-events-loadmore .kn-events-loadmore-link:hover {
 .kn-award-type-row { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:16px; }
 .kn-award-type-btn { padding:8px 4px; min-height:44px; line-height:1.2; border:2px solid var(--ork-border); border-radius:var(--ork-radius-lg); background:var(--ork-card-bg); font-size:var(--ork-font-size-base); font-weight:600; color:var(--ork-text-secondary); cursor:pointer; transition:all 0.15s; text-align:center; }
 .kn-award-type-btn.kn-active { border-color:var(--ork-blue-primary); background:var(--ork-alert-info-bg); color:var(--ork-blue-primary); }
-html[data-theme="dark"] .kn-award-type-btn.kn-active { border-color:var(--ork-link); background:var(--ork-wash-blue); color:var(--ork-link-bright); }
+html[data-theme="dark"] .kn-award-type-btn.kn-active { background:var(--ork-wash-blue); }
 .kn-award-type-btn:hover:not(.kn-active) { border-color:var(--ork-border-dark); background:var(--ork-bg-secondary); }
 @media (max-width: 400px) { .kn-award-type-btn { font-size:var(--ork-font-size-xs); } }
 .kn-rank-pills-wrap { display:flex; flex-wrap:wrap; gap:6px; margin-top:4px; }
@@ -4395,12 +4335,6 @@ html[data-theme="dark"] .pk-ac-item.pk-ac-suspended { background:var(--ork-wash-
 .ev-banner-toggle span { font-size: var(--ork-font-size-base); font-weight: 600; color: var(--ork-text); }
 .ev-banner-toggle small { font-size: var(--ork-font-size-xs); color: var(--ork-text-muted); line-height: 1.45; }
 
-html[data-theme="dark"] .ev-banner-wireframe figcaption { background: var(--ork-bg-secondary); border-bottom-color: var(--ork-border); color: var(--ork-text-secondary); }
-html[data-theme="dark"] .ev-banner-wireframe figcaption i { color: var(--ork-text-muted); }
-html[data-theme="dark"] .ev-banner-wf-hint i { color: var(--ork-link-bright); }
-html[data-theme="dark"] .ev-banner-config { background: var(--ork-bg-secondary); }
-html[data-theme="dark"] .ev-banner-toggle span { color: var(--ork-text); }
-html[data-theme="dark"] .ev-banner-toggle small { color: var(--ork-text-muted); }
 
 /* ---- Banner position step (drag-to-arrange) ---- */
 .ev-banner-position-wrap {
@@ -4436,8 +4370,6 @@ html[data-theme="dark"] .ev-banner-toggle small { color: var(--ork-text-muted); 
 }
 .ev-banner-position-hint i { color: var(--ork-link-bright); font-size: var(--ork-font-size-sm); }
 html[data-theme="dark"] .ev-banner-position-wrap { border-color: var(--ork-border); }
-html[data-theme="dark"] .ev-banner-position-hint { color: var(--ork-text-muted); }
-html[data-theme="dark"] .ev-banner-position-hint i { color: var(--ork-link-bright); }
 
 /* ---- Details tab layout: fees + description + links ---- */
 .ev-details-row {
@@ -4722,7 +4654,6 @@ html[data-theme="dark"] .ev-badge-blue { background: var(--ork-wash-strong-blue)
 .ev-buy-tickets-btn { background: var(--ork-alert-success-bg); color: var(--ork-status-success); border-color: var(--ork-alert-success-border); }
 .ev-buy-tickets-btn:hover { background: var(--ork-badge-green-bg); }
 html[data-theme="dark"] .ev-buy-tickets-btn { background: var(--ork-wash-strong-green); }
-html[data-theme="dark"] .ev-buy-tickets-btn:hover { background: var(--ork-wash-strong-green); }
 
 /* ---- Tabs ---- */
 .ev-tabs { background: var(--ork-card-bg); border: 1px solid var(--ork-border); border-radius: var(--ork-radius-md); overflow: hidden; }
@@ -6154,9 +6085,7 @@ html:not([data-theme="dark"]) #kn-addpark-overlay .kn-acct-field select:focus { 
 .kn-admin-award-search-clear { position:absolute; right:6px; top:50%; transform:translateY(-50%); background:none; border:none; color:var(--ork-text-hint); font-size:var(--ork-font-size-2xl); line-height:1; cursor:pointer; padding:0 4px; }
 .kn-admin-award-search-clear:hover { color:var(--ork-text-secondary); }
 .kn-admin-award-search-empty { padding:8px 4px; color:var(--ork-text-muted); font-size:var(--ork-font-size-sm); font-style:italic; }
-html[data-theme="dark"] .kn-admin-award-search-input { background:var(--ork-bg-secondary,#2d3748); color:var(--ork-text,#e2e8f0); border-color:var(--ork-border,#4a5568); }
-html[data-theme="dark"] .kn-admin-award-search-input:focus { border-color:var(--ork-success-bright); box-shadow:var(--ork-shadow-focus-green); }
-html[data-theme="dark"] .kn-admin-award-search-empty { color:var(--ork-text-muted,#a0aec0); }
+html[data-theme="dark"] .kn-admin-award-search-input { background:var(--ork-bg-secondary,#2d3748); }
 .kn-admin-parks-table .kn-admin-tinput.kn-admin-park-name { min-width:140px; }
 .kn-admin-parks-table .kn-admin-tinput.kn-admin-park-abbr { width:48px; text-align:center; text-transform:uppercase; }
 .kn-admin-park-retired { opacity:0.5; }
@@ -6221,12 +6150,9 @@ html[data-theme="dark"] .kn-admin-award-search-empty { color:var(--ork-text-mute
 .plr-merge-scope-note { margin:10px 0 18px; padding:10px 12px; background:var(--ork-alert-info-bg); border-left:3px solid var(--ork-link-bright); border-radius:var(--ork-radius-sm); font-size:var(--ork-font-size-base); color:var(--ork-text-body); }
 .plr-merge-scope-note i { margin-right:6px; color:var(--ork-link-bright); }
 
-html[data-theme="dark"] .plr-gear-menu { border-color:var(--ork-border); }
 html[data-theme="dark"] .plr-gear-item:hover { background:var(--ork-bg-tertiary); color:var(--ork-link-bright); }
-html[data-theme="dark"] .plr-merge-summary li { color:var(--ork-text-secondary); }
-html[data-theme="dark"] .plr-merge-warning { background:var(--ork-wash-red); border-color:var(--ork-line-danger); color:var(--ork-badge-red-text); }
+html[data-theme="dark"] .plr-merge-warning { background:var(--ork-wash-red); border-color:var(--ork-line-danger); }
 html[data-theme="dark"] .plr-merge-scope-note { background:var(--ork-wash-blue); border-left-color:var(--ork-line-info); color:var(--ork-text); }
-html[data-theme="dark"] .plr-merge-scope-note i { color:var(--ork-badge-blue-text); }
 
 .kn-admin-award-row-fields .kn-admin-field label { font-size:var(--ork-font-size-2xs); }
 
@@ -6244,7 +6170,6 @@ html[data-theme="dark"] .plr-merge-scope-note i { color:var(--ork-badge-blue-tex
 .pn-award-action-btn.pn-award-print-btn:hover { color:var(--ork-status-warning); }
 .pn-award-action-btn.pn-award-view-btn:hover { color:var(--ork-link); }
 .pn-award-action-btn.pn-award-customize-btn:hover { color:var(--ork-badge-purple-text); }
-html[data-theme="dark"] .pn-award-action-btn.pn-award-view-btn:hover { color:var(--ork-link); }
 /* default.theme's dark #theme_container a (1,1,2) would tint these <a> icons
    cyan beside their grey <button> siblings; !important as elsewhere for that rule. */
 html[data-theme="dark"] a.pn-award-action-btn.pn-award-print-btn,
@@ -6696,7 +6621,7 @@ table.dataTable.pk-recs-table { width: 100% !important; }
 }
 .kn-bulk-btn:disabled { opacity:.45; cursor:not-allowed; }
 .kn-bulk-btn:not(:disabled):hover { border-color:var(--ork-alert-info-border); color:var(--ork-link); }
-.kn-bulk-btn.kn-bulk-confirm { background:var(--ork-badge-yellow-bg); border-color:var(--ork-text-warn); color:var(--ork-badge-yellow-text); }
+.kn-bulk-btn.kn-bulk-confirm { background:var(--ork-badge-gold-bg); border-color:var(--ork-text-warn); color:var(--ork-badge-gold-text); }
 .kn-rec-filter-bar { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px; } /* legacy — kept for park page */
 .pk-rec-addcourt-btn {
     font-size:var(--ork-font-size-sm); padding:4px 10px; border-radius:var(--ork-radius-sm);
@@ -6749,7 +6674,6 @@ table.dataTable.pk-recs-table { width: 100% !important; }
     border-radius: var(--ork-radius-lg); text-align: left;
 }
 .pk-deleted-recs-toggle:hover { background: var(--ork-shade); color: var(--ork-text); }
-html[data-theme="dark"] .pk-deleted-recs-toggle:hover { background: var(--ork-shade); }
 .pk-deleted-recs-caret { display: inline-block; transition: transform 0.15s ease; font-size: var(--ork-font-size-2xs); color: var(--ork-text-muted); }
 .pk-deleted-recs.pk-deleted-open .pk-deleted-recs-caret { transform: rotate(90deg); }
 .pk-deleted-recs-count {
@@ -6776,7 +6700,7 @@ html[data-theme="dark"] .pk-deleted-recs-toggle:hover { background: var(--ork-sh
 }
 .pk-deleted-recs-table .pk-deleted-restore-btn:hover { background: var(--ork-wash-blue); border-color: var(--pk-accent-mid, #2b6cb0); color: var(--pk-accent-mid, #2b6cb0); }
 .pk-deleted-recs-table .pk-deleted-restore-btn.pk-deleted-restore-confirm { background: var(--ork-alert-danger-bg); border-color: var(--ork-alert-danger-border); color: var(--ork-status-danger); font-weight: 600; }
-html[data-theme="dark"] .pk-deleted-recs-table .pk-deleted-restore-btn.pk-deleted-restore-confirm { background: var(--ork-wash-red); color: var(--ork-badge-red-text); }
+html[data-theme="dark"] .pk-deleted-recs-table .pk-deleted-restore-btn.pk-deleted-restore-confirm { background: var(--ork-wash-red); }
 .pk-deleted-recs-table tr.pk-deleted-restored { transition: opacity 0.5s ease; opacity: 0; }
 /* Granted vs Dismissed: a grant is a close, not a dismissal. Status pill, the
    per-row "Granted by / Dismissed by" verb, and an All/Granted/Dismissed filter. */
@@ -6800,8 +6724,7 @@ html[data-theme="dark"] .pk-deleted-recs-table .pk-deleted-restore-btn.pk-delete
     color: var(--ork-text-secondary); font-size: var(--ork-font-size-base); cursor: pointer; text-decoration: none;
 }
 .pk-deleted-recs-table .pk-closed-act:hover { border-color: var(--ork-border-dark); color: var(--ork-link); text-decoration: none; }
-html[data-theme="dark"] .pk-deleted-recs-table .pk-closed-act { color: var(--ork-text-secondary); }
-html[data-theme="dark"] .pk-deleted-recs-table .pk-closed-act:hover { border-color: var(--ork-border); color: var(--ork-link-bright, var(--ork-link)); }
+html[data-theme="dark"] .pk-deleted-recs-table .pk-closed-act:hover { color: var(--ork-link-bright, var(--ork-link)); }
 @media (max-width: 768px) {
     .pk-deleted-recs-table .pk-closed-act { min-width: 36px; height: 36px; }
 }
@@ -6968,10 +6891,6 @@ html[data-theme="dark"] .pk-deleted-recs-table .pk-closed-act:hover { border-col
 }
 /* orkui.css gives every dark-mode h1 a grey box; the hero title sits on the
    navy gradient and stays bare, as the reports header title does. */
-html[data-theme="dark"] .cp-hero-title {
-    background: transparent !important; border: none !important; color: var(--ork-text-on-accent) !important;
-    text-shadow: 0 1px 3px rgba(0,0,0,0.4);
-}
 .cp-hero-sub { font-size: var(--ork-font-size-base); color: var(--ork-on-dark-muted); margin-bottom: 10px; }
 .cp-hero-badges { display: flex; flex-wrap: wrap; gap: 6px; }
 .cp-hero-badge {
@@ -7031,7 +6950,7 @@ html[data-theme="dark"] .cp-guide-callout:hover { color: inherit !important; }
     display: flex; align-items: center; justify-content: center;
     background: var(--ork-alert-info-bg); color: var(--ork-link); font-size: var(--ork-font-size-2xl);
 }
-html[data-theme="dark"] .cp-guide-callout-icon { background: var(--ork-wash-strong-blue); color: var(--ork-link-bright); }
+html[data-theme="dark"] .cp-guide-callout-icon { background: var(--ork-wash-strong-blue); }
 .cp-guide-callout-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .cp-guide-callout-text strong { font-size: var(--ork-font-size-lg); color: var(--ork-text); }
 .cp-guide-callout-text span { font-size: var(--ork-font-size-base); color: var(--ork-text-secondary); line-height: 1.45; }
@@ -7298,30 +7217,13 @@ table.dataTable.adm-table tbody tr.even:hover {
 /* =====================================================
    DARK MODE — Searchable Award Dropdown (.aw-*)
    ===================================================== */
-html[data-theme="dark"] .aw-picker-trigger { color: var(--ork-text-muted);
-}
 html[data-theme="dark"] .aw-picker-trigger:hover { border-color: var(--ork-border); }
-html[data-theme="dark"] .aw-picker-trigger.aw-has-value { color: var(--ork-text); }
-html[data-theme="dark"] .aw-dropdown { border-color: var(--ork-border);
-}
 html[data-theme="dark"] .aw-dropdown-search {
-  background: var(--ork-card-bg); color: var(--ork-text);
-  border-bottom-color: var(--ork-border);
+  background: var(--ork-card-bg);
 }
-html[data-theme="dark"] .aw-dropdown-search-wrap i { color: var(--ork-text-muted); }
-html[data-theme="dark"] .aw-dropdown-close:hover { color: var(--ork-text); }
-html[data-theme="dark"] .aw-pick-group-label {
-  background: var(--ork-bg-secondary); color: var(--ork-text-secondary);
-  border-bottom-color: var(--ork-border);
-}
-html[data-theme="dark"] .aw-pick-item:hover { background: var(--ork-bg-tertiary); }
-html[data-theme="dark"] .aw-pick-item:focus { background: var(--ork-bg-tertiary); }
 html[data-theme="dark"] .aw-pick-item.aw-active {
   background: var(--ork-bg-secondary); border-left-color: var(--ork-link);
 }
-html[data-theme="dark"] .aw-pick-desc { color: var(--ork-text-muted); }
-html[data-theme="dark"] .aw-pick-standalone { border-bottom-color: var(--ork-border); }
-html[data-theme="dark"] .aw-pick-empty { color: var(--ork-text-muted); }
 
 /* =====================================================
    DARK MODE — Critical Component Overrides
@@ -7329,29 +7231,11 @@ html[data-theme="dark"] .aw-pick-empty { color: var(--ork-text-muted); }
    ===================================================== */
 
 /* Stat card number colors (unreadable dark blue on dark bg) */
-html[data-theme="dark"] .pn-stat-number { color: var(--ork-link-bright); }
-html[data-theme="dark"] .kn-stat-number { color: var(--ork-link-bright); }
 html[data-theme="dark"] .pk-stat-number { color: var(--ork-link-bright); }
 
 /* Rank pills — unified dark scheme (colors only; lift/shadow inherited from
    the theme-agnostic .X-rank-selected rule above). */
-html[data-theme="dark"] .kn-rank-pill,
-html[data-theme="dark"] .pk-rank-pill,
-html[data-theme="dark"] .pn-rank-pill,
-html[data-theme="dark"] .sc-rank-pill {
-  background: var(--ork-bg-secondary);
-  color: var(--ork-text);
-  border-color: var(--ork-border);
-}
 /* Same colours as light; repeated because the dark pill rule above outranks them */
-html[data-theme="dark"] .pn-rank-pill.pn-rank-held,
-html[data-theme="dark"] .kn-rank-pill.kn-rank-held,
-html[data-theme="dark"] .pk-rank-pill.pk-rank-held,
-html[data-theme="dark"] .sc-rank-pill.sc-rank-held { background: var(--ork-rank-held); border-color: var(--ork-success-bright); color: var(--ork-text-strong); }
-html[data-theme="dark"] .pn-rank-pill.pn-rank-forward,
-html[data-theme="dark"] .kn-rank-pill.kn-rank-forward,
-html[data-theme="dark"] .pk-rank-pill.pk-rank-forward,
-html[data-theme="dark"] .sc-rank-pill.sc-rank-forward { background: var(--ork-rank-next); border-color: var(--ork-link); color: var(--ork-text-strong); }
 /* Award type toggle (Awards / Officer Titles) */
 html[data-theme="dark"] .pk-award-type-btn,
 /* Officer chips */
@@ -7377,7 +7261,6 @@ html[data-theme="dark"] .pk-officer-chip.pk-selected {
   color: var(--ork-link-bright);
 }
 html[data-theme="dark"] .pk-award-type-btn:hover:not(.pk-active) {
-  background: var(--ork-bg-tertiary);
   border-color: var(--ork-border);
 }
 /* Form feedback */
@@ -7386,7 +7269,6 @@ html[data-theme="dark"] #kn-award-overlay .kn-form-error,
 html[data-theme="dark"] #pk-rec-overlay .pk-form-error {
   background: var(--ork-wash-red);
   border-color: var(--ork-alert-danger-border);
-  color: var(--ork-badge-red-text);
 }
 html[data-theme="dark"] .pk-award-success,
 html[data-theme="dark"] .pn-award-success,
@@ -7396,13 +7278,6 @@ html[data-theme="dark"] .pk-att-feedback.pk-att-ok {
 }
 
 /* Autocomplete dropdowns in Park modals */
-html[data-theme="dark"] .pk-ac-results {
-  border-color: var(--ork-border);
-}
-html[data-theme="dark"] .pk-ac-item,
-html[data-theme="dark"] .kn-ac-item {
-  border-bottom-color: var(--ork-border);
-}
 html[data-theme="dark"] .pk-ac-item:hover,
 html[data-theme="dark"] .pk-ac-item:focus,
 html[data-theme="dark"] .pk-ac-item.pk-ac-focused {
@@ -7463,9 +7338,6 @@ html[data-theme="dark"] .pn-table tbody tr:hover {
 html[data-theme="dark"] .kn-table tbody tr.kn-pinned-row {
   background: var(--ork-wash-blue);
 }
-html[data-theme="dark"] .kn-table tbody tr.kn-pinned-row:hover {
-  background: var(--ork-wash-blue);
-}
 html[data-theme="dark"] .kn-table tfoot td,
 html[data-theme="dark"] .pk-table tfoot td,
 html[data-theme="dark"] .pn-table tfoot td {
@@ -7475,23 +7347,18 @@ html[data-theme="dark"] .pn-table tfoot td {
 }
 
 /* Create Event modal shell */
-html[data-theme="dark"] .kn-emod-header { border-bottom-color: var(--ork-border); }
-html[data-theme="dark"] .kn-emod-header h3 { color: var(--ork-text); }
 html[data-theme="dark"] .kn-emod-close:hover,
 html[data-theme="dark"] .kn-view-btn:hover:not(.kn-view-active),
 html[data-theme="dark"] .pk-view-btn:hover:not(.pk-view-active) { background: var(--ork-bg-tertiary); color: var(--ork-text); }
-html[data-theme="dark"] .kn-emod-footer { border-top-color: var(--ork-border); }
 html[data-theme="dark"] .kn-emod-btn-cancel,
 html[data-theme="dark"] .kn-admin-panel-hdr { background: var(--ork-bg-tertiary); }
-html[data-theme="dark"] .kn-emod-btn-cancel:hover { background: var(--ork-border); }
-html[data-theme="dark"] .kn-emod-feedback { background: var(--ork-wash-red); border-color: var(--ork-line-danger); }
+html[data-theme="dark"] .kn-emod-feedback { background: var(--ork-wash-red); }
 
 /* Editable modal inputs (kn-emod-input) */
 html[data-theme="dark"] .kn-emod-input,
 html[data-theme="dark"] .pk-emod-input,
 html[data-theme="dark"] .pn-emod-input {
   background: var(--ork-input-bg);
-  color: var(--ork-text);
   border-color: var(--ork-input-border);
 }
 
@@ -7521,7 +7388,6 @@ html[data-theme="dark"] .pk-card h5 {
   border-bottom: 1px solid var(--ork-border);
   padding: 0 0 8px 0;
   border-radius: 0;
-  text-shadow: none;
   color: var(--ork-text);
 }
 
@@ -7537,21 +7403,8 @@ html[data-theme="dark"] .pk-card a {
 /* =====================================================
    DARK MODE — Player Cards (kn-player-card)
    ===================================================== */
-html[data-theme="dark"] .kn-player-card {
-  background: var(--ork-card-bg);
-  border-color: var(--ork-border);
-  color: var(--ork-text);
-}
 html[data-theme="dark"] .kn-player-card:hover {
   border-color: var(--ork-success-bright);
-}
-html[data-theme="dark"] .kn-player-card:hover .kn-player-name,
-html[data-theme="dark"] .pk-player-card:hover .pk-player-name {
-  color: var(--ork-text);
-}
-html[data-theme="dark"] .kn-player-card:hover .kn-player-stats,
-html[data-theme="dark"] .pk-player-card:hover .pk-player-stats {
-  color: var(--ork-text-secondary);
 }
 html[data-theme="dark"] .kn-player-avatar {
   background: var(--ork-badge-green-bg);
@@ -7560,15 +7413,6 @@ html[data-theme="dark"] .kn-player-avatar {
 /* =====================================================
    DARK MODE — kn-ac-results custom autocomplete dropdown
    ===================================================== */
-html[data-theme="dark"] .kn-ac-results {
-  border-color: var(--ork-border);
-}
-html[data-theme="dark"] .kn-ac-item:hover,
-html[data-theme="dark"] .kn-ac-item:focus,
-html[data-theme="dark"] .kn-ac-item.kn-ac-focused {
-  background: var(--ork-bg-tertiary);
-  color: var(--ork-link-bright);
-}
 /* =====================================================
    DARK MODE — Hero heading overrides (fight specificity of
    html[data-theme="dark"] h1-h6 { background:#374151 } in orkui.css)
@@ -7582,11 +7426,9 @@ html[data-theme="dark"] .ec-banner-name,
 /* Hero heading reset */
 html[data-theme="dark"] .en-event-name {
   background: transparent !important;
-  border: none !important;
   padding: 0 !important;
   border-radius: 0 !important;
   text-shadow: 0 1px 4px rgba(0,0,0,0.4) !important;
-  color: var(--ork-text-on-accent) !important;
 }
 
 /* =====================================================
@@ -7597,32 +7439,14 @@ html[data-theme="dark"] .en-event-name {
    DARK MODE — Tab container root (kn-tabs, pk-tabs, pn-tabs)
    This was the source of all white tab-panel backgrounds
    ===================================================== */
-html[data-theme="dark"] .kn-tabs,
-html[data-theme="dark"] .pk-tabs,
-html[data-theme="dark"] .pn-tabs {
-  background: var(--ork-card-bg) !important;
-  border-color: var(--ork-border) !important;
-}
-html[data-theme="dark"] .kn-tab-nav li:hover,
-html[data-theme="dark"] .pk-tab-nav li:hover,
-html[data-theme="dark"] .pn-tab-nav li:hover {
-  background: var(--ork-bg-tertiary);
-}
 
 /* =====================================================
    DARK MODE — Park tiles (kn-park-tile)
    ===================================================== */
-html[data-theme="dark"] .kn-park-tile {
-  background: var(--ork-card-bg) !important;
-  border-color: var(--ork-border) !important;
-  color: var(--ork-text);
-}
 html[data-theme="dark"] .kn-park-tile-img-wrap {
   background: var(--ork-bg-tertiary) !important;
-  border-bottom-color: var(--ork-border);
 }
 html[data-theme="dark"] .kn-park-tile-body { background: var(--ork-card-bg) !important; }
-html[data-theme="dark"] .kn-park-tile-type { color: var(--ork-text-muted); }
 html[data-theme="dark"] .kn-park-tile-stat-val { color: var(--ork-text-secondary); }
 /* =====================================================
    DARK MODE — FullCalendar (Events tab)
@@ -7686,19 +7510,9 @@ html[data-theme="dark"] .fc-button-primary.fc-button-active {
 /* =====================================================
    DARK MODE — Reports group cards
    ===================================================== */
-html[data-theme="dark"] .kn-report-group {
-  background: var(--ork-bg-secondary);
-}
 html[data-theme="dark"] .kn-report-group h5 {
-  color: var(--ork-text-muted);
-  border-bottom-color: var(--ork-border);
-  background: transparent !important;
   padding: 0 0 6px 0 !important;
-  text-shadow: none !important;
-  border-top: none !important; border-left: none !important; border-right: none !important; border-radius: 0 !important;
 }
-html[data-theme="dark"] .kn-report-group ul li a { color: var(--ork-link-bright); }
-html[data-theme="dark"] .kn-report-group ul li a:hover { color: var(--ork-link); }
 html[data-theme="dark"] .kn-rec-filter-btn:hover,
 html[data-theme="dark"] .pk-closed-filter-btn:hover {
   border-color: var(--ork-link-bright);
@@ -7710,26 +7524,12 @@ html[data-theme="dark"] .pk-closed-filter-btn.pk-closed-filter-on {
   border-color: var(--ork-btn-primary-bg);
   color: var(--ork-text-on-accent);
 }
-html[data-theme="dark"] .kn-rec-filter-info-btn { color: var(--ork-text-muted); }
 html[data-theme="dark"] .kn-rec-filter-info-btn:hover { color: var(--ork-link-bright); }
-html[data-theme="dark"] .kn-rec-filter-popover {
-  background: var(--ork-card-bg, var(--ork-bg-secondary));
-  border-color: var(--ork-border);
-}
-html[data-theme="dark"] .kn-rec-filter-popover h4 {
-  color: var(--ork-text);
-  border-bottom-color: var(--ork-border);
-}
-html[data-theme="dark"] .kn-rec-filter-popover dt { color: var(--ork-link-bright); }
-html[data-theme="dark"] .kn-rec-filter-popover dd { color: var(--ork-text-secondary); }
 html[data-theme="dark"] .kn-rec-filter-popover dt small { color: var(--ork-text-muted) !important; }
 html[data-theme="dark"] .kn-rec-export-btn:hover {
   background: var(--ork-bg-tertiary);
   border-color: var(--ork-link-bright);
   color: var(--ork-link-bright);
-}
-html[data-theme="dark"] .kn-btn-secondary {
-  border-color: var(--ork-border);
 }
 
 /* =====================================================
@@ -7740,7 +7540,6 @@ html[data-theme="dark"] .kn-btn-secondary {
    ===================================================== */
 html[data-theme="dark"] .kn-btn-outline,
 html[data-theme="dark"] .pk-btn-outline {
-  background: var(--ork-glass);
   color: var(--ork-text-on-accent) !important;
   border: 1px solid var(--ork-glass-line-strong);
   text-shadow: 0 1px 2px rgba(0,0,0,0.4);
@@ -7791,10 +7590,6 @@ html[data-theme="dark"] .kn-description-body,
 html[data-theme="dark"] .kn-description-card {
   color: var(--ork-text);
 }
-html[data-theme="dark"] .kn-year-section,
-html[data-theme="dark"] .pk-year-section {
-  border-top-color: var(--ork-border);
-}
 html[data-theme="dark"] .kn-year-summary,
 html[data-theme="dark"] .pk-year-summary {
   color: var(--ork-text-secondary);
@@ -7817,7 +7612,6 @@ html[data-theme="dark"] .kn-officer-chip.kn-selected {
 /* ---- Kingdom tab & view button accents ---- */
 html[data-theme="dark"] .kn-tab-nav li:hover {
   color: hsl(var(--kn-hue), var(--kn-sat), var(--ork-accent-lightness, 65%));
-  background: var(--ork-bg-tertiary);
 }
 html[data-theme="dark"] .kn-tab-nav li.kn-tab-active {
   color: hsl(var(--kn-hue), var(--kn-sat), var(--ork-accent-lightness, 65%));
@@ -7825,8 +7619,6 @@ html[data-theme="dark"] .kn-tab-nav li.kn-tab-active {
 }
 html[data-theme="dark"] .kn-filter-toggle,
 html[data-theme="dark"] .pk-filter-toggle {
-  background: var(--ork-bg-secondary);
-  border-color: var(--ork-border);
   color: var(--ork-text-muted);
 }
 html[data-theme="dark"] .kn-view-btn.kn-view-active,
@@ -7850,7 +7642,6 @@ html[data-theme="dark"] .pk-page-btn.pk-page-active {
 html[data-theme="dark"] .kn-btn-primary,
 html[data-theme="dark"] .kn-emod-btn-go {
   background: hsl(var(--kn-hue), var(--kn-sat), 45%);
-  color: var(--ork-text-on-accent);
 }
 html[data-theme="dark"] .kn-btn-primary:hover:not(:disabled),
 html[data-theme="dark"] .kn-emod-btn-go:hover {
@@ -7902,13 +7693,6 @@ html[data-theme="dark"] #kn-events-cal .fc .fc-button-primary {
 }
 
 /* ── Park events calendar dark mode ───────────────────────────────────── */
-html[data-theme="dark"] #pk-events-cal {
-  background: var(--ork-card-bg);
-  border-color: var(--ork-border);
-}
-html[data-theme="dark"] #pk-events-cal .fc .fc-toolbar-title {
-  color: var(--ork-text);
-}
 html[data-theme="dark"] #pk-events-cal .fc .fc-daygrid-day-number {
   color: var(--ork-text-secondary);
 }
@@ -7956,9 +7740,6 @@ html[data-theme="dark"] .kn-ac-item.kn-ac-focused {
 html[data-theme="dark"] .pk-stat-value {
   color: hsl(var(--pk-hue), var(--pk-sat), var(--ork-accent-lightness, 65%));
 }
-html[data-theme="dark"] .pk-stat-sub {
-  color: var(--ork-text-muted);
-}
 html[data-theme="dark"] #theme_container .pk-link-list a,
 html[data-theme="dark"] #theme_container .pk-officer-name a,
 html[data-theme="dark"] #theme_container .pk-about-text a,
@@ -7967,7 +7748,6 @@ html[data-theme="dark"] #theme_container .pk-rec-expand-btn {
 }
 html[data-theme="dark"] .pk-tab-nav li:hover {
   color: hsl(var(--pk-hue), var(--pk-sat), var(--ork-accent-lightness, 65%));
-  background: var(--ork-bg-tertiary);
 }
 html[data-theme="dark"] .pk-tab-nav li.pk-tab-active {
   color: hsl(var(--pk-hue), var(--pk-sat), var(--ork-accent-lightness, 65%));
@@ -7989,22 +7769,10 @@ html[data-theme="dark"] .pk-filter-toggle[data-filter="event"]:hover:not(.pk-fil
 /* Selected (on) state for the other two filters needs brighter fills in dark
    mode — the light-mode slate/amber read as muted/unselected on a dark bg. */
 html[data-theme="dark"] .pk-filter-toggle[data-filter="calendar-item"].pk-filter-on {
-  background: var(--ork-fill-gray);
-  border-color: var(--ork-border-strong);
   color: var(--ork-text-on-accent);
 }
 html[data-theme="dark"] .pk-filter-toggle[data-filter="park-day"].pk-filter-on {
-  background: var(--ork-fill-gold);
-  border-color: var(--ork-fill-gold);
   color: var(--ork-text-on-accent);
-}
-html[data-theme="dark"] .pk-filter-toggle[data-filter="calendar-item"]:hover:not(.pk-filter-on) {
-  border-color: var(--ork-border-strong);
-  color: var(--ork-text-muted);
-}
-html[data-theme="dark"] .pk-filter-toggle[data-filter="park-day"]:hover:not(.pk-filter-on) {
-  border-color: var(--ork-star);
-  color: var(--ork-badge-gold-text);
 }
 
 /* ---- prefers-color-scheme auto-detect for all above ---- */
@@ -8022,22 +7790,8 @@ html[data-theme="dark"] #theme_container .pk-officers-inline a:hover {
    DARK MODE — Stat cards and general kn-card / pk-card (global,
    not just template-inline, to ensure consistency)
    ===================================================== */
-html[data-theme="dark"] .pk-stat-card,
-html[data-theme="dark"] .kn-stat-card {
-  background: var(--ork-card-bg, #2d3748) !important;
-  border-color: var(--ork-border, #4a5568) !important;
-}
-html[data-theme="dark"] .pk-card,
-html[data-theme="dark"] .kn-card {
-  background: var(--ork-card-bg, #2d3748) !important;
-  border-color: var(--ork-border, #4a5568) !important;
-  color: var(--ork-text, #e2e8f0);
-}
 html[data-theme="dark"] .kn-card-header {
-  color: var(--ork-text, #e2e8f0);
   border-color: var(--ork-border, #4a5568);
-  background: transparent;
-  text-shadow: none;
 }
 
 /* ── Email spell-checker suggestion ── */
@@ -8076,7 +7830,6 @@ html[data-theme="dark"] .kn-card-header {
    DARK MODE — Admin panels (kn-admin-*)
    ===================================================== */
 html[data-theme="dark"] .kn-admin-panel-hdr:hover { background: var(--ork-bg-secondary); }
-html[data-theme="dark"] .kn-admin-panel-body { border-top-color: var(--ork-border); }
 html[data-theme="dark"] .kn-admin-field input,
 html[data-theme="dark"] .kn-admin-tinput,
 html[data-theme="dark"] .kn-admin-tnumeric,
@@ -8108,22 +7861,15 @@ html[data-theme="dark"] .ec-field input[type="text"],
 html[data-theme="dark"] .ec-field input[type="number"],
 html[data-theme="dark"] .ec-field input[type="datetime-local"],
 html[data-theme="dark"] .ec-field textarea { background: var(--ork-input-bg); border-color: var(--ork-input-border); color: var(--ork-text); }
-html[data-theme="dark"] .kn-admin-table th { background: var(--ork-bg-tertiary); color: var(--ork-text-muted); border-color: var(--ork-border); }
-html[data-theme="dark"] .kn-admin-table td { border-color: var(--ork-border); color: var(--ork-text-secondary); }
-html[data-theme="dark"] .kn-admin-awards-table tr.kn-admin-award-group td { background: var(--ork-bg-tertiary); color: var(--ork-text-secondary); border-color: var(--ork-border); }
-html[data-theme="dark"] .kn-admin-table tfoot td { background: var(--ork-bg-secondary) !important; border-color: var(--ork-border); }
-html[data-theme="dark"] .kn-admin-config-row { border-color: var(--ork-border); }
+html[data-theme="dark"] .kn-admin-table th { background: var(--ork-bg-tertiary); }
+html[data-theme="dark"] .kn-admin-table td { color: var(--ork-text-secondary); }
+html[data-theme="dark"] .kn-admin-awards-table tr.kn-admin-award-group td { background: var(--ork-bg-tertiary); }
 html[data-theme="dark"] .kn-admin-config-input:focus { border-color: var(--ork-link-bright); }
-html[data-theme="dark"] .kn-admin-config-sublabel { color: var(--ork-text-muted); }
-html[data-theme="dark"] .kn-toggle-wrap { border-color: var(--ork-input-border); }
-html[data-theme="dark"] .kn-toggle-btn { background: var(--ork-input-bg); color: var(--ork-text-secondary); }
-html[data-theme="dark"] .kn-toggle-btn:first-child { border-right-color: var(--ork-input-border); }
+html[data-theme="dark"] .kn-toggle-btn { background: var(--ork-input-bg); }
 /* The base dark .kn-toggle-btn rule above out-specifies the plain .kn-toggle-active
    colours, so the active Yes/No state has to be restored explicitly for dark mode. */
 /* Add Award / Add Kingdom-Specific Award forms */
 /* Operations section */
-html[data-theme="dark"] .kn-admin-ops-info strong { color: var(--ork-text); }
-html[data-theme="dark"] .kn-admin-ops-info p { color: var(--ork-text-secondary); }
 html[data-theme="dark"] .kn-admin-ops-btn-danger {
   background: var(--ork-wash-red);
   color: var(--ork-status-danger);
@@ -8133,15 +7879,6 @@ html[data-theme="dark"] .kn-admin-ops-btn-danger:hover {
   background: var(--ork-wash-strong-red);
 }
 /* Add Award / Add Kingdom-Specific Award forms */
-html[data-theme="dark"] .kn-admin-add-award-wrap {
-  background: var(--ork-bg-secondary);
-}
-html[data-theme="dark"] .kn-admin-add-award-title { color: var(--ork-text-muted); }
-html[data-theme="dark"] .kn-admin-form-hint { color: var(--ork-text-secondary); }
-html[data-theme="dark"] .kn-admin-add-btn {
-  background: transparent;
-  border-color: var(--ork-border);
-}
 html[data-theme="dark"] .kn-admin-add-btn:hover {
   background: var(--ork-bg-tertiary);
   border-color: var(--ork-text-muted);
@@ -8150,30 +7887,16 @@ html[data-theme="dark"] .kn-admin-add-btn:hover {
 html[data-theme="dark"] .kn-admin-alias-trigger {
   background: var(--ork-input-bg);
 }
-html[data-theme="dark"] .kn-admin-alias-dropdown {
-  border-color: var(--ork-border);
-}
 html[data-theme="dark"] .kn-admin-alias-search {
   background: var(--ork-input-bg);
-  border-color: var(--ork-border);
-  color: var(--ork-text);
-}
-html[data-theme="dark"] .kn-admin-alias-item {
-  color: var(--ork-text-secondary);
-  border-color: var(--ork-border);
 }
 html[data-theme="dark"] .kn-admin-alias-item:hover { background: var(--ork-bg-tertiary); }
-html[data-theme="dark"] .kn-admin-alias-empty { color: var(--ork-text-muted); }
-html[data-theme="dark"] .kn-admin-field label { color: var(--ork-text-secondary); }
 
 /* =====================================================
    DARK MODE — Park About / Directions / Schedule cards
    ===================================================== */
-html[data-theme="dark"] .pk-about-meta-row i { color: var(--ork-text-muted); }
-html[data-theme="dark"] .pk-about-meta-row a { color: var(--ork-link); }
 html[data-theme="dark"] .pk-directions-panel { background: var(--ork-bg-tertiary); }
-html[data-theme="dark"] .pk-directions-panel h5 { color: var(--ork-text-muted); background: transparent; border: none; padding: 0; border-radius: 0; text-shadow: none; }
-html[data-theme="dark"] .pk-schedule-card { background: var(--ork-card-bg); }
+html[data-theme="dark"] .pk-directions-panel h5 { background: transparent; border: none; padding: 0; border-radius: 0; }
 html[data-theme="dark"] .pk-schedule-icon,
 html[data-theme="dark"] .pk-schedule-purpose,
 html[data-theme="dark"] .pk-player-avatar,
@@ -8190,24 +7913,14 @@ html[data-theme="dark"] .pk-schedule-online-badge { border-color: var(--ork-line
 html[data-theme="dark"] .pk-schedule-map-link { color: var(--ork-link); }
 html[data-theme="dark"] .pk-schedule-card-del { background: var(--ork-bg-secondary); border-color: var(--ork-border); color: var(--ork-text-muted); }
 html[data-theme="dark"] .pk-schedule-card-del:hover { background: var(--ork-wash-red); border-color: var(--ork-alert-danger-border); color: var(--ork-status-danger); }
-html[data-theme="dark"] .pk-map-link { color: var(--ork-link); background: var(--ork-bg-tertiary); }
+html[data-theme="dark"] .pk-map-link { color: var(--ork-link); }
 html[data-theme="dark"] .pk-map-link:hover { background: var(--ork-bg-secondary); }
 
 /* =====================================================
    DARK MODE — Park Player Cards (pk-player-card)
    ===================================================== */
-html[data-theme="dark"] .pk-player-card {
-  background: var(--ork-card-bg);
-  border-color: var(--ork-border);
-  color: var(--ork-text);
-}
 html[data-theme="dark"] .pk-player-card:hover {
   border-color: hsl(var(--pk-hue, 190), var(--pk-sat, 60%), 45%);
-}
-html[data-theme="dark"] .pk-player-search-input {
-  background: var(--ork-input-bg);
-  border-color: var(--ork-input-border);
-  color: var(--ork-text);
 }
 
 /* =====================================================
@@ -8218,17 +7931,14 @@ html[data-theme="dark"] .pk-emod-box {
 }
 html[data-theme="dark"] .pk-emod-header {
   background: var(--ork-bg-tertiary);
-  border-color: var(--ork-border);
 }
 html[data-theme="dark"] .pk-emod-header h3,
 html[data-theme="dark"] .pn-modal-title,
 html[data-theme="dark"] .ev-modal-header h3 {
-  color: var(--ork-text);
   background: transparent;
   border: none;
   padding: 0;
   border-radius: 0;
-  text-shadow: none;
 }
 html[data-theme="dark"] .pk-emod-close:hover,
 html[data-theme="dark"] .pn-modal-close-btn:hover,
@@ -8236,126 +7946,50 @@ html[data-theme="dark"] .ev-btn-white {
   background: var(--ork-bg-secondary);
   color: var(--ork-text);
 }
-html[data-theme="dark"] .pk-emod-hint {
-  color: var(--ork-text-secondary);
-}
 html[data-theme="dark"] .pk-emod-footer {
-  background: var(--ork-bg-tertiary);
-  border-color: var(--ork-border);
-}
-html[data-theme="dark"] .pk-emod-btn-cancel {
-  background: var(--ork-bg-secondary);
-}
-html[data-theme="dark"] .pk-emod-btn-cancel:hover {
   background: var(--ork-bg-tertiary);
 }
 html[data-theme="dark"] .pk-emod-feedback {
   background: var(--ork-wash-red);
-  border-color: var(--ork-line-danger);
 }
 
 /* =====================================================
    DARK MODE — Attendance Modal (pk-att-*)
    ===================================================== */
-html[data-theme="dark"] .pk-att-date-display {
-  background: var(--ork-bg-secondary);
-  border-color: var(--ork-border);
-}
 html[data-theme="dark"] .pk-att-date-display:hover,
 html[data-theme="dark"] .pk-att-date-display.pk-cal-open {
   border-color: var(--ork-link);
   background: var(--ork-bg-tertiary);
 }
-html[data-theme="dark"] .pk-att-cal {
-  background: var(--ork-bg-secondary);
-  border-color: var(--ork-link);
-}
-html[data-theme="dark"] .pk-att-cal-nav:hover { color: var(--ork-link); }
-html[data-theme="dark"] .pk-att-cal-day { color: var(--ork-text-secondary); }
 html[data-theme="dark"] .pk-att-cal-day:hover { background: var(--ork-wash-blue); color: var(--ork-link); }
-html[data-theme="dark"] .pk-att-cal-day.pk-cal-selected { background: var(--ork-btn-primary-bg); color: var(--ork-text-on-accent); }
-html[data-theme="dark"] .pk-att-cal-day.pk-cal-today { color: var(--ork-link); }
-html[data-theme="dark"] .pk-att-cal-day.pk-cal-other { color: var(--ork-text-muted); }
+html[data-theme="dark"] .pk-att-cal-day.pk-cal-selected { background: var(--ork-btn-primary-bg); }
 html[data-theme="dark"] .pk-att-cal-today-btn,
 html[data-theme="dark"] .pronoun-clear-btn {
   background: var(--ork-bg-tertiary);
-  border-color: var(--ork-border);
-  color: var(--ork-text-secondary);
-}
-html[data-theme="dark"] .pk-att-cal-today-btn:hover {
-  border-color: var(--ork-link);
-  color: var(--ork-link);
-}
-html[data-theme="dark"] .pk-att-tabs { border-bottom-color: var(--ork-border); }
-html[data-theme="dark"] .pk-att-tab:hover { color: var(--ork-text); }
-html[data-theme="dark"] .pk-att-toggle:hover { background: var(--ork-bg-tertiary); }
-html[data-theme="dark"] .pk-att-qa-table th,
-html[data-theme="dark"] .pk-att-entered-table th,
-html[data-theme="dark"] .adm-table thead th {
-  background: var(--ork-bg-secondary);
-  color: var(--ork-text-muted);
-  border-bottom-color: var(--ork-border);
 }
 html[data-theme="dark"] .pk-att-qa-table td,
-html[data-theme="dark"] .pk-att-entered-table td { border-bottom-color: var(--ork-border); color: var(--ork-text-secondary); }
-html[data-theme="dark"] .pk-att-qa-select,
-html[data-theme="dark"] .pk-att-qa-credits {
-  color: var(--ork-text);
-}
-html[data-theme="dark"] .pk-att-scope-btn {
-  background: var(--ork-bg-secondary);
-  border-color: var(--ork-border);
-  color: var(--ork-text-secondary);
-}
+html[data-theme="dark"] .pk-att-entered-table td { color: var(--ork-text-secondary); }
 html[data-theme="dark"] .pk-att-scope-btn.pk-att-scope-active {
   background: var(--ork-wash-blue);
-  border-color: var(--ork-alert-info-border);
-  color: var(--ork-link-bright);
 }
 html[data-theme="dark"] .pk-att-feedback.pk-att-err {
   background: var(--ork-wash-red);
   border-color: var(--ork-alert-danger-border);
-  color: var(--ork-badge-red-text);
 }
-html[data-theme="dark"] .pk-att-event-nudge {
-  background: var(--ork-alert-info-bg);
-  border-color: var(--ork-alert-info-border);
-  color: var(--ork-alert-info-text);
-}
-html[data-theme="dark"] .pk-att-event-nudge-icon { color: var(--ork-alert-info-text); }
 html[data-theme="dark"] .pk-att-event-nudge-btn { background: var(--ork-btn-bright-bg); }
 html[data-theme="dark"] .pk-att-event-nudge-btn:hover { background: var(--ork-btn-bright-hover-bg); }
-html[data-theme="dark"] .pk-att-added-list li { color: var(--ork-status-success); }
 html[data-theme="dark"] .pk-att-del-btn:hover { background: var(--ork-wash-red); }
-html[data-theme="dark"] .pk-att-field label { color: var(--ork-text-muted); }
-html[data-theme="dark"] .pk-att-qa-empty { color: var(--ork-text-muted); }
 html[data-theme="dark"] .pk-att-editing td { background: var(--ork-wash-gold) !important; }
 html[data-theme="dark"] .pk-att-inline-select,
 html[data-theme="dark"] .pk-att-inline-credits {
   background: var(--ork-input-bg);
-  color: var(--ork-text);
 }
 
 /* =====================================================
    DARK MODE — Park Hall of Arms (pk-hoa-*)
    ===================================================== */
-html[data-theme="dark"] .pk-hoa-card {
-  background: var(--ork-card-bg);
-}
 html[data-theme="dark"] .pk-hoa-cta {
   background: var(--ork-wash-blue);
-  color: var(--ork-link-bright);
-}
-html[data-theme="dark"] .pk-hoa-cta-icon {
-  color: var(--ork-link);
-}
-html[data-theme="dark"] .pk-hoa-cta-body a {
-  color: var(--ork-link);
-}
-html[data-theme="dark"] .pk-hoa-search {
-  background: var(--ork-input-bg);
-  border-color: var(--ork-input-border);
-  color: var(--ork-text);
 }
 
 
@@ -8363,21 +7997,8 @@ html[data-theme="dark"] .pk-hoa-search {
    DARK MODE — kn-modal shared (title heading reset, admin labels)
    ===================================================== */
 html[data-theme="dark"] .kn-modal-title {
-  background: transparent !important;
-  border: none !important;
   padding: 0 !important;
-  border-radius: 0 !important;
-  text-shadow: none !important;
   color: var(--ork-text) !important;
-}
-html[data-theme="dark"] .kn-admin-field label {
-  color: var(--ork-text-secondary);
-}
-html[data-theme="dark"] .kn-admin-hint-inline {
-  color: var(--ork-text-muted);
-}
-html[data-theme="dark"] .kn-admin-chevron {
-  color: var(--ork-text-muted);
 }
 html[data-theme="dark"] .kn-admin-feedback {
   background: var(--ork-wash-blue);
@@ -8394,24 +8015,7 @@ html[data-theme="dark"] .ev-modal,
 html[data-theme="dark"] .en-cmod-box {
   box-shadow: var(--ork-shadow-modal);
 }
-html[data-theme="dark"] .pn-modal-header {
-  border-bottom-color: var(--ork-border);
-}
-html[data-theme="dark"] .pn-modal-close-btn { color: var(--ork-text-muted); }
-html[data-theme="dark"] .pn-modal-footer { border-top-color: var(--ork-border); }
-html[data-theme="dark"] .pn-btn-secondary { background: var(--ork-bg-secondary); color: var(--ork-text-secondary); }
-html[data-theme="dark"] .pn-btn-secondary:hover:not(:disabled) { background: var(--ork-bg-tertiary); }
-html[data-theme="dark"] .pn-acct-field label { color: var(--ork-text-secondary); }
-html[data-theme="dark"] .pn-acct-radio-group label { color: var(--ork-text-secondary); }
-html[data-theme="dark"] .pn-acct-section-title { color: var(--ork-text-muted); border-top-color: var(--ork-border); }
-html[data-theme="dark"] .pn-acct-hint { color: var(--ork-text-muted); }
-html[data-theme="dark"] .pn-dues-modal-current {
-  background: var(--ork-bg-secondary);
-}
-html[data-theme="dark"] .pn-dues-modal-table th { color: var(--ork-text-muted); border-bottom-color: var(--ork-border); }
-html[data-theme="dark"] .pn-dues-modal-table td { color: var(--ork-text-secondary); }
-html[data-theme="dark"] .pn-dues-modal-empty { color: var(--ork-text-muted); }
-html[data-theme="dark"] .pronoun-picker-col label { color: var(--ork-text-muted); }
+html[data-theme="dark"] .pn-btn-secondary { color: var(--ork-text-secondary); }
 html[data-theme="dark"] .pronoun-clear-btn:hover {
   background: var(--ork-bg-secondary);
 }
@@ -8421,12 +8025,6 @@ html[data-theme="dark"] .pronoun-clear-btn:hover {
    ===================================================== */
 
 /* Layout & card backgrounds */
-html[data-theme="dark"] .ev-layout {
-  background: var(--ork-bg, #1a202c);
-}
-html[data-theme="dark"] .ev-main {
-  background: transparent;
-}
 /* Stat cards */
 html[data-theme="dark"] .ev-stat-card,
 /* Tabs */
@@ -8436,47 +8034,25 @@ html[data-theme="dark"] .en-stat-card,
 /* Tabs */
 html[data-theme="dark"] .en-tabs {
   background: var(--ork-card-bg) !important;
-  border-color: var(--ork-border) !important;
 }
 html[data-theme="dark"] .ev-stat-value { color: var(--ork-link); }
-html[data-theme="dark"] .ev-stat-icon { color: var(--ork-text-muted); }
 html[data-theme="dark"] .ev-stat-action,
-html[data-theme="dark"] .ev-map-btn { background: var(--ork-bg-tertiary); border-color: var(--ork-border); color: var(--ork-link-bright); }
+html[data-theme="dark"] .ev-map-btn { border-color: var(--ork-border); color: var(--ork-link-bright); }
 html[data-theme="dark"] .ev-stat-action:hover { background: var(--ork-bg-secondary); }
 /* Sidebar cards */
-html[data-theme="dark"] .ev-card,
-/* Sidebar cards */
-html[data-theme="dark"] .en-card {
-  background: var(--ork-card-bg) !important;
-  border-color: var(--ork-border) !important;
-  color: var(--ork-text);
-}
 html[data-theme="dark"] .ev-card h4 {
-  background-color: var(--ork-bg-tertiary);
-  border-color: var(--ork-border);
   color: var(--ork-text);
-  text-shadow: none;
 }
 html[data-theme="dark"] .ev-card a { color: var(--ork-link-bright); }
-html[data-theme="dark"] .ev-link-list li { border-bottom-color: var(--ork-border); }
-html[data-theme="dark"] .ev-link-icon { color: var(--ork-text-muted); }
 html[data-theme="dark"] .ev-link-list a { color: var(--ork-link-bright); }
 html[data-theme="dark"] .ev-map-btn:hover { background: var(--ork-bg-secondary); }
-html[data-theme="dark"] .ev-tab-nav {
-  border-bottom-color: var(--ork-border);
-}
-html[data-theme="dark"] .ev-tab-nav li {
-  color: var(--ork-text-secondary);
-}
 html[data-theme="dark"] .ev-tab-nav li:hover {
   color: var(--ork-link);
-  background: var(--ork-bg-tertiary);
 }
 html[data-theme="dark"] .ev-tab-nav li.ev-tab-active {
   color: var(--ork-link);
   border-bottom-color: var(--ork-link);
 }
-html[data-theme="dark"] .ev-tab-count { color: var(--ork-text-muted); }
 
 /* Tables */
 html[data-theme="dark"] .ev-table {
@@ -8485,18 +8061,15 @@ html[data-theme="dark"] .ev-table {
 }
 html[data-theme="dark"] .ev-table th {
   background: var(--ork-bg-tertiary);
-  color: var(--ork-text-muted);
   border: none;
   border-bottom: 1px solid var(--ork-border);
 }
 html[data-theme="dark"] .ev-table td {
-  color: var(--ork-text-secondary);
   border: none;
   border-bottom: 1px solid var(--ork-border);
 }
 html[data-theme="dark"] .ev-table tr:hover td { background: var(--ork-bg-tertiary); }
 html[data-theme="dark"] .ev-table a { color: var(--ork-link-bright); }
-html[data-theme="dark"] .ev-del-link { color: var(--ork-status-danger); }
 
 /* DataTables integration for event attendance table */
 html[data-theme="dark"] #ev-attendance-table thead th {
@@ -8586,18 +8159,12 @@ html[data-theme="dark"] .pn-tab-panel .pn-dt-csv-btn { background: var(--ork-btn
 html[data-theme="dark"] .pn-tab-panel .pn-dt-csv-btn:hover { background: var(--ork-btn-primary-hover-bg); border-color: var(--ork-line-info); }
 
 /* Attendance form */
-html[data-theme="dark"] .ev-att-form {
-  background: var(--ork-bg-secondary);
-}
 html[data-theme="dark"] .ev-att-form h4 {
-  color: var(--ork-text);
   background: transparent;
   border: none;
   padding: 0;
   border-radius: 0;
-  text-shadow: none;
 }
-html[data-theme="dark"] .ev-form-field label { color: var(--ork-text-muted); }
 /* Buttons */
 html[data-theme="dark"] .ev-icon-btn {
   background: var(--ork-bg-secondary);
@@ -8625,28 +8192,24 @@ html[data-theme="dark"] .ev-rsvp-interested-icon { color: var(--ork-badge-gold-t
 html[data-theme="dark"] .ev-rsvp-summary { color: var(--ork-text) !important; }
 html[data-theme="dark"] .ev-rsvp-del-btn {
   border-color: var(--ork-border);
-  color: var(--ork-status-danger);
 }
 html[data-theme="dark"] .ev-rsvp-del-btn:hover {
   background: var(--ork-wash-red);
 }
 html[data-theme="dark"] .ev-admin-link-btn {
   background: var(--ork-wash-green);
-  border-color: var(--ork-alert-success-border);
 }
 html[data-theme="dark"] .ev-admin-link-btn:hover {
   background: var(--ork-wash-strong-green);
 }
 
 /* Empty/error states */
-html[data-theme="dark"] .ev-empty { color: var(--ork-text-muted); }
 html[data-theme="dark"] .ev-error {
   border-color: var(--ork-alert-danger-border);
   color: var(--ork-alert-danger-text);
 }
 
 /* Description body */
-html[data-theme="dark"] .ev-description { color: var(--ork-text-secondary); }
 html[data-theme="dark"] .ev-description a { color: var(--ork-link-bright); }
 html[data-theme="dark"] .ev-description h1,
 html[data-theme="dark"] .ev-description h2,
@@ -8668,33 +8231,20 @@ html[data-theme="dark"] .en-cmod-header {
 html[data-theme="dark"] .ev-modal-close,
 html[data-theme="dark"] .cp-ts-flat {
   background: var(--ork-bg-secondary);
-  color: var(--ork-text-muted);
 }
 html[data-theme="dark"] .ev-modal-close:hover {
   background: var(--ork-bg-tertiary);
-  color: var(--ork-text);
 }
 html[data-theme="dark"] .ev-modal-section h4 {
-  color: var(--ork-text-muted);
   background: transparent;
   border: none;
   padding: 0;
   border-radius: 0;
-  text-shadow: none;
-  border-bottom-color: var(--ork-border);
 }
-html[data-theme="dark"] .ev-modal-field label { color: var(--ork-text-muted); }
 html[data-theme="dark"] .ev-modal-footer,
 /* Action bar */
 html[data-theme="dark"] .ec-action-bar,
 html[data-theme="dark"] .en-cmod-footer {
-  background: var(--ork-bg-tertiary);
-  border-top-color: var(--ork-border);
-}
-html[data-theme="dark"] .ev-modal-btn-cancel {
-  background: var(--ork-bg-secondary);
-}
-html[data-theme="dark"] .ev-modal-btn-cancel:hover {
   background: var(--ork-bg-tertiary);
 }
 html[data-theme="dark"] .ev-modal-btn-save {
@@ -8726,7 +8276,6 @@ html[data-theme="dark"] .ev-modal-btn-delete:hover:not(:disabled) {
 html[data-theme="dark"] .ev-img-modal {
   background: var(--ork-card-bg);
 }
-html[data-theme="dark"] .ev-img-modal-title { color: var(--ork-text); }
 html[data-theme="dark"] .ev-img-close-btn { color: var(--ork-text-muted); }
 html[data-theme="dark"] .ev-upload-area {
   border-color: var(--ork-border);
@@ -8769,46 +8318,24 @@ html[data-theme="dark"] .ec-error {
   border-color: var(--ork-alert-danger-border);
   color: var(--ork-alert-danger-text);
 }
-html[data-theme="dark"] .ec-section {
-  border-bottom-color: var(--ork-border);
-}
 html[data-theme="dark"] .ec-section-title {
   color: var(--ork-text);
   background: transparent;
   border: none;
   padding: 0;
   border-radius: 0;
-  text-shadow: none;
-  border-bottom-color: var(--ork-border);
 }
-html[data-theme="dark"] .ec-section-title i { color: var(--ork-text-muted); }
-html[data-theme="dark"] .ec-field label { color: var(--ork-text-muted); }
-html[data-theme="dark"] .ec-field-hint { color: var(--ork-text-muted); }
-html[data-theme="dark"] .ec-required { color: var(--ork-status-danger); }
-html[data-theme="dark"] .ec-action-bar-left { color: var(--ork-text-muted); }
 html[data-theme="dark"] .ec-btn-cancel {
-  background: var(--ork-bg-secondary);
-  color: var(--ork-text-secondary);
   border-color: var(--ork-border);
 }
-html[data-theme="dark"] .ec-btn-cancel:hover { background: var(--ork-bg-tertiary); }
 
 /* Autocomplete dropdown */
-html[data-theme="dark"] .ec-ac-results {
-  border-color: var(--ork-border);
-}
-html[data-theme="dark"] .ec-ac-item {
-  color: var(--ork-text);
-  border-bottom-color: var(--ork-border);
-}
 html[data-theme="dark"] .ec-ac-item:hover,
 html[data-theme="dark"] .ec-ac-item.focused {
   background: var(--ork-bg-secondary);
   color: var(--ork-link-bright);
 }
 html[data-theme="dark"] .ec-ac-badge { background: var(--ork-bg-tertiary); }
-html[data-theme="dark"] .ec-ac-no-results { color: var(--ork-text-muted); }
-html[data-theme="dark"] .ec-held-at-optional { color: var(--ork-text-muted); }
 
 /* ---- Ticket Link box (lives inside the Admission & Fees section on
        both Eventcreate and the Eventnew edit modal). The entry it
@@ -8867,11 +8394,8 @@ html[data-theme="dark"] .ec-held-at-optional { color: var(--ork-text-muted); }
 .ec-help-tip[data-ec-tip]:focus::before,
 .ec-help-tip[data-ec-tip]:focus::after { opacity: 1; }
 
-html[data-theme="dark"] .ec-ticket-link-block { background: var(--ork-bg-secondary); border-color: var(--ork-border); }
-html[data-theme="dark"] .ec-ticket-link-heading i.fa-ticket-alt { color: var(--ork-link); }
-html[data-theme="dark"] .ec-ticket-link-input { background: var(--ork-input-bg); border-color: var(--ork-input-border); color: var(--ork-text); }
-html[data-theme="dark"] .ec-ticket-link-input:focus { border-color: var(--ork-link-bright); box-shadow: var(--ork-shadow-focus); }
-html[data-theme="dark"] .ec-help-tip { background: var(--ork-bg-tertiary); border-color: var(--ork-border); }
+html[data-theme="dark"] .ec-ticket-link-input { background: var(--ork-input-bg); }
+html[data-theme="dark"] .ec-help-tip { background: var(--ork-bg-tertiary); }
 html[data-theme="dark"] .ec-help-tip:hover, html[data-theme="dark"] .ec-help-tip:focus { background: var(--ork-bg-secondary); border-color: var(--ork-link-bright); color: var(--ork-link-bright); }
 
 /* ---- "Help Me Write..." pill button (above the Description textarea
@@ -8892,51 +8416,29 @@ html[data-theme="dark"] .ec-help-tip:hover, html[data-theme="dark"] .ec-help-tip
 html[data-theme="dark"] .ev-help-write-btn {
     background: linear-gradient(135deg, var(--ork-wash-strong-blue) 0%, var(--ork-wash-strong-purple) 100%); border-color: var(--ork-line-info);
 }
-html[data-theme="dark"] .ev-help-write-btn:hover {
-    background: linear-gradient(135deg, var(--ork-wash-strong-blue) 0%, var(--ork-wash-strong-purple) 100%);
-    border-color: var(--ork-line-info);
-}
 /* =====================================================
    DARK MODE — Event Template (en-*) comprehensive overrides
    ===================================================== */
 
 /* Layout */
-html[data-theme="dark"] .en-layout {
-  background: var(--ork-bg, #1a202c);
-}
 html[data-theme="dark"] .en-sidebar {
   background: var(--ork-bg, #1a202c);
-  border-right-color: var(--ork-border);
 }
 html[data-theme="dark"] .en-stat-value { color: var(--ork-link); }
-html[data-theme="dark"] .en-stat-icon { color: var(--ork-text-muted); }
 html[data-theme="dark"] .en-card h4 {
-  background: transparent;
-  border: none;
   padding: 0;
   border-radius: 0;
-  text-shadow: none;
   color: var(--ork-text);
 }
 html[data-theme="dark"] .en-card a { color: var(--ork-link-bright); }
-html[data-theme="dark"] .en-link-list li { border-bottom-color: var(--ork-border); }
-html[data-theme="dark"] .en-link-icon { color: var(--ork-text-muted); }
 html[data-theme="dark"] .en-link-list a { color: var(--ork-link-bright); }
-html[data-theme="dark"] .en-tab-nav {
-  border-bottom-color: var(--ork-border);
-}
-html[data-theme="dark"] .en-tab-nav li {
-  color: var(--ork-text-secondary);
-}
 html[data-theme="dark"] .en-tab-nav li:hover {
   color: var(--ork-link);
-  background: var(--ork-bg-tertiary);
 }
 html[data-theme="dark"] .en-tab-nav li.en-tab-active {
   color: var(--ork-link) !important;
   border-bottom-color: var(--ork-link) !important;
 }
-html[data-theme="dark"] .en-tab-count { color: var(--ork-text-muted); }
 
 /* Tables */
 html[data-theme="dark"] .en-table {
@@ -8945,17 +8447,9 @@ html[data-theme="dark"] .en-table {
 }
 html[data-theme="dark"] .en-table th {
   background: var(--ork-bg-tertiary);
-  color: var(--ork-text-muted);
-  border-bottom-color: var(--ork-border);
-}
-html[data-theme="dark"] .en-table td {
-  color: var(--ork-text-secondary);
-  border-bottom-color: var(--ork-border);
 }
 html[data-theme="dark"] .en-table tr:hover td { background: var(--ork-bg-tertiary); }
 html[data-theme="dark"] .en-table a { color: var(--ork-link-bright); }
-html[data-theme="dark"] .en-table .en-past-row td { color: var(--ork-text-lighter); }
-html[data-theme="dark"] .en-price-col { color: var(--ork-status-success); }
 html[data-theme="dark"] .en-attend-link { color: var(--ork-link-bright); }
 
 /* Sub-headers, dividers */
@@ -8963,39 +8457,25 @@ html[data-theme="dark"] .en-sub-header {
   border-bottom-color: var(--ork-border);
 }
 html[data-theme="dark"] .en-sub-header h4 {
-  color: var(--ork-text);
   background: transparent;
   border: none;
   padding: 0;
   border-radius: 0;
-  text-shadow: none;
 }
-html[data-theme="dark"] .en-sub-header h4 i { color: var(--ork-text-muted); }
-html[data-theme="dark"] .en-section-divider { border-color: var(--ork-border); }
-html[data-theme="dark"] .en-empty { color: var(--ork-text-muted); }
 
 /* Past toggle button */
-html[data-theme="dark"] .en-past-toggle {
-  border-color: var(--ork-border);
-  color: var(--ork-text-secondary);
-}
 html[data-theme="dark"] .en-cmod-header h3 {
-  color: var(--ork-text);
   background: transparent;
   border: none;
   padding: 0;
   border-radius: 0;
-  text-shadow: none;
 }
-html[data-theme="dark"] .en-cmod-close { color: var(--ork-text-muted); }
 html[data-theme="dark"] .en-cmod-close:hover { color: var(--ork-text); }
 html[data-theme="dark"] .en-cmod-event-name {
   background: var(--ork-bg-secondary);
   border-color: var(--ork-border);
   color: var(--ork-text);
 }
-html[data-theme="dark"] .en-cmod-body p { color: var(--ork-text-secondary); }
-html[data-theme="dark"] .en-cmod-btn-cancel:hover { background: var(--ork-bg-tertiary); }
 
 /* Inline description row in template table */
 html[data-theme="dark"] .en-table td[style*="background:#fafafa"] {
@@ -9196,9 +8676,6 @@ html[data-theme="dark"] .ev-tab-nav {
 }
 
 /* Detail row borders — #f7f7f7 nearly invisible; use dark border */
-html[data-theme="dark"] .ev-detail-row {
-  border-bottom-color: var(--ork-border);
-}
 
 
 /* En- heraldry too */
@@ -9212,74 +8689,43 @@ html[data-theme="dark"] .en-tab-nav {
 }
 
 /* Stats row — ensure consistent dark bg */
-html[data-theme="dark"] .ev-stats-row {
-  border-color: var(--ork-border);
-}
-html[data-theme="dark"] .en-stats-row {
-  border-color: var(--ork-border);
-}
 
 
 /* =====================================================
    DARK MODE — Admin / Data Tables (.adm-*)
    ===================================================== */
-html[data-theme="dark"] .adm-card-header { border-bottom-color: var(--ork-border); }
-html[data-theme="dark"] .adm-table tbody tr { border-bottom-color: var(--ork-border); }
-html[data-theme="dark"] .adm-table tbody tr:hover { background: var(--ork-bg-secondary); }
-html[data-theme="dark"] .adm-table tbody td { color: var(--ork-text); }
 
-html[data-theme="dark"] .adm-input { background: var(--ork-input-bg); color: var(--ork-text); border-color: var(--ork-input-border); }
-html[data-theme="dark"] .adm-input:focus { border-color: var(--ork-link-bright); box-shadow: var(--ork-shadow-focus-wide); }
-html[data-theme="dark"] .adm-select { background: var(--ork-input-bg); color: var(--ork-text); border-color: var(--ork-input-border); }
+html[data-theme="dark"] .adm-input:focus { border-color: var(--ork-link-bright); }
 html[data-theme="dark"] .adm-select:focus { border-color: var(--ork-link-bright); }
-html[data-theme="dark"] .adm-textarea:focus { border-color: var(--ork-link-bright); box-shadow: var(--ork-shadow-focus-wide); }
+html[data-theme="dark"] .adm-textarea:focus { border-color: var(--ork-link-bright); }
 
 
-html[data-theme="dark"] .adm-icon-btn:hover { background: var(--ork-bg-tertiary); color: var(--ork-text); }
 
-html[data-theme="dark"] .adm-form-footer { border-top-color: var(--ork-border); }
-html[data-theme="dark"] .adm-btn-ghost { color: var(--ork-text-secondary); border-color: var(--ork-border); }
 html[data-theme="dark"] .adm-btn-ghost:hover:not(:disabled) { background: var(--ork-bg-secondary); opacity: 1; }
 
-html[data-theme="dark"] .adm-page-title { color: var(--ork-text); }
 html[data-theme="dark"] .adm-breadcrumb a { color: var(--ork-link); }
 
 /* =====================================================
    DARK MODE — Admin index page (cp-* main page)
    ===================================================== */
 /* Trend stat cards */
-html[data-theme="dark"] .cp-ts-val { color: var(--ork-text); }
-html[data-theme="dark"] .cp-ts-sub { color: var(--ork-text-muted); }
-html[data-theme="dark"] .cp-ts-meta { color: var(--ork-text-muted); }
 html[data-theme="dark"] .cp-ts-icon,
-html[data-theme="dark"] .cp-action-icon-blue { background: var(--ork-wash-blue); color: var(--ork-link-bright); }
+html[data-theme="dark"] .cp-action-icon-blue { background: var(--ork-wash-blue); }
 html[data-theme="dark"] .cp-ts-up,
 html[data-theme="dark"] .cp-action-icon-green { background: var(--ork-badge-green-bg); color: var(--ork-success-bright); }
 /* Section dividers */
 html[data-theme="dark"] .cp-section-title { color: var(--ork-text-secondary); }
 
 /* Action cards */
-html[data-theme="dark"] .cp-action-card { background: var(--ork-card-bg); border-color: var(--ork-border); }
 html[data-theme="dark"] .cp-action-card:hover { background: var(--ork-bg-tertiary); border-color: var(--ork-alert-info-border); }
 html[data-theme="dark"] .cp-action-icon-orange { background: var(--ork-wash-orange); color: var(--ork-badge-orange-text); }
 html[data-theme="dark"] .cp-action-icon-purple { background: var(--ork-wash-purple); }
 /* Report list (sidebar cards) */
-html[data-theme="dark"] .cp-report-list li { border-bottom-color: var(--ork-border); }
-html[data-theme="dark"] .cp-report-list a { color: var(--ork-text-secondary); }
-html[data-theme="dark"] .cp-report-list a:hover { background: var(--ork-bg-secondary); color: var(--ork-text); }
-html[data-theme="dark"] .cp-report-list a i { color: var(--ork-text-muted); }
-html[data-theme="dark"] .cp-report-list-desc { color: var(--ork-text-muted); }
 
 /* Kingdom overview table */
-html[data-theme="dark"] .cp-overview-header { border-bottom-color: var(--ork-border); }
-html[data-theme="dark"] .cp-overview-note { border-bottom-color: var(--ork-border); }
-html[data-theme="dark"] .cp-overview-search input { background: var(--ork-input-bg); border-color: var(--ork-input-border); color: var(--ork-text); }
-html[data-theme="dark"] .cp-kd-table thead th { background: var(--ork-bg-secondary); color: var(--ork-text-muted); border-bottom-color: var(--ork-border); text-shadow: none; }
+html[data-theme="dark"] .cp-overview-search input { background: var(--ork-input-bg); }
 html[data-theme="dark"] .cp-kd-table thead th:hover { color: var(--ork-text); }
-html[data-theme="dark"] .cp-kd-table tbody tr { border-bottom-color: var(--ork-border); }
-html[data-theme="dark"] .cp-kd-table tbody tr:hover { background: var(--ork-bg-secondary); }
 html[data-theme="dark"] .cp-kd-table tbody td { color: var(--ork-text-secondary); }
-html[data-theme="dark"] .cp-kd-principality { color: var(--ork-text-muted); }
 
 /* =====================================================
    DARK MODE — PR #454 additions (QoL updates)
@@ -9289,7 +8735,6 @@ html[data-theme="dark"] .esc-suggestion {
     border-color: var(--ork-alert-info-border);
     color: var(--ork-alert-info-text);
 }
-html[data-theme="dark"] .esc-suggestion i { color: var(--ork-link-bright); }
 html[data-theme="dark"] .esc-suggestion-use:hover { background: var(--ork-btn-bright-hover-bg); }
 html[data-theme="dark"] .esc-suggestion-dismiss { color: var(--ork-text-muted); }
 html[data-theme="dark"] .esc-suggestion-dismiss:hover { color: var(--ork-text); }
@@ -9304,9 +8749,6 @@ html[data-theme="dark"] #pk-award-givenby-note {
 }
 
 /* Inactive-player badge in park attendance autocomplete */
-html[data-theme="dark"] .pk-att-ac-inactive-badge {
-    color: var(--ork-badge-red-text);
-}
 
 /* Past-event badge on kingdom/park event tables */
 .event-past-badge {
@@ -9323,9 +8765,7 @@ html[data-theme="dark"] .pk-att-ac-inactive-badge {
 
 /* @media fallbacks */
 /* Notes infobox dark mode */
-html[data-theme="dark"] .pn-notes-infobox { background: var(--ork-bg-navy); color: var(--ork-link-bright); }
-html[data-theme="dark"] .pn-notes-infobox a { color: var(--ork-link-bright); }
-html[data-theme="dark"] .pn-notes-infobox-icon { color: var(--ork-link); }
+html[data-theme="dark"] .pn-notes-infobox { background: var(--ork-bg-navy); }
 
 /* =====================================================
    Kingdom Parks tab — Principalities sub-group
@@ -9430,30 +8870,12 @@ a.kn-prinz-head:hover .kn-prinz-extlink {
 }
 
 /* ---------- DARK MODE ---------- */
-html[data-theme="dark"] #kn-prinz-tile-sections,
-html[data-theme="dark"] #kn-prinz-tables {
-    border-top-color: var(--ork-border);
-}
 html[data-theme="dark"] #kn-prinz-tile-sections::before,
 html[data-theme="dark"] #kn-prinz-tables::before {
     color: var(--ork-text-muted);
 }
-html[data-theme="dark"] .kn-prinz-section + .kn-prinz-section,
-html[data-theme="dark"] .kn-prinz-table-wrap + .kn-prinz-table-wrap {
-    border-top-color: var(--ork-border);
-}
-html[data-theme="dark"] a.kn-prinz-head:hover {
-    background: var(--ork-bg-secondary);
-}
 html[data-theme="dark"] .kn-prinz-heraldry {
-    border-color: var(--ork-border);
     background: var(--ork-bg-tertiary);
-}
-html[data-theme="dark"] .kn-prinz-name {
-    color: var(--ork-text);
-}
-html[data-theme="dark"] .kn-prinz-extlink {
-    color: var(--ork-text-lighter);
 }
 html[data-theme="dark"] a.kn-prinz-head:hover .kn-prinz-extlink {
     color: var(--ork-link-bright);
@@ -9466,8 +8888,6 @@ html[data-theme="dark"] a.kn-prinz-head:hover .kn-prinz-extlink {
 /* Officer-only calendar items (kingdom + park) */
 .kn-officer-only,
 .pk-officer-only { background: var(--ork-wash-purple); }
-html[data-theme="dark"] .kn-officer-only,
-html[data-theme="dark"] .pk-officer-only { background: var(--ork-wash-purple); }
 .kn-officer-pill, .pk-officer-pill {
     display: inline-flex; align-items: center; justify-content: center;
     background: var(--ork-badge-purple-bg); color: var(--ork-badge-purple-text);
@@ -9554,9 +8974,8 @@ html[data-theme="dark"] .ev-draft-banner { border-color: var(--ork-alert-warning
 .ev-rsvp-menu-item[disabled] { opacity: 0.4; cursor: not-allowed; }
 .ev-rsvp-withdraw { color: var(--ork-status-danger); }
 .ev-rsvp-busy .ev-rsvp-btn { opacity: 0.6; pointer-events: none; }
-html[data-theme="dark"] .ev-rsvp-btn { border-color: var(--ork-border); }
 html[data-theme="dark"] .ev-rsvp-btn:hover { background: var(--ork-bg); }
-html[data-theme="dark"] .ev-rsvp-menu { background: var(--ork-bg); border-color: var(--ork-border-dark); }
+html[data-theme="dark"] .ev-rsvp-menu { background: var(--ork-bg); }
 html[data-theme="dark"] .ev-rsvp-menu-item { color: var(--ork-text-secondary); }
 html[data-theme="dark"] .ev-rsvp-menu-item:hover:not([disabled]) { background: var(--ork-card-bg); }
 
@@ -9659,11 +9078,11 @@ html[data-theme="dark"] .orn-fixed-tip { color: var(--ork-tip-text); }
 /* Kingdomnew Save-as-draft button */
 .kn-emod-draft-btn,
 .pk-emod-draft-btn {
-    background: var(--ork-card-bg); color: var(--ork-badge-yellow-text); border-color: var(--ork-alert-warning-border) !important;
+    background: var(--ork-card-bg); color: var(--ork-badge-gold-text); border-color: var(--ork-alert-warning-border) !important;
 }
 .kn-emod-draft-btn:hover:not(:disabled),
 .pk-emod-draft-btn:hover:not(:disabled) {
-    background: var(--ork-badge-yellow-bg);
+    background: var(--ork-badge-gold-bg);
 }
 html[data-theme="dark"] .kn-emod-draft-btn,
 html[data-theme="dark"] .pk-emod-draft-btn { color: var(--ork-badge-orange-text); }
@@ -9773,13 +9192,7 @@ html[data-theme="dark"] .pk-emod-draft-btn { color: var(--ork-badge-orange-text)
 }
 
 /* ── Dark mode: popover content ──────────────────────────────── */
-html[data-theme="dark"] .ev-map-popover               { color: var(--ork-text, #e2e8f0); }
-html[data-theme="dark"] .ev-map-popover-name          { color: var(--ork-link-bright); }
 html[data-theme="dark"] .ev-map-popover-name:hover    { color: var(--ork-text-info); }
-html[data-theme="dark"] .ev-map-popover-meta          { color: var(--ork-text-muted, #a0aec0); }
-html[data-theme="dark"] .ev-map-popover-meta-park     { color: var(--ork-text-secondary, #cbd5e0); }
-html[data-theme="dark"] .ev-map-popover-isdraft       { border-left-color: var(--ork-alert-warning-border); }
-html[data-theme="dark"] .ev-rsvp-counts               { color: var(--ork-text-muted, #a0aec0); }
 
 /* ============================================================
  * Kingdom map — park pin popover
@@ -9832,10 +9245,7 @@ html[data-theme="dark"] .ev-rsvp-counts               { color: var(--ork-text-mu
    above keeps its current spacing. Degrades to the old gap if :has() is absent. */
 .gm-style .gm-style-iw-c:has(.kn-map-popover) .gm-style-iw-ch { padding-top: 0 !important; }
 
-html[data-theme="dark"] .kn-map-popover            { color: var(--ork-text, #e2e8f0); }
-html[data-theme="dark"] .kn-map-popover-name       { color: var(--ork-link-bright); }
 html[data-theme="dark"] .kn-map-popover-name:hover { color: var(--ork-text-info); }
-html[data-theme="dark"] .kn-map-popover-meta       { color: var(--ork-text-muted, #a0aec0); }
 html[data-theme="dark"] .kn-map-popover-meta i     { color: #e06c6c; }
 html[data-theme="dark"] .kn-map-popover-prinz .kn-map-popover-meta i { color: #63a4dd; }
 
@@ -9846,7 +9256,6 @@ html[data-theme="dark"] .gm-style .gm-style-iw-c {
 }
 html[data-theme="dark"] .gm-style .gm-style-iw-d {
     background: transparent !important;
-    color: var(--ork-text, #e2e8f0);
 }
 html[data-theme="dark"] .gm-style .gm-style-iw-tc::after {
     background: var(--ork-bg-secondary, #1a202c) !important;
@@ -9915,10 +9324,6 @@ html[data-theme="dark"] .gm-style .gm-style-iw-c button[aria-label="Close"]:hove
 }
 
 /* ── Dark mode: RSVP portal ──────────────────────────────────── */
-html[data-theme="dark"] .ev-rsvp-portal {
-    background: var(--ork-bg-secondary, #1a202c);
-    border-color: var(--ork-border, #2d3748);
-}
 html[data-theme="dark"] .ev-rsvp-portal .ev-rsvp-menu-item        { color: var(--ork-text, #e2e8f0); }
 html[data-theme="dark"] .ev-rsvp-portal .ev-rsvp-menu-item:hover:not([disabled]),
 /* Type-toggle (Amtgard Event / Calendar Item) tab strip */
@@ -9926,10 +9331,6 @@ html[data-theme="dark"] .kn-emod-typesel,
 html[data-theme="dark"] .pk-emod-typesel {
     background: var(--ork-bg-tertiary, #2d3748);
 }
-html[data-theme="dark"] .ev-rsvp-portal .ev-rsvp-mi-going    i    { color: var(--ork-success-bright); }
-html[data-theme="dark"] .ev-rsvp-portal .ev-rsvp-mi-interest i    { color: var(--ork-star); }
-html[data-theme="dark"] .ev-rsvp-portal .ev-rsvp-withdraw,
-html[data-theme="dark"] .ev-rsvp-portal .ev-rsvp-withdraw i       { color: var(--ork-status-danger); }
 
 
 /* ============================================================
@@ -9951,53 +9352,26 @@ html[data-theme="dark"] .pk-locals-pill { background: var(--ork-wash-strong-teal
 /* Combined: rows that are BOTH officer + locals get a subtler blended tint */
 .kn-officer-only.kn-locals-only,
 .pk-officer-only.pk-locals-only { background: linear-gradient(135deg, var(--ork-wash-purple), var(--ork-wash-teal)); }
-html[data-theme="dark"] .kn-officer-only.kn-locals-only,
-html[data-theme="dark"] .pk-officer-only.pk-locals-only { background: linear-gradient(135deg, var(--ork-wash-purple), var(--ork-wash-teal)); }
 
 
 /* ── Dark mode: Calendar Item detail overlay (kn-ci-* / pk-ci-*) ─── */
-html[data-theme="dark"] .kn-ci-box,
-html[data-theme="dark"] .pk-ci-box {
-    background: var(--ork-bg-secondary, #1a202c);
-}
 html[data-theme="dark"] .kn-ci-header,
 html[data-theme="dark"] .pk-ci-header,
 html[data-theme="dark"] .evpv-header {
     background: var(--ork-bg-tertiary, #2d3748);
-    border-bottom-color: var(--ork-border, #4a5568);
-}
-html[data-theme="dark"] .kn-ci-header h3,
-html[data-theme="dark"] .pk-ci-header h3 { color: var(--ork-text, #e2e8f0); }
-html[data-theme="dark"] .kn-ci-name,
-html[data-theme="dark"] .pk-ci-name { color: var(--ork-text, #e2e8f0); }
-html[data-theme="dark"] .kn-ci-meta,
-html[data-theme="dark"] .pk-ci-meta { color: var(--ork-text-secondary, #cbd5e0); }
-html[data-theme="dark"] .kn-ci-scope,
-html[data-theme="dark"] .pk-ci-scope {
-    background: var(--ork-bg-tertiary, #2d3748);
-    color: var(--ork-text-muted, #a0aec0);
 }
 html[data-theme="dark"] .kn-ci-description,
 html[data-theme="dark"] .pk-ci-description,
 html[data-theme="dark"] .evpv-description {
     background: var(--ork-bg-tertiary, #2d3748);
-    color: var(--ork-text-secondary, #cbd5e0);
-    border-left-color: var(--ork-border, #4a5568);
 }
 html[data-theme="dark"] .kn-ci-footer,
 html[data-theme="dark"] .pk-ci-footer,
 html[data-theme="dark"] .evpv-footer {
     background: var(--ork-bg-tertiary, #2d3748);
-    border-top-color: var(--ork-border, #4a5568);
 }
 
 /* Light-mode calendar-item pill on rows: dark-mode variant */
-html[data-theme="dark"] .kn-ci-pill,
-html[data-theme="dark"] .pk-ci-pill {
-    background: var(--ork-bg-tertiary, #2d3748);
-    color: var(--ork-text-muted, #a0aec0);
-    border-color: var(--ork-border, #4a5568);
-}
 /* ============================================================
  * Dark-mode contrast pass for Calendar Item modals + create modal
  * ============================================================ */
@@ -10017,11 +9391,6 @@ html[data-theme="dark"] .pk-ci-pill {
 }
 
 /* Title color: explicit, so it doesn't fall back to muted gray. */
-html[data-theme="dark"] .kn-emod-header h3,
-html[data-theme="dark"] .kn-ci-header h3,
-html[data-theme="dark"] .pk-ci-header h3 {
-    color: var(--ork-text, #e2e8f0);
-}
 
 /* Cancel/Close/Edit buttons in dark mode — full-contrast text + a real
    1px border so they read as buttons instead of ghost shapes. */
@@ -10034,7 +9403,6 @@ html[data-theme="dark"] .pk-emod-btn-cancel {
 html[data-theme="dark"] .kn-emod-btn-cancel:hover,
 html[data-theme="dark"] .pk-emod-btn-cancel:hover {
     background: var(--ork-border, #4a5568);
-    color: var(--ork-text, #fff);
 }
 
 /* The Delete button uses inline `color:#c53030; border-color:#fc8181`
@@ -10060,25 +9428,15 @@ html[data-theme="dark"] .kn-emod-check-label input,
 html[data-theme="dark"] .pk-emod-check-label input {
     accent-color: var(--ork-focus-ring);
 }
-html[data-theme="dark"] .kn-emod-typeopt,
-html[data-theme="dark"] .pk-emod-typeopt {
-    color: var(--ork-text-muted, #a0aec0);
-}
 html[data-theme="dark"] .kn-emod-typeopt:hover,
 html[data-theme="dark"] .pk-emod-typeopt:hover {
     color: var(--ork-text, #e2e8f0);
-}
-html[data-theme="dark"] .kn-emod-typeopt:has(input:checked),
-html[data-theme="dark"] .pk-emod-typeopt:has(input:checked) {
-    background: var(--ork-card-bg, #1a202c);
-    color: var(--ork-success-bright);
 }
 
 /* The "Calendar Items are lightweight…" yellow info box */
 html[data-theme="dark"] .kn-emod-ci-note,
 html[data-theme="dark"] .pk-emod-ci-note {
     background: var(--ork-wash-gold);
-    border-left-color: var(--ork-text-warn);
     color: var(--ork-badge-orange-text);
 }
 
@@ -10262,11 +9620,7 @@ html[data-theme="dark"] .pk-emod-input::placeholder {
 
 
 /* ── Dark mode (per dark-mode checklist) ─────────────────────── */
-html[data-theme="dark"] .evpv-box {
-    background: var(--ork-bg-secondary, #1a202c);
-}
-html[data-theme="dark"] .evpv-close { color: var(--ork-text-muted, #a0aec0); }
-html[data-theme="dark"] .evpv-close:hover { color: var(--ork-text, #e2e8f0); background: var(--ork-shade); }
+html[data-theme="dark"] .evpv-close:hover { color: var(--ork-text, #e2e8f0); }
 
 html[data-theme="dark"] .evpv-kind-pill {
     border-color: var(--ork-line-info);
@@ -10276,14 +9630,9 @@ html[data-theme="dark"] .evpv-kind-pill.evpv-kind-park {
 }
 
 html[data-theme="dark"] .evpv-heraldry {
-    border-color: var(--ork-border, #4a5568);
     background: var(--ork-bg-tertiary, #2d3748);
 }
-html[data-theme="dark"] .evpv-name { color: var(--ork-link-bright); }
 html[data-theme="dark"] .evpv-name:hover { color: var(--ork-text-info); }
-html[data-theme="dark"] .evpv-meta-row { color: var(--ork-text-muted, #a0aec0); }
-html[data-theme="dark"] .evpv-meta-row i { color: var(--ork-text-muted, #a0aec0); }
-html[data-theme="dark"] .evpv-meta-park { color: var(--ork-text-secondary, #cbd5e0); }
 /* CTA stays accent green in both themes — readable on either bg */
 /* Deep enough that the (now !important) white label clears AA contrast — the old
    #38a169 was too light for white text (~3.2:1). Text color is forced on the base
@@ -10357,11 +9706,6 @@ html[data-theme="dark"] .evpv-cta:hover { background: var(--ork-badge-green-bg);
 .pk-banner-toggle span { font-size: var(--ork-font-size-base); font-weight: 600; color: var(--ork-text); }
 .pk-banner-toggle small { font-size: var(--ork-font-size-xs); color: var(--ork-text-muted); line-height: 1.45; }
 
-html[data-theme="dark"] .pk-banner-wireframe figcaption { background: var(--ork-bg-secondary); border-bottom-color: var(--ork-border); color: var(--ork-text-secondary); }
-html[data-theme="dark"] .pk-banner-wireframe figcaption i { color: var(--ork-text-muted); }
-html[data-theme="dark"] .pk-banner-wf-hint i { color: var(--ork-link-bright); }
-html[data-theme="dark"] .pk-banner-toggle span { color: var(--ork-text); }
-html[data-theme="dark"] .pk-banner-toggle small { color: var(--ork-text-muted); }
 
 /* ---- Banner position step (drag-to-arrange) ---- */
 .pk-banner-position-wrap {
@@ -10388,8 +9732,6 @@ html[data-theme="dark"] .pk-banner-toggle small { color: var(--ork-text-muted); 
 }
 .pk-banner-position-hint i { color: var(--ork-link-bright); font-size: var(--ork-font-size-sm); }
 html[data-theme="dark"] .pk-banner-position-wrap { border-color: var(--ork-border); }
-html[data-theme="dark"] .pk-banner-position-hint { color: var(--ork-text-muted); }
-html[data-theme="dark"] .pk-banner-position-hint i { color: var(--ork-link-bright); }
 @media (max-width: 768px) {
     .pk-banner-edit-btn {
         top: 10px; left: auto; right: 10px; transform: none;
@@ -10497,36 +9839,27 @@ html[data-theme="dark"] .pk-banner-position-hint i { color: var(--ork-link-brigh
 .pn-img-modal .pn-btn-outline:hover,
 .un-img-modal .un-btn-outline:hover { background: var(--ork-bg-secondary); color: var(--ork-text-strong) !important; }
 /* Dark mode — pk-img modal shell */
-html[data-theme="dark"] .pk-img-modal-header { border-bottom-color: var(--ork-border); }
 html[data-theme="dark"] .pk-upload-area,
 html[data-theme="dark"] .kn-upload-area,
-html[data-theme="dark"] .un-upload-area { border-color: var(--ork-border); color: var(--ork-text-secondary); background: var(--ork-bg-secondary); }
+html[data-theme="dark"] .un-upload-area { background: var(--ork-bg-secondary); }
 html[data-theme="dark"] .pk-upload-area:hover,
 html[data-theme="dark"] .kn-upload-area:hover,
 html[data-theme="dark"] .un-upload-area:hover { border-color: var(--ork-link); background: var(--ork-bg-tertiary); }
-html[data-theme="dark"] .pk-upload-icon { color: var(--ork-text-muted); }
-html[data-theme="dark"] .pk-img-form-error,
-html[data-theme="dark"] .kn-img-form-error,
-html[data-theme="dark"] .pn-img-form-error,
-html[data-theme="dark"] .un-img-form-error { background: var(--ork-alert-danger-bg); color: var(--ork-badge-red-text); }
 html[data-theme="dark"] .pk-fp-title { background: var(--ork-bg-navy); color: var(--ork-link-bright); }
-html[data-theme="dark"] .pk-field-hint { color: var(--ork-text-muted); }
 html[data-theme="dark"] .pk-img-modal .pk-btn-outline,
 html[data-theme="dark"] .kn-img-modal .kn-btn-outline,
 html[data-theme="dark"] .pn-img-modal .pn-btn-outline,
-html[data-theme="dark"] .un-img-modal .un-btn-outline { background: var(--ork-bg-secondary); color: var(--ork-text) !important; border-color: var(--ork-border); }
+html[data-theme="dark"] .un-img-modal .un-btn-outline { color: var(--ork-text) !important; border-color: var(--ork-border); }
 html[data-theme="dark"] .pk-img-modal .pk-btn-outline:hover,
 html[data-theme="dark"] .kn-img-modal .kn-btn-outline:hover,
 html[data-theme="dark"] .pn-img-modal .pn-btn-outline:hover,
 html[data-theme="dark"] .un-img-modal .un-btn-outline:hover { background: var(--ork-bg-tertiary); color: var(--ork-text) !important; }
 /* I1 fix: override hardcoded inline color:#4a5568/#888 in modal body (invisible in dark mode) */
-html[data-theme="dark"] .pk-img-modal-body { color: var(--ork-text); }
 html[data-theme="dark"] .pk-img-modal-body p { color: var(--ork-text-muted); }
 html[data-theme="dark"] .pk-img-modal-body #pk-banner-resize-notice,
 html[data-theme="dark"] .pk-img-modal-body small { color: var(--ork-text-muted); }
 /* M-A fix: modal title icon color — CSS class so dark mode can remap */
 .pk-img-modal-title i { color: var(--ork-blue-primary); }
-html[data-theme="dark"] .pk-img-modal-title i { color: var(--ork-link-bright); }
 /* "Add / Update Banner Image" pill — only visible on hover for users
    with edit scope. Sits in the top-right corner above the vignette. */
 .kn-banner-edit-btn {
@@ -10586,11 +9919,6 @@ html[data-theme="dark"] .pk-img-modal-title i { color: var(--ork-link-bright); }
 .kn-banner-toggle span { font-size: var(--ork-font-size-base); font-weight: 600; color: var(--ork-text); }
 .kn-banner-toggle small { font-size: var(--ork-font-size-xs); color: var(--ork-text-muted); line-height: 1.45; }
 
-html[data-theme="dark"] .kn-banner-wireframe figcaption { background: var(--ork-bg-secondary); border-bottom-color: var(--ork-border); color: var(--ork-text-secondary); }
-html[data-theme="dark"] .kn-banner-wireframe figcaption i { color: var(--ork-text-muted); }
-html[data-theme="dark"] .kn-banner-wf-hint i { color: var(--ork-link-bright); }
-html[data-theme="dark"] .kn-banner-toggle span { color: var(--ork-text); }
-html[data-theme="dark"] .kn-banner-toggle small { color: var(--ork-text-muted); }
 
 /* ---- Banner position step (drag-to-arrange) ---- */
 .kn-banner-position-wrap {
@@ -10617,8 +9945,6 @@ html[data-theme="dark"] .kn-banner-toggle small { color: var(--ork-text-muted); 
 }
 .kn-banner-position-hint i { color: var(--ork-link-bright); font-size: var(--ork-font-size-sm); }
 html[data-theme="dark"] .kn-banner-position-wrap { border-color: var(--ork-border); }
-html[data-theme="dark"] .kn-banner-position-hint { color: var(--ork-text-muted); }
-html[data-theme="dark"] .kn-banner-position-hint i { color: var(--ork-link-bright); }
 @media (max-width: 768px) {
     .kn-banner-edit-btn {
         top: 10px; left: auto; right: 10px; transform: none;
@@ -10634,18 +9960,13 @@ html[data-theme="dark"] .kn-banner-position-hint i { color: var(--ork-link-brigh
 /* M1 fix: kn-field-hint (replaces stale ec-field-hint inside kn banner modal) */
 .kn-field-hint { font-size: var(--ork-font-size-xs); color: var(--ork-text-hint); margin-top: 2px; }
 /* Dark mode — kn-img modal shell */
-html[data-theme="dark"] .kn-img-modal-header { border-bottom-color: var(--ork-border); }
-html[data-theme="dark"] .kn-upload-icon { color: var(--ork-text-muted); }
 html[data-theme="dark"] .kn-fp-title { background: var(--ork-bg-navy); color: var(--ork-link-bright); }
-html[data-theme="dark"] .kn-field-hint { color: var(--ork-text-muted); }
 /* I1 fix: override hardcoded inline color:#4a5568/#888 in modal body (invisible in dark mode) */
-html[data-theme="dark"] .kn-img-modal-body { color: var(--ork-text); }
 html[data-theme="dark"] .kn-img-modal-body p { color: var(--ork-text-muted); }
 html[data-theme="dark"] .kn-img-modal-body #kn-banner-resize-notice,
 html[data-theme="dark"] .kn-img-modal-body small { color: var(--ork-text-muted); }
 /* M-A fix: modal title icon color — CSS class so dark mode can remap */
 .kn-img-modal-title i { color: var(--ork-blue-primary); }
-html[data-theme="dark"] .kn-img-modal-title i { color: var(--ork-link-bright); }
 /* "Add / Update Banner Image" pill — only visible on hover for users
    with edit scope. Sits in the top-right corner above the vignette. */
 .pn-banner-edit-btn {
@@ -10705,11 +10026,6 @@ html[data-theme="dark"] .kn-img-modal-title i { color: var(--ork-link-bright); }
 .pn-banner-toggle span { font-size: var(--ork-font-size-base); font-weight: 600; color: var(--ork-text); }
 .pn-banner-toggle small { font-size: var(--ork-font-size-xs); color: var(--ork-text-muted); line-height: 1.45; }
 
-html[data-theme="dark"] .pn-banner-wireframe figcaption { background: var(--ork-bg-secondary); border-bottom-color: var(--ork-border); color: var(--ork-text-secondary); }
-html[data-theme="dark"] .pn-banner-wireframe figcaption i { color: var(--ork-text-muted); }
-html[data-theme="dark"] .pn-banner-wf-hint i { color: var(--ork-link-bright); }
-html[data-theme="dark"] .pn-banner-toggle span { color: var(--ork-text); }
-html[data-theme="dark"] .pn-banner-toggle small { color: var(--ork-text-muted); }
 
 /* ---- Banner position step (drag-to-arrange) ---- */
 .pn-banner-position-wrap {
@@ -10736,8 +10052,6 @@ html[data-theme="dark"] .pn-banner-toggle small { color: var(--ork-text-muted); 
 }
 .pn-banner-position-hint i { color: var(--ork-link-bright); font-size: var(--ork-font-size-sm); }
 html[data-theme="dark"] .pn-banner-position-wrap { border-color: var(--ork-border); }
-html[data-theme="dark"] .pn-banner-position-hint { color: var(--ork-text-muted); }
-html[data-theme="dark"] .pn-banner-position-hint i { color: var(--ork-link-bright); }
 @media (max-width: 768px) {
     .pn-banner-edit-btn {
         top: 10px; left: auto; right: 10px; transform: none;
@@ -10753,13 +10067,8 @@ html[data-theme="dark"] .pn-banner-position-hint i { color: var(--ork-link-brigh
 /* M-A fix: modal title icon color — CSS class so dark mode can remap */
 .pn-img-modal-title i { color: var(--ork-blue-primary); }
 /* Dark mode — pn-img modal shell */
-html[data-theme="dark"] .pn-img-modal-header { border-bottom-color: var(--ork-border); }
-html[data-theme="dark"] .pn-img-modal-title { color: var(--ork-text); }
-html[data-theme="dark"] .pn-img-modal-title i { color: var(--ork-link-bright); }
 html[data-theme="dark"] .pn-fp-title { background: var(--ork-bg-navy); color: var(--ork-link-bright); }
-html[data-theme="dark"] .pn-field-hint { color: var(--ork-text-muted); }
 /* I1 fix: override hardcoded inline color:#4a5568/#888 in modal body (invisible in dark mode) */
-html[data-theme="dark"] .pn-img-modal-body { color: var(--ork-text); }
 /* Body paragraphs need readable contrast; reserve --ork-text-muted for hints only. */
 html[data-theme="dark"] .pn-img-modal-body p { color: var(--ork-text-secondary); }
 html[data-theme="dark"] .pn-img-modal-body #pn-banner-resize-notice,
@@ -10823,11 +10132,6 @@ html[data-theme="dark"] .pn-img-modal-body small { color: var(--ork-text-muted);
 .un-banner-toggle span { font-size: var(--ork-font-size-base); font-weight: 600; color: var(--ork-text); }
 .un-banner-toggle small { font-size: var(--ork-font-size-xs); color: var(--ork-text-muted); line-height: 1.45; }
 
-html[data-theme="dark"] .un-banner-wireframe figcaption { background: var(--ork-bg-secondary); border-bottom-color: var(--ork-border); color: var(--ork-text-secondary); }
-html[data-theme="dark"] .un-banner-wireframe figcaption i { color: var(--ork-text-muted); }
-html[data-theme="dark"] .un-banner-wf-hint i { color: var(--ork-link-bright); }
-html[data-theme="dark"] .un-banner-toggle span { color: var(--ork-text); }
-html[data-theme="dark"] .un-banner-toggle small { color: var(--ork-text-muted); }
 
 /* ---- Banner position step (drag-to-arrange) ---- */
 .un-banner-position-wrap {
@@ -10854,8 +10158,6 @@ html[data-theme="dark"] .un-banner-toggle small { color: var(--ork-text-muted); 
 }
 .un-banner-position-hint i { color: var(--ork-link-bright); font-size: var(--ork-font-size-sm); }
 html[data-theme="dark"] .un-banner-position-wrap { border-color: var(--ork-border); }
-html[data-theme="dark"] .un-banner-position-hint { color: var(--ork-text-muted); }
-html[data-theme="dark"] .un-banner-position-hint i { color: var(--ork-link-bright); }
 @media (max-width: 768px) {
     .un-banner-edit-btn {
         top: 10px; left: auto; right: 10px; transform: none;
@@ -10886,13 +10188,8 @@ html[data-theme="dark"] .un-banner-position-hint i { color: var(--ork-link-brigh
 /* I1 fix: .un-btn-outline inside modal gets light-bg override so text is visible */
 .un-img-modal .un-btn-outline { background: var(--ork-card-bg); color: var(--ork-text) !important; border-color: var(--ork-border-dark); }
 /* Dark mode — un-img modal shell */
-html[data-theme="dark"] .un-img-modal-header { border-bottom-color: var(--ork-border); }
-html[data-theme="dark"] .un-img-modal-title i { color: var(--ork-link-bright); }
-html[data-theme="dark"] .un-upload-icon { color: var(--ork-text-muted); }
-html[data-theme="dark"] .un-img-modal .un-btn-white { background: var(--ork-bg-secondary); border-color: var(--ork-border); }
 html[data-theme="dark"] .un-img-modal .un-btn-white:hover:not(:disabled) { background: var(--ork-bg-tertiary); }
 /* I1 fix: override hardcoded inline color:#4a5568/#888 in modal body (invisible in dark mode) */
-html[data-theme="dark"] .un-img-modal-body { color: var(--ork-text); }
 html[data-theme="dark"] .un-img-modal-body p { color: var(--ork-text-muted); }
 html[data-theme="dark"] .un-img-modal-body #un-banner-resize-notice,
 html[data-theme="dark"] .un-img-modal-body small { color: var(--ork-text-muted); }
@@ -10911,14 +10208,6 @@ html[data-theme="dark"] .un-img-modal-body small { color: var(--ork-text-muted);
     background: var(--ork-alert-danger-bg) !important;
     color: var(--ork-status-danger) !important;
     border-color: var(--ork-line-danger) !important;
-}
-html[data-theme="dark"] .pk-btn-danger,
-html[data-theme="dark"] .kn-btn-danger,
-html[data-theme="dark"] .pn-btn-danger,
-html[data-theme="dark"] .un-btn-danger {
-    color: var(--ork-status-danger) !important;
-    border-color: var(--ork-line-danger) !important;
-    background: var(--ork-bg-secondary) !important;
 }
 html[data-theme="dark"] .pk-btn-danger:hover,
 html[data-theme="dark"] .kn-btn-danger:hover,
@@ -10995,17 +10284,10 @@ html[data-theme="dark"] .un-btn-danger:hover {
 .banner-confirm-cancel:focus { outline: 2px solid var(--ork-focus-ring); outline-offset: 2px; }
 
 /* Dark mode */
-html[data-theme="dark"] .banner-confirm-modal {
-    background: var(--ork-bg-secondary);
-    color: var(--ork-text);
-}
-html[data-theme="dark"] .banner-confirm-title { color: var(--ork-text); }
 html[data-theme="dark"] .banner-confirm-cancel {
     background: var(--ork-bg-tertiary);
-    border-color: var(--ork-border);
 }
 html[data-theme="dark"] .banner-confirm-cancel:hover { background: var(--ork-bg-secondary); }
-html[data-theme="dark"] .banner-confirm-ok:hover { background: var(--ork-btn-danger-hover-bg); }
 
 
 /* "N at field so far" on the Park Day Today card */
@@ -11026,7 +10308,7 @@ html[data-theme="dark"] .banner-confirm-ok:hover { background: var(--ork-btn-dan
     font-size    : var(--ork-font-size-sm);
     line-height  : 1.45;
 }
-html[data-theme="dark"] .tn-ladder-peers { background: var(--ork-bg); border-color: var(--ork-border-dark); color: var(--ork-text-muted); }
+html[data-theme="dark"] .tn-ladder-peers { background: var(--ork-bg); }
 
 /* Wrapping data-tip variants (generic tip uses min-width:max-content, which
    never wraps long copy). Anchored to the trigger's left edge; the stat tip
@@ -11368,8 +10650,6 @@ a.pn-lg-login, a.pn-lg-login:visited {
     font-size: var(--ork-font-size-md);
 }
 
-html[data-theme="dark"] #theme_container .pn-legend-card h4 { color: var(--ork-parchment-gold); }
-html[data-theme="dark"] #theme_container .pn-lg-form h4 { color: var(--ork-parchment-ink); }
 html[data-theme="dark"] .pn-tab-nav li[data-tab="memories"].pn-tab-active {
     color: var(--ork-parchment-gold);
 }
@@ -11377,22 +10657,10 @@ html[data-theme="dark"] .pn-tab-nav:has(li[data-tab="memories"].pn-tab-active) +
 html[data-theme="dark"] #theme_container a.pn-lg-login,
 html[data-theme="dark"] #theme_container a.pn-lg-login:visited,
 html[data-theme="dark"] #theme_container a.pn-lg-login:hover { color: var(--ork-parchment-gold); }
-html[data-theme="dark"] #theme_container .pn-lg-form textarea {
-    background: var(--ork-parchment-card);
-    border-color: var(--ork-parchment-line);
-    color: var(--ork-parchment-ink);
-}
 html[data-theme="dark"] .pn-lg-form textarea::placeholder { color: var(--ork-parchment-ink-soft); }
 html[data-theme="dark"] .pn-lg-form .pn-char-count { color: var(--ork-parchment-ink-soft); }
-html[data-theme="dark"] .pn-lg-memory p { color: var(--ork-parchment-ink); }
-html[data-theme="dark"] .pn-lg-by b { color: var(--ork-parchment-ink); }
-html[data-theme="dark"] #theme_container .pn-lg-remove-reason {
-    background: var(--ork-parchment-card);
-    border-color: var(--ork-parchment-line);
-    color: var(--ork-parchment-ink);
-}
 html[data-theme="dark"] .pn-legend-warnings { color: var(--ork-badge-orange-text); }
-html[data-theme="dark"] .pn-legend-caution { background: var(--ork-bg-danger-soft); color: var(--ork-badge-red-text); }
+html[data-theme="dark"] .pn-legend-caution { background: var(--ork-bg-danger-soft); }
 
 @media (max-width: 600px) {
     .pn-legend-card { padding: 14px 16px 15px; }
@@ -11725,10 +10993,7 @@ html[data-theme="dark"] .orn-online-switch[data-tip].is-flashing::after {
   .acr-row .acr-field { margin-bottom: 12px; }
 }
 
-html[data-theme="dark"] .acr-wrap { box-shadow: var(--ork-shadow-panel); }
 html[data-theme="dark"] .acr-header { background: linear-gradient(135deg, var(--ork-badge-blue-bg) 0%, var(--ork-bg-navy) 100%); }
-html[data-theme="dark"] .acr-tied { border-left-color: var(--ork-link); }
-html[data-theme="dark"] .acr-field input:focus { box-shadow: var(--ork-shadow-focus-wide); }
 html[data-theme="dark"] .acr-btn { background: var(--ork-btn-bright-bg); }
 html[data-theme="dark"] .acr-btn:hover:not(:disabled) { background: var(--ork-btn-bright-hover-bg); }
 /* orkui.css colours every dark-mode link via #theme_container a (an ID), so
@@ -11765,7 +11030,5 @@ html[data-theme="dark"] .acr-btn:disabled { background: var(--ork-bg-tertiary); 
     #pn-acct-overlay .pn-acct-footer-left { flex: 1 0 100%; flex-wrap: wrap; margin-right: 0; }
     #pn-acct-overlay .pn-acct-footer-left .pn-btn { flex: 1 0 100%; }
 }
-html[data-theme="dark"] #pn-recovery-overlay .pn-recovery-qr { background: #fff; border-color: #fff; } /* color-ok: QR codes need white paper to scan */
-html[data-theme="dark"] #pn-recovery-overlay .pn-recovery-error { background: var(--ork-bg-danger-soft); color: var(--ork-badge-red-text); border-color: var(--ork-line-danger); }
-html[data-theme="dark"] #pn-recovery-overlay .pn-recovery-timer.pn-recovery-timer-low strong { color: var(--ork-status-danger); }
+html[data-theme="dark"] #pn-recovery-overlay .pn-recovery-qr { border-color: #fff; } /* color-ok: QR codes need white paper to scan */
 /* ===== end Account Helper officer dialog (pn-recovery-) ===== */

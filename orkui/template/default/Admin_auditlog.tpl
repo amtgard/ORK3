@@ -1580,23 +1580,17 @@ html:not([data-theme="dark"]) .al-table-wrap { background:var(--ork-card-bg); bo
 .al-entity-note   { font-size:var(--ork-font-size-2xs); color:var(--rp-text-hint); display:block; }
 
 /* dark mode */
-html[data-theme="dark"] .al-filter-card h3 { color:var(--ork-text-muted); background:transparent; border:none; text-shadow:none; }
+html[data-theme="dark"] .al-filter-card h3 { color:var(--ork-text-muted); }
 html[data-theme="dark"] .al-form-group label { color:var(--ork-text-muted); }
-html[data-theme="dark"] .al-form-input   { background:var(--ork-bg); border-color:var(--ork-border); color:var(--ork-text-strong); }
+html[data-theme="dark"] .al-form-input   { background:var(--ork-bg); }
 html[data-theme="dark"] .al-table th     { background:var(--ork-bg-tertiary); }
 html[data-theme="dark"] .al-table tbody tr:hover { background:var(--ork-bg-tertiary); }
 html[data-theme="dark"] .al-detail-row td { background:var(--ork-bg-tertiary); }
-html[data-theme="dark"] .al-diff-table th { background:var(--ork-bg-tertiary); color:var(--ork-text-strong); }
-html[data-theme="dark"] .al-diff-table td { border-color:var(--ork-border); color:var(--ork-text-strong); }
-html[data-theme="dark"] .al-diff-field   { color:var(--ork-text-muted); }
+html[data-theme="dark"] .al-diff-table th { color:var(--ork-text-strong); }
 html[data-theme="dark"] .al-diff-val     { color:var(--ork-text-strong); }
-html[data-theme="dark"] .al-diff-old     { color:var(--ork-badge-red-text); }
-html[data-theme="dark"] .al-diff-new     { color:var(--ork-badge-green-text); }
-html[data-theme="dark"] .al-diff-changed  { background:var(--ork-alert-warning-bg); }
 html[data-theme="dark"] .al-page-link     { border-color:var(--ork-border); color:var(--ork-link-bright); }
 html[data-theme="dark"] .al-page-link:hover { background:var(--ork-bg-tertiary); }
 html[data-theme="dark"] .al-btn-clear     { border-color:var(--ork-border); color:var(--ork-text-muted); }
-html[data-theme="dark"] .al-table         { color:var(--ork-text-strong); }
 
 @media (max-width:800px) {
 	.al-layout { flex-direction:column; }

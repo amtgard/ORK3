@@ -26,8 +26,6 @@
    input: it must not look editable, because editing it here is exactly the bug we removed. */
 .qt-derived-value { padding:8px 0; font-size:var(--ork-font-size-lg); font-weight:600; color:var(--ork-text); }
 .qt-derived-empty { font-weight:400; font-style:italic; color:var(--ork-text-hint); }
-html[data-theme="dark"] .qt-derived-value { color:var(--ork-text-strong); }
-html[data-theme="dark"] .qt-derived-empty { color:var(--ork-text-lighter); }
 .qt-config-card { background: var(--ork-bg-inset); border: 1px solid var(--ork-border); border-radius: var(--ork-radius-lg); padding: 20px 22px; margin-bottom: 20px; display: flex; flex-direction: column; }
 /* Was an inline style on the wrapper div — inline, no media query could reach it, so the two
    cards stayed on fixed min-content tracks and the second one sat off a phone screen. */
@@ -110,19 +108,10 @@ html[data-theme="dark"] .qt-derived-empty { color:var(--ork-text-lighter); }
 .qt-tooltip-wrap.qt-tip-open .qt-tooltip-box { display:block; pointer-events:auto; }
 
 /* ── Dark mode ─────────────────────────────────────────── */
-html[data-theme="dark"] .qt-nav-link {
-	background: var(--ork-bg-secondary, #2d3748);
-	border-color: var(--ork-border, #4a5568);
-	color: var(--ork-link);
-}
 html[data-theme="dark"] .qt-nav-link:hover {
 	background: var(--ork-surface-hover);
 	border-color: var(--ork-border-strong);
 	color: var(--ork-link-bright);
-}
-html[data-theme="dark"] .qt-config-card {
-	background: var(--ork-card-bg, #2d3748);
-	border-color: var(--ork-border, #4a5568);
 }
 [data-tip] { position: relative; }
 [data-tip]::after { content: attr(data-tip); position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); background: var(--ork-tip-bg); color: var(--ork-tip-text); font-size: var(--ork-font-size-sm); font-weight: 600; padding: 3px 8px; border-radius: var(--ork-radius-sm); white-space: normal; width: max-content; max-width: 240px; pointer-events: none; opacity: 0; transition: opacity 0.1s; z-index: 100; }
@@ -134,10 +123,7 @@ html[data-theme="dark"] .qt-config-card h3 {
 	padding: 0 !important;
 	border-radius: 0 !important;
 	text-shadow: none !important;
-	color: var(--ork-text, #e2e8f0) !important;
 }
-html[data-theme="dark"] .qt-config-card h3 i { color: var(--ork-link); }
-html[data-theme="dark"] .qt-mini-stat strong { color: var(--ork-link); }
 html[data-theme="dark"] .qt-section-header { color: var(--ork-text-muted, #a0aec0); }
 html[data-theme="dark"] .qt-form-row label,
 html[data-theme="dark"] .qt-switch-row .qt-switch-label,
@@ -146,15 +132,13 @@ html[data-theme="dark"] .qt-segmented label.qt-radio-opt {
 }
 html[data-theme="dark"] .qt-segmented { background: var(--ork-input-bg, #374151); border-color: var(--ork-border, #4a5568); }
 html[data-theme="dark"] .qt-segmented label.qt-radio-opt { border-right-color: var(--ork-border, #4a5568); }
-html[data-theme="dark"] .qt-segmented label.qt-radio-opt.qt-active { background: var(--ork-btn-bright-hover-bg); color: var(--ork-text-on-accent); }
+html[data-theme="dark"] .qt-segmented label.qt-radio-opt.qt-active { color: var(--ork-text-on-accent); }
 html[data-theme="dark"] .qt-form-row input,
 html[data-theme="dark"] .qt-text-input,
 html[data-theme="dark"] .qt-textarea,
 html[data-theme="dark"] .qt-validity-days,
 html[data-theme="dark"] .qt-validity-until {
 	background: var(--ork-input-bg, #374151);
-	color: var(--ork-text, #e2e8f0);
-	border-color: var(--ork-border, #4a5568);
 }
 html[data-theme="dark"] .qt-form-row input::placeholder,
 html[data-theme="dark"] .qt-text-input::placeholder,
@@ -165,12 +149,9 @@ html[data-theme="dark"] .qt-section { border-top-color: var(--ork-border, #4a556
 html[data-theme="dark"] .qt-save-row,
 html[data-theme="dark"] .qt-link-row { border-top-color: var(--ork-border, #4a5568); }
 html[data-theme="dark"] .qt-link-btn-ghost {
-	color: var(--ork-link);
 	border-color: var(--ork-input-focus);
 }
-html[data-theme="dark"] .qt-link-btn-ghost:hover { background: var(--ork-alert-info-bg); color: var(--ork-link-bright); }
-html[data-theme="dark"] .qt-tooltip-icon { color: var(--ork-text-muted, #a0aec0); }
-html[data-theme="dark"] .qt-required { color: var(--ork-status-danger); }
+html[data-theme="dark"] .qt-link-btn-ghost:hover { color: var(--ork-link-bright); }
 /* Test Managers card — autocomplete + manager rows + reset retakes */
 html[data-theme="dark"] #qt-manager-search {
 	background: var(--ork-input-bg, #374151) !important;
@@ -181,14 +162,13 @@ html[data-theme="dark"] #qt-manager-search::placeholder { color: var(--ork-text-
 html[data-theme="dark"] #qt-manager-ac-results {
 	background: var(--ork-card-bg, #2d3748) !important;
 	border-color: var(--ork-border, #4a5568) !important;
-	color: var(--ork-text, #e2e8f0);
 }
-html[data-theme="dark"] .qt-ac-item { border-bottom-color: var(--ork-border, #4a5568) !important; color: var(--ork-text, #e2e8f0); }
+html[data-theme="dark"] .qt-ac-item { border-bottom-color: var(--ork-border, #4a5568) !important; }
 html[data-theme="dark"] .qt-ac-item:hover { background: var(--ork-surface-hover); }
 /* Keyboard/pointer highlight is a class, not an inline background — an inline hex cannot be
    reached by the dark rule and measured 1.11:1 against the dark text. */
 .qt-ac-item.qt-ac-active { background: var(--ork-alert-info-bg); }
-html[data-theme="dark"] .qt-ac-item.qt-ac-active { background: var(--ork-badge-gray-bg); color: var(--ork-text, #e2e8f0); }
+html[data-theme="dark"] .qt-ac-item.qt-ac-active { background: var(--ork-badge-gray-bg); }
 html[data-theme="dark"] .qt-manager-row { border-bottom-color: var(--ork-border, #4a5568) !important; }
 html[data-theme="dark"] .qt-reset-retakes-btn {
 	background: var(--ork-badge-purple-bg) !important;
@@ -216,11 +196,6 @@ html[data-theme="dark"] #qt-manager-error { color: var(--ork-status-danger) !imp
 .qt-confirm-ok:hover { background:var(--ork-btn-primary-bg); }
 .qt-confirm-ok.qt-confirm-danger { background:var(--ork-btn-danger-bg); }
 .qt-confirm-ok.qt-confirm-danger:hover { background:var(--ork-btn-danger-hover-bg); }
-html[data-theme="dark"] .qt-confirm-modal { background: var(--ork-bg-secondary, #2d3748); }
-html[data-theme="dark"] .qt-confirm-title { color: var(--ork-text, #e2e8f0); }
-html[data-theme="dark"] .qt-confirm-body { color: var(--ork-text-secondary, #cbd5e0); }
-html[data-theme="dark"] .qt-confirm-cancel { color: var(--ork-text-strong); }
-html[data-theme="dark"] .qt-confirm-cancel:hover { background: var(--ork-btn-neutral-hover-bg); }
 
 /* ── Press / keyboard feedback ─────────────────────────── */
 /* Paired with the :hover rules above, not a replacement — on touch a tap otherwise gets no

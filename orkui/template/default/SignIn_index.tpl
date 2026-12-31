@@ -179,25 +179,12 @@
 
 /* Dark mode */
 /* The site gives dark headings a grey box; these sit on their own background. */
-html[data-theme="dark"] .si-header h2 { background: none; }
-html[data-theme="dark"] .si-wrap { background: var(--ork-card-bg, #2d3748); box-shadow: var(--ork-shadow-panel); }
-html[data-theme="dark"] .si-error { background: var(--ork-alert-danger-bg, #742a2a); border-color: var(--ork-alert-danger-border, #9b2c2c); color: var(--ork-alert-danger-text, #feb2b2); }
-html[data-theme="dark"] .si-meta { background: var(--ork-alert-info-bg, #1a365d); border-color: var(--ork-alert-info-border, #2c5282); color: var(--ork-alert-info-text, #90cdf4); }
+html[data-theme="dark"] .si-error { color: var(--ork-alert-danger-text, #feb2b2); }
+html[data-theme="dark"] .si-meta { border-color: var(--ork-alert-info-border, #2c5282); color: var(--ork-alert-info-text, #90cdf4); }
 html[data-theme="dark"] .si-btn-primary:disabled { background: var(--ork-bg-tertiary, #4a5568); color: var(--ork-text-muted, #a0aec0); }
-html[data-theme="dark"] .si-change-toggle { color: var(--ork-link, #63b3ed); }
-html[data-theme="dark"] .si-class-picker { border-top-color: var(--ork-border, #4a5568); }
-html[data-theme="dark"] .si-class-picker label { color: var(--ork-text-secondary, #cbd5e0); }
 html[data-theme="dark"] .si-class-picker select {
 	background: var(--ork-input-bg, #374151) url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%23cbd5e0' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'><polyline points='1 1.5 6 6.5 11 1.5'/></svg>") right 12px center / 12px 8px no-repeat;
-	border-color: var(--ork-input-border, #4a5568);
-	color: var(--ork-text, #e2e8f0);
 }
-html[data-theme="dark"] .si-class-picker select:focus {
-	border-color: var(--ork-link, #63b3ed);
-	box-shadow: var(--ork-shadow-focus-wide);
-}
-html[data-theme="dark"] .si-online-line { color: var(--ork-text-secondary, #cbd5e0); }
-html[data-theme="dark"] .si-invalid { color: var(--ork-text-muted, #a0aec0); }
 html[data-theme="dark"] .si-invalid h3 { color: var(--ork-text, #e2e8f0) !important; }
 html[data-theme="dark"] .si-invalid a { color: var(--ork-link, #63b3ed) !important; }
 

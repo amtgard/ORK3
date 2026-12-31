@@ -53,9 +53,9 @@ if (isset($this->__session->park_id) && !empty($Guilds)) {
 }
 .rp-guild-pill:hover { background: var(--ork-report-tint); }
 .rp-guild-pill.rp-guild-pill-active { background: var(--ork-report-fill); color: var(--ork-text-on-accent); border-color: var(--ork-report-accent); }
-html[data-theme="dark"] .rp-guild-pill { background: var(--ork-bg-secondary); border-color: var(--ork-report-line); color: var(--ork-report-text); }
-html[data-theme="dark"] .rp-guild-pill:hover { background: var(--ork-card-bg); border-color: var(--ork-report-accent); color: var(--ork-report-text); }
-html[data-theme="dark"] .rp-guild-pill.rp-guild-pill-active { background: var(--ork-report-fill); border-color: var(--ork-report-fill); color: var(--ork-text-on-accent); }
+html[data-theme="dark"] .rp-guild-pill { color: var(--ork-report-text); }
+html[data-theme="dark"] .rp-guild-pill:hover { background: var(--ork-card-bg); border-color: var(--ork-report-accent); }
+html[data-theme="dark"] .rp-guild-pill.rp-guild-pill-active { border-color: var(--ork-report-fill); color: var(--ork-text-on-accent); }
 </style>
 
 <div class="rp-root">

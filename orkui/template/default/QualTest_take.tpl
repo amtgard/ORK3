@@ -758,10 +758,6 @@ html:not([data-theme="dark"]) .qt-history-section {
 }
 html:not([data-theme="dark"]) .qt-loading { color: var(--ork-text-on-ground); }
 
-html[data-theme="dark"] .qt-review-q,
-html[data-theme="dark"] .qt-history-item { background: var(--ork-card-bg); }
-html[data-theme="dark"] .qt-review-q-text,
-html[data-theme="dark"] .qt-history-score { color: var(--ork-text-strong); }
 /* Dark: clearly-filled pills with near-white text, matching the reeve/corpora
    results report — state reads from the fill + left accent, text stays high
    contrast (a faint tint or pale-on-saturated both read poorly here). */
@@ -769,9 +765,6 @@ html[data-theme="dark"] .qt-review-opt-correct   { border-left: 3px solid var(--
 html[data-theme="dark"] .qt-review-opt-wrongpick { border-left: 3px solid var(--ork-line-danger); }
 html[data-theme="dark"] .qt-review-opt-tag { opacity: 1; color: var(--ork-text-secondary); }
 /* The ✓/✗ question badge keeps the light-mode dark green/red otherwise. */
-html[data-theme="dark"] .qt-review-q-correct .qt-review-q-badge { color: var(--ork-badge-green-text); }
-html[data-theme="dark"] .qt-review-q-wrong   .qt-review-q-badge { color: var(--ork-badge-red-text); }
-html[data-theme="dark"] .qt-review-toggle { border-color: var(--ork-border); }
 html[data-theme="dark"] .qt-review-toggle:hover { background: var(--ork-bg-tertiary); }
 
 /* ── Mobile ─────────────────────────────────────────────────── */
@@ -849,8 +842,6 @@ html[data-theme="dark"] .qt-review-toggle:hover { background: var(--ork-bg-terti
 		background: var(--ork-card-bg, #fff);
 		box-shadow: var(--ork-shadow-bar);
 	}
-	html[data-theme="dark"] #qt-multi-submit-row,
-	html[data-theme="dark"] .qt-nav-row { background: var(--ork-card-bg, #2d3748); }
 }
 /* Respect the OS "reduce motion" preference. */
 @media (prefers-reduced-motion: reduce) {
@@ -887,34 +878,26 @@ html[data-theme="dark"] .qt-review-toggle:hover { background: var(--ork-bg-terti
 html[data-theme="dark"] .qt-overview,
 html[data-theme="dark"] .qt-question-card,
 html[data-theme="dark"] .qt-result-card {
-	background: var(--ork-card-bg, #2d3748);
 	border-color: var(--ork-border, #4a5568);
 }
 html[data-theme="dark"] .qt-overview-header { background: var(--ork-bg-tertiary, #374151); }
-html[data-theme="dark"] .qt-overview-title  { color: var(--ork-text, #e2e8f0); }
 html[data-theme="dark"] .qt-stat-chip       { background: var(--ork-bg-tertiary, #374151); border-color: var(--ork-border, #4a5568); }
-html[data-theme="dark"] .qt-stat-chip-value { color: var(--ork-text, #e2e8f0); }
-html[data-theme="dark"] .qt-status-detail strong { color: var(--ork-text, #e2e8f0); }
 html[data-theme="dark"] .qt-instructions-box {
 	border-color: var(--ork-input-focus);
 	border-left-color: var(--ork-input-focus);
 	color: var(--ork-alert-info-text);
 }
-html[data-theme="dark"] .qt-instructions-label { color: var(--ork-link-bright); }
 html[data-theme="dark"] .qt-expect-blurb {
 	background: var(--ork-bg-tertiary, #374151);
-	border-color: var(--ork-border, #4a5568);
 	color: var(--ork-text-secondary, #cbd5e0);
 }
 html[data-theme="dark"] .qt-expect-blurb-icon { color: var(--ork-link-bright); }
 html[data-theme="dark"] .qt-blocked-msg {
-	background: var(--ork-alert-danger-bg);
 	border-color: var(--ork-alert-danger-border);
 }
 html[data-theme="dark"] .qt-cta-back { color: var(--ork-text-muted, #a0aec0); }
 html[data-theme="dark"] .qt-cta-back:hover { color: var(--ork-link-bright); }
 html[data-theme="dark"] .qt-q-text {
-	color: var(--ork-text, #e2e8f0);
 	border-bottom-color: var(--ork-border, #4a5568);
 }
 html[data-theme="dark"] .qt-progress-text  { color: var(--ork-text-muted, #a0aec0); }
@@ -928,38 +911,20 @@ html[data-theme="dark"] .qt-progress-seg   { background-color: var(--ork-toggle-
    which question you're on. */
 html[data-theme="dark"] .qt-answer-label {
 	background: var(--ork-bg-tertiary, #374151);
-	border-color: var(--ork-border, #4a5568);
-	color: var(--ork-text, #e2e8f0);
 }
 html[data-theme="dark"] .qt-answer-radio { border-color: var(--ork-border-strong); }
-html[data-theme="dark"] .qt-answer-label:hover:not(.qt-ans-disabled):not(.qt-ans-correct):not(.qt-ans-wrong) {
-	background: var(--ork-bg-secondary);
-	border-color: var(--ork-line-info);
-}
-html[data-theme="dark"] .qt-answer-label:hover:not(.qt-ans-disabled):not(.qt-ans-correct):not(.qt-ans-wrong) .qt-answer-radio { border-color: var(--ork-link); }
-html[data-theme="dark"] .qt-answer-label.qt-ans-selected:not(.qt-ans-correct):not(.qt-ans-wrong) {
-	background: var(--ork-alert-info-bg);
-	border-color: var(--ork-link);
-}
-html[data-theme="dark"] .qt-answer-label.qt-ans-selected:not(.qt-ans-correct):not(.qt-ans-wrong) .qt-answer-radio { border-color: var(--ork-link); }
 html[data-theme="dark"] .qt-answer-label.qt-ans-correct {
 	background: var(--ork-alert-success-bg);
-	border-color: var(--ork-success-bright);
-	color: var(--ork-badge-green-text);
 }
 html[data-theme="dark"] .qt-answer-label.qt-ans-wrong {
 	background: var(--ork-bg-danger-soft);
-	border-color: var(--ork-red-danger);
-	color: var(--ork-badge-red-text);
 }
-html[data-theme="dark"] .qt-answer-label.qt-ans-wrong .qt-answer-radio { border-color: var(--ork-red-danger); }
 html[data-theme="dark"] .qt-card-footer {
 	color: var(--ork-text-muted, #a0aec0);
 	border-top-color: var(--ork-border, #4a5568);
 }
 /* Result card */
 html[data-theme="dark"] .qt-result-heading { color: var(--ork-text, #e2e8f0); }
-html[data-theme="dark"] .qt-result-score   { color: var(--ork-text, #e2e8f0); }
 html[data-theme="dark"] .qt-result-breakdown,
 html[data-theme="dark"] .qt-result-detail  { color: var(--ork-text-secondary, #cbd5e0); }
 html[data-theme="dark"] .qt-back-link { color: var(--ork-text-muted, #a0aec0); }
@@ -976,21 +941,10 @@ html[data-theme="dark"] .rp-context[style*="fed7d7"] .rp-context-icon { color: v
    the red Submit button and washed its white label down to 2.78:1. */
 html[data-theme="dark"] .qt-report-toggle-btn,
 html[data-theme="dark"] .qt-report-cancel { color: var(--ork-text-secondary, #cbd5e0); }
-html[data-theme="dark"] .qt-report-cancel { border-color: var(--ork-border, #4a5568); }
-html[data-theme="dark"] .qt-report-thanks { color: var(--ork-success-bright); }
-html[data-theme="dark"] .qt-report-select,
-html[data-theme="dark"] .qt-report-comment {
-	background: var(--ork-input-bg, #374151);
-	border-color: var(--ork-input-border, #4a5568);
-	color: var(--ork-text, #e2e8f0);
-}
 html[data-theme="dark"] .qt-loading { color: var(--ork-text-muted, #a0aec0); }
 html[data-theme="dark"] .qt-exit-link { color: var(--ork-text-muted, #a0aec0); }
 html[data-theme="dark"] .qt-exit-link:hover { color: var(--ork-link-bright); }
 /* #718096 is only 2.99:1 on the dark card — muted text needs the lighter token. */
-html[data-theme="dark"] .qt-history-title,
-html[data-theme="dark"] .qt-history-date,
-html[data-theme="dark"] .qt-modal-muted { color: var(--ork-text-muted, #a0aec0); }
 /* ── In-product confirm modal (replaces native confirm) ── */
 .qt-confirm-overlay { display:none; position:fixed; inset:0; background:var(--ork-scrim); z-index:9500; align-items:center; justify-content:center; overscroll-behavior:contain; }
 .qt-confirm-overlay.qt-open { display:flex; }
@@ -1011,11 +965,6 @@ html[data-theme="dark"] .qt-modal-muted { color: var(--ork-text-muted, #a0aec0);
 .qt-confirm-cancel:hover { background:var(--ork-btn-neutral-hover-bg); }
 .qt-confirm-ok { background:var(--ork-btn-bright-hover-bg); color:var(--ork-text-on-accent); }
 .qt-confirm-ok:hover { background:var(--ork-btn-primary-bg); }
-html[data-theme="dark"] .qt-confirm-modal { background: var(--ork-bg-secondary, #2d3748); }
-html[data-theme="dark"] .qt-confirm-title { color: var(--ork-text, #e2e8f0); }
-html[data-theme="dark"] .qt-confirm-body { color: var(--ork-text-secondary, #cbd5e0); }
-html[data-theme="dark"] .qt-confirm-cancel { color: var(--ork-text-strong); }
-html[data-theme="dark"] .qt-confirm-cancel:hover { background: var(--ork-btn-neutral-hover-bg); }
 </style>
 
 <div class="rp-root">
@@ -2131,7 +2080,7 @@ html[data-theme="dark"] .qt-confirm-cancel:hover { background: var(--ork-btn-neu
 		attempt.Questions.forEach(function(q, i) {
 			var qClass = q.Correct ? 'qt-review-q-correct' : 'qt-review-q-wrong';
 			var badge  = q.Correct ? '<i class="fas fa-check-circle"></i>' : '<i class="fas fa-times-circle"></i>';
-			var archived = (q.Archived ? ' <span style="font-size:var(--ork-font-size-xs);font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:var(--ork-badge-yellow-text);background:var(--ork-badge-yellow-bg);padding:1px 6px;border-radius:var(--ork-radius-sm);margin-left:4px;white-space:nowrap;">Archived</span>' : '') + (q.NotInLiveSet ? ' <span style="font-size:var(--ork-font-size-2xs);font-weight:600;text-transform:uppercase;letter-spacing:.03em;color:var(--ork-text-muted);background:var(--ork-bg-secondary);border:1px solid var(--ork-divider);padding:0 6px;border-radius:var(--ork-radius-sm);margin-left:4px;white-space:nowrap;">Not in current test</span>' : '');
+			var archived = (q.Archived ? ' <span style="font-size:var(--ork-font-size-xs);font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:var(--ork-badge-gold-text);background:var(--ork-badge-gold-bg);padding:1px 6px;border-radius:var(--ork-radius-sm);margin-left:4px;white-space:nowrap;">Archived</span>' : '') + (q.NotInLiveSet ? ' <span style="font-size:var(--ork-font-size-2xs);font-weight:600;text-transform:uppercase;letter-spacing:.03em;color:var(--ork-text-muted);background:var(--ork-bg-secondary);border:1px solid var(--ork-divider);padding:0 6px;border-radius:var(--ork-radius-sm);margin-left:4px;white-space:nowrap;">Not in current test</span>' : '');
 			html += '<div class="qt-review-q ' + qClass + '">';
 			html += '<div class="qt-review-q-head"><span class="qt-review-q-badge">' + badge + '</span>'
 				+ '<span class="qt-review-q-text">' + (i + 1) + '. ' + esc(q.QuestionText) + archived + '</span></div>';

@@ -3,8 +3,7 @@
 /*
  * Hardcoded colour check for the orkui stylesheets and templates.
  *
- * Colours belong in the --ork-* variables (default/style/tokens.css and the
- * :root / dark pair at the top of default/style/orkui.css), so that a theme can
+ * Colours belong in the --ork-* variables (default/style/tokens.css), so that a theme can
  * change them in one place. Thousands of older hardcoded colours are still in
  * the tree. This check does not complain about those: it compares against a git
  * base and fails only on colours a change ADDS, so the total can only go down.
@@ -349,7 +348,7 @@ function main(argv) {
 
     hits.forEach(h => console.log(`${h.file}:${h.line}  ${h.color}  (${h.prop} on ${h.selector})`));
     if (hits.length) {
-        console.log(`\n${hits.length} new hardcoded colour(s). Use a --ork-* variable instead (${SCOPE}/default/style/tokens.css and orkui.css).`
+        console.log(`\n${hits.length} new hardcoded colour(s). Use a --ork-* variable instead (${SCOPE}/default/style/tokens.css).`
             + `\nIf the colour itself carries meaning (a status, a rank, a neighborhood), add the rule to ${CATALOG},`
             + '\nor for a one-off mark the line: /* color-ok: why */');
     }

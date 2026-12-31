@@ -79,13 +79,6 @@ if (is_array($AwardRecommendations) && count($AwardRecommendations) > 1) {
 .rp-rec-filter-help dt:first-child { margin-top:0; }
 .rp-rec-filter-help dd { margin:2px 0 0; font-size:var(--ork-font-size-sm); line-height:1.45; color:var(--ork-text-muted); }
 .rp-rec-filter-help-default { font-weight:400; color:var(--ork-text-hint); }
-html[data-theme="dark"] .rp-rec-filter-btn { background:var(--ork-card-bg); color:var(--ork-text-strong); }
-html[data-theme="dark"] .rp-rec-filter-btn:hover { background:var(--ork-surface-hover); border-color:var(--ork-border); }
-html[data-theme="dark"] .rp-rec-filter-btn.rp-rec-filter-active { background:var(--ork-btn-primary-bg); color:var(--ork-text-on-accent); }
-html[data-theme="dark"] .rp-rec-filter-help { border-top-color:var(--ork-border-dark); }
-html[data-theme="dark"] .rp-rec-filter-help dt { color:var(--ork-text-strong); }
-html[data-theme="dark"] .rp-rec-filter-help dd { color:var(--ork-text-muted); }
-html[data-theme="dark"] .rp-rec-filter-help-default { color:var(--ork-text-lighter); }
 </style>
 
 <div class="rp-root">

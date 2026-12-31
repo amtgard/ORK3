@@ -63,7 +63,6 @@
    Add button is disabled until something is selected -- so the state needs
    to read as disabled rather than merely not respond. */
 /* A link styled as a button keeps its white text over the dark link colour. */
-html[data-theme="dark"] #theme_container a.cp-btn-primary { color: var(--ork-text-on-accent); }
 .cp-btn-primary:disabled { opacity: .45; cursor: not-allowed; }
 .cp-btn-sm { padding: 5px 10px; font-size: var(--ork-font-size-sm); border-radius: var(--ork-radius-md); border: none; cursor: pointer; font-weight: 600; display: inline-flex; align-items: center; gap: 4px; }
 .cp-btn-outline { background: var(--ork-card-bg); border: 1px solid var(--ork-border-dark); color: var(--ork-text-secondary); padding: 7px 14px; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-base); cursor: pointer; }
@@ -109,8 +108,6 @@ html[data-theme="dark"] .cp-fieldbox.cp-fieldbox-public > textarea:not([readonly
 html[data-theme="dark"] #theme_container .cp-fieldbox.cp-fieldbox-public > textarea:not([readonly]):not(:disabled) { background-color: var(--ork-wash-green); }
 html[data-theme="dark"] .cp-fieldbox.cp-fieldbox-internal > textarea:not([readonly]):not(:disabled),
 html[data-theme="dark"] #theme_container .cp-fieldbox.cp-fieldbox-internal > textarea:not([readonly]):not(:disabled) { background-color: var(--ork-wash-gold); }
-html[data-theme="dark"] .cp-fieldbox-public > .cp-fieldbox-icon { color: var(--ork-success-bright); }
-html[data-theme="dark"] .cp-fieldbox-internal > .cp-fieldbox-icon { color: var(--ork-badge-gold-text); }
 
 /* ---- Tooltips (data-tip, never native title=) ---- */
 /* Generic data-tip tooltips (converted from native title=) — reuses the pattern above */
@@ -164,7 +161,6 @@ html[data-theme="dark"] .cp-fieldbox-internal > .cp-fieldbox-icon { color: var(-
     font-size   : var(--ork-font-size-sm);
     line-height : 1.45;
 }
-html[data-theme="dark"] .cp-grant-related { color: var(--ork-text-muted); }
 .cp-rank-pill { width: auto; padding: 3px 11px; font-size: var(--ork-font-size-sm); cursor: pointer; opacity: .5; transition: opacity .12s ease, box-shadow .12s ease; }
 .cp-rank-pill:hover { opacity: .85; }
 /* Held / planned marking on the ad-hoc rank picker. Informational only -- a
@@ -216,55 +212,41 @@ html[data-theme="dark"] .cp-grant-related { color: var(--ork-text-muted); }
    not by eye (spec 4's own lesson, repeated twice on this branch already:
    Court_detail.tpl's .cp-hero-name and .cp-modal-header h3 were both
    missing this and showed the #374151 pill box until this pass). */
-html[data-theme="dark"] .cp-hero-name { background: none; border: none; padding: 0; border-radius: 0; color: var(--ork-text-on-accent); text-shadow: 0 1px 4px rgba(0,0,0,.4); }
+html[data-theme="dark"] .cp-hero-name { padding: 0; }
 
 
 html[data-theme="dark"] .cp-aw-badge { background: var(--ork-bg-tertiary) !important; color: var(--ork-text-secondary) !important; box-shadow: inset 0 0 0 1px var(--ork-divider); }
 
-html[data-theme="dark"] .cp-btn-outline { background: var(--ork-bg-secondary); border-color: var(--ork-divider); }
 html[data-theme="dark"] .cp-btn-outline:hover { background: var(--ork-surface-hover); }
-html[data-theme="dark"] .cp-btn-danger-sm { color: var(--ork-status-danger); }
 
 
-html[data-theme="dark"] .cp-modal-header { border-bottom-color: var(--ork-divider); }
 /* Fixed here (was color-only): the plain .cp-modal-header h3 class reset in
    each template also loses to the global dark h1..h6 pill-box rule. */
-html[data-theme="dark"] .cp-modal-header h3 { color: var(--ork-text-strong); background: none; border: none; padding: 0; border-radius: 0; text-shadow: none; }
+html[data-theme="dark"] .cp-modal-header h3 { padding: 0; }
 html[data-theme="dark"] .cp-modal-close:hover { color: var(--ork-text-secondary); }
-html[data-theme="dark"] .cp-modal-footer { border-top-color: var(--ork-divider); }
 
-html[data-theme="dark"] .cp-field label { color: var(--ork-text-muted); }
-html[data-theme="dark"] .cp-field input,
-html[data-theme="dark"] .cp-field select,
-html[data-theme="dark"] .cp-field textarea { background: var(--ork-input-bg); border-color: var(--ork-input-border); color: var(--ork-text-strong); }
 html[data-theme="dark"] .cp-field input::placeholder,
 html[data-theme="dark"] .cp-field textarea::placeholder { color: var(--ork-text-lighter); }
 html[data-theme="dark"] .cp-field input:focus,
 html[data-theme="dark"] .cp-field select:focus,
 html[data-theme="dark"] .cp-field textarea:focus { border-color: var(--ork-input-focus); box-shadow: var(--ork-shadow-focus-wide); outline: none; }
 
-html[data-theme="dark"] .cp-ac-dropdown { background: var(--ork-card-bg) !important; border-color: var(--ork-divider) !important; box-shadow: var(--ork-shadow-dropdown) !important; }
 html[data-theme="dark"] .cp-ac-item { color: var(--ork-text-secondary); }
 html[data-theme="dark"] .cp-ac-item:hover,
 html[data-theme="dark"] .cp-ac-item.cp-ac-active { background: var(--ork-surface-hover) !important; }
-html[data-theme="dark"] .cp-ac-group { background: var(--ork-bg-tertiary) !important; border-bottom-color: var(--ork-divider) !important; }
+html[data-theme="dark"] .cp-ac-group { background: var(--ork-bg-tertiary) !important; }
 
-html[data-theme="dark"] .cp-giver-pill { background: var(--ork-bg-secondary); border-color: var(--ork-divider); }
+html[data-theme="dark"] .cp-giver-pill { background: var(--ork-bg-secondary); }
 html[data-theme="dark"] .cp-giver-pill:hover { background: var(--ork-surface-hover); }
-html[data-theme="dark"] .cp-giver-pill.active { background: var(--ork-btn-primary-bg); border-color: var(--ork-btn-primary-bg); }
+html[data-theme="dark"] .cp-giver-pill.active { background: var(--ork-btn-primary-bg); }
 html[data-theme="dark"] .cp-rank-pill-selected { box-shadow: 0 0 0 2px var(--ork-card-bg), 0 0 0 4px var(--ork-link); }
 
 html[data-theme="dark"] .cp-error-box { background: var(--ork-bg-danger-soft); }
 
-html[data-theme="dark"] .cp-staged-indicator .cp-si-text strong { color: var(--ork-badge-gold-text); }
-html[data-theme="dark"] .cp-staged-indicator i.cp-si-icon { color: var(--ork-badge-gold-text); }
 
-html[data-theme="dark"] .cp-complete-opt { background: var(--ork-card-bg); border-color: var(--ork-divider); }
 html[data-theme="dark"] .cp-complete-opt:hover { border-color: var(--ork-btn-primary-bg); background: var(--ork-surface-hover); }
-html[data-theme="dark"] .cp-complete-opt .cp-co-title { color: var(--ork-text-strong); }
 html[data-theme="dark"] .cp-complete-fail { background: var(--ork-bg-danger-soft); }
 
-html[data-theme="dark"] .cp-modal-lead { color: var(--ork-text-muted); }
 
 /* Complete-court modal: the one-way warning under the lead. Finalize commits every
    staged grant to the permanent record and closes the court to further edits, and

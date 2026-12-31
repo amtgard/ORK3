@@ -241,12 +241,6 @@ html[data-theme="dark"] :where(.sv-root, .sv-scope, .sv-modal) { color-scheme: d
    colour and text-shadow — only those. Undo exactly that, at the same
    specificity and later in the cascade; margin, line-height and font stay
    with the light reset above so layout never differs between themes. */
-html[data-theme="dark"] :where(.sv-root, .sv-scope) :is(h1, h2, h3, h4) {
-    background: none;
-    border: 0;
-    text-shadow: none;
-    color: var(--sv-text);
-}
 
 .sv-title {
     font-size: var(--ork-font-size-3xl);
@@ -1548,10 +1542,6 @@ html[data-theme="dark"] .sv-preview-strip {
    "Back to builder" turned link-blue (#63b3ed) on the amber strip. The same
    #theme_container qualifier the header ghost buttons use below outranks both
    and hands the link the strip's own colour; the underline still marks it. */
-html[data-theme="dark"] #theme_container a.sv-preview-link,
-html[data-theme="dark"] #theme_container a.sv-preview-link:hover {
-    color: inherit;
-}
 
 
 /* ── Reports header actions (shared by every .rp-* survey page) ──────────
@@ -1637,8 +1627,6 @@ html[data-theme="dark"] #theme_container .rp-header-actions a.rp-btn-ghost:hover
 .sv-modal-error { color: var(--ork-status-danger); font-size: var(--ork-font-size-sm); margin-top: 4px; display: none; }
 /* #c53030 is 2.19:1 on the dark panel — the same swap this file makes for
    .sv-notice-error / .sv-q-error. */
-html[data-theme="dark"] .sv-modal-error { color: var(--ork-badge-red-text); }
-html[data-theme="dark"] .sv-modal-cancel:hover { background: var(--ork-btn-neutral-hover-bg); }
 /* Touch and phone width: the modal buttons go back to a 44px tap target
    (same breakpoint as the list page's other touch rules). */
 @media (pointer: coarse), (max-width: 640px) {
@@ -1672,7 +1660,7 @@ html[data-theme="dark"] .sv-modal-cancel:hover { background: var(--ork-btn-neutr
 .sv-credit-mode input { margin-top: 2px; flex: 0 0 auto; accent-color: var(--sv-accent); }
 .sv-credit-mode span { min-width: 0; }
 .sv-credit-warning { margin: 8px 0; padding: 8px 10px; border-left: 3px solid var(--ork-alert-warning-border); background: var(--ork-alert-warning-bg); font-size: var(--ork-font-size-sm); line-height: 1.5; }
-html[data-theme="dark"] .sv-credit-warning { background: var(--ork-wash-gold); color: var(--ork-text); }
+html[data-theme="dark"] .sv-credit-warning { background: var(--ork-wash-gold); }
 @media (max-width: 700px), (pointer: coarse) {
     .sv-credit-mode { min-height: 44px; align-items: center; }
     .sv-credit-mode input { margin-top: 0; width: 20px; height: 20px; }

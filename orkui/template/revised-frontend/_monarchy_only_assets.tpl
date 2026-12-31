@@ -6,7 +6,6 @@ html[data-theme="dark"] .mo-badge { border-color:var(--ork-line-purple); }
 .mo-note-hint { margin-top:6px; font-size:var(--ork-font-size-sm); line-height:1.4; color:var(--ork-badge-purple-text); background:var(--ork-soft-purple); border:1px solid var(--ork-line-purple); border-radius:var(--ork-radius-md); padding:6px 8px; }
 .mo-note-hint[hidden] { display:none; }
 .mo-note-hint i { margin-right:4px; color:var(--ork-mark-purple); }
-html[data-theme="dark"] .mo-note-hint i { color:var(--ork-mark-purple); }
 .mo-check-ineligible { margin-top:4px; padding-left:24px; font-size:var(--ork-font-size-xs); line-height:1.4; color:var(--ork-badge-orange-text); }
 .mo-check-ineligible[hidden] { display:none; }
 .mo-check-ineligible i { margin-right:4px; }
@@ -14,7 +13,6 @@ label.mo-check-off { cursor:not-allowed !important; opacity:.6; }
 label.mo-check-off input { cursor:not-allowed !important; }
 .mo-toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); z-index:100000; max-width:min(92vw,520px); padding:10px 14px; border-radius:var(--ork-radius-md); font-size:var(--ork-font-size-base); line-height:1.4; color:var(--ork-badge-purple-text); background:var(--ork-soft-purple); border:1px solid var(--ork-line-purple); box-shadow:var(--ork-shadow-float); cursor:pointer; }
 .mo-toast i { margin-right:6px; color:var(--ork-mark-purple); }
-html[data-theme="dark"] .mo-toast i { color:var(--ork-mark-purple); }
 </style>
 <script>
 window.orkMonarchyOnlyBadge = function (level) {

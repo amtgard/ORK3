@@ -46,7 +46,6 @@
 .pn-ai-internal-source { margin-bottom:4px; }
 .pn-ai-internal-court { font-weight:700; }
 .pn-ai-internal-text { white-space:pre-line; }
-html[data-theme="dark"] .pn-ai-internal-note { border-left-color:var(--ork-star); }
 @media (max-width: 600px) {
     .pn-ai-rows { grid-template-columns:1fr; gap:0; }
     .pn-ai-label { margin-top:8px; font-size:var(--ork-font-size-xs); text-transform:uppercase; letter-spacing:.03em; }

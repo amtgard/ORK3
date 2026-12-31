@@ -89,14 +89,12 @@ html[data-theme="dark"] #theme_container .sc-door a.adm-btn-primary:hover { colo
 .sc-admin-results .sc-admin-name { flex: 1 1 220px; min-width: 0; }
 .sc-admin-results .sc-admin-sub  { color: var(--rp-text-muted); font-size: var(--ork-font-size-sm); }
 .sc-admin-none   { color: var(--rp-text-muted); font-size: var(--ork-font-size-sm); margin: 10px 0 0; }
-html[data-theme="dark"] .sc-admin h2 { color: var(--ork-text); background: none;
-                                       border: 0; padding: 0; border-radius: 0; }
+html[data-theme="dark"] .sc-admin h2 { color: var(--ork-text); padding: 0; border-radius: 0; }
 html[data-theme="dark"] .sc-admin-search { background: var(--ork-input-bg, #1f2733); color: var(--ork-text); border-color: var(--ork-border, #3a4557); }
 /* The theme's dark link tint is an id selector and would turn these labels blue. */
 html[data-theme="dark"] #theme_container .sc-admin-results a.adm-btn-primary,
 html[data-theme="dark"] #theme_container .sc-admin-results a.adm-btn-primary:hover { color: var(--ork-text-on-accent); }
-html[data-theme="dark"] .sc-door h2 { color: var(--ork-text); background: none;
-                                      border: 0; padding: 0; border-radius: 0; }
+html[data-theme="dark"] .sc-door h2 { color: var(--ork-text); padding: 0; border-radius: 0; }
 </style>
 
 <div class="rp-root sc-wrap">

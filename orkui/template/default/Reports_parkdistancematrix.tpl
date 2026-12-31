@@ -23,13 +23,8 @@ $_pdm_count  = count($_pdm_parks);
 }
 .pdm-table td.pdm-self { background: var(--ork-bg-tertiary); color: var(--ork-text-hint); }
 .pdm-table th.pdm-corner { background: var(--ork-bg-secondary); }
-html[data-theme="dark"] .pdm-table th, html[data-theme="dark"] .pdm-table td { border-color: var(--ork-border); }
-html[data-theme="dark"] .pdm-table td.pdm-rowhead { background: var(--ork-card-bg); color: var(--ork-text-strong); }
 html[data-theme="dark"] .pdm-table td.pdm-rowhead a { color: var(--ork-link-bright); }
-html[data-theme="dark"] .pdm-table td.pdm-location { background: var(--ork-card-bg); color: var(--ork-text-lighter); }
-html[data-theme="dark"] .pdm-table th.pdm-colhead { background: var(--ork-card-bg); color: var(--ork-text-strong); }
-html[data-theme="dark"] .pdm-table th.pdm-corner { background: var(--ork-card-bg); }
-html[data-theme="dark"] .pdm-table td.pdm-self { background: var(--ork-bg-tertiary); color: var(--ork-text-lighter); }
+html[data-theme="dark"] .pdm-table td.pdm-location { color: var(--ork-text-lighter); }
 </style>
 
 <div class="rp-root">

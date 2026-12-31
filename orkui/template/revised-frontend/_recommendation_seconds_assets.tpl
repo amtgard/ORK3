@@ -76,12 +76,7 @@ html.rs-jstip .pn-rec-planned[data-tip]:hover::after{display:none !important}/* 
 .rs-modal-context{margin:0 0 12px 0;color:var(--ork-text-secondary);font-size:var(--ork-font-size-base)}
 
 /* ---- Dark mode ---- */
-html[data-theme="dark"] .rs-seconds { border-top-color: var(--ork-border); }
-html[data-theme="dark"] .rs-second { color: var(--ork-text-secondary); }
-html[data-theme="dark"] .rs-second .rs-supporter { color: var(--ork-text); }
-html[data-theme="dark"] .rs-second .rs-notes { color: var(--ork-text-muted); }
-html[data-theme="dark"] .rs-modal-context { color: var(--ork-text-secondary); }
-html[data-theme="dark"] .rs-textarea { background: var(--ork-card-bg); color: var(--ork-text); border-color: var(--ork-border); }
+html[data-theme="dark"] .rs-textarea { background: var(--ork-card-bg); }
 </style>
 
 <!-- ============================================

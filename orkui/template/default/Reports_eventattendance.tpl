@@ -21,7 +21,7 @@ $avg_attendance = $total_events > 0 ? round($total_attendance / $total_events, 1
 .rp-stats-filter-notice {
 	display: none;
 	font-size: var(--ork-font-size-sm);
-	color: var(--ork-badge-yellow-text);
+	color: var(--ork-badge-gold-text);
 	background: var(--ork-alert-warning-bg);
 	border: 1px solid var(--ork-alert-warning-border);
 	border-radius: var(--ork-radius-md);
@@ -43,7 +43,7 @@ $avg_attendance = $total_events > 0 ? round($total_attendance / $total_events, 1
 	padding: 14px 16px;
 	box-shadow: var(--ork-shadow-card);
 }
-html[data-theme="dark"] .rp-stats-filter-notice { background: var(--ork-alert-warning-bg); border-color: var(--ork-alert-warning-border); color: var(--ork-alert-warning-text); }
+html[data-theme="dark"] .rp-stats-filter-notice { color: var(--ork-alert-warning-text); }
 html[data-theme="dark"] .rp-main .dataTables_wrapper .dataTables_filter input,
 html[data-theme="dark"] .rp-main .dataTables_wrapper .dataTables_length select {
   background: var(--ork-bg-tertiary); border-color: var(--ork-border); color: var(--ork-text-strong); outline: none;

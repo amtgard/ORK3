@@ -254,7 +254,6 @@
 .wx-event-badge-warning { background: var(--ork-badge-red-bg); color: var(--ork-badge-red-text); border: 1px solid var(--ork-line-danger); }
 .wx-event-badge-caution { background: var(--ork-alert-warning-bg); color: var(--ork-alert-warning-text); border: 1px solid var(--ork-alert-warning-border); }
 /* The site gives dark headings a grey box; these sit on their own background. */
-html[data-theme="dark"] .wx-rundown h2, html[data-theme="dark"] .wx-map-header h2, html[data-theme="dark"] .wx-play-header h2, html[data-theme="dark"] .wx-events-header h2 { background: none; }
 html[data-theme="dark"] .wx-event-badge-caution { background: var(--ork-badge-orange-bg); color: var(--ork-badge-orange-text); border-color: var(--ork-line-orange); }
 
 .wx-empty { padding: 30px 12px; text-align: center; color: var(--ork-text-muted, #a0aec0); font-style: italic; }
@@ -268,9 +267,8 @@ html[data-theme="dark"] .wx-event-badge-caution { background: var(--ork-badge-or
 .wx-pill.active { border: 2px solid var(--ork-link-bright, #2b6cb0); margin: -1px; background: var(--ork-wash-blue); }
 /* Keyboard focus-visible ring (only when navigating with keyboard) */
 .wx-pill:focus-visible { box-shadow: 0 0 0 2px var(--ork-link-bright, #2b6cb0); }
-html[data-theme="dark"] .wx-pill { color: var(--ork-text, #e2e8f0); }
 html[data-theme="dark"] .wx-pill:hover { background: var(--ork-glass-faint); }
-html[data-theme="dark"] .wx-pill.active { background: var(--ork-wash-blue); border-color: var(--ork-input-focus); }
+html[data-theme="dark"] .wx-pill.active { border-color: var(--ork-input-focus); }
 html[data-theme="dark"] .wx-pill:focus-visible { box-shadow: 0 0 0 2px var(--ork-link); }
 .wx-pill-day { font-size: var(--ork-font-size-xs); font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
 .wx-pill-date { font-size: var(--ork-font-size-xs); color: var(--ork-text-muted, #718096); margin-top: 2px; }
@@ -289,10 +287,10 @@ html[data-theme="dark"] .wx-pill:focus-visible { box-shadow: 0 0 0 2px var(--ork
 html[data-theme="dark"] .wx-play-toggle:hover { background: var(--ork-glass-faint); }
 /* Mode is conveyed by label text + the banner — no loud active-fill needed. */
 .wx-play-toggle.active { background: var(--ork-wash-blue); border-color: var(--ork-link-bright, #2b6cb0); }
-html[data-theme="dark"] .wx-play-toggle.active { background: var(--ork-wash-blue); border-color: var(--ork-input-focus); color: var(--ork-link); }
+html[data-theme="dark"] .wx-play-toggle.active { border-color: var(--ork-input-focus); color: var(--ork-link); }
 .wx-play-search { background: var(--ork-input-bg); border: 1px solid var(--ork-input-border); border-radius: var(--ork-radius-md); padding: 3px 8px; font-size: var(--ork-font-size-sm); color: var(--ork-text, #2d3748); width: 130px; outline: none; }
 .wx-play-search:focus { border-color: var(--ork-link-bright, #2b6cb0); background: var(--ork-card-bg); }
-html[data-theme="dark"] .wx-play-search { background: var(--ork-bg-secondary, #1a202c); color: var(--ork-text, #e2e8f0); }
+html[data-theme="dark"] .wx-play-search { background: var(--ork-bg-secondary, #1a202c); }
 .wx-play-row.wx-filtered { display: none; }
 
 /* Filter-state banner — appears between the header and the list when the
@@ -339,7 +337,6 @@ html[data-theme="dark"] .wx-map .leaflet-popup-content-wrapper { background: var
 html[data-theme="dark"] .wx-map .leaflet-popup-tip { background: var(--ork-card-bg); }
 html[data-theme="dark"] .wx-map .leaflet-popup-close-button { color: var(--ork-text-muted); }
 html[data-theme="dark"] .wx-map .leaflet-popup-close-button:hover { color: var(--ork-text-strong); }
-html[data-theme="dark"] .wx-map-popup .wx-pp-meta { color: var(--ork-text-muted); }
 /* The map credit (OpenStreetMap / CARTO) in dark mode */
 html[data-theme="dark"] .wx-map .leaflet-control-attribution { background: var(--ork-scrim-strong); color: var(--ork-text-muted); }
 html[data-theme="dark"] .wx-map .leaflet-control-attribution a { color: var(--ork-link); }
@@ -361,7 +358,6 @@ html[data-theme="dark"] .wx-map .leaflet-tooltip-right:before { border-right-col
 /* "(feels 107/41°)" tail — muted so it reads as a modifier on the primary temp,
    not a second competing number. Slightly lighter weight for the same reason. */
 .wx-feels { color: var(--ork-text-muted, #718096); font-weight: 500; font-size: 0.9em; margin-left: 2px; }
-html[data-theme="dark"] .wx-feels { color: var(--ork-text-muted); }
 </style>
 
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">

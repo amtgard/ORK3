@@ -25,18 +25,11 @@ $scope_qs = ($ScopeType === 'park')
 .cr-court-meta { color: var(--ork-text-muted); font-size: var(--ork-font-size-base); margin-top: 4px; }
 .cr-badge { display: inline-block; background: var(--ork-alert-info-bg); color: var(--ork-text-info); border-radius: var(--ork-radius-2xl); padding: 2px 10px; font-size: var(--ork-font-size-sm); font-weight: 600; }
 .cr-empty { text-align: center; color: var(--ork-text-muted); padding: 40px 20px; border: 1px dashed var(--ork-border-dark); border-radius: var(--ork-radius-lg); }
-html[data-theme="dark"] .cr-sub, html[data-theme="dark"] .cr-court-date, html[data-theme="dark"] .cr-court-meta { color: var(--ork-text-muted); }
-html[data-theme="dark"] .cr-filter { background: var(--ork-bg-secondary); border-color: var(--ork-divider); }
-html[data-theme="dark"] .cr-filter label { color: var(--ork-text-secondary); }
-html[data-theme="dark"] .cr-filter input[type=text] { background: var(--ork-input-bg); border-color: var(--ork-input-border); color: var(--ork-text-strong); }
-html[data-theme="dark"] .cr-court { border-color: var(--ork-divider); background: var(--ork-card-bg); }
-html[data-theme="dark"] .cr-court:hover { border-color: var(--ork-link); }
-html[data-theme="dark"] .cr-badge { background: var(--ork-bg-tertiary); color: var(--ork-text-info); }
-html[data-theme="dark"] .cr-empty { border-color: var(--ork-divider); color: var(--ork-text-muted); }
+html[data-theme="dark"] .cr-court { background: var(--ork-card-bg); }
 /* orkui.css ships html[data-theme="dark"] h1 (0,1,2) with a #374151 pill box, which
    outranks a plain .cr-head h1 (0,1,1) — so the reset has to be repeated here with the
    extra class component or the public title renders boxed in dark mode. */
-html[data-theme="dark"] .cr-head h1 { background: none; border: none; padding: 0; border-radius: 0; text-shadow: none; color: var(--ork-text-strong); }
+html[data-theme="dark"] .cr-head h1 { padding: 0; }
 
 /* Phones: the filter row's side-by-side fields and the court card's baseline-aligned
    name/date both overflow 390px. Stack them and give the controls a 44px hit area. */

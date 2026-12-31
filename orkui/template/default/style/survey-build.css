@@ -2117,9 +2117,6 @@ body:has(#svb-toc) { overflow-x: clip; }
 
 /* ── Dark mode ────────────────────────────────────────────────────────── */
 
-html[data-theme="dark"] .svb-confirm {
-    border-color: var(--ork-border);
-}
 
 /* survey.css paints the dark error notice as a 14% red wash — translucent,
    which a pinned notice cannot be (the canvas would scroll through it). The
@@ -2128,36 +2125,20 @@ html[data-theme="dark"] .svb-notice-slot.sv-notice-error {
     background: linear-gradient(var(--ork-wash-red), var(--ork-wash-red)), var(--ork-bg);
 }
 
-html[data-theme="dark"] .svb-notice-close:hover { background: var(--ork-shade); }
 
-html[data-theme="dark"] #theme_container .svb-notice-link { color: inherit; }
 
 /* A transparent PNG drawn in dark ink disappears against the dark card, so the
    thumbnails carry their own white backdrop the way a print proof would. */
 html[data-theme="dark"] :where(.svb-cardimg-thumb, .svb-imgpick-thumb) { background: #fff; } /* color-ok: white backing for clear images */
 
-html[data-theme="dark"] .svb-field-err { color: var(--ork-badge-red-text); }
-html[data-theme="dark"] .svb-field-note { color: var(--ork-text-muted); }
 
 html[data-theme="dark"] .svb-prompt[aria-invalid="true"],
 html[data-theme="dark"] .svb-optrow .svb-optlabel[aria-invalid="true"],
 html[data-theme="dark"] .svb-page-title[aria-invalid="true"] { border-bottom-color: var(--ork-alert-danger-border); }
 
-html[data-theme="dark"] .svb-settings .sv-input[aria-invalid="true"],
-html[data-theme="dark"] .svb-settings .sv-select[aria-invalid="true"],
-html[data-theme="dark"] .svb-settings .sv-textarea[aria-invalid="true"],
-html[data-theme="dark"] .svb-more .sv-input[aria-invalid="true"],
-html[data-theme="dark"] .svb-more .sv-select[aria-invalid="true"] { border-color: var(--ork-alert-danger-border); }
 
-html[data-theme="dark"] .svb-overflow-menu {
-    background: var(--ork-card-bg);
-    border-color: var(--ork-border);
-}
 
-html[data-theme="dark"] #theme_container .svb-overflow-item { color: var(--ork-text); }
 
-html[data-theme="dark"] #theme_container .svb-overflow-item:hover,
-html[data-theme="dark"] #theme_container .svb-overflow-item:focus-visible { background: var(--ork-surface-hover); }
 
 
 html[data-theme="dark"] .svb-viewseg-btn:hover { background: var(--ork-surface-hover); }
@@ -2172,10 +2153,6 @@ html[data-theme="dark"] .svb-viewseg-btn[aria-pressed="true"]:hover {
    paint from the L1/L2 tokens in survey.css, which already carry their dark
    values (page #2d3748, item #26303f, head transparent over the page card),
    so re-stating them would flatten the ladder back to one colour. */
-html[data-theme="dark"] .svb-modal-panel,
-html[data-theme="dark"] .svb-addinline-btn {
-    border-color: var(--ork-border);
-}
 
 html[data-theme="dark"] .svb-page-more,
 html[data-theme="dark"] .svb-more,
@@ -2185,7 +2162,6 @@ html[data-theme="dark"] .svb-md-preview,
 html[data-theme="dark"] .svb-chip,
 html[data-theme="dark"] .svb-mx-colstrip .svb-optrow-col,
 html[data-theme="dark"] .svb-modal-body pre {
-    background: var(--ork-bg-secondary);
     border-color: var(--ork-border);
 }
 
@@ -2207,14 +2183,8 @@ html[data-theme="dark"] .svb-prompt {
     border-bottom-color: var(--ork-text-muted);
 }
 
-html[data-theme="dark"] .svb-typesel {
-    background: var(--ork-bg-secondary);
-    border-color: var(--ork-border);
-    color: var(--ork-text);
-}
 
 html[data-theme="dark"] .svb-typesel:hover:not([disabled]) { border-color: var(--ork-text-muted); }
-html[data-theme="dark"] .svb-typepick::after { border-color: var(--ork-text-muted); }
 html[data-theme="dark"] .svb-switch-track { background: var(--ork-text-muted); }
 html[data-theme="dark"] .svb-switch-track::after { background: var(--ork-card-bg); }
 html[data-theme="dark"] .svb-switch input:checked + .svb-switch-track { background: var(--sv-accent); }
@@ -2232,16 +2202,9 @@ html[data-theme="dark"] .svb-modal-body h1,
 html[data-theme="dark"] .svb-modal-body h2,
 html[data-theme="dark"] .svb-modal-body h3,
 html[data-theme="dark"] .svb-modal-body h4 {
-    background: none;
-    border: 0;
     padding: 0;
 }
 
-html[data-theme="dark"] .svb-modal-title,
-html[data-theme="dark"] .svb-modal-body h1,
-html[data-theme="dark"] .svb-modal-body h2,
-html[data-theme="dark"] .svb-modal-body h3,
-html[data-theme="dark"] .svb-modal-body h4 { color: var(--ork-text); }
 
 /* Sidebar sections. reports.css already paints .rp-filter-card and its header
    dark; only the pieces this file added need a dark rule of their own. */
@@ -2251,7 +2214,6 @@ html[data-theme="dark"] .svb-scope-chip {
     background: var(--ork-surface-hover);
 }
 
-html[data-theme="dark"] .svb-sec-rule { border-top-color: var(--ork-border); }
 
 /* Outline. --ork-card-bg and --ork-bg-secondary both collapse onto #2d3748 in
    dark mode, so the card header needs the one step lighter that still reads as
@@ -2264,7 +2226,6 @@ html[data-theme="dark"] .svb-toc-card {
 
 html[data-theme="dark"] .svb-toc-head {
     background: var(--ork-surface-hover);
-    border-bottom-color: var(--ork-border);
 }
 
 /* Every row colour below is qualified with #theme_container so it outranks
@@ -2272,22 +2233,9 @@ html[data-theme="dark"] .svb-toc-head {
    same trap reports.css documents for .rp-scope-chip. A bare class pair is
    (0,2,0) and loses, which repaints every row link-blue. Read off computed
    styles: without the id the rows compute to #63b3ed, with it to #cbd5e0. */
-html[data-theme="dark"] #theme_container .svb-toc .svb-toc-item {
-    color: var(--ork-text-secondary);
-}
 
-html[data-theme="dark"] #theme_container .svb-toc .svb-toc-item:hover {
-    background: var(--ork-surface-hover);
-    color: var(--ork-text);
-}
 
-html[data-theme="dark"] #theme_container .svb-toc .svb-toc-item[aria-current="true"] {
-    background: var(--sv-accent-soft);
-    border-left-color: var(--sv-accent);
-    color: var(--sv-accent);
-}
 
-html[data-theme="dark"] #theme_container .svb-toc .svb-toc-item.svb-toc-near { color: var(--ork-text); }
 
 /* --ork-surface-light, --ork-bg-secondary and --ork-card-bg all collapse onto
    #2d3748 in dark mode, so the quote would vanish into the card it sits on.
@@ -2296,7 +2244,6 @@ html[data-theme="dark"] #theme_container .svb-toc .svb-toc-item.svb-toc-near { c
    against computed styles, not by eye. */
 html[data-theme="dark"] .svb-consent-quote {
     background: var(--ork-surface-hover);
-    border-left-color: var(--ork-border);
 }
 
 /* ── Print ────────────────────────────────────────────────────────────── */

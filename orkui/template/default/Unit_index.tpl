@@ -189,12 +189,6 @@ $_show_claim    = !$_is_retired && $_logged_in && $_mgr_count === 0;
 	border-radius: 0;
 }
 /* Override dark-mode h1 rule which has higher specificity (html[data-theme] h1 > .class) */
-html[data-theme="dark"] .un-hero-name {
-	background: transparent;
-	border: none;
-	color: var(--ork-text-on-accent);
-	text-shadow: 0 1px 3px rgba(0,0,0,0.35);
-}
 .un-hero-actions {
 	flex-shrink: 0;
 	display: flex;
@@ -405,8 +399,6 @@ html[data-theme="dark"] .kn-md-help-btn[data-tip]:hover::after {
    not load that stylesheet. */
 #un-roster-table tbody tr.un-row-suspended > td { background-color: var(--ork-bg-danger-soft); color: var(--ork-badge-red-text); }
 #un-roster-table tbody tr.un-row-suspended:hover > td { background-color: var(--ork-badge-red-bg); }
-html[data-theme="dark"] #un-roster-table tbody tr.un-row-suspended > td { background-color: var(--ork-bg-danger-soft); color: var(--ork-badge-red-text); }
-html[data-theme="dark"] #un-roster-table tbody tr.un-row-suspended:hover > td { background-color: var(--ork-badge-red-bg); }
 
 /* Roster search box: wide enough to show its whole placeholder
    ("Persona, or park (3+ letters)"). DataTables' default is ~10em. */
@@ -443,7 +435,6 @@ html[data-theme="dark"] .un-jstip-bubble.un-jstip-below::before { border-bottom-
 /* Destructive-action color preserved across themes. Inline color:#e53e3e on
    buttons gets stomped by a dark-mode rule in revised.css; this class wins. */
 .un-btn-danger { color: var(--ork-red-danger) !important; border-color: var(--ork-line-danger) !important; }
-html[data-theme="dark"] .un-btn-danger { color: var(--ork-status-danger) !important; }
 </style>
 
 <?php if ($_err): ?>

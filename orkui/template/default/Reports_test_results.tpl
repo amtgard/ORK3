@@ -61,10 +61,6 @@ if (($ScopeType ?? '') === 'kingdom' && !empty($ScopeId)) {
 .rp-expired-row td a {
 	color: var(--ork-text-hint) !important;
 }
-html[data-theme="dark"] .rp-expired-row td,
-html[data-theme="dark"] .rp-expired-row td a {
-	color: var(--ork-text-muted, #a0aec0) !important;
-}
 
 /* History drill-in */
 .rp-history-btn {
@@ -101,10 +97,6 @@ html[data-theme="dark"] .rp-expired-row td a {
 .rp-rev-opt.correct { background: var(--ork-alert-success-bg); color: var(--ork-badge-green-text); }
 .rp-rev-opt.wrong   { background: var(--ork-bg-danger-soft); color: var(--ork-badge-red-text); }
 .rp-rev-opt em { font-style: normal; font-size: var(--ork-font-size-sm); text-transform: uppercase; letter-spacing: .03em; opacity: .75; }
-html[data-theme="dark"] .rp-attempt-toggle,
-html[data-theme="dark"] .rp-rev-q { background: var(--ork-card-bg); }
-html[data-theme="dark"] .rp-attempt-detail { background: var(--ork-card-bg); }
-html[data-theme="dark"] .rp-att-score { color: var(--ork-text-strong); }
 /* Attempt-row meta on the navy row: the #718096 timestamp and the light-mode
    green/red pass-fail badges are too dim — lift to readable brights. */
 html[data-theme="dark"] .rp-history-row.pass .rp-att-badge { color: var(--ork-success-bright); }
@@ -112,14 +104,13 @@ html[data-theme="dark"] .rp-history-row.fail .rp-att-badge { color: var(--ork-st
 /* Dark: clearly-filled pills with near-white text — state stays obvious via the
    fill + left accent, and the answer/label text keeps high contrast. (A faint
    tint or a pale-on-saturated combo both read poorly here.) */
-html[data-theme="dark"] .rp-rev-opt.correct { color: var(--ork-badge-green-text); border-left: 3px solid var(--ork-alert-success-border); }
-html[data-theme="dark"] .rp-rev-opt.wrong   { color: var(--ork-badge-red-text); border-left: 3px solid var(--ork-line-danger); }
+html[data-theme="dark"] .rp-rev-opt.correct { border-left: 3px solid var(--ork-alert-success-border); }
+html[data-theme="dark"] .rp-rev-opt.wrong   { border-left: 3px solid var(--ork-line-danger); }
 /* The global .75 opacity on the (their pick)/(correct) labels washes them out on
    the fills; make them full-opacity and a light neutral so they stay legible. */
-html[data-theme="dark"] .rp-rev-opt em { opacity: 1; color: var(--ork-text-secondary); }
+html[data-theme="dark"] .rp-rev-opt em { opacity: 1; }
 /* Un-picked options (neither correct nor their pick): the base #4a5568 is
    near-invisible on the navy card — lift to a readable muted grey. */
-html[data-theme="dark"] .rp-rev-opt { color: var(--ork-text-muted); }
 /* Question headers: the light-mode green/red are too dark on the navy card. */
 html[data-theme="dark"] .rp-rev-q.ok  .rp-rev-qh { color: var(--ork-success-bright); }
 html[data-theme="dark"] .rp-rev-q.bad .rp-rev-qh { color: var(--ork-status-danger); }
@@ -129,8 +120,7 @@ html[data-theme="dark"] .rp-rev-q.bad .rp-rev-qh { color: var(--ork-status-dange
 .rp-filter-pill { padding: 5px 14px; font-size: var(--ork-font-size-base); font-weight: 600; color: var(--ork-text-secondary); background: var(--ork-card-bg); border: 1px solid var(--ork-border-dark); border-radius: var(--ork-radius-pill); cursor: pointer; }
 .rp-filter-pill:hover { background: var(--ork-bg-secondary); }
 .rp-filter-pill.rp-filter-active { background: var(--ork-btn-bright-hover-bg); border-color: var(--ork-accent); color: var(--ork-text-on-accent); }
-html[data-theme="dark"] .rp-filter-label { color: var(--ork-text-muted, #a0aec0); }
-html[data-theme="dark"] .rp-filter-pill { background: var(--ork-card-bg); border-color: var(--ork-border); color: var(--ork-text-secondary); }
+html[data-theme="dark"] .rp-filter-pill { background: var(--ork-card-bg); }
 html[data-theme="dark"] .rp-filter-pill:hover { background: var(--ork-bg-tertiary); }
 html[data-theme="dark"] .rp-filter-pill.rp-filter-active { background: var(--ork-btn-bright-hover-bg); border-color: var(--ork-btn-primary-bg); color: var(--ork-text-on-accent); }
 /* Info tooltip ("i") on stat labels */
@@ -368,7 +358,7 @@ $(function() {
 		var html = '';
 		attempt.Questions.forEach(function(q, i) {
 			html += '<div class="rp-rev-q ' + (q.Correct ? 'ok' : 'bad') + '">';
-			var archived = (q.Archived ? ' <span style="font-size:var(--ork-font-size-xs);font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:var(--ork-badge-yellow-text);background:var(--ork-badge-yellow-bg);padding:1px 6px;border-radius:var(--ork-radius-sm);margin-left:4px;white-space:nowrap;">Archived</span>' : '') + (q.NotInLiveSet ? ' <span style="font-size:var(--ork-font-size-2xs);font-weight:600;text-transform:uppercase;letter-spacing:.03em;color:var(--ork-text-muted);background:var(--ork-bg-secondary);border:1px solid var(--ork-divider);padding:0 6px;border-radius:var(--ork-radius-sm);margin-left:4px;white-space:nowrap;">Not in current test</span>' : '');
+			var archived = (q.Archived ? ' <span style="font-size:var(--ork-font-size-xs);font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:var(--ork-badge-gold-text);background:var(--ork-badge-gold-bg);padding:1px 6px;border-radius:var(--ork-radius-sm);margin-left:4px;white-space:nowrap;">Archived</span>' : '') + (q.NotInLiveSet ? ' <span style="font-size:var(--ork-font-size-2xs);font-weight:600;text-transform:uppercase;letter-spacing:.03em;color:var(--ork-text-muted);background:var(--ork-bg-secondary);border:1px solid var(--ork-divider);padding:0 6px;border-radius:var(--ork-radius-sm);margin-left:4px;white-space:nowrap;">Not in current test</span>' : '');
 			html += '<div class="rp-rev-qh">' + (q.Correct ? '✓' : '✗') + ' ' + (i + 1) + '. ' + esc(q.QuestionText) + archived + '</div>';
 			(q.Options || []).forEach(function(o) {
 				var cls = o.IsCorrect ? 'correct' : (o.WasSelected ? 'wrong' : '');

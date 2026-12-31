@@ -311,9 +311,6 @@ html[data-theme="dark"] .evb-edit-head { box-shadow: 0 4px 12px -6px rgba(0, 0, 
 .evb-save[data-state="saving"] .evb-save-dot { background: var(--ork-star); animation: evb-pulse 1s ease-in-out infinite; }
 .evb-save[data-state="offline"] .evb-save-dot { background: var(--ork-red-danger); }
 .evb-save[data-state="offline"] .evb-save-state { color: var(--ork-alert-danger-text); font-weight: 600; }
-html[data-theme="dark"] .evb-save-dot { background: var(--ork-success-bright); }
-html[data-theme="dark"] .evb-save[data-state="saving"] .evb-save-dot { background: var(--ork-star); }
-html[data-theme="dark"] .evb-save[data-state="offline"] .evb-save-dot { background: var(--ork-red-danger); }
 html[data-theme="dark"] .evb-save[data-state="offline"] .evb-save-state { color: var(--ork-badge-red-text); }
 @keyframes evb-pulse { 50% { opacity: 0.35; } }
 .evb-modebar .evb-save-retry,
@@ -439,7 +436,6 @@ html[data-theme="dark"] #theme_container .evb-entry-invalid .evb-entry-input, ht
 /* The quick line's refusal note (Enter on a line with no title). */
 .evb-chip-note { border-color: var(--ork-red-danger); color: var(--ork-red-danger); background: transparent; }
 .evb-chip-note > i { color: var(--ork-red-danger); }
-html[data-theme="dark"] #theme_container .evb-chip-note, html[data-theme="dark"] #theme_container .evb-chip-note > i { color: var(--ork-status-danger); border-color: var(--ork-alert-danger-border); }
 .evb-chip-category.evb-chip-guess { border-color: var(--ork-text); }
 .evb-chip .evb-chip-x {
     min-height: 0; margin: 0 -5px 0 1px; padding: 0 3px; border: none; background: none; box-shadow: none;
@@ -621,7 +617,6 @@ html[data-theme="dark"] .evb-notice.evb-notice-info { background: var(--ork-wash
     font-size: var(--ork-font-size-2xs); font-weight: 700; line-height: 13px; color: var(--ork-link);
 }
 .evb-slot-hover-drag { background: var(--ork-wash-strong-blue); border-style: solid; }
-html[data-theme="dark"] .evb-slot-hover { color: var(--ork-link-bright); }
 /* The board lays the block being typed out as an invisible placeholder ... */
 .evb-block.evb-placeholder { visibility: hidden; }
 /* ... and the real block sits over it in a layer outside the re-rendered board,
@@ -641,8 +636,7 @@ html[data-theme="dark"] .evb-type-layer .evb-block.evb-block-editing { box-shado
     font-size: var(--ork-font-size-sm); font-weight: 650; line-height: 15px;
 }
 /* The site's dark input rule (html[data-theme="dark"] #theme_container input[type="text"]) carries an id. */
-html[data-theme="dark"] #theme_container .evb-block-editing .evb-entry .evb-entry-input {
-    background-color: transparent; color: var(--ork-text-on-accent); border: none;
+html[data-theme="dark"] #theme_container .evb-block-editing .evb-entry .evb-entry-input { border: none;
 }
 .evb-block-editing .evb-entry .evb-entry-input::placeholder { color: var(--ork-on-dark-soft); }
 .evb-block-editing .evb-entry-invalid .evb-entry-input { border: none; }
@@ -787,7 +781,7 @@ html[data-theme="dark"] .evb-block.evb-fill-ghost { outline-color: var(--ork-lin
     padding: 0 6px; border: 2px solid var(--ork-blue-link); border-radius: var(--ork-radius-sm); background: var(--ork-wash-blue);
     font-size: var(--ork-font-size-2xs); font-weight: 700; line-height: 14px; color: var(--ork-link); overflow: hidden;
 }
-html[data-theme="dark"] .evb-slot-cursor { border-color: var(--ork-link-bright); color: var(--ork-link-bright); }
+html[data-theme="dark"] .evb-slot-cursor { border-color: var(--ork-link-bright); }
 /* Touch screens have no keyboard cursor to show. */
 @media (hover: none) {
     .evb-slot-cursor { display: none; }

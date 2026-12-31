@@ -444,18 +444,12 @@ td:is(.lg-group-battle, .lg-group-sword, .lg-group-crown, .lg-group-flame, .lg-g
 /* Sticky player column + misc */
 html[data-theme="dark"] .lg-table th.lg-col-player,
 html[data-theme="dark"] .lg-table td.lg-col-player { background: var(--ork-card-bg); }
-html[data-theme="dark"] .lg-table tbody tr:nth-child(even) td.lg-col-park { background: var(--ork-bg-secondary); }
-html[data-theme="dark"] .lg-table tbody tr:nth-child(even) td { background: var(--ork-bg-secondary); }
 html[data-theme="dark"] .lg-table tbody tr:nth-child(even) td.lg-col-player { background: var(--ork-bg-secondary); }
-html[data-theme="dark"] .lg-table td.lg-col-award { border-left-color: var(--ork-border); }
-html[data-theme="dark"] .lg-award-filter { background: var(--ork-bg-secondary); border-color: var(--ork-border); }
-html[data-theme="dark"] .lg-pill { background: var(--ork-bg-secondary); border-color: var(--ork-border); color: var(--ork-text-muted); }
-html[data-theme="dark"] .lg-award-pill { background: var(--ork-bg-secondary); }
+html[data-theme="dark"] .lg-award-filter { border-color: var(--ork-border); }
+html[data-theme="dark"] .lg-pill { color: var(--ork-text-muted); }
 /* Active state must out-rank the dark inactive tints above (same specificity, later wins) */
-html[data-theme="dark"] .lg-award-pill.lg-award-pill-active:not([class*="lg-award-pill-battle"]):not([class*="lg-award-pill-sword"]):not([class*="lg-award-pill-crown"]):not([class*="lg-award-pill-flame"]):not([class*="lg-award-pill-serpent"]) { background: var(--rp-accent); }
 html[data-theme="dark"] .lg-dual-range-track { background: var(--ork-border); }
-html[data-theme="dark"] .lg-showing-inactive tr[data-recent="0"] td.lg-col-player::after { background: var(--ork-bg-secondary); border-color: var(--ork-border); color: var(--ork-text-muted); }
-html[data-theme="dark"] .lg-cell-master { color: var(--ork-badge-purple-text); }
+html[data-theme="dark"] .lg-showing-inactive tr[data-recent="0"] td.lg-col-player::after { background: var(--ork-bg-secondary); }
 
 </style>
 

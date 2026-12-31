@@ -83,7 +83,6 @@ unset($__a);
 .cp-rec-strip-status { display: block; font-size: var(--ork-font-size-sm); color: var(--ork-text-muted); min-height: 16px; }
 .cp-rec-strip-status.cp-rec-strip-saved { color: var(--ork-status-success); font-weight: 600; }
 .cp-rec-strip-status.cp-rec-strip-error { color: var(--ork-status-danger); font-weight: 600; }
-html[data-theme="dark"] .cp-rec-strip-field label { color: var(--ork-text-muted); }
 /* #theme_container carries orkui.css's broad dark-mode input rule
    (html[data-theme="dark"] #theme_container input[type="text"], ...) — an ID
    selector, which outranks a same-scoped class selector on specificity
@@ -93,11 +92,6 @@ html[data-theme="dark"] .cp-rec-strip-field label { color: var(--ork-text-muted)
    input[type=text] inside #theme_container, so the broad rule's #374151 beat
    this rule's #1f2733 outright. Matching input[type="text"]/select with the
    class appended, same as .cp-rec-walkon-input above, guarantees this wins. */
-html[data-theme="dark"] #theme_container input[type="text"].cp-rec-strip-input,
-html[data-theme="dark"] #theme_container select.cp-rec-strip-input,
-html[data-theme="dark"] .cp-rec-strip-field input,
-html[data-theme="dark"] .cp-rec-strip-field select { background: var(--ork-input-bg); border-color: var(--ork-input-border); color: var(--ork-text-strong); }
-html[data-theme="dark"] .cp-rec-strip-status.cp-rec-strip-saved { color: var(--ork-success-bright); }
 
 /* ---- Drift warning banner (spec §5) — sits between .rp-context and
    .rp-body, in the rp-* shell's own idiom (compare Reports_eventattendance.tpl's
@@ -155,7 +149,6 @@ html[data-theme="dark"] .cp-rec-strip-status.cp-rec-strip-saved { color: var(--o
    this must not be gated behind the mobile media query below. */
 #cp-rec-bulk-btn { min-height: 44px; }
 .cp-rec-empty { padding: 30px 16px; text-align: center; color: var(--ork-text-hint); font-size: var(--ork-font-size-base); border: 1px dashed var(--ork-border-dark); border-radius: var(--ork-radius-lg); }
-html[data-theme="dark"] .cp-rec-empty { color: var(--ork-text-muted); border-color: var(--ork-divider); }
 
 .cp-rec-list { border: 1px solid var(--ork-divider); border-radius: var(--ork-radius-lg); overflow: hidden; background: var(--ork-card-bg); }
 /* flex-wrap: wrap so the citation (inline by default, see .cp-rec-cite below) can
@@ -287,7 +280,6 @@ html[data-theme="dark"] .cp-rec-empty { color: var(--ork-text-muted); border-col
    or the 600px block), matching this file's own established convention for
    the giver/rank chips above. ---- */
 .cp-rec-row-walkon { background: var(--ork-alert-info-bg); border-top: 2px dashed var(--ork-input-border); }
-html[data-theme="dark"] .cp-rec-row-walkon { border-top-color: var(--ork-input-border); }
 .cp-rec-walkon-input { width: 100%; padding: 8px 10px; border: 1px solid var(--ork-border-dark); border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-base); box-sizing: border-box; min-height: 44px; }
 /* #theme_container wraps every page and already carries orkui.css's broad dark-mode
    input rule (html[data-theme="dark"] #theme_container input[type="text"]) — an
@@ -298,7 +290,6 @@ html[data-theme="dark"] .cp-rec-row-walkon { border-top-color: var(--ork-input-b
    shades of dark gray were close enough to pass a screenshot). Matching the
    input[type="text"] shape here, with the class appended on top, guarantees this
    wins regardless of source order. */
-html[data-theme="dark"] #theme_container input[type="text"].cp-rec-walkon-input { background: var(--ork-input-bg); border-color: var(--ork-input-border); color: var(--ork-text-strong); }
 html[data-theme="dark"] #theme_container input[type="text"].cp-rec-walkon-input::placeholder { color: var(--ork-text-muted); }
 .cp-rec-walkon-add-btn { display: inline-flex; align-items: center; gap: 6px; background: var(--ork-btn-primary-bg); border: 1px solid var(--ork-btn-primary-bg); color: var(--ork-text-on-accent); padding: 0 14px; min-height: 44px; box-sizing: border-box; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-sm); font-weight: 700; cursor: pointer; white-space: nowrap; }
 .cp-rec-walkon-add-btn:hover:not(:disabled) { background: var(--ork-btn-primary-hover-bg); }
@@ -353,32 +344,19 @@ html[data-theme="dark"] #theme_container input[type="text"].cp-rec-walkon-input:
 .cp-rec-pop-apply-btn:hover { background: var(--ork-btn-secondary-hover-bg); }
 .cp-rec-pop-apply-btn.show { display: flex; }
 
-html[data-theme="dark"] .cp-rec-row { border-color: var(--ork-divider); }
-html[data-theme="dark"] .cp-rec-row-header { color: var(--ork-text-muted); }
-html[data-theme="dark"] .cp-rec-c-num { color: var(--ork-text-muted); }
-html[data-theme="dark"] .cp-rec-park,
-html[data-theme="dark"] .cp-rec-c-giver { color: var(--ork-text-muted); }
 /* .cp-rec-c-ptl carries its own explicit color (like -giver above), so it
    doesn't inherit .cp-rec-row-header's dark-mode override — found via the
    same computed-style check this file's other dark-mode fixes used (not
    visible by eye: #718096 on the dark header background still reads, just
    the wrong, light-mode shade). Same target color as -giver/-park for
    consistency. */
-html[data-theme="dark"] .cp-rec-seg { border-color: var(--ork-divider); }
-html[data-theme="dark"] .cp-rec-seg-btn { background: var(--ork-bg-secondary); border-color: var(--ork-divider); }
 html[data-theme="dark"] .cp-rec-seg-btn:hover:not(:disabled) { background: var(--ork-surface-hover); }
-html[data-theme="dark"] .cp-rec-row[data-mark="none"] .cp-rec-seg-none { color: var(--ork-text-strong); }
 
-html[data-theme="dark"] .cp-rec-giver-chip { background: var(--ork-bg-secondary); border-color: var(--ork-divider); color: var(--ork-text-strong); }
+html[data-theme="dark"] .cp-rec-giver-chip { background: var(--ork-bg-secondary); }
 html[data-theme="dark"] .cp-rec-giver-chip:hover:not(:disabled) { background: var(--ork-surface-hover); }
-html[data-theme="dark"] .cp-rec-giver-chip.cp-rec-chip-custom { background: var(--ork-wash-strong-blue); border-color: var(--ork-btn-primary-bg); color: var(--ork-link-bright); }
-html[data-theme="dark"] .cp-rec-pop { border-color: var(--ork-divider); }
-html[data-theme="dark"] .cp-rec-pop-close:hover { color: var(--ork-text-strong); }
-html[data-theme="dark"] .cp-rec-pop-apply-btn { background: var(--ork-bg-secondary); border-color: var(--ork-divider); color: var(--ork-link-bright); }
-html[data-theme="dark"] .cp-rec-pop-apply-btn:hover { background: var(--ork-surface-hover); }
+html[data-theme="dark"] .cp-rec-giver-chip.cp-rec-chip-custom { background: var(--ork-wash-strong-blue); border-color: var(--ork-btn-primary-bg); }
 
 html[data-theme="dark"] .cp-rec-cite-preview:hover { background: var(--ork-surface-hover); }
-html[data-theme="dark"] .cp-rec-cite-preview-text.cp-rec-cite-empty { color: var(--ork-text-muted); }
 html[data-theme="dark"] .cp-rec-cite-tag { border-color: var(--ork-alert-warning-border); }
 /* #theme_container wraps every page and already carries a dark-mode rule for bare
    textareas (orkui.css: html[data-theme="dark"] #theme_container textarea) — an ID
@@ -388,9 +366,8 @@ html[data-theme="dark"] .cp-rec-cite-tag { border-color: var(--ork-alert-warning
    specificity). Its background/text color are left alone here — same tokens as every
    other dark-mode input on the site — only the border is reasserted, for the same
    "you're editing this" accent the light-mode rule above gives it. */
-html[data-theme="dark"] #theme_container .cp-rec-cite-textarea { border-color: var(--ork-input-focus); }
 html[data-theme="dark"] #theme_container .cp-rec-cite-textarea:disabled,
-html[data-theme="dark"] #theme_container .cp-rec-cite-textarea[readonly] { background-color: var(--ork-bg-secondary); color: var(--ork-text-muted); border-color: var(--ork-input-border); }
+html[data-theme="dark"] #theme_container .cp-rec-cite-textarea[readonly] { border-color: var(--ork-input-border); }
 
 @media (max-width: 600px) {
     /* House rule: >=44px hit area via padding, not larger glyphs. .cp-field's base
@@ -414,7 +391,6 @@ html[data-theme="dark"] #theme_container .cp-rec-cite-textarea[readonly] { backg
     .cp-rec-c-rank,
     .cp-rec-c-giver { flex: 1 1 100%; }
     .cp-rec-c-label { display: block; font-size: var(--ork-font-size-2xs); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--ork-text-hint); margin-bottom: 2px; }
-    html[data-theme="dark"] .cp-rec-c-label { color: var(--ork-text-muted); }
     .cp-rec-c-mark { flex: 1 1 100%; }
     .cp-rec-seg { width: 100%; }
     .cp-rec-seg-btn { flex: 1 1 33%; }

@@ -82,7 +82,7 @@
 .ap-role-admin  { background:var(--ork-bg-danger-soft); color:var(--ork-badge-red-text); }
 
 /* Officer role pill */
-.ap-officer { display:inline-block; padding:2px 7px; border-radius:var(--ork-radius-xl); font-size:var(--ork-font-size-2xs); font-weight:600; background:var(--ork-badge-orange-bg); color:var(--ork-badge-yellow-text); letter-spacing:.03em; margin-left:5px; }
+.ap-officer { display:inline-block; padding:2px 7px; border-radius:var(--ork-radius-xl); font-size:var(--ork-font-size-2xs); font-weight:600; background:var(--ork-badge-orange-bg); color:var(--ork-badge-gold-text); letter-spacing:.03em; margin-left:5px; }
 /* Direct-grant pill: same geometry as ap-officer, muted palette */
 .ap-direct  { display:inline-block; padding:2px 7px; border-radius:var(--ork-radius-xl); font-size:var(--ork-font-size-2xs); font-weight:600; background:var(--ork-bg-tertiary); color:var(--ork-text-secondary); letter-spacing:.03em; margin-left:5px; font-style:italic; }
 /* Direct-grant pill when redundant (mundane also has an officer-derived grant in this scope) */
@@ -104,21 +104,15 @@
 .kn-ac-item:last-child { border-bottom:none; }
 .kn-ac-item:hover, .kn-ac-item:focus, .kn-ac-item.kn-ac-focused { background:var(--ork-alert-info-bg); color:var(--ork-text-info); outline:none; }
 
-html[data-theme="dark"] .kn-ac-results { border-color:var(--ork-border); }
-html[data-theme="dark"] .kn-ac-item { border-bottom-color:var(--ork-border); }
 html[data-theme="dark"] .kn-ac-item:hover,
 html[data-theme="dark"] .kn-ac-item:focus,
 html[data-theme="dark"] .kn-ac-item.kn-ac-focused { background:var(--ork-bg-tertiary); color:var(--ork-link-bright); }
 
-html[data-theme="dark"] .ap-field input,
-html[data-theme="dark"] .ap-field select { background:var(--ork-input-bg); border-color:var(--ork-input-border); color:var(--ork-text); }
-html[data-theme="dark"] .ap-table td { color:var(--ork-text-secondary); border-bottom-color:var(--ork-border); }
+html[data-theme="dark"] .ap-table td { color:var(--ork-text-secondary); }
 html[data-theme="dark"] .ap-table tr:hover td { background:var(--ork-bg-tertiary); }
-html[data-theme="dark"] .ap-role-block { background:var(--ork-bg-secondary); border-color:var(--ork-border); }
 html[data-theme="dark"] .ap-explainer { background:var(--ork-alert-success-bg); border-color:var(--ork-alert-success-border); color:var(--ork-text-secondary); }
-html[data-theme="dark"] .ap-del { border-color:var(--ork-line-danger); color:var(--ork-status-danger); }
 html[data-theme="dark"] .ap-del:hover { background:var(--ork-wash-red); }
-html[data-theme="dark"] .ap-del.ap-del-confirm { background:var(--ork-btn-danger-bg); border-color:var(--ork-btn-danger-bg); color:var(--ork-text-on-accent); }
+html[data-theme="dark"] .ap-del.ap-del-confirm { background:var(--ork-btn-danger-bg); border-color:var(--ork-btn-danger-bg); }
 
 </style>
 

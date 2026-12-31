@@ -118,21 +118,9 @@ $_fmt = function ($n) {
 .recap-foot a:hover { text-decoration: underline; }
 
 html[data-theme="dark"] .recap-root { color: var(--ork-text-secondary); }
-html[data-theme="dark"] .recap-root h1, html[data-theme="dark"] .recap-root h2 { background: transparent; border: none; }
 /* Dark keeps its original layout: no paper surface, sections sit on the page */
 html[data-theme="dark"] .recap-root { background: transparent; border-color: transparent; box-shadow: none;
 	padding-inline: 1em; padding-bottom: 0; }
-html[data-theme="dark"] .recap-hero-eyebrow { color: var(--ork-status-warning); }
-html[data-theme="dark"] .recap-hero-sub,
-html[data-theme="dark"] .recap-foot { color: var(--ork-text-on-ground); }
-html[data-theme="dark"] .recap-hero { border-bottom-color: var(--ork-divider); }
-html[data-theme="dark"] .recap-hero h1 { color: var(--ork-text-strong); }
-html[data-theme="dark"] .recap-section { background: var(--ork-card-bg); border-color: var(--ork-border); }
-html[data-theme="dark"] .recap-section h2 { color: var(--ork-text-strong); }
-html[data-theme="dark"] .recap-section h2 .recap-section-icon { background: var(--ork-badge-gold-bg); color: var(--ork-badge-gold-text); }
-html[data-theme="dark"] .recap-digest { color: var(--ork-text-secondary); }
-html[data-theme="dark"] .recap-section details { border-top-color: var(--ork-divider); }
-html[data-theme="dark"] .trends-table th, html[data-theme="dark"] .trends-table td { border-bottom-color: var(--ork-divider); }
 </style>
 
 <div class="recap-root">

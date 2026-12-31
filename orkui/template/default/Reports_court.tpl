@@ -22,23 +22,14 @@ $c = $Court;
 .cr-maker { display: block; font-size: var(--ork-font-size-sm); color: var(--ork-text-muted); }
 .cr-none { color: var(--ork-text-hint); font-style: italic; }
 .cr-empty { text-align: center; color: var(--ork-text-muted); padding: 40px 20px; border: 1px dashed var(--ork-border-dark); border-radius: var(--ork-radius-lg); }
-html[data-theme="dark"] .cr-sub, html[data-theme="dark"] .cr-rank, html[data-theme="dark"] .cr-maker, html[data-theme="dark"] .cr-artisan-role { color: var(--ork-text-muted); }
-html[data-theme="dark"] .cr-table th { color: var(--ork-text-muted); border-color: var(--ork-divider); }
-html[data-theme="dark"] .cr-back { color: var(--ork-link); }
-html[data-theme="dark"] .cr-table td { border-color: var(--ork-divider); }
 /* Qualified with #theme_container so these outrank default.theme's
    `html[data-theme="dark"] #theme_container a { color:#63b3ed }` (1,1,2) — an
    unqualified `html[data-theme="dark"] .cr-giver a` is only (0,2,2) and loses,
    same gotcha reports.css records at its .rp-scope-chip dark rule. */
-html[data-theme="dark"] #theme_container .cr-recipient a { color: var(--ork-text-strong); }
-html[data-theme="dark"] #theme_container .cr-giver a { color: var(--ork-text-strong); }
-html[data-theme="dark"] .cr-comment { color: var(--ork-text-secondary); }
-html[data-theme="dark"] .cr-none { color: var(--ork-text-muted); }
-html[data-theme="dark"] .cr-empty { border-color: var(--ork-divider); color: var(--ork-text-muted); }
 /* orkui.css ships html[data-theme="dark"] h1 (0,1,2) with a #374151 pill box, which
    outranks a plain .cr-head h1 (0,1,1) — so the reset has to be repeated here with the
    extra class component or the public title renders boxed in dark mode. */
-html[data-theme="dark"] .cr-head h1 { background: none; border: none; padding: 0; border-radius: 0; text-shadow: none; color: var(--ork-text-strong); }
+html[data-theme="dark"] .cr-head h1 { padding: 0; }
 
 /* Phones: the 4-column table squeezed the award name over five lines and the citation
    into a ~6-character ribbon. Stack each row into a labelled card instead. */
@@ -53,8 +44,6 @@ html[data-theme="dark"] .cr-head h1 { background: none; border: none; padding: 0
 	.cr-table td.cr-award { font-size: var(--ork-font-size-lg); line-height: 1.4; margin-top: 2px; }
 	.cr-table td.cr-comment, .cr-table td.cr-giver, .cr-table td.cr-artisans { margin-top: 9px; font-size: var(--ork-font-size-md); line-height: 1.5; }
 	.cr-table td[data-label]::before { content: attr(data-label); display: block; font-size: var(--ork-font-size-xs); text-transform: uppercase; letter-spacing: .04em; color: var(--ork-text-muted); margin-bottom: 2px; }
-	html[data-theme="dark"] .cr-table tr { border-color: var(--ork-divider); }
-	html[data-theme="dark"] .cr-table td[data-label]::before { color: var(--ork-text-muted); }
 }
 </style>
 

@@ -218,36 +218,17 @@
 
 /* Dark mode */
 /* The site gives dark headings a grey box; these sit on their own background. */
-html[data-theme="dark"] .sr-header h1, html[data-theme="dark"] .sr-header h2 { background: none; }
-html[data-theme="dark"] .sr-wrap { background: var(--ork-card-bg, #2d3748); box-shadow: var(--ork-shadow-panel); }
 html[data-theme="dark"] .sr-intro {
-	background: var(--ork-bg-secondary, #2d3748);
 	border-color: var(--ork-border, #4a5568);
 	border-left-color: var(--ork-success-bright);
-	color: var(--ork-text, #e2e8f0);
 }
-html[data-theme="dark"] .sr-intro ul { color: var(--ork-text-secondary, #cbd5e0); }
 html[data-theme="dark"] .sr-intro div { color: var(--ork-text-muted, #a0aec0) !important; }
 html[data-theme="dark"] .sr-error,
 html[data-theme="dark"] .sr-inline-error {
-	background: var(--ork-alert-danger-bg, #742a2a);
-	border-color: var(--ork-alert-danger-border, #9b2c2c);
 	color: var(--ork-alert-danger-text, #feb2b2);
-}
-html[data-theme="dark"] .sr-field label { color: var(--ork-text-muted, #a0aec0); }
-html[data-theme="dark"] .sr-field input[type=text],
-html[data-theme="dark"] .sr-field input[type=email],
-html[data-theme="dark"] .sr-field input[type=password] {
-	background: var(--ork-input-bg, #374151);
-	border-color: var(--ork-input-border, #4a5568);
-	color: var(--ork-text, #e2e8f0);
 }
 html[data-theme="dark"] .sr-field-hint { color: var(--ork-text-lighter, #718096); }
 html[data-theme="dark"] .sr-btn-primary:disabled { background: var(--ork-bg-tertiary, #4a5568); color: var(--ork-text-muted, #a0aec0); }
-html[data-theme="dark"] .sr-expired-wrap h3 { color: var(--ork-text, #e2e8f0) !important; }
-html[data-theme="dark"] .sr-expired-wrap p { color: var(--ork-text-muted, #a0aec0); }
-html[data-theme="dark"] .sr-timer { background: var(--ork-bg-tertiary, #374151); color: var(--ork-text, #e2e8f0); }
-html[data-theme="dark"] .sr-timer.sr-timer-warning { background: var(--ork-alert-warning-bg); color: var(--ork-badge-gold-text); }
 html[data-theme="dark"] .sr-timer.sr-timer-expired { background: var(--ork-alert-danger-bg, #742a2a); color: var(--ork-alert-danger-text, #feb2b2); }
 
 </style>
