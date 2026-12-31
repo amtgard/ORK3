@@ -1924,7 +1924,16 @@ window.ORKDOC_DATA = {
                 '<li>The <strong>Given By</strong> officer</li>' +
                 '<li>The <strong>Given At</strong> location</li>' +
                 '</ul>' +
-                '<p>After a successful submission, you will see a confirmation message (&ldquo;Award saved!&rdquo;) and the form will reset for the next entry. If the award is one the Scrollery can print, a print button appears in the window\'s footer so you can print its scroll right away.</p>' +
+                '<h3>Saving: Choose What Happens Next</h3>' +
+                '<p>In the Enter Awards window on a kingdom or park page, four buttons sit under <strong>Save this award and&hellip;</strong> Each one saves the award; they differ in what the window does afterwards. They stay gray until the required fields are filled in.</p>' +
+                '<table><thead><tr><th>Button</th><th>After saving</th><th>Use it to</th></tr></thead><tbody>' +
+                '<tr><td><strong>Add Next Rank</strong></td><td>Keeps everything, moves the rank up by one and clears the note</td><td>Enter several ranks of one ladder for one player, such as catching up old records. Available only for ladder awards below their top rank.</td></tr>' +
+                '<tr><td><strong>Add More Awards</strong></td><td>Keeps the player, giver, date and place; clears the award, rank and note</td><td>Give the same player a different award</td></tr>' +
+                '<tr><td><strong>Go to New Player</strong></td><td>Keeps the giver, date and place; clears the player, award, rank and note</td><td>Work down a court list</td></tr>' +
+                '<tr><td><strong>Save and Close</strong></td><td>Closes the window</td><td>Finish up</td></tr>' +
+                '</tbody></table>' +
+                '<p><strong>Close Without Saving</strong> closes the window and does not save what is in the form. Awards you already saved stay saved.</p>' +
+                '<p>When the window stays open you will see &ldquo;Award saved!&rdquo;. If the award is one the Scrollery can print, a print button also appears in the footer, so use one of the first three buttons rather than <strong>Save and Close</strong> when you want to print its scroll right away. On a player&rsquo;s own profile the window has a single <strong>Add Award</strong> button instead.</p>' +
                 '<h3>Check That It Saved</h3>' +
                 '<p>An award is written to the player&rsquo;s record the moment you save it; there is no waiting period. To confirm, open the player&rsquo;s profile (reload it if it was already open): ladder and other awards are on the <strong>Awards</strong> tab, and titles, Masterhoods, knighthoods and officer roles are on the <strong>Titles</strong> tab. See <a href="#help/viewing-awards" class="orkdoc-xref" data-doc="viewing-awards">Viewing Your Awards</a> for what each column means. If something is wrong, jump to <em>Fixing a Mistake</em> below.</p>' +
                 '<h3>Duplicates: Does the ORK Stop Me?</h3>' +
@@ -4678,6 +4687,7 @@ window.ORKDOC_TASKS = [
     {label: 'Enter attendance', article: 'park-attendance', audience: 'officer'},
     {label: 'Make a sign-in QR code', article: 'event-signin-links', audience: 'officer'},
     {label: 'Give an award', article: 'giving-awards', audience: 'officer'},
+    {label: 'Enter several ranks or awards in a row', article: 'giving-awards', audience: 'officer'},
     {label: 'Run a court', article: 'court-planner', audience: 'officer'},
     {label: 'Move an award to a different court', article: 'court-planner', audience: 'officer'},
     {label: 'Work the recommendations queue', article: 'recommendations-manager', audience: 'officer'},

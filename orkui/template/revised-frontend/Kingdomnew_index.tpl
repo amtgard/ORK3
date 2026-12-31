@@ -1566,30 +1566,35 @@ var KnBannerConfig = {
 				<span class="kn-char-count" id="kn-award-char-count">400 characters remaining</span>
 			</div>
 		</div>
-		<div class="kn-modal-footer">
-			<button class="kn-btn-ghost" id="kn-award-cancel">Close</button>
-			<div style="display:flex;gap:8px;align-items:center">
-				<?php /* Scrollery: the last printable award granted in this sitting, as on the
-				         profile's Add Award modal. Shown only when the server said THIS officer
-				         may print it (X-Ork-Printable), so it is never a dead link. */ ?>
-				<a href="#" id="kn-award-print-link" class="pn-award-print-icon" style="display:none"
-				   target="_blank" rel="noopener"
-				   data-tip="Print the scroll for the award you just granted"
-				   aria-label="Print the scroll for the award you just granted">
-					<i class="fas fa-print"></i>
-				</a>
-				<div style="display:flex;gap:8px" id="kn-award-footer-normal">
-					<button class="kn-btn kn-btn-secondary" id="kn-award-save-same" disabled>
-						<i class="fas fa-plus"></i> <span class="award-btn-prefix">Add + </span>Same Player
-					</button>
-					<button class="kn-btn kn-btn-primary" id="kn-award-save-new" disabled>
-						<i class="fas fa-plus"></i> <span class="award-btn-prefix">Add + </span>New Player
-					</button>
-				</div>
-				<button class="kn-btn kn-btn-primary" id="kn-award-save-next" disabled style="display:none">
-					<i class="fas fa-arrow-right"></i> Add and Next
+		<div class="kn-modal-footer award-save-footer">
+			<div class="award-save-heading">Save this award and&hellip;</div>
+			<?php /* Scrollery: the last printable award granted in this sitting, as on the
+			         profile's Add Award modal. Shown only when the server said THIS officer
+			         may print it (X-Ork-Printable), so it is never a dead link. */ ?>
+			<a href="#" id="kn-award-print-link" class="pn-award-print-icon" style="display:none"
+			   target="_blank" rel="noopener"
+			   data-tip="Print the scroll for the award you just granted"
+			   aria-label="Print the scroll for the award you just granted">
+				<i class="fas fa-print"></i>
+			</a>
+			<div class="award-save-grid" id="kn-award-footer-normal">
+				<button class="kn-btn kn-btn-secondary" id="kn-award-save-rank" disabled>
+					<i class="fas fa-save"></i> Add Next Rank
+				</button>
+				<button class="kn-btn kn-btn-secondary" id="kn-award-save-same" disabled>
+					<i class="fas fa-save"></i> Add More Awards
+				</button>
+				<button class="kn-btn kn-btn-secondary" id="kn-award-save-new" disabled>
+					<i class="fas fa-save"></i> Go to New Player
+				</button>
+				<button class="kn-btn kn-btn-primary" id="kn-award-save-close" disabled>
+					<i class="fas fa-save"></i> Save and Close
 				</button>
 			</div>
+			<button class="kn-btn kn-btn-primary" id="kn-award-save-next" disabled style="display:none">
+				<i class="fas fa-arrow-right"></i> Add and Next
+			</button>
+			<button class="kn-btn-ghost award-save-cancel" id="kn-award-cancel">Close Without Saving</button>
 		</div>
 	</div>
 </div>
