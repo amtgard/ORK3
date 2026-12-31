@@ -738,12 +738,18 @@ class Park extends Ork3
         if (empty($dp['Presented']['Configured'])) {
             return Success();  // nothing was offered, nothing to measure
         }
+        // clicked_at is PHP wall-clock (Central), like every other ORK timestamp,
+        // not the database's NOW() (UTC): GetDuesPayStats compares DATE(clicked_at)
+        // with ork_dues.created_on, which Player::AddDues writes with date(), and
+        // the UTC date is already tomorrow for a press after 7 PM Central.
+        $now = date('Y-m-d H:i:s');
         // Ignore a double fire of the same event within 10 seconds.
         $DB->Clear();
         $DB->event = $event;
+        $DB->dupe_since = date('Y-m-d H:i:s', time() - 10);
         $dupe = $DB->DataSet(
             'SELECT click_id FROM ' . DB_PREFIX . 'dues_pay_click WHERE mundane_id = ' . $mundane_id
-            . ' AND event = :event AND clicked_at >= DATE_SUB(NOW(), INTERVAL 10 SECOND) LIMIT 1'
+            . ' AND event = :event AND clicked_at >= :dupe_since LIMIT 1'
         );
         if ($dupe && $dupe->Next()) {
             $DB->Clear();
@@ -753,9 +759,10 @@ class Park extends Ork3
         $DB->event    = $event;
         $DB->source   = $source;
         $DB->cta_type = (string) $dp['Type'];
+        $DB->clicked_at = $now;
         $ok = $DB->ExecuteChecked(
             'INSERT INTO ' . DB_PREFIX . 'dues_pay_click (mundane_id, park_id, event, source, cta_type, clicked_at)'
-            . ' VALUES (' . $mundane_id . ', ' . $park_id . ', :event, :source, :cta_type, NOW())'
+            . ' VALUES (' . $mundane_id . ', ' . $park_id . ', :event, :source, :cta_type, :clicked_at)'
         );
         $DB->Clear();
         return $ok ? Success() : ProcessingError('The dues payment click could not be recorded.');
