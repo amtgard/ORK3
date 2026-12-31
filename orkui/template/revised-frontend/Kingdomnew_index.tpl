@@ -853,6 +853,7 @@
 							<li><a href="<?= UIR ?>Reports/player_status_reconciliation/Kingdom&id=<?= $kingdom_id ?>">Player Status Reconciliation</a></li>
 							<li><a href="<?= UIR ?>Reports/guilds&KingdomId=<?= $kingdom_id ?>"><?= $entityLabel ?> Guilds</a></li>
 							<li><a href="<?= UIR ?>Reports/population_explorer&KingdomId=<?= $kingdom_id ?>"><i class="fas fa-users-viewfinder"></i> Population Explorer</a></li>
+							<?php if (!empty($CanViewRecruitment)): ?><li><a href="<?= UIR ?>Reports/player_recruitment&KingdomId=<?= (int)$kingdom_id ?>"><i class="fas fa-bullhorn"></i> Player Recruitment</a></li><?php endif; ?>
 							<li><a href="<?= UIR ?>Legend/kingdom/<?= $kingdom_id ?>"><i class="fas fa-feather-alt"></i> Hall of Legends</a></li>
 							<?php endif; ?>
 							<li><a href="<?= UIR ?>Reports/kingdom_officer_directory&KingdomId=<?= $kingdom_id ?>"><i class="fas fa-crown"></i> Park Officer Directory</a></li>
@@ -1566,30 +1567,35 @@ var KnBannerConfig = {
 				<span class="kn-char-count" id="kn-award-char-count">400 characters remaining</span>
 			</div>
 		</div>
-		<div class="kn-modal-footer">
-			<button class="kn-btn-ghost" id="kn-award-cancel">Close</button>
-			<div style="display:flex;gap:8px;align-items:center">
-				<?php /* Scrollery: the last printable award granted in this sitting, as on the
-				         profile's Add Award modal. Shown only when the server said THIS officer
-				         may print it (X-Ork-Printable), so it is never a dead link. */ ?>
-				<a href="#" id="kn-award-print-link" class="pn-award-print-icon" style="display:none"
-				   target="_blank" rel="noopener"
-				   data-tip="Print the scroll for the award you just granted"
-				   aria-label="Print the scroll for the award you just granted">
-					<i class="fas fa-print"></i>
-				</a>
-				<div style="display:flex;gap:8px" id="kn-award-footer-normal">
-					<button class="kn-btn kn-btn-secondary" id="kn-award-save-same" disabled>
-						<i class="fas fa-plus"></i> <span class="award-btn-prefix">Add + </span>Same Player
-					</button>
-					<button class="kn-btn kn-btn-primary" id="kn-award-save-new" disabled>
-						<i class="fas fa-plus"></i> <span class="award-btn-prefix">Add + </span>New Player
-					</button>
-				</div>
-				<button class="kn-btn kn-btn-primary" id="kn-award-save-next" disabled style="display:none">
-					<i class="fas fa-arrow-right"></i> Add and Next
+		<div class="kn-modal-footer award-save-footer">
+			<div class="award-save-heading">Save this award and&hellip;</div>
+			<?php /* Scrollery: the last printable award granted in this sitting, as on the
+			         profile's Add Award modal. Shown only when the server said THIS officer
+			         may print it (X-Ork-Printable), so it is never a dead link. */ ?>
+			<a href="#" id="kn-award-print-link" class="pn-award-print-icon" style="display:none"
+			   target="_blank" rel="noopener"
+			   data-tip="Print the scroll for the award you just granted"
+			   aria-label="Print the scroll for the award you just granted">
+				<i class="fas fa-print"></i>
+			</a>
+			<div class="award-save-grid" id="kn-award-footer-normal">
+				<button class="kn-btn kn-btn-secondary" id="kn-award-save-rank" disabled>
+					<i class="fas fa-save"></i> Add Next Rank
+				</button>
+				<button class="kn-btn kn-btn-secondary" id="kn-award-save-same" disabled>
+					<i class="fas fa-save"></i> Add More Awards
+				</button>
+				<button class="kn-btn kn-btn-secondary" id="kn-award-save-new" disabled>
+					<i class="fas fa-save"></i> Go to New Player
+				</button>
+				<button class="kn-btn kn-btn-primary" id="kn-award-save-close" disabled>
+					<i class="fas fa-save"></i> Save and Close
 				</button>
 			</div>
+			<button class="kn-btn kn-btn-primary" id="kn-award-save-next" disabled style="display:none">
+				<i class="fas fa-arrow-right"></i> Add and Next
+			</button>
+			<button class="kn-btn-ghost award-save-cancel" id="kn-award-cancel">Close Without Saving</button>
 		</div>
 	</div>
 </div>
@@ -2525,6 +2531,12 @@ var KnBannerConfig = {
 					<input type="password" id="kn-addplayer-password" placeholder="optional" autocomplete="new-password">
 				</div>
 			</div>
+			<?php if (!empty($RecruitmentSourceField)): ?>
+			<?php include_once __DIR__ . '/_recruitment_source_select.tpl'; ?>
+			<div class="plr-field-row">
+				<?= ork_recruitment_source_select($RecruitmentSourceField, ['id' => 'kn-addplayer-recruitment', 'wrap_class' => 'plr-field plr-field-grow']) ?>
+			</div>
+			<?php endif; ?>
 			<div class="plr-field-row">
 				<div class="plr-field">
 					<label>Restrict Mundane Name Visibility</label>
