@@ -759,7 +759,7 @@ window.PnBeltline = {
 			s.appendChild(document.createTextNode('Release ')); bold(s, persona);
 			s.appendChild(document.createTextNode(' as your ')); bold(s, title); s.appendChild(document.createTextNode('?'));
 		}
-		gid('pn-bl-end-note').textContent = 'This is recorded as a revocation, with your name and today\u2019s date. It comes off both profiles and the Beltline Explorer, and ' + persona + ' will be told. A park or kingdom officer can restore it.';
+		gid('pn-bl-end-note').textContent = 'This is recorded as a revocation, with your name and today\u2019s date. It comes off both profiles and the Beltline Explorer, and ' + persona + ' will be told. A park or Kingdom officer can restore it.';
 		var c = gid('pn-bl-end-confirm'); c.textContent = relinquish ? 'Relinquish' : 'Release'; c.disabled = false;
 		setBanner('pn-bl-end-banner', '');
 		openModal(endOverlay, gid('pn-bl-end-cancel'), btn);

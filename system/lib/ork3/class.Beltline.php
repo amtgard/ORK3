@@ -42,8 +42,8 @@ class Beltline
 
     public const SAVE_FAILED = 'That could not be saved, so nothing was changed. Please try again.';
 
-    /** Shown verbatim wherever a player creates a self-association request (owner wording, incl. "permissable"). */
-    public const KINGDOM_GUIDANCE = "Every kingdom has different traditions or guidelines on which associations are permissable. Your kingdom may not allow At-Arms to take Pages, for example. Ensure you are following your kingdom's standards for belted association.";
+    /** Shown wherever a player creates a self-association request (owner wording). */
+    public const KINGDOM_GUIDANCE = "Every Kingdom has different traditions or guidelines on which associations are permissible. Your Kingdom may not allow At-Arms to take Pages, for example. Ensure you are following your Kingdom's standards for belted association.";
 
     /** @var bool|null memo of tableReady() */
     private static $tableReady = null;
@@ -138,7 +138,7 @@ class Beltline
             $associate = $otherIs === 'associate' ? $other : $me;
             $ranks     = self::sponsorRanks($sponsorId);
             if ($ranks === []) {
-                $text = "{$sponsor['persona']} has no Knight, Squire, Person-at-Arms or Paragon award on record, so they can't take an associate here. A kingdom officer can record an association for you.";
+                $text = "{$sponsor['persona']} has no Knight, Squire, Person-at-Arms or Paragon award on record, so they can't take an associate here. A Kingdom officer can record an association for you.";
                 return self::optionsShell($other, $otherId, $sponsorId, $associateId, $text);
             }
             $titles = [];
@@ -310,7 +310,7 @@ class Beltline
                 $aliasAwardId = self::baseAwardId($aliasPeerage);
                 $customKa = self::customTitleKingdomAwardId((int) $associate['kingdom_id']);
                 if ($aliasAwardId <= 0 || $customKa <= 0) {
-                    return self::refuse(1, "{$associate['persona']}'s kingdom doesn't offer custom titles here. Pick a title from the list, or ask a kingdom officer.", 'no_custom_title');
+                    return self::refuse(1, "{$associate['persona']}'s Kingdom doesn't offer custom titles here. Pick a title from the list, or ask a Kingdom officer.", 'no_custom_title');
                 }
                 $kingdomAwardId = $customKa;
                 $peerage = $aliasPeerage;
@@ -478,7 +478,7 @@ class Beltline
             $peerage = (string) $title['peerage'];
             if (!in_array($peerage, self::sponsorRanks($sponsorId), true)) {
                 $one = Award::ProtegePeerageLabels()[$peerage]['one'] ?? $peerage;
-                return self::refuse(1, "{$sponsor['persona']} no longer has an award on record that lets them take a {$one}, so this can't be confirmed. A kingdom officer can record it.", 'sponsor_not_eligible');
+                return self::refuse(1, "{$sponsor['persona']} no longer has an award on record that lets them take a {$one}, so this can't be confirmed. A Kingdom officer can record it.", 'sponsor_not_eligible');
             }
             $awardsId = self::activeAssociation($assocId, $sponsorId, $peerage);
             if ($awardsId === 0) {
@@ -599,9 +599,9 @@ class Beltline
             $side   = $uid === $assocId ? 'recipient' : 'sponsor';
             $reason = $side === 'recipient' ? self::RELINQUISHED_REASON : self::RELEASED_REASON;
             self::exec(
-                'UPDATE ' . DB_PREFIX . 'awards SET stripped_from = mundane_id, mundane_id = 0, revoked = 1, revoked_at = CURDATE(), revocation = :reason, revoked_by_id = ' . $uid
+                'UPDATE ' . DB_PREFIX . 'awards SET stripped_from = mundane_id, mundane_id = 0, revoked = 1, revoked_at = :revoked_at, revocation = :reason, revoked_by_id = ' . $uid
                 . ' WHERE awards_id = ' . (int) $awardsId,
-                ['reason' => $reason]
+                ['reason' => $reason, 'revoked_at' => date('Y-m-d')]
             );
             $ctx = compact('row', 'assocId', 'sponsorId', 'side', 'reason');
             return ['Status' => 0];
@@ -739,9 +739,9 @@ class Beltline
             if ($revoked) {
                 $ids = implode(',', array_map(fn ($r) => (int) $r['awards_id'], $revoked));
                 self::exec(
-                    'UPDATE ' . DB_PREFIX . "awards SET stripped_from = {$to}, mundane_id = 0, given_by_id = {$to}, revoked = 1, revoked_at = CURDATE(), revocation = :reason, revoked_by_id = 0
+                    'UPDATE ' . DB_PREFIX . "awards SET stripped_from = {$to}, mundane_id = 0, given_by_id = {$to}, revoked = 1, revoked_at = :revoked_at, revocation = :reason, revoked_by_id = 0
                      WHERE awards_id IN ({$ids})",
-                    ['reason' => self::MERGED_REASON]
+                    ['reason' => self::MERGED_REASON, 'revoked_at' => date('Y-m-d')]
                 );
             }
             return ['Status' => 0];
@@ -840,10 +840,10 @@ class Beltline
                 $text = 'Your beltline request to ' . $get('Other') . " ({$title}) expired without an answer. You can send it again.";
                 break;
             case 'beltline_relinquished':
-                $text = $get('Associate') . " relinquished their {$title} belt to you. It is recorded as a revocation; a park or kingdom officer can restore it.";
+                $text = $get('Associate') . " relinquished their {$title} belt to you. It is recorded as a revocation; a park or Kingdom officer can restore it.";
                 break;
             case 'beltline_released':
-                $text = $get('Sponsor') . " released you as their {$title}. It is recorded as a revocation; a park or kingdom officer can restore it.";
+                $text = $get('Sponsor') . " released you as their {$title}. It is recorded as a revocation; a park or Kingdom officer can restore it.";
                 break;
             default:
                 return '';
@@ -1257,7 +1257,7 @@ class Beltline
 
     private static function unavailableText(string $persona): string
     {
-        return "{$persona} can't confirm requests in the ORK. A kingdom officer can record this for you.";
+        return "{$persona} can't confirm requests in the ORK. A Kingdom officer can record this for you.";
     }
 
     /** trim(strip_tags()) the note; null when it isn't valid UTF-8 or is over the limit. */

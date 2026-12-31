@@ -39,11 +39,11 @@ final class BeltlineTextTest extends TestCase
         $this->assertSame('Jay declined your beltline request (Squire).', Beltline::noticeText('beltline_declined', $p));
         $this->assertSame('Your beltline request to Jay (Squire) expired without an answer. You can send it again.', Beltline::noticeText('beltline_expired', $p));
         $this->assertSame(
-            'Jay relinquished their Squire belt to you. It is recorded as a revocation; a park or kingdom officer can restore it.',
+            'Jay relinquished their Squire belt to you. It is recorded as a revocation; a park or Kingdom officer can restore it.',
             Beltline::noticeText('beltline_relinquished', $p)
         );
         $this->assertSame(
-            'Sir A released you as their Squire. It is recorded as a revocation; a park or kingdom officer can restore it.',
+            'Sir A released you as their Squire. It is recorded as a revocation; a park or Kingdom officer can restore it.',
             Beltline::noticeText('beltline_released', $p)
         );
         $this->assertSame('', Beltline::noticeText('nonsense', $p));
@@ -65,7 +65,7 @@ final class BeltlineTextTest extends TestCase
         $this->assertLessThanOrEqual(50, strlen(Beltline::RELINQUISHED_REASON));
         $this->assertLessThanOrEqual(50, strlen(Beltline::RELEASED_REASON));
         $this->assertSame(
-            "Every kingdom has different traditions or guidelines on which associations are permissable. Your kingdom may not allow At-Arms to take Pages, for example. Ensure you are following your kingdom's standards for belted association.",
+            "Every Kingdom has different traditions or guidelines on which associations are permissible. Your Kingdom may not allow At-Arms to take Pages, for example. Ensure you are following your Kingdom's standards for belted association.",
             Beltline::KINGDOM_GUIDANCE
         );
     }

@@ -48,7 +48,7 @@ final class AwardBeltlineMatrixTest extends TestCase
 
     public function testIneligibleCopy(): void
     {
-        $this->assertSame('A Squire is taken by a Knight. No such award is on record for Jo, so they can\'t take one here. A kingdom officer can record it.', Award::BeltlineSponsorIneligibleText('Squire', 'Jo'));
+        $this->assertSame('A Squire is taken by a Knight. No such award is on record for Jo, so they can\'t take one here. A Kingdom officer can record it.', Award::BeltlineSponsorIneligibleText('Squire', 'Jo'));
         $this->assertStringStartsWith('A Person-at-Arms is taken by a Knight or Squire.', Award::BeltlineSponsorIneligibleText('Man-At-Arms', 'Jo'));
         $this->assertStringStartsWith('A Page is taken by a Knight, Squire or Person-at-Arms.', Award::BeltlineSponsorIneligibleText('Page', 'Jo'));
         $this->assertStringStartsWith('An Apprentice is taken by a Paragon.', Award::BeltlineSponsorIneligibleText('Apprentice', 'Jo'));

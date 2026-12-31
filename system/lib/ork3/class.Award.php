@@ -256,7 +256,7 @@ class Award extends Ork3
         $joined = $holders === [] ? $last : implode(', ', $holders) . ' or ' . $last;
         $one = self::ProtegePeerageLabels()[$rank]['one'];
         $art = preg_match('/^[aeiou]/i', $one) ? 'An' : 'A';
-        return "{$art} {$one} is taken by a {$joined}. No such award is on record for {$sponsorPersona}, so they can't take one here. A kingdom officer can record it.";
+        return "{$art} {$one} is taken by a {$joined}. No such award is on record for {$sponsorPersona}, so they can't take one here. A Kingdom officer can record it.";
     }
 
     public function LookupAward($request)
