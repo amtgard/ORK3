@@ -563,11 +563,6 @@ html[data-theme="dark"] .rm-trk-dot { box-shadow: 0 0 0 1.5px color-mix(in srgb,
     color: var(--rm-fg);
 }
 .rm-btn-ghost:hover { background: var(--rm-bg2); border-color: var(--rm-accent); }
-.rm-btn-primary {
-    background: var(--rm-fill);
-    border-color: var(--rm-fill);
-    color: var(--ork-text-on-accent);
-}
 .rm-btn-primary:hover { opacity: 0.92; }
 .rm-btn-primary:disabled { opacity: 0.55; cursor: default; }
 /* Award Info modal (_award_info_modal.tpl, $aiShell = 'rm'): this page's modal shell

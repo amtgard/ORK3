@@ -25,7 +25,7 @@
 
 	$nextDateLabel = $nextDate
 		? date('M j, Y', strtotime($nextDate))
-		: '<span style="color:var(--ork-text-hint)">None</span>';
+		: '<span style="color:var(--ork-text-muted)">None</span>';
 
 	// Owner label for stats card
 	$ownerLabel = $parkName ?: $kingdomName ?: $unitName ?: $persona ?: '—';
@@ -226,8 +226,7 @@
 				<div class="en-sub-header">
 					<h4><i class="fas fa-clock"></i> Upcoming</h4>
 					<?php if ($canManage): ?>
-					<button onclick="enOpenCreateModal()"
-						style="display:inline-flex;align-items:center;gap:5px;background:var(--ork-btn-success-bg);color:var(--ork-text-on-accent);border-radius:var(--ork-radius-md);padding:5px 12px;font-size:var(--ork-font-size-sm);font-weight:600;border:none;cursor:pointer;">
+					<button class="ork-btn ork-btn-primary" onclick="enOpenCreateModal()" style="display:inline-flex;align-items:center;gap:5px;border-radius:var(--ork-radius-md);padding:5px 12px;font-size:var(--ork-font-size-sm);font-weight:600;cursor:pointer">
 						<i class="fas fa-plus"></i> Add Occurrence
 					</button>
 					<?php endif; ?>
@@ -261,7 +260,7 @@
 										<i class="fas fa-map-marker-alt" style="color:var(--ork-red-danger);margin-right:4px"></i><?= htmlspecialchars($cd['_LocationDisplay']) ?: 'Map' ?>
 									</a>
 								<?php else: ?>
-									<?= htmlspecialchars($cd['_LocationDisplay']) ?: '<span style="color:var(--ork-text-hint)">—</span>' ?>
+									<?= htmlspecialchars($cd['_LocationDisplay']) ?: '<span style="color:var(--ork-text-muted)">—</span>' ?>
 								<?php endif; ?>
 							</td>
 							<td class="en-price-col">
@@ -330,7 +329,7 @@
 											<?= htmlspecialchars($cd['_LocationDisplay']) ?: 'Map' ?>
 										</a>
 									<?php else: ?>
-										<?= htmlspecialchars($cd['_LocationDisplay']) ?: '<span style="color:var(--ork-text-hint)">—</span>' ?>
+										<?= htmlspecialchars($cd['_LocationDisplay']) ?: '<span style="color:var(--ork-text-muted)">—</span>' ?>
 									<?php endif; ?>
 								</td>
 								<td>
@@ -393,7 +392,7 @@ var EnConfig = {
 		</div>
 		<div class="en-cmod-body">
 			<p class="en-cmod-event-name">
-				<i class="fas fa-layer-group" style="color:var(--ork-text-hint);font-size:var(--ork-font-size-md)"></i>
+				<i class="fas fa-layer-group" style="color:var(--ork-text-muted);font-size:var(--ork-font-size-md)"></i>
 				<?= $eventName ?>
 			</p>
 			<p>Create a new scheduled occurrence for this event template. You'll configure the dates, location, pricing, and other details on the next page.</p>

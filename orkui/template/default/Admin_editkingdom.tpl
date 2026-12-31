@@ -21,7 +21,7 @@
 		</div>
 		<div>
 			<span></span>
-			<span><input type='submit' value='Edit <?=$IsPrinz?'Principality':'Kingdom' ?>' name='EditKingdom' /></span>
+			<span><input class="ork-btn ork-btn-success" type='submit' value='Edit <?=$IsPrinz?'Principality':'Kingdom' ?>' name='EditKingdom' /></span>
 		</div>
 	</form>
 </div>
@@ -91,8 +91,8 @@
 <?php 	endif; ?>
 <?php endforeach; ?>
 				<tr>
-        			<td><button type='button' id='add-config'>Add Config</button></td>
-					<td><input type='submit' value='Update Config' /></td>
+				<td><button class="ork-btn ork-btn-primary" type='button' id='add-config'>Add Config</button></td>
+					<td><input class="ork-btn ork-btn-success" type='submit' value='Update Config' /></td>
 				</tr>
 			</tbody>
 		</table>
@@ -147,7 +147,7 @@
 					
 				</tr>
 				<tr>
-					<td colspan=8><input type='submit' value='Update Titles' ?></td>
+					<td colspan=8><input class="ork-btn ork-btn-success" type='submit' value='Update Titles' ?></td>
 				</tr>
 			</tbody>
 		</table>

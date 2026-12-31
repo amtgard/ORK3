@@ -155,7 +155,7 @@ $pe_page_url   = UIR . 'Reports/population_explorer&' . ($pe_is_park ? 'ParkId' 
 			<div class="rp-filter-card-body" id="pe-filters-body">
 				<div id="pe-builder" class="pe-builder"></div>
 				<div class="pe-builder-foot">
-					<button type="button" class="pe-btn-link" id="pe-clear">Clear all rules</button>
+					<button type="button" class="pe-btn-link pe-btn-clear" id="pe-clear">Clear all rules</button>
 				</div>
 			</div>
 		</section>
@@ -169,7 +169,7 @@ $pe_page_url   = UIR . 'Reports/population_explorer&' . ($pe_is_park ? 'ParkId' 
 					<span class="pe-card-summary" id="pe-columns-summary"></span>
 					<i class="fas fa-chevron-down pe-card-chevron" aria-hidden="true"></i>
 				</button>
-				<button type="button" class="pe-btn-link pe-card-header-link" id="pe-columns-reset">Reset</button>
+				<button type="button" class="pe-btn-link pe-btn-clear pe-card-header-link" id="pe-columns-reset">Reset</button>
 			</div>
 			<div class="rp-filter-card-body" id="pe-columns-body">
 				<div id="pe-columns" class="pe-columns"></div>

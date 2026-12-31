@@ -57,6 +57,7 @@ if (($_SERVER['HTTP_HOST'] ?? '') === 'staging.amtgard.com') {
 <?php endif; ?>
 		<link type="text/css" href="<?=HTTP_TEMPLATE;?>default/style/tokens.css?v=<?=filemtime(DIR_TEMPLATE.'default/style/tokens.css')?>" rel="stylesheet" />
 		<link type="text/css" href="<?=HTTP_TEMPLATE;?>default/style/orkui.css?v=<?=filemtime(DIR_TEMPLATE.'default/style/orkui.css')?>" rel="stylesheet" />
+		<link type="text/css" href="<?=HTTP_TEMPLATE;?>default/style/buttons.css?v=<?=filemtime(DIR_TEMPLATE.'default/style/buttons.css')?>" rel="stylesheet" />
 
 		<link rel="preconnect" href="https://fonts.googleapis.com">
 		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -110,7 +111,7 @@ if (($_SERVER['HTTP_HOST'] ?? '') === 'staging.amtgard.com') {
 	.wn-header-icon { font-size:var(--ork-font-size-5xl); color:var(--ork-link-bright); }
 	.wn-title { font-size:var(--ork-font-size-3xl); font-weight:700; color:var(--ork-text); background:transparent; border:none; padding:0; border-radius:0; text-shadow:none; }
 	.wn-subtitle { font-size:var(--ork-font-size-sm); color:var(--ork-text-muted); margin-top:3px; font-style:italic; }
-	.wn-date { font-size:var(--ork-font-size-xs); color:var(--ork-text-hint); margin-top:1px; font-style:italic; }
+	.wn-date { font-size:var(--ork-font-size-xs); color:var(--ork-text-muted); margin-top:1px; font-style:italic; }
 	/* min-height:0 is the fix for the iOS Safari flex-scroll bug: a flex
 	   item's default min-height is `auto`, which prevents it from
 	   shrinking below content size and disables overflow-y:auto entirely.
@@ -122,13 +123,10 @@ if (($_SERVER['HTTP_HOST'] ?? '') === 'staging.amtgard.com') {
 	.wn-item-icon { color:var(--ork-link-bright); font-size:var(--ork-font-size-2xl); margin-top:2px; min-width:20px; }
 	.wn-item-title { font-weight:600; color:var(--ork-text); font-size:var(--ork-font-size-md); }
 	.wn-item-body { color:var(--ork-text-secondary); font-size:var(--ork-font-size-base); line-height:1.5; margin-top:2px; }
-	.wn-all-versions { background:var(--ork-btn-green-bg); color:var(--ork-text-on-accent); border:1px solid var(--ork-btn-green-bg); border-radius:var(--ork-radius-lg); padding:10px 20px; font-size:var(--ork-font-size-lg); cursor:pointer; font-family:inherit; text-decoration:none; display:inline-flex; align-items:center; animation:wnGlowPulse 2.2s ease-in-out infinite; }
-	.wn-all-versions:hover { background:var(--ork-btn-green-hover-bg); border-color:var(--ork-btn-green-hover-bg); }
+	.wn-all-versions { border-radius:var(--ork-radius-lg); padding:10px 20px; font-size:var(--ork-font-size-lg); cursor:pointer; font-family:inherit; text-decoration:none; display:inline-flex; align-items:center; animation:wnGlowPulse 2.2s ease-in-out infinite; }
 	@keyframes wnGlowPulse { 0%, 100% { box-shadow:0 0 0 0 color-mix(in srgb, var(--ork-success-bright) 50%, transparent); } 50% { box-shadow:0 0 14px 3px color-mix(in srgb, var(--ork-success-bright) 50%, transparent); } }
 	@media (prefers-reduced-motion: reduce) { .wn-all-versions { animation:none; } }
-	.wn-dismiss { background:var(--ork-btn-bright-bg); color:var(--ork-text-on-accent); border:none; border-radius:var(--ork-radius-lg); padding:10px 32px; font-size:var(--ork-font-size-lg); cursor:pointer; font-family:inherit; }
-	.wn-dismiss:hover { background:var(--ork-btn-bright-hover-bg); }
-
+	.wn-dismiss { border:none; border-radius:var(--ork-radius-lg); padding:10px 32px; font-size:var(--ork-font-size-lg); cursor:pointer; font-family:inherit; }
 	/* Never print the What's New modal over report/page content. */
 	@media print { .wn-overlay { display: none !important; } }
 	
@@ -338,8 +336,8 @@ if (count($__laSessions) > 1) : ?>
 <?php endforeach; ?>
 		</div>
 		<div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
-			<button type="button" onclick="closeLogoutAllDialog()" style="background:transparent;color:var(--ork-text-secondary);border:1px solid var(--ork-border);border-radius:var(--ork-radius-md);padding:8px 22px;font-size:var(--ork-font-size-md);cursor:pointer;font-family:inherit;">Cancel</button>
-			<button type="button" onclick="window.location.href='<?=UIR?>Login/logout_all';" style="background:var(--ork-btn-danger-bg);color:var(--ork-text-on-accent);border:none;border-radius:var(--ork-radius-md);padding:8px 22px;font-size:var(--ork-font-size-md);cursor:pointer;font-family:inherit;"><i class="fas fa-power-off" style="margin-right:6px;"></i>Log Out All <?=count($__laSessions)?></button>
+			<button class="ork-btn ork-btn-neutral" type="button" onclick="closeLogoutAllDialog()" style="border-radius:var(--ork-radius-md);padding:8px 22px;font-size:var(--ork-font-size-md);cursor:pointer;font-family:inherit">Cancel</button>
+			<button class="ork-btn ork-btn-danger" type="button" onclick="window.location.href='<?=UIR?>Login/logout_all';" style="border-radius:var(--ork-radius-md);padding:8px 22px;font-size:var(--ork-font-size-md);cursor:pointer;font-family:inherit"><i class="fas fa-power-off" style="margin-right:6px;"></i>Log Out All <?=count($__laSessions)?></button>
 		</div>
 	</div>
 </div>
@@ -367,7 +365,7 @@ document.addEventListener('keydown', function (e) {
 		<div id="wx-safety-body" style="font-size:var(--ork-font-size-md);line-height:1.55;margin-bottom:16px;color:var(--ork-text-secondary);"></div>
 		<div id="wx-safety-links" style="font-size:var(--ork-font-size-md);line-height:1.85;margin-bottom:20px;"></div>
 		<div style="text-align:center;">
-			<button type="button" onclick="closeSafetyDialog()" style="background:var(--ork-btn-bright-bg);color:var(--ork-text-on-accent);border:none;border-radius:var(--ork-radius-md);padding:8px 28px;font-size:var(--ork-font-size-md);cursor:pointer;font-family:inherit;">Close</button>
+			<button class="ork-btn ork-btn-neutral" type="button" onclick="closeSafetyDialog()" style="border-radius:var(--ork-radius-md);padding:8px 28px;font-size:var(--ork-font-size-md);cursor:pointer;font-family:inherit">Close</button>
 		</div>
 	</div>
 </div>
@@ -841,7 +839,7 @@ if (is_array($__dn) && empty($this->__data['DuesNoticeDismissed'])): ?>
 			<div style="font-size:var(--ork-font-size-6xl);margin-bottom:12px;color:var(--ork-text-secondary);"><i class="fas fa-book"></i></div>
 			<div id="nav-info-msg" style="font-size:var(--ork-font-size-lg);color:var(--ork-text);line-height:1.5;margin-bottom:12px;"></div>
 			<div id="nav-info-link" style="font-size:var(--ork-font-size-md);line-height:1.5;margin-bottom:20px;"></div>
-			<button onclick="document.getElementById('nav-info-overlay').style.display='none';" style="background:var(--ork-btn-bright-bg);color:var(--ork-text-on-accent);border:none;border-radius:var(--ork-radius-md);padding:8px 28px;font-size:var(--ork-font-size-md);cursor:pointer;font-family:inherit;">OK</button>
+			<button class="ork-btn ork-btn-primary" onclick="document.getElementById('nav-info-overlay').style.display='none';" style="border-radius:var(--ork-radius-md);padding:8px 28px;font-size:var(--ork-font-size-md);cursor:pointer;font-family:inherit">OK</button>
 		</div>
 	</div>
 	<script>
@@ -900,7 +898,7 @@ $__currentRelease = $this->__data['WhatsNewRelease'] ?? null;
     <?php endforeach; ?>
     </ul>
     <div class="wn-footer">
-      <a class="wn-all-versions" href="<?=UIR?>ReleaseNotes" onclick="wnDismiss()">See the Full Release Notes</a>
+      <a class="wn-all-versions ork-btn-neutral" href="<?=UIR?>ReleaseNotes" onclick="wnDismiss()">See the Full Release Notes</a>
       <button class="wn-dismiss" onclick="wnDismiss()">Got it!</button>
     </div>
   </div>
@@ -943,18 +941,16 @@ endif;
 .emp-field input[type="email"]:focus { outline:none; border-color:var(--ork-focus-ring); box-shadow:var(--ork-shadow-focus-wide); }
 .emp-error { display:none; color:var(--ork-red-danger); font-size:var(--ork-font-size-sm); margin-top:4px; }
 .emp-actions { display:flex; justify-content:flex-end; align-items:center; gap:10px; margin-top:4px; }
-.emp-skip { background:none; border:none; color:var(--ork-text-hint); font-size:var(--ork-font-size-base); cursor:pointer; padding:4px 8px; }
+.emp-skip { background:none; border:none; color:var(--ork-text-muted); font-size:var(--ork-font-size-base); cursor:pointer; padding:4px 8px; }
 .emp-skip:hover { color:var(--ork-text-muted); }
-.emp-save { background:var(--ork-btn-bright-bg); color:var(--ork-text-on-accent); border:none; border-radius:var(--ork-radius-md); padding:9px 22px; font-size:var(--ork-font-size-md); font-weight:600; cursor:pointer; transition:background .15s; }
-.emp-save:hover:not(:disabled) { background:var(--ork-btn-bright-hover-bg); }
+.emp-save { border:none; border-radius:var(--ork-radius-md); padding:9px 22px; font-size:var(--ork-font-size-md); font-weight:600; cursor:pointer; transition:background .15s; }
 .emp-save:disabled { opacity:.6; cursor:not-allowed; }
 .emp-suggestion { display:none; align-items:center; gap:8px; margin-top:6px; padding:7px 10px; background:var(--ork-alert-info-bg); border:1px solid var(--ork-line-info); border-radius:var(--ork-radius-md); font-size:var(--ork-font-size-sm); color:var(--ork-text-info); line-height:1.4; }
 .emp-suggestion.emp-suggestion-visible { display:flex; }
 .emp-suggestion i { flex-shrink:0; color:var(--ork-link-bright); }
 .emp-suggestion-text { flex:1; }
 .emp-suggestion strong { font-weight:700; }
-.emp-suggestion-use { background:var(--ork-btn-bright-bg); color:var(--ork-text-on-accent); border:none; padding:3px 9px; border-radius:var(--ork-radius-sm); font-size:var(--ork-font-size-xs); font-weight:600; cursor:pointer; white-space:nowrap; }
-.emp-suggestion-use:hover { background:var(--ork-btn-bright-hover-bg); }
+.emp-suggestion-use { border:none; padding:3px 9px; border-radius:var(--ork-radius-sm); font-size:var(--ork-font-size-xs); font-weight:600; cursor:pointer; white-space:nowrap; }
 .emp-suggestion-dismiss { background:none; border:none; color:var(--ork-text-info); font-size:var(--ork-font-size-xl); line-height:1; cursor:pointer; padding:0 2px; flex-shrink:0; }
 .emp-suggestion-dismiss:hover { color:var(--ork-link-bright); }
 </style>

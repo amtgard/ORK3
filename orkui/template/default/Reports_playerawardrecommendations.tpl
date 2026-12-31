@@ -78,7 +78,7 @@ if (is_array($AwardRecommendations) && count($AwardRecommendations) > 1) {
 .rp-rec-filter-help dt { font-size:var(--ork-font-size-sm); font-weight:700; color:var(--ork-text); margin-top:8px; }
 .rp-rec-filter-help dt:first-child { margin-top:0; }
 .rp-rec-filter-help dd { margin:2px 0 0; font-size:var(--ork-font-size-sm); line-height:1.45; color:var(--ork-text-muted); }
-.rp-rec-filter-help-default { font-weight:400; color:var(--ork-text-hint); }
+.rp-rec-filter-help-default { font-weight:400; color:var(--ork-text-muted); }
 </style>
 
 <div class="rp-root">
@@ -220,7 +220,7 @@ if (is_array($AwardRecommendations) && count($AwardRecommendations) > 1) {
 
 		<!-- Table area -->
 		<div class="rp-table-area">
-			<div id="rec-loading" style="text-align:center;padding:48px 32px;color:var(--ork-text-hint)">
+			<div id="rec-loading" style="text-align:center;padding:48px 32px;color:var(--ork-text-muted)">
 				<i class="fas fa-spinner fa-spin ork-empty-icon"></i>
 				Loading report&hellip;
 			</div>
@@ -302,14 +302,9 @@ if (is_array($AwardRecommendations) && count($AwardRecommendations) > 1) {
 #del-rec-body p { margin: 0; font-size: var(--ork-font-size-md); color: var(--ork-text-secondary); text-align: left; line-height: 1.5; }
 .del-rec-actions { display: flex; gap: 10px; justify-content: flex-end; padding: 12px 20px 18px; }
 .del-rec-actions button {
-	padding: 8px 18px; border-radius: var(--ork-radius-md); border: 1px solid var(--ork-input-border);
-	font-size: var(--ork-font-size-md); cursor: pointer; background: var(--ork-bg-tertiary); color: var(--ork-text-secondary); font-weight: 500;
+	padding: 8px 18px; border: 1px solid transparent; border-radius: var(--ork-radius-md);
+	font-size: var(--ork-font-size-md); cursor: pointer; font-weight: 500;
 }
-.del-rec-actions button:hover { background: var(--ork-badge-gray-bg); }
-.del-rec-actions button.del-rec-ok {
-	background: var(--ork-btn-danger-bg); color: var(--ork-text-on-accent); border-color: var(--ork-btn-danger-bg);
-}
-.del-rec-actions button.del-rec-ok:hover { background: var(--ork-btn-danger-hover-bg); border-color: var(--ork-btn-danger-hover-bg); }
 </style>
 <div id="del-rec-overlay">
 	<div id="del-rec-box">
@@ -320,7 +315,7 @@ if (is_array($AwardRecommendations) && count($AwardRecommendations) > 1) {
 			<p>This removes the recommendation from the pending list. Dismissed recommendations are kept, not deleted &mdash; restore one from the Recommendations tab on the Kingdom or Park page.</p>
 		</div>
 		<div class="del-rec-actions">
-			<button id="del-rec-cancel">Cancel</button>
+			<button class="ork-btn-neutral" id="del-rec-cancel">Cancel</button>
 			<button class="del-rec-ok" id="del-rec-ok">Dismiss</button>
 		</div>
 	</div>

@@ -73,7 +73,7 @@ $rangeLimitMonths = (int)($RangeLimitMonths ?? 0);  // 12 in production, 0 = unl
       <div class="sor-filter-kingdom-actions">
         <button type="button" id="sor-btn-select-all" class="sor-btn-sm">Select All</button>
         <button type="button" id="sor-btn-select-all-except-freeholds" class="sor-btn-sm">Select All Except Freeholds</button>
-        <button type="button" id="sor-btn-clear-all" class="sor-btn-sm">Clear All</button>
+        <button type="button" id="sor-btn-clear-all" class="sor-btn-sm ork-btn-danger-quiet">Clear All</button>
       </div>
     </div>
   </div>
@@ -81,7 +81,7 @@ $rangeLimitMonths = (int)($RangeLimitMonths ?? 0);  // 12 in production, 0 = unl
     <button id="sor-generate-btn" class="sor-btn-generate" onclick="sorGenerate()">
       <i class="fas fa-chart-bar"></i> Generate Report
     </button>
-    <button id="sor-print-btn" class="sor-btn-generate sor-btn-print" onclick="window.print()" disabled
+    <button id="sor-print-btn" class="sor-btn-generate sor-btn-print ork-btn-neutral" onclick="window.print()" disabled
             title="Generate the report first, then save it as a PDF">
       <i class="fas fa-file-pdf"></i> Print / Save as PDF
     </button>
@@ -147,7 +147,7 @@ window.SOR_RANGE_LIMIT_MONTHS = <?= (int)$rangeLimitMonths ?>;
 	window.sorCmpDelta = function (now, prior, opts) {
 		opts = opts || {};
 		now = parseFloat(now) || 0; prior = parseFloat(prior);
-		if (isNaN(prior)) return '<span style="color:var(--ork-text-hint)">&mdash;</span>';
+		if (isNaN(prior)) return '<span style="color:var(--ork-text-muted)">&mdash;</span>';
 		var v = now - prior;
 		var clr = v > 0 ? 'var(--ork-status-success)' : (v < 0 ? 'var(--ork-status-danger)' : 'var(--ork-text-muted)');
 		var arrow = v > 0 ? '&#9650;' : (v < 0 ? '&#9660;' : '');
@@ -841,8 +841,6 @@ html[data-theme="dark"] .sor-cmp-badge { background: var(--ork-card-bg); }
 }
 
 .sor-btn-generate {
-  background: var(--ork-soa-fill);
-  color: var(--ork-text-on-accent);
   border: none;
   border-radius: var(--ork-radius-md);
   padding: 10px 22px;
@@ -855,12 +853,10 @@ html[data-theme="dark"] .sor-cmp-badge { background: var(--ork-card-bg); }
   gap: 8px;
 }
 
-.sor-btn-generate:hover { background: var(--ork-soa-fill-hover); }
 .sor-btn-generate:active { transform: scale(0.98); }
-.sor-btn-generate:disabled { background: var(--ork-bg-tertiary); color: var(--ork-text-hint); cursor: not-allowed; }
+.sor-btn-generate:disabled { background: var(--ork-bg-tertiary); color: var(--ork-text-muted); cursor: not-allowed; }
 /* Print / Save as PDF — distinct (blue) from the red Generate; greys out until ready. */
-.sor-btn-print { background: var(--ork-btn-bright-bg); margin-left: 8px; }
-.sor-btn-print:hover:not(:disabled) { background: var(--ork-btn-primary-hover-bg); }
+.sor-btn-print { margin-left: 8px; }
 
 .sor-status {
   font-size: var(--ork-font-size-md);
@@ -924,7 +920,7 @@ html[data-theme="dark"] .sor-cmp-badge { background: var(--ork-card-bg); }
 .sor-kpi-value { font-size: var(--ork-font-size-5xl); font-weight: 700; line-height: 1.1; display: block; }
 .sor-kpi-label { font-size: var(--ork-font-size-xs); font-weight: 600; color: var(--ork-text-muted);
                  text-transform: uppercase; letter-spacing: 0.05em; margin-top: 4px; display: block; }
-.sor-kpi-sub   { font-size: var(--ork-font-size-2xs); color: var(--ork-text-hint); display: block; margin-top: 2px; line-height: 1.35; }
+.sor-kpi-sub   { font-size: var(--ork-font-size-2xs); color: var(--ork-text-muted); display: block; margin-top: 2px; line-height: 1.35; }
 
 /* ---- Cohort Funnel ---- */
 .sor-players-funnel-wrap {
@@ -2611,7 +2607,7 @@ html[data-theme="dark"] .sor-awards-data-note {
      Render table body from a (pre-sorted) array of kingdom objects
   ---------------------------------------------------------------- */
   function sorKingdomYoyDelta(row) {
-    if (row.yoy_change == null) return '<span style="color:var(--ork-text-hint)">&mdash;</span>';
+    if (row.yoy_change == null) return '<span style="color:var(--ork-text-muted)">&mdash;</span>';
     var v = parseInt(row.yoy_change, 10);
     var clr = v > 0 ? 'var(--ork-status-success)' : (v < 0 ? 'var(--ork-status-danger)' : 'var(--ork-text-muted)');
     var arrow = v > 0 ? '&#9650;' : (v < 0 ? '&#9660;' : '');
@@ -2619,7 +2615,7 @@ html[data-theme="dark"] .sor-awards-data-note {
   }
 
   function sorKingdomYoyPct(row) {
-    if (row.yoy_pct_change == null) return '<span style="color:var(--ork-text-hint)">&mdash;</span>';
+    if (row.yoy_pct_change == null) return '<span style="color:var(--ork-text-muted)">&mdash;</span>';
     var v = parseFloat(row.yoy_pct_change);
     var clr = v > 0 ? 'var(--ork-status-success)' : (v < 0 ? 'var(--ork-status-danger)' : 'var(--ork-text-muted)');
     var sign = v > 0 ? '+' : '';

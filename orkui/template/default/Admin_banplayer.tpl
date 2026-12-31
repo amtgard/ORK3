@@ -89,7 +89,7 @@
 		</div>
 		<div>
 			<span></span>
-			<span><input type='submit' value='Set Ban' name='Set Ban' /></span>
+			<span><input class="ork-btn ork-btn-danger" type='submit' value='Set Ban' name='Set Ban' /></span>
 		</div>
 		<input type='hidden' name='MundaneId' id='MundaneId' value='<?=$Admin_banplayer['MundaneId'] ?>' />
 		<input type='hidden' name='ParkId' id='ParkId' value='<?=$Admin_banplayer['ParkId'] ?>' />

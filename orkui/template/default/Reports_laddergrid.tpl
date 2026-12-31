@@ -578,7 +578,7 @@ foreach ($awardList as $_aid => $_ainfo) :
 				</button>
 <?php endforeach; ?>
 			</div>
-			<button class="lg-pill lg-award-clear" id="lg-award-clear" type="button" style="display:none;">
+			<button class="lg-pill lg-award-clear ork-btn-danger-quiet" id="lg-award-clear" type="button" style="display:none;">
 				<i class="fas fa-times"></i> Clear
 			</button>
 		</div>
@@ -688,7 +688,7 @@ foreach ($awardList as $_aid => $_ainfo) :
 		</div>
 		<div class="lg-sc-list" id="lg-sc-list"></div>
 		<div class="lg-sc-card-foot">
-			<button class="lg-sc-clear" id="lg-sc-clear" type="button">Clear All</button>
+			<button class="lg-sc-clear ork-btn-danger-quiet" id="lg-sc-clear" type="button">Clear All</button>
 			<a class="lg-sc-open" id="lg-sc-open" target="_blank" rel="noopener" aria-label="Open court in a new tab" data-tip="Open court in a new tab" hidden><i class="fas fa-up-right-from-square"></i></a>
 			<button class="lg-sc-save" id="lg-sc-save" type="button">Save to Court</button>
 		</div>

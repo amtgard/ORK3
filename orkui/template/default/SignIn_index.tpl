@@ -90,8 +90,6 @@
 .si-btn-primary {
 	width: 100%;
 	padding: 14px;
-	background: var(--ork-btn-bright-bg);
-	color: var(--ork-text-on-accent);
 	border: none;
 	border-radius: var(--ork-radius-lg);
 	font-size: var(--ork-font-size-xl);
@@ -101,7 +99,6 @@
 	display: block;
 	touch-action: manipulation;
 }
-.si-btn-primary:hover:not(:disabled) { background: var(--ork-btn-bright-hover-bg); }
 .si-btn-primary:disabled { background: var(--ork-btn-muted-bg); cursor: default; }
 .si-change-toggle {
 	display: block;

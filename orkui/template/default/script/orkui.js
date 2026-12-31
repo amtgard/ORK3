@@ -25174,21 +25174,14 @@ function _typeof(e) {
         st.id = 'ork-dialog-styles';
         st.textContent = [
             '.ork-dialog-overlay{position:fixed;inset:0;z-index:var(--z-modal-top,10200);display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,.45);}',
-            '.ork-dialog{width:100%;max-width:440px;box-sizing:border-box;padding:18px 20px 16px;border-radius:8px;border:1px solid #d8d8d8;background:#fff;color:#222;box-shadow:0 10px 40px rgba(0,0,0,.35);font-size:13px;}',
-            '.ork-dialog-title{background:none;border:none;padding:0;border-radius:0;text-shadow:none;margin:0 0 6px;font-size:18px;font-weight:700;color:#222;}',
-            '.ork-dialog-body{font-size:13px;line-height:1.45;color:#555;white-space:pre-line;}',
+            '.ork-dialog{width:100%;max-width:440px;box-sizing:border-box;padding:18px 20px 16px;border-radius:var(--ork-radius-lg);border:1px solid var(--ork-border);background:var(--ork-card-bg);color:var(--ork-text);box-shadow:var(--ork-shadow-dialog);font-size:13px;}',
+            '.ork-dialog-title{background:none;border:none;padding:0;border-radius:0;text-shadow:none;margin:0 0 6px;font-size:18px;font-weight:700;color:var(--ork-text);}',
+            '.ork-dialog-body{font-size:13px;line-height:1.45;color:var(--ork-text-secondary);white-space:pre-line;}',
             '.ork-dialog-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:16px;}',
-            '.ork-dialog-btn{cursor:pointer;font-size:13px;font-weight:600;padding:7px 16px;border-radius:4px;border:1px solid #d8d8d8;background:transparent;color:#222;min-height:36px;}',
-            '.ork-dialog-btn:hover{border-color:#2c5f8b;}',
-            '.ork-dialog-ok{background:#2c5f8b;border-color:#2c5f8b;color:#fff;}',
-            '.ork-dialog-ok.ork-dialog-danger{background:#c53030;border-color:#c53030;}',
-            '@media (max-width:1250px){.ork-dialog-btn{min-height:44px;display:inline-flex;align-items:center;justify-content:center;}}',
-            'html[data-theme="dark"] .ork-dialog{background:#23262d;color:#e6e6e6;border-color:#3a3f47;}',
-            'html[data-theme="dark"] .ork-dialog-title{background:none;border:none;padding:0;border-radius:0;text-shadow:none;color:#e6e6e6;}',
-            'html[data-theme="dark"] .ork-dialog-body{color:#c3c8cf;}',
-            'html[data-theme="dark"] .ork-dialog-btn{color:#e6e6e6;border-color:#3a3f47;}',
-            'html[data-theme="dark"] .ork-dialog-ok{background:#2c5f8b;border-color:#2c5f8b;color:#fff;}',
-            'html[data-theme="dark"] .ork-dialog-ok.ork-dialog-danger{background:#c53030;border-color:#c53030;}'
+            // The OK button's colours come from buttons.css
+            '.ork-dialog-btn{cursor:pointer;font-size:13px;font-weight:600;padding:7px 16px;border-radius:var(--ork-radius-md);border:1px solid var(--ork-border);background:transparent;color:var(--ork-text);min-height:36px;}',
+            '.ork-dialog-btn:hover{border-color:var(--ork-border-strong);}',
+            '@media (max-width:1250px){.ork-dialog-btn{min-height:44px;display:inline-flex;align-items:center;justify-content:center;}}'
         ].join('\n');
         (d.head || d.documentElement).appendChild(st);
     }

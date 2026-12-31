@@ -641,7 +641,7 @@ body:has(#svb-toc) { overflow-x: clip; }
     min-height: 20px;
     border: 0;
     background: none;
-    color: var(--ork-text-hint);
+    color: var(--ork-text-muted);
     cursor: grab;
     padding: 0;
     flex: 0 0 auto;
@@ -942,8 +942,6 @@ body:has(#svb-toc) { overflow-x: clip; }
     padding: 0 10px;
     border: 1px solid var(--sv-danger);
     border-radius: var(--ork-radius-sm);
-    background: var(--ork-btn-danger-bg);
-    color: var(--ork-text-on-accent);
     font: inherit;
     font-size: var(--ork-font-size-sm);
     font-weight: var(--ork-font-weight-semibold);
@@ -952,7 +950,6 @@ body:has(#svb-toc) { overflow-x: clip; }
     box-shadow: none;
     cursor: pointer;
 }
-.svb-delconfirm:hover:not([aria-disabled="true"]) { filter: brightness(0.92); }
 .svb-delconfirm:focus-visible { outline: 2px solid var(--sv-danger); outline-offset: 2px; }
 .svb-delconfirm[aria-disabled="true"] { opacity: 0.7; cursor: wait; }
 .svb-icon-btn.svb-icon-on { background: var(--sv-accent-soft); color: var(--sv-accent); border-color: var(--sv-accent); }
@@ -1021,7 +1018,7 @@ body:has(#svb-toc) { overflow-x: clip; }
     box-shadow: 0 1px 0 0 var(--sv-accent);
 }
 
-.svb-prompt::placeholder { color: var(--ork-text-hint); font-weight: 400; }
+.svb-prompt::placeholder { color: var(--ork-text-muted); font-weight: 400; }
 
 .svb-top-img { margin-top: 2px; }
 
@@ -1554,7 +1551,7 @@ body:has(#svb-toc) { overflow-x: clip; }
     justify-content: center;
     border: 1px dashed var(--ork-border-dark);
     border-radius: var(--ork-radius-sm);
-    color: var(--ork-text-hint);
+    color: var(--ork-text-muted);
     font-size: var(--ork-font-size-xs);
 }
 

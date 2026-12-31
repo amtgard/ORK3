@@ -149,7 +149,7 @@
 		</div>
 		<div>
 			<span></span>
-			<span><input type='submit' value='Create Player' name='CreatePlayer' /></span>
+			<span><input class="ork-btn ork-btn-primary" type='submit' value='Create Player' name='CreatePlayer' /></span>
 		</div>
 		<input type='hidden' name='KingdomId' id='KingdomId' value='<?=valid_id($Admin_createplayer['KingdomId'])?$Admin_createplayer['KingdomId']:$KingdomId ?>' />
 		<input type='hidden' name='ParkId' id='ParkId' value='<?=valid_id($Admin_createplayer['ParkId'])?$Admin_createplayer['ParkId']:$ParkId ?>' />

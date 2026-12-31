@@ -26,7 +26,7 @@
 /* A value shown but NOT owned here — it belongs to the published version. Deliberately not an
    input: it must not look editable, because editing it here is exactly the bug we removed. */
 .qt-derived-value { padding:8px 0; font-size:var(--ork-font-size-lg); font-weight:600; color:var(--ork-text); }
-.qt-derived-empty { font-weight:400; font-style:italic; color:var(--ork-text-hint); }
+.qt-derived-empty { font-weight:400; font-style:italic; color:var(--ork-text-muted); }
 .qt-config-card { background: var(--ork-bg-inset); border: 1px solid var(--ork-border); border-radius: var(--ork-radius-lg); padding: 20px 22px; margin-bottom: 20px; display: flex; flex-direction: column; }
 /* Was an inline style on the wrapper div — inline, no media query could reach it, so the two
    cards stayed on fixed min-content tracks and the second one sat off a phone screen. */
@@ -63,7 +63,7 @@
 .qt-segmented label.qt-radio-opt { position: relative; cursor: pointer; padding: 5px 12px; font-size: var(--ork-font-size-base); font-weight: 600; color: var(--rp-text-muted); text-transform: none; letter-spacing: 0; min-width: 0; margin: 0; border-right: 1px solid var(--rp-border); transition: background 0.12s, color 0.12s; }
 .qt-segmented label.qt-radio-opt:last-child { border-right: none; }
 .qt-segmented input[type=radio] { position: absolute; opacity: 0; pointer-events: none; }
-.qt-segmented label.qt-radio-opt.qt-active { background: var(--ork-btn-bright-bg); color: var(--ork-text-on-accent); }
+.qt-segmented label.qt-radio-opt.qt-active { background: var(--ork-btn-primary-bg); color: var(--ork-text-on-accent); }
 .qt-validity-days, .qt-validity-until { padding: 5px 8px; border: 1px solid var(--ork-input-border); background: var(--ork-card-bg); border-radius: var(--ork-radius-sm); font-size: var(--ork-font-size-md); box-sizing: border-box; }
 .qt-validity-days { width: 100px; }
 .qt-validity-until { width: 170px; }
@@ -76,7 +76,7 @@
 .qt-switch-row .qt-switch-label { flex: 0 1 auto; font-size: var(--ork-font-size-md); font-weight: 600; color: var(--ork-text-secondary); cursor: pointer; }
 .qt-switch { appearance: none; -webkit-appearance: none; position: relative; width: 38px; height: 22px; flex-shrink: 0; background: var(--ork-toggle-off); border-radius: var(--ork-radius-pill); cursor: pointer; transition: background 0.18s; border: none; outline: none; margin: 0; padding: 0; }
 .qt-switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; background: var(--ork-toggle-knob); border-radius: 50%; transition: transform 0.18s; box-shadow: var(--ork-shadow-knob); }
-.qt-switch:checked { background: var(--ork-btn-bright-bg); }
+.qt-switch:checked { background: var(--ork-btn-primary-bg); }
 .qt-switch:checked::after { transform: translateX(16px); }
 .qt-switch:focus-visible { box-shadow: 0 0 0 3px color-mix(in srgb, var(--ork-link) 25%, transparent); }
 .qt-switch-help { margin-left: 6px; }
@@ -87,13 +87,10 @@
 
 /* ── Save / actions ────────────────────────────────────── */
 .qt-save-row { display: flex; align-items: center; gap: 10px; margin-top: auto; padding-top: 16px; border-top: 1px solid var(--rp-divider); }
-.qt-save-btn { padding: 7px 20px; background: var(--ork-btn-bright-bg); color: var(--ork-text-on-accent); border: none; border-radius: var(--ork-radius-sm); font-size: var(--ork-font-size-md); font-weight: 600; cursor: pointer; }
-.qt-save-btn:hover { background: var(--ork-btn-primary-bg); }
+.qt-save-btn { padding: 7px 20px; border: none; border-radius: var(--ork-radius-sm); font-size: var(--ork-font-size-md); font-weight: 600; cursor: pointer; }
 .qt-saved-msg { font-size: var(--ork-font-size-base); color: var(--ork-status-success); display: none; }
 .qt-link-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--rp-divider); }
 .qt-link-btn { display: inline-block; padding: 6px 14px; border-radius: var(--ork-radius-sm); font-size: var(--ork-font-size-base); font-weight: 600; text-decoration: none; }
-.qt-link-btn-primary { background: var(--ork-btn-bright-bg); color: var(--ork-text-on-accent); }
-.qt-link-btn-primary:hover { background: var(--ork-btn-primary-bg); }
 .qt-link-btn-ghost { background: transparent; color: var(--ork-link); border: 1px solid var(--ork-accent); }
 .qt-link-btn-ghost:hover { background: var(--ork-alert-info-bg); }
 
@@ -167,10 +164,6 @@ html[data-theme="dark"] .qt-ac-item:hover { background: var(--ork-surface-hover)
 .qt-ac-item.qt-ac-active { background: var(--ork-alert-info-bg); }
 html[data-theme="dark"] .qt-ac-item.qt-ac-active { background: var(--ork-badge-gray-bg); }
 html[data-theme="dark"] .qt-manager-row { border-bottom-color: var(--ork-border) !important; }
-html[data-theme="dark"] .qt-reset-retakes-btn {
-	background: var(--ork-badge-purple-bg) !important;
-	color: var(--ork-badge-purple-text) !important;
-}
 html[data-theme="dark"] #qt-manager-error { color: var(--ork-status-danger) !important; }
 /* ── In-product confirm/alert modal (replaces native confirm/alert) ── */
 /* orkui.css paints every h1..h6 as a grey "chip" (background + border + white text-shadow).
@@ -463,7 +456,7 @@ html[data-theme="dark"] .qt-tooltip-icon:focus-visible { outline-color: var(--or
 					<a class="qt-link-btn qt-link-btn-ghost" href="<?= UIR ?>QualTest/question/create/<?= $KingdomId ?>/<?= $type ?>">
 						<i class="fas fa-plus"></i> Add Question
 					</a>
-					<button class="qt-link-btn qt-reset-retakes-btn" style="background:var(--ork-badge-purple-bg);color:var(--ork-badge-purple-text);border:none;cursor:pointer;"
+					<button class="qt-link-btn qt-reset-retakes-btn ork-btn-danger-quiet" style="cursor:pointer"
 					        data-kingdom="<?= $KingdomId ?>" data-type="<?= $type ?>">
 						<i class="fas fa-undo-alt"></i> Reset Retakes
 					</button>
@@ -522,7 +515,7 @@ html[data-theme="dark"] .qt-tooltip-icon:focus-visible { outline-color: var(--or
 		<div class="qt-confirm-body" id="qt-confirm-body"></div>
 		<div class="qt-confirm-footer">
 			<button type="button" class="qt-confirm-btn qt-confirm-cancel" id="qt-confirm-cancel">Cancel</button>
-			<button type="button" class="qt-confirm-btn qt-confirm-ok" id="qt-confirm-ok">Confirm</button>
+			<button type="button" class="qt-confirm-btn qt-confirm-ok ork-btn-success" id="qt-confirm-ok">Confirm</button>
 		</div>
 	</div>
 </div>

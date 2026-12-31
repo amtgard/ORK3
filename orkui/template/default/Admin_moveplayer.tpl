@@ -118,7 +118,7 @@
 <?php endif; ?>
 		<div>
 			<span></span>
-			<span><input type='submit' value='Move Player' name='Move Player' /></span>
+			<span><input class="ork-btn ork-btn-primary" type='submit' value='Move Player' name='Move Player' /></span>
 		</div>
 		<input type='hidden' name='MundaneId' id='MundaneId' value='<?=$Admin_moveplayer['MundaneId'] ?>' />
 		<input type='hidden' name='ParkId' id='ParkId' value='<?=valid_id($ParkId)?$ParkId:$Admin_moveplayer['ParkId'] ?>' />

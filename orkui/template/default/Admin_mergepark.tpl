@@ -79,7 +79,7 @@
 		</div>
 		<div>
 			<span></span>
-			<span><input type='submit' value='Merge Park' name='MergePark' /></span>
+			<span><input class="ork-btn ork-btn-danger" type='submit' value='Merge Park' name='MergePark' /></span>
 		</div>
 		<input type='hidden' name='FromParkId' id='FromParkId' value='<?=$Admin_mergepark['FromParkId'] ?>' />
 		<input type='hidden' name='ToParkId' id='ToParkId' value='<?=$Admin_mergepark['ToParkId'] ?>' />

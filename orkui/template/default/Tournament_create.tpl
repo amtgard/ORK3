@@ -44,7 +44,7 @@
 		</div>
 		<div>
 			<span></span>
-			<span><input type='submit' value='Create Tournament' name='CreateTournament' /></span>
+			<span><input class="ork-btn ork-btn-primary" type='submit' value='Create Tournament' name='CreateTournament' /></span>
 		</div>
 		<input type='hidden' name='KingdomId' value='<?=$KingdomId ?>' />
 		<input type='hidden' name='ParkId' value='<?=$ParkId ?>' />

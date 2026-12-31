@@ -157,7 +157,7 @@
 		</div>
 		<div>
 			<span></span>
-			<span><input type='submit' value='Merge Player' name='Merge Player' /></span>
+			<span><input class="ork-btn ork-btn-danger" type='submit' value='Merge Player' name='Merge Player' /></span>
 		</div>
 		<input type='hidden' name='FromMundaneId' id='FromMundaneId' value='<?=$Admin_mergeplayer['FromMundaneId'] ?>' />
 		<input type='hidden' name='FromParkId' id='FromParkId' value='<?=valid_id($ParkId)?$ParkId:$Admin_mergeplayer['FromParkId'] ?>' />

@@ -404,7 +404,7 @@ html[data-theme="dark"] .evb-help-body code, html[data-theme="dark"] .evb-help-b
     background: var(--ork-input-bg); color: var(--ork-text); box-shadow: none;
     font-size: 16px; line-height: 1.35;
 }
-.evb-entry .evb-entry-input::placeholder { color: var(--ork-text-lighter); opacity: 1; }
+.evb-entry .evb-entry-input::placeholder { color: var(--ork-text-muted); opacity: 1; }
 .evb-entry .evb-entry-input:focus {
     outline: none; border-color: var(--evb-ring); background: var(--ork-card-bg);
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--ork-link) 25%, transparent);

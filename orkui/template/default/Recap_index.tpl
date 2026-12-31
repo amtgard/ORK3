@@ -108,7 +108,7 @@ $humanize_days = function($days) {
 .recap-digest a:hover { text-decoration: underline; }
 .recap-trend { margin: 0.5em 0 0; color: var(--ork-text-muted); font-size: 0.9em; }
 
-.recap-tip { position: relative; display: inline-block; color: var(--ork-text-hint);
+.recap-tip { position: relative; display: inline-block; color: var(--ork-text-muted);
 	cursor: help; margin-left: 6px; vertical-align: middle; font-size: 0.85em; }
 .recap-tip:hover { color: var(--ork-text-muted); }
 .recap-tip-text {
@@ -143,7 +143,7 @@ $humanize_days = function($days) {
 	border-radius: var(--ork-radius-lg); font-size: 0.9em; }
 .recap-nav a { color: var(--ork-link); text-decoration: none; font-weight: 500; }
 .recap-nav a:hover { text-decoration: underline; }
-.recap-nav .recap-nav-mid { color: var(--ork-text-lighter); }
+.recap-nav .recap-nav-mid { color: var(--ork-text-muted); }
 
 .recap-archive { margin-top: 2em; padding: 0.9em 1.1em; background: var(--ork-bg-inset);
 	border: 1px solid var(--ork-border); border-radius: var(--ork-radius-lg); font-size: 0.85em; color: var(--ork-text-muted);

@@ -59,7 +59,7 @@ html[data-theme="dark"] .adg-toc a.adg-current { border-left-color: var(--ork-li
 .adg-md th { background: var(--ork-bg-secondary); font-weight: 700; }
 
 /* Hover anchor on each heading: the link people paste into Discord. */
-.adg-md .adg-anchor { margin-left: 8px; font-size: .75em; color: var(--ork-text-hint); text-decoration: none; opacity: 0; transition: opacity .15s; }
+.adg-md .adg-anchor { margin-left: 8px; font-size: .75em; color: var(--ork-text-muted); text-decoration: none; opacity: 0; transition: opacity .15s; }
 .adg-md h2:hover .adg-anchor, .adg-md h3:hover .adg-anchor, .adg-md .adg-anchor:focus { opacity: 1; }
 .adg-md h2:target, .adg-md h3:target { animation: adg-flash 1.6s ease-out; }
 @keyframes adg-flash { from { background: var(--ork-wash-strong-blue); } to { background: transparent; } }

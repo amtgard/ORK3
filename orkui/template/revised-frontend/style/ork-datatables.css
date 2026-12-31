@@ -8,9 +8,8 @@
 .ork-dt-top .dataTables_length select { padding:.3rem 1.4rem .3rem .5rem; border:1px solid var(--ork-input-border); border-radius:var(--ork-radius-md); background-color:var(--ork-input-bg); }
 .ork-dt-bot { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:.5rem; margin-top:.5rem; }
 button.ork-dt-csv { display:inline-flex; align-items:center; gap:.4rem; padding:.4rem .75rem;
-    background:var(--ork-btn-primary-bg); color:var(--ork-text-on-accent); border:1px solid var(--ork-btn-primary-bg); border-radius:var(--ork-radius-md); cursor:pointer;
+    border:1px solid var(--ork-btn-primary-bg); border-radius:var(--ork-radius-md); cursor:pointer;
     font-size:var(--ork-font-size-md); line-height:1; }
-button.ork-dt-csv:hover { background:var(--ork-btn-primary-hover-bg); }
 button.ork-dt-csv:focus-visible { outline:2px solid var(--ork-focus-ring); outline-offset:2px; }
 
 /* Dark mode */

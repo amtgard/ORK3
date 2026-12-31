@@ -4,7 +4,7 @@
 		<div>
 			<div><span>Username:</span><input type="text" name="username" /></div>
 			<div><span>Password:</span><input type="password" name="password" value='<?=$_GET['pw'] ?>' /></div>
-			<div><span></span><input type='submit' value='Log In' /></div>
+			<div><span></span><input class="ork-btn ork-btn-primary" type='submit' value='Log In' /></div>
 
 		</div>
 		<a href='<?=UIR?>Login/forgotpassword'>I forgot my password.</a><br><br>

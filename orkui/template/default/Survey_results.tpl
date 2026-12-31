@@ -363,7 +363,7 @@ $_svr_show_crosstab = $_svr_crosstab && $_svr_xt_targets >= 2;
 
 					<div class="svr-filter-actions">
 						<button type="button" class="sv-btn sv-btn-primary" id="svr-apply"><i class="fas fa-check"></i> Apply</button>
-						<button type="button" class="sv-btn" id="svr-reset">Reset</button>
+						<button type="button" class="sv-btn ork-btn-danger-quiet" id="svr-reset">Reset</button>
 					</div>
 
 				</div>

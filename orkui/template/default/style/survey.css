@@ -340,6 +340,17 @@ html[data-theme="dark"] .sv-scope {
 
 .sv-btn-primary:hover { filter: brightness(1.08); background: var(--sv-accent); }
 
+/* A survey with no colour of its own uses the site's blue button */
+:is(.sv-root, .sv-scope):not([style*="--sv-accent"]) .sv-btn-primary {
+    background: var(--ork-btn-primary-bg);
+    border-color: var(--ork-btn-primary-bg);
+    color: var(--ork-text-on-accent);
+}
+:is(.sv-root, .sv-scope):not([style*="--sv-accent"]) .sv-btn-primary:hover {
+    filter: none;
+    background: var(--ork-btn-primary-hover-bg);
+}
+
 .sv-btn-ghost {
     background: transparent;
     border-color: transparent;
@@ -522,7 +533,7 @@ html[data-theme="dark"] .sv-scope {
 .sv-select optgroup > option { font-weight: 400; }
 
 .sv-input::placeholder,
-.sv-textarea::placeholder { color: var(--ork-text-hint); }
+.sv-textarea::placeholder { color: var(--ork-text-muted); }
 
 .sv-number-wrap { display: flex; align-items: center; gap: 8px; }
 .sv-number-wrap .sv-input-number { max-width: 180px; }
@@ -771,7 +782,7 @@ html[data-theme="dark"] .sv-scope {
     box-sizing: border-box;
 }
 
-.sv-rank-handle { color: var(--ork-text-hint); cursor: grab; font-size: var(--ork-font-size-sm); }
+.sv-rank-handle { color: var(--ork-text-muted); cursor: grab; font-size: var(--ork-font-size-sm); }
 
 .sv-rank-pos {
     flex: 0 0 auto;
@@ -1558,11 +1569,7 @@ html[data-theme="dark"] .sv-preview-strip {
 .sv-modal-btn:focus-visible { outline: 2px solid var(--sv-accent); outline-offset: 2px; }
 .sv-modal-cancel { background: var(--ork-btn-neutral-bg); color: var(--sv-text); }
 .sv-modal-cancel:hover { background: var(--ork-btn-neutral-hover-bg); }
-.sv-modal-ok { background: var(--ork-btn-bright-bg); color: var(--ork-text-on-accent); }
-.sv-modal-ok:hover { background: var(--ork-btn-primary-bg); }
 /* White 13px/600 text on #e53e3e is ~4.1:1, under AA; #c53030 is 5.9:1. */
-.sv-modal-ok.sv-modal-danger { background: var(--ork-btn-danger-bg); }
-.sv-modal-ok.sv-modal-danger:hover { background: var(--ork-btn-danger-hover-bg); }
 .sv-modal-error { color: var(--ork-status-danger); font-size: var(--ork-font-size-sm); margin-top: 4px; display: none; }
 /* Touch and phone width: the modal buttons go back to a 44px tap target
    (same breakpoint as the list page's other touch rules). */
@@ -1699,7 +1706,7 @@ html[data-theme="dark"] .flatpickr-day.selected:hover {
 
 html[data-theme="dark"] .flatpickr-day.prevMonthDay,
 html[data-theme="dark"] .flatpickr-day.nextMonthDay,
-html[data-theme="dark"] .flatpickr-day.flatpickr-disabled { color: var(--ork-text-lighter); }
+html[data-theme="dark"] .flatpickr-day.flatpickr-disabled { color: var(--ork-text-muted); }
 
 html[data-theme="dark"] .flatpickr-time {
     background: var(--ork-card-bg);

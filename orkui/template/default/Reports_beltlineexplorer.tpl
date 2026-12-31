@@ -90,7 +90,7 @@ if ($kingdom_id && !empty($knights)) {
 	font-size: 48px;
 	margin-bottom: 14px;
 	display: block;
-	color: var(--ork-text-hint);
+	color: var(--ork-text-muted);
 }
 .be-empty-state h3 {
 	background: transparent !important;
@@ -216,7 +216,7 @@ if ($kingdom_id && !empty($knights)) {
 
 .be-date {
 	font-size: var(--ork-font-size-xs);
-	color: var(--ork-text-hint);
+	color: var(--ork-text-muted);
 }
 
 </style>

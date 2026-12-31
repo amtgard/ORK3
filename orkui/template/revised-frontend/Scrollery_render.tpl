@@ -410,7 +410,7 @@ foreach ($Scrolls as $scrollery_scan) {
                 <span class="sc-opt-label">Signature image</span>
                 <input type="file" id="sc-sigfile" accept="image/png" hidden>
                 <button type="button" class="sc-btn" id="sc-sigfile-pick">Upload Signature</button>
-                <button type="button" class="sc-btn" id="sc-sigfile-remove" hidden>Remove</button>
+                <button type="button" class="sc-btn ork-btn-danger-quiet" id="sc-sigfile-remove" hidden>Remove</button>
                 <?php if ($scrollery_sig_run !== ''): ?>
                 <p class="sc-opt-help">Use a PNG with a transparent background. It replaces the name on the signature line of <?= count($Scrolls) === 1 ? 'this scroll' : 'all ' . (int) count($Scrolls) . ' scrolls' ?> and is sized to fit. It is never uploaded: it stays in this browser for up to two hours so every batch of this run picks it up, then it is discarded. Remove clears it for the whole run.</p>
                 <?php else: ?>

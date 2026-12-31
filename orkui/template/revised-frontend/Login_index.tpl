@@ -97,8 +97,6 @@
 .lg-btn-primary {
 	width: 100%;
 	padding: 11px;
-	background: var(--ork-btn-primary-bg);
-	color: var(--ork-text-on-accent);
 	border: none;
 	border-radius: var(--ork-radius-md);
 	font-size: var(--ork-font-size-lg);
@@ -106,9 +104,6 @@
 	cursor: pointer;
 	transition: background 0.15s, transform 0.1s;
 	margin-top: 4px;
-}
-.lg-btn-primary:hover {
-	background: var(--ork-btn-primary-hover-bg);
 }
 .lg-btn-primary:active {
 	transform: scale(0.98);
@@ -118,7 +113,7 @@
 	align-items: center;
 	gap: 10px;
 	margin: 18px 0;
-	color: var(--ork-text-hint);
+	color: var(--ork-text-muted);
 	font-size: var(--ork-font-size-sm);
 }
 .lg-divider::before,
@@ -146,7 +141,7 @@
 }
 .lg-btn-oauth:hover {
 	background: var(--ork-surface-light);
-	border-color: var(--ork-text-hint);
+	border-color: var(--ork-border-strong);
 }
 .lg-btn-oauth img {
 	height: 22px;

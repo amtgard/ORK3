@@ -110,7 +110,7 @@ html[data-theme="dark"] .gp-kd-tile:hover { color:var(--ork-text); }
 						<div class="kn-ac-results" id="ap-player-results"></div>
 					</div>
 				</div>
-				<button class="ap-btn" id="ap-add-btn" disabled>
+				<button class="ap-btn ork-btn-success" id="ap-add-btn" disabled>
 					<i class="fas fa-plus"></i> Grant Admin
 				</button>
 			</div>
@@ -213,7 +213,7 @@ html[data-theme="dark"] .gp-kd-tile:hover { color:var(--ork-text); }
 			return '<div class="kn-ac-item" tabindex="-1" data-id="' + p.MundaneId
 				+ '" data-name="' + encodeURIComponent(p.Persona) + '">'
 				+ apEsc(p.Persona)
-				+ ' <span style="color:var(--ork-text-hint);font-size:var(--ork-font-size-xs)">(' + apEsc((p.KAbbr||'') + ':' + (p.PAbbr||'')) + ')</span></div>';
+				+ ' <span style="color:var(--ork-text-muted);font-size:var(--ork-font-size-xs)">(' + apEsc((p.KAbbr||'') + ':' + (p.PAbbr||'')) + ')</span></div>';
 		}).join('');
 		apResults.classList.add('kn-ac-open');
 	}

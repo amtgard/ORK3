@@ -84,7 +84,7 @@
 	align-items: center;
 	gap: 10px;
 	margin: 14px 0;
-	color: var(--ork-text-hint);
+	color: var(--ork-text-muted);
 	font-size: var(--ork-font-size-sm);
 }
 .fp-divider::before,
@@ -97,8 +97,6 @@
 .fp-btn {
 	width: 100%;
 	padding: 11px;
-	background: var(--ork-btn-primary-bg);
-	color: var(--ork-text-on-accent);
 	border: none;
 	border-radius: var(--ork-radius-md);
 	font-size: var(--ork-font-size-lg);
@@ -107,7 +105,6 @@
 	transition: background 0.15s;
 	margin-top: 20px;
 }
-.fp-btn:hover { background: var(--ork-btn-primary-hover-bg); }
 .fp-back {
 	display: block;
 	margin-top: 16px;

@@ -62,8 +62,6 @@
 .att-form-btn {
     width: 100%;
     padding: 8px;
-    background: var(--ork-report-fill);
-    color: var(--ork-text-on-accent);
     border: none;
     border-radius: var(--ork-radius-md);
     font-size: var(--ork-font-size-md);
@@ -126,10 +124,8 @@
     border: 1px solid var(--ork-border-dark); border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-md); cursor: pointer;
 }
 .att-edit-btn-save {
-    padding: 7px 16px; background: var(--ork-report-fill); color: var(--ork-text-on-accent);
-    border: none; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-md); font-weight: 600; cursor: pointer;
+    padding: 7px 16px; border: none; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-md); font-weight: 600; cursor: pointer;
 }
-.att-edit-btn-save:hover:not(:disabled) { background: var(--ork-report-fill-hover); }
 .att-edit-btn-save:disabled { opacity: 0.5; cursor: not-allowed; }
 /* Active-event banner: surfaced when an event is happening at this scope on
    the rendered date — nudges the user toward Event-attendance instead. */
@@ -149,11 +145,10 @@
 .att-event-nudge-btn {
     display: inline-flex; align-items: center; gap: 6px;
     padding: 6px 12px; border-radius: var(--ork-radius-md);
-    background: var(--ork-btn-bright-bg); color: var(--ork-text-on-accent);
     font-size: var(--ork-font-size-sm); font-weight: 600; text-decoration: none;
     transition: background 0.15s;
 }
-.att-event-nudge-btn:hover { background: var(--ork-btn-bright-bg); color: var(--ork-text-on-accent); text-decoration: none; }
+.att-event-nudge-btn:hover { text-decoration: none; }
 .att-event-nudge-btn i { font-size: var(--ork-font-size-xs); }
 /* =====================================================
    DARK MODE — Attendance form + edit modal (.att-*)

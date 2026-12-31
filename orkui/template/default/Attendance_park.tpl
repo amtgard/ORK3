@@ -54,7 +54,6 @@ $show_chart = $total > 0;
 <link rel="stylesheet" href="<?=HTTP_TEMPLATE?>default/style/attendance.css?v=<?=filemtime(DIR_TEMPLATE.'default/style/attendance.css')?>">
 <style>
 /* ── Attendance-specific styles ───────────────────── */
-.att-form-btn:hover:not(:disabled) { background: var(--ork-report-fill-hover); }
 .att-form-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .att-chart-card {
 	background: var(--ork-bg-inset);
@@ -92,7 +91,7 @@ $show_chart = $total > 0;
 	padding: 2px 12px;
 	cursor: default;
 	pointer-events: none;
-	color: var(--ork-text-hint);
+	color: var(--ork-text-muted);
 	font-size: var(--ork-font-size-xs);
 }
 /* ── Quick Add modal ──────────────────────────────── */
@@ -220,8 +219,6 @@ $show_chart = $total > 0;
 }
 .att-qa-add-btn {
 	padding: 5px 14px;
-	background: var(--ork-report-fill);
-	color: var(--ork-text-on-accent);
 	border: none;
 	border-radius: var(--ork-radius-md);
 	font-size: var(--ork-font-size-base);
@@ -229,7 +226,6 @@ $show_chart = $total > 0;
 	cursor: pointer;
 	white-space: nowrap;
 }
-.att-qa-add-btn:hover:not(:disabled) { background: var(--ork-report-fill-hover); }
 .att-qa-add-btn:disabled { opacity: 0.6; cursor: default; }
 .att-qa-done-mark { color: var(--ork-status-success); font-weight: 700; font-size: var(--ork-font-size-xl); }
 .att-qa-empty {

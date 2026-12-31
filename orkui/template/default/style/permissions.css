@@ -9,8 +9,7 @@
 .ap-row { display:flex; gap:12px; align-items:flex-end; flex-wrap:wrap; }
 .ap-field { display:flex; flex-direction:column; gap:5px; flex:1; min-width:180px; }
 .ap-field label { font-size:var(--ork-font-size-xs); font-weight:700; color:var(--rp-text-muted); text-transform:uppercase; letter-spacing:.05em; }
-.ap-btn { height:34px; padding:0 18px; border-radius:var(--ork-radius-md); font-size:var(--ork-font-size-base); font-weight:600; cursor:pointer; border:none; display:inline-flex; align-items:center; gap:6px; white-space:nowrap; background:var(--rp-accent); color:var(--ork-text-on-accent); font-family:inherit; }
-.ap-btn:hover { background:var(--rp-accent-dark); }
+.ap-btn { height:34px; padding:0 18px; border-radius:var(--ork-radius-md); font-size:var(--ork-font-size-base); font-weight:600; cursor:pointer; border:none; display:inline-flex; align-items:center; gap:6px; white-space:nowrap; font-family:inherit; }
 .ap-btn:disabled { opacity:.5; cursor:not-allowed; }
 .ap-feedback { font-size:var(--ork-font-size-base); font-weight:600; margin-top:10px; display:none; }
 .ap-feedback.ok { color:var(--rp-accent); }
@@ -31,9 +30,7 @@
 .ap-role { display:inline-block; padding:2px 8px; border-radius:var(--ork-radius-xl); font-size:var(--ork-font-size-xs); font-weight:700; letter-spacing:.04em; text-transform:uppercase; }
 .ap-role-admin { background:var(--ork-bg-danger-soft); color:var(--ork-badge-red-text); }
 /* Delete button */
-.ap-del { background:none; border:1px solid var(--ork-line-danger-soft); color:var(--ork-red-danger); border-radius:var(--ork-radius-sm); padding:3px 10px; font-size:var(--ork-font-size-sm); cursor:pointer; font-family:inherit; }
-.ap-del:hover { background:var(--ork-alert-danger-bg); }
-.ap-del.ap-del-confirm { background:var(--ork-red-danger); color:var(--ork-text-on-accent); border-color:var(--ork-red-danger); }
+.ap-del { border:1px solid var(--ork-line-danger-soft); border-radius:var(--ork-radius-sm); padding:3px 10px; font-size:var(--ork-font-size-sm); cursor:pointer; font-family:inherit; }
 /* Empty states */
 .ap-empty { padding:28px; text-align:center; color:var(--rp-text-hint); font-size:var(--ork-font-size-base); }
 .ap-empty i { font-size:var(--ork-font-size-3xl); display:block; width:auto; margin-bottom:8px; opacity:.4; }
@@ -42,5 +39,3 @@
 html[data-theme="dark"] .ap-table td { color:var(--ork-text-secondary); }
 html[data-theme="dark"] .ap-table tr:hover td { background:var(--ork-bg-tertiary); }
 html[data-theme="dark"] .ap-explainer { background:var(--ork-alert-success-bg); border-color:var(--ork-alert-success-border); color:var(--ork-text-secondary); }
-html[data-theme="dark"] .ap-del:hover { background:var(--ork-wash-red); }
-html[data-theme="dark"] .ap-del.ap-del-confirm { background:var(--ork-btn-danger-bg); border-color:var(--ork-btn-danger-bg); }

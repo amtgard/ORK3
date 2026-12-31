@@ -54,11 +54,11 @@ html[data-theme="dark"] .rp-main .dataTables_wrapper .dataTables_length select:f
 }
 html[data-theme="dark"] .rp-main .dataTables_wrapper .dataTables_filter label,
 html[data-theme="dark"] .rp-main .dataTables_wrapper .dataTables_length label { color: var(--ork-text-muted); }
-html[data-theme="dark"] .rp-main .dataTables_wrapper .dataTables_info { color: var(--ork-text-lighter); }
+html[data-theme="dark"] .rp-main .dataTables_wrapper .dataTables_info { color: var(--ork-text-muted); }
 html[data-theme="dark"] .rp-main .dataTables_wrapper .dataTables_paginate .paginate_button { background: var(--ork-bg-tertiary) !important; border-color: var(--ork-border) !important; color: var(--ork-text-secondary) !important; }
 html[data-theme="dark"] .rp-main .dataTables_wrapper .dataTables_paginate .paginate_button:hover { background: var(--ork-surface-hover) !important; border-color: var(--ork-border-strong) !important; color: var(--ork-text-strong) !important; }
 html[data-theme="dark"] .rp-main .dataTables_wrapper .dataTables_paginate .paginate_button.disabled,
-html[data-theme="dark"] .rp-main .dataTables_wrapper .dataTables_paginate .paginate_button.disabled:hover { background: var(--ork-card-bg) !important; border-color: var(--ork-border) !important; color: var(--ork-text-lighter) !important; }
+html[data-theme="dark"] .rp-main .dataTables_wrapper .dataTables_paginate .paginate_button.disabled:hover { background: var(--ork-card-bg) !important; border-color: var(--ork-border) !important; color: var(--ork-text-muted) !important; }
 html[data-theme="dark"] .rp-main table.dataTable thead th { background: var(--ork-bg-tertiary); color: var(--ork-text-strong); border-color: var(--ork-border); }
 html[data-theme="dark"] .rp-main table.dataTable thead th:hover { background: var(--ork-surface-hover); }
 html[data-theme="dark"] .rp-main table.dataTable tbody td { border-color: var(--ork-border); color: var(--ork-text-secondary); }

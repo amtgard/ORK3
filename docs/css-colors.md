@@ -14,18 +14,17 @@ A rule that uses variables is already right in dark mode. Do not write a `html[d
 |---|---|
 | Page, card, nested panel | `--ork-bg`, `--ork-card-bg`, `--ork-bg-inset` |
 | Header bands, hover | `--ork-bg-secondary`, `--ork-surface-hover` |
-| Text, from strongest to faintest | `--ork-text-strong`, `--ork-text`, `--ork-text-secondary`, `--ork-text-muted`, `--ork-text-lighter` |
+| Text, from strongest to faintest | `--ork-text-strong`, `--ork-text`, `--ork-text-secondary`, `--ork-text-muted` |
 | Text on a filled button or pill | `--ork-text-on-accent` |
 | Outer edge, line inside a card, form field | `--ork-border`, `--ork-divider`, `--ork-input-border` |
 | Links, selected pill, focus outline | `--ork-link`, `--ork-accent`, `--ork-focus-ring` |
-| Buttons | `--ork-btn-primary-bg`, `--ork-btn-secondary-bg`, `--ork-btn-danger-bg`, each with a `-hover-bg` version |
+| Buttons | No variable: give the button a class from [`buttons.css`](../orkui/template/default/style/buttons.css). See "Buttons" below |
 | Status words and icons on a normal surface | `--ork-status-success`, `-warning`, `-danger`, `-info` |
 | Message boxes | `--ork-alert-success-bg`, `-border`, `-text`, and the same for `warning`, `danger`, `info` |
 | Edges of pale coloured boxes | `--ork-line-info`, `--ork-line-success`, `--ork-line-danger`, `--ork-line-danger-soft` |
 | Text in a pale blue box, hovered blue links | `--ork-text-info` |
 | Quiet red box, deep blue fill, image backdrop | `--ork-bg-danger-soft`, `--ork-bg-navy`, `--ork-bg-backdrop` |
 | Tooltips | `--ork-tip-bg`, `--ork-tip-text` |
-| Green, bright blue and teal buttons with white text | `--ork-btn-success-bg`, `--ork-btn-bright-bg`, `--ork-btn-teal-bg` |
 | On/off switches | `--ork-toggle-on`, `--ork-toggle-off`, `--ork-toggle-knob` |
 | Edge of a focused form field | `--ork-input-focus` |
 | Green icon buttons | `--ork-success-bright` |
@@ -37,6 +36,20 @@ A rule that uses variables is already right in dark mode. Do not write a `html[d
 | Text over a picture or dark band | `--ork-on-dark`, `-soft`, `-muted`, `-faint` |
 | Light glass over a picture or dark band | `--ork-glass-faint`, `--ork-glass`, `-strong`, `-solid`, edges `--ork-glass-line`, `-strong` |
 | Darkening | `--ork-shade`, `--ork-shade-strong`, `--ork-scrim` (page behind a dialog), `--ork-scrim-strong` |
+
+## Buttons
+
+`buttons.css` sets the colour of every button by what it does. Add one of these classes and do not write button colours anywhere else.
+
+| Colour | Class | For |
+|---|---|---|
+| Blue | `ork-btn-primary` | Add, Create, Search, Run, Sign in, Next, Print, OK |
+| Green | `ork-btn-success` | Save, Submit, Update, Grant, Publish, Restore |
+| Solid red | `ork-btn-danger` | The step that deletes, revokes, merges or suspends |
+| Red outline | `ork-btn-danger-quiet` | Clear, Remove, Reset, or a button that only opens the confirm step |
+| Grey | `ork-btn-neutral` | Cancel, Close, Back |
+
+On a page with no button class of its own, add `ork-btn` for the size: `class="ork-btn ork-btn-success"`. Selected tabs, filters and pills keep their own colours.
 
 ## Adding a theme
 

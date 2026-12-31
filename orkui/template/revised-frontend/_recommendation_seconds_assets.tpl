@@ -22,7 +22,7 @@
 .rs-second{font-size:var(--ork-font-size-sm);color:var(--ork-text-secondary);display:flex;align-items:center;gap:6px;flex-wrap:wrap;position:relative;min-width:0;overflow-wrap:anywhere;word-break:break-word}
 .rs-second .rs-supporter{font-weight:600;color:var(--ork-text)}
 .rs-second .rs-notes{color:var(--ork-text-muted);font-style:italic;min-width:0;overflow-wrap:anywhere;word-break:break-word}
-.rs-second .rs-notes-empty{color:var(--ork-text-hint);font-style:italic;font-size:var(--ork-font-size-xs)}
+.rs-second .rs-notes-empty{color:var(--ork-text-muted);font-style:italic;font-size:var(--ork-font-size-xs)}
 /* Keep edit + withdraw together as a unit when wrapping */
 .rs-second .rs-second-actions{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
 
@@ -92,7 +92,7 @@ html[data-theme="dark"] .rs-textarea { background: var(--ork-card-bg); }
 			<div class="pn-form-error" id="rs-second-error" style="display:none"></div>
 			<p class="rs-modal-context" id="rs-second-context"></p>
 			<div class="pn-rec-field">
-				<label for="rs-second-notes">Supporting Notes <span style="color:var(--ork-text-hint);font-weight:400;font-size:var(--ork-font-size-xs)">(optional)</span></label>
+				<label for="rs-second-notes">Supporting Notes <span style="color:var(--ork-text-muted);font-weight:400;font-size:var(--ork-font-size-xs)">(optional)</span></label>
 				<textarea id="rs-second-notes" maxlength="400" rows="4" placeholder="Add anything you'd like the awarding officer to know about why you support this recommendation." class="rs-textarea"></textarea>
 				<span class="pn-char-count" id="rs-second-char-count">400 characters remaining</span>
 			</div>
@@ -124,7 +124,7 @@ html[data-theme="dark"] .rs-textarea { background: var(--ork-card-bg); }
 		</div>
 		<div class="pn-modal-footer">
 			<button class="pn-btn pn-btn-secondary" id="rs-edit-reason-cancel" type="button">Cancel</button>
-			<button class="pn-btn pn-btn-primary" id="rs-edit-reason-submit" type="button"><i class="fas fa-save"></i> Save Changes</button>
+			<button class="pn-btn pn-btn-primary ork-btn-success" id="rs-edit-reason-submit" type="button"><i class="fas fa-save"></i> Save Changes</button>
 		</div>
 	</div>
 </div>

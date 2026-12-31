@@ -184,8 +184,7 @@ if (!function_exists('cp_track_chip')) {
 
 /* Published mode: Grant / Skip */
 .cp-grant-actions { display: flex; gap: 6px; justify-content: flex-end; }
-.cp-btn-grant { background: var(--ork-btn-success-bg); color: var(--ork-text-on-accent); border: none; padding: 5px 12px; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-sm); font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; transition: background .1s; }
-.cp-btn-grant:hover { background: var(--ork-btn-success-hover-bg); }
+.cp-btn-grant { border: none; padding: 5px 12px; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-sm); font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; transition: background .1s; }
 .cp-btn-skip  { background: var(--ork-bg-secondary); color: var(--ork-text-muted); border: 1px solid var(--ork-border-dark); padding: 5px 10px; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-sm); font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; transition: background .1s; }
 .cp-btn-skip:hover  { background: var(--ork-btn-secondary-hover-bg); color: var(--ork-text-secondary); }
 .cp-award-row.cp-granted { opacity: .6; }
@@ -210,7 +209,7 @@ if (!function_exists('cp_track_chip')) {
 .cp-cell-recipient .cp-award-park { font-weight: 400; font-size: var(--ork-font-size-xs); letter-spacing: .2px; flex-shrink: 0; }
 .cp-award-line2 { display: flex; align-items: center; gap: 5px; color: var(--ork-text-secondary); font-size: var(--ork-font-size-base); min-width: 0; flex-wrap: wrap; }
 .cp-award-name-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex-shrink: 1; }
-.cp-note-btn { background: none; border: none; cursor: pointer; color: var(--ork-text-hint); font-size: var(--ork-font-size-sm); padding: 0 2px; flex-shrink: 0; line-height: 1; transition: color .15s; }
+.cp-note-btn { background: none; border: none; cursor: pointer; color: var(--ork-text-muted); font-size: var(--ork-font-size-sm); padding: 0 2px; flex-shrink: 0; line-height: 1; transition: color .15s; }
 .cp-note-btn:hover { color: var(--ork-text-secondary); }
 #cp-note-popup { position: fixed; background: var(--ork-tip-bg); color: var(--ork-tip-text); font-size: var(--ork-font-size-sm); line-height: 1.55; border-radius: var(--ork-radius-md); padding: 10px 12px; max-width: 280px; z-index: var(--z-modal-top); box-shadow: var(--ork-shadow-float); display: none; }
 #cp-note-popup-text { white-space: pre-wrap; word-break: break-word; display: block; }
@@ -254,8 +253,8 @@ html[data-theme="dark"] .cp-award-row-main:has(+ .cp-award-row-expand.open) { ba
 .cp-notes-area { width: 100%; border: 1px solid var(--ork-input-border); border-radius: var(--ork-radius-md); padding: 7px 10px; font-size: var(--ork-font-size-base); resize: vertical; min-height: 60px; box-sizing: border-box; }
 .cp-pubcomment-wrap .cp-notes-area { border-color: var(--ork-alert-success-border); box-shadow: 0 0 0 1px color-mix(in srgb, var(--ork-success-bright) 25%, transparent); }
 .cp-notes-area.cp-notes-internal { border-color: var(--ork-alert-warning-border); box-shadow: 0 0 0 1px color-mix(in srgb, var(--ork-star) 25%, transparent); }
-button.cp-btn-primary.cp-row-save { background: var(--ork-btn-bright-bg); border-color: var(--ork-btn-bright-bg); color: var(--ork-text-on-accent); }
-button.cp-btn-primary.cp-row-save.is-saved { background: var(--ork-btn-success-bg); border-color: var(--ork-btn-success-bg); }
+/* Nothing left to save: pale, so the solid green Save stands out when there is */
+button.cp-btn-primary.cp-row-save.is-saved { background: var(--ork-alert-success-bg); border: 1px solid var(--ork-alert-success-border); color: var(--ork-alert-success-text); }
 .cp-pc-label-row { display: flex; align-items: center; gap: 8px; }
 .cp-rec-hint-btn { background: none; border: none; padding: 0; cursor: pointer; font-size: var(--ork-font-size-sm); color: var(--ork-blue-link); line-height: 1; }
 .cp-rec-hint-btn:hover { text-decoration: underline; }
@@ -294,7 +293,7 @@ button.cp-btn-primary.cp-row-save.is-saved { background: var(--ork-btn-success-b
 .cp-reorder-btn:hover { background: var(--ork-surface-hover); color: var(--ork-text-secondary); }
 
 /* Empty */
-.cp-award-empty { text-align: center; padding: 36px 24px; color: var(--ork-text-hint); font-size: var(--ork-font-size-md); }
+.cp-award-empty { text-align: center; padding: 36px 24px; color: var(--ork-text-muted); font-size: var(--ork-font-size-md); }
 
 /* Rank pill picker (ad-hoc Add Award modal) — .cp-rank-pills/.cp-rank-pill live in the
    shared court-planner.css (Task 8 moved them there so Court_record.tpl's rank popover
@@ -304,7 +303,7 @@ button.cp-btn-primary.cp-row-save.is-saved { background: var(--ork-btn-success-b
 /* Rec list */
 /* Rec modal redesign */
 .cp-rm-search-wrap { position: relative; margin-bottom: 10px; }
-.cp-rm-search-wrap i { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--ork-text-hint); font-size: var(--ork-font-size-base); pointer-events: none; }
+.cp-rm-search-wrap i { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--ork-text-muted); font-size: var(--ork-font-size-base); pointer-events: none; }
 .cp-rm-search { width: 100%; padding: 8px 10px 8px 32px; border: 1px solid var(--ork-border-dark); border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-base); box-sizing: border-box; outline: none; }
 .cp-rm-search:focus { border-color: var(--ork-focus-ring); box-shadow: var(--ork-shadow-focus-wide); }
 .cp-rm-meta { font-size: var(--ork-font-size-sm); color: var(--ork-text-muted); margin-bottom: 10px; }
@@ -351,7 +350,7 @@ button.cp-btn-primary.cp-row-save.is-saved { background: var(--ork-btn-success-b
 .cp-rm-cantadd { display: inline-flex; align-items: center; justify-content: center; padding: 0; width: 20px; height: 20px; border-radius: 50%; font-size: var(--ork-font-size-xs); }
 .cp-rm-check { width: 20px; height: 20px; border-radius: 50%; background: var(--ork-btn-primary-bg); color: var(--ork-text-on-accent); display: none; align-items: center; justify-content: center; font-size: var(--ork-font-size-xs); order: 2; }
 .cp-rm-row.selected .cp-rm-check { display: flex; }
-.cp-rm-empty { text-align: center; padding: 28px 16px; color: var(--ork-text-hint); font-size: var(--ork-font-size-base); }
+.cp-rm-empty { text-align: center; padding: 28px 16px; color: var(--ork-text-muted); font-size: var(--ork-font-size-base); }
 /* A FLEX CHILD, not absolutely positioned. .cp-rm-check is a flex child that
    lands at the right-hand end of the row, so an absolute trash at right:8px
    sat on top of it -- but only on .selected rows, because the check is
@@ -497,7 +496,7 @@ button.cp-btn-primary.cp-row-save.is-saved { background: var(--ork-btn-success-b
 /* citation density */
 .cp-script-cite { padding: 10px 0; border-bottom: 1px solid var(--ork-divider); }
 .cp-script-cite-head { font-size: var(--ork-font-size-md); line-height: 1.4; }
-.cp-script-cite-num { color: var(--ork-text-hint); font-size: var(--ork-font-size-sm); }
+.cp-script-cite-num { color: var(--ork-text-muted); font-size: var(--ork-font-size-sm); }
 .cp-script-cite-recip { font-weight: 700; }
 .cp-script-cite-award { color: var(--ork-text); }
 .cp-script-cite-text { margin-top: 4px; color: var(--ork-text); line-height: 1.5; }
@@ -531,7 +530,7 @@ button.cp-btn-primary.cp-row-save.is-saved { background: var(--ork-btn-success-b
 .cp-sheet-record { width: 100%; border-collapse: collapse; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: var(--ork-font-size-sm); font-variant-numeric: tabular-nums; }
 .cp-sheet-record th { text-align: left; font-size: var(--ork-font-size-2xs); letter-spacing: .06em; text-transform: uppercase; color: var(--ork-text-secondary); border-bottom: 1.5px solid var(--ork-text); padding: 4px 6px; }
 .cp-sheet-record td { padding: 6px; border-bottom: 1px solid var(--ork-divider); height: 1.6em; vertical-align: bottom; }
-.cp-rec-num { width: 26px; color: var(--ork-text-hint); }
+.cp-rec-num { width: 26px; color: var(--ork-text-muted); }
 .cp-rec-box { width: 22px; text-align: center; font-size: var(--ork-font-size-md); }
 .cp-rec-rank { width: 46px; }
 .cp-rec-recip { font-weight: 700; }
@@ -546,7 +545,7 @@ button.cp-btn-primary.cp-row-save.is-saved { background: var(--ork-btn-success-b
 .cp-rule-sm { width: 40px; }
 .cp-rule-full { width: 88%; }
 .cp-rec-sep td { font-size: var(--ork-font-size-2xs); letter-spacing: .08em; font-weight: 700; color: var(--ork-text-secondary); border-bottom: 1.5px solid var(--ork-text); padding-top: 14px; }
-.cp-rec-citelabel { font-size: var(--ork-font-size-3xs); text-transform: uppercase; letter-spacing: .06em; color: var(--ork-text-hint); }
+.cp-rec-citelabel { font-size: var(--ork-font-size-3xs); text-transform: uppercase; letter-spacing: .06em; color: var(--ork-text-muted); }
 .cp-rec-walkon td, .cp-rec-walkon-cite td { border-bottom: none; height: 1.9em; }
 html[data-theme="dark"] .cp-sheet-record th { border-bottom-color: var(--ork-input-border); }
 html[data-theme="dark"] .cp-rule { border-bottom-color: var(--ork-input-border); }
@@ -557,7 +556,7 @@ html[data-theme="dark"] .cp-rule { border-bottom-color: var(--ork-input-border);
 .cp-prep-head { font-size: var(--ork-font-size-base); text-transform: uppercase; letter-spacing: .08em; color: var(--ork-text-secondary); margin: 16px 0 6px; padding-bottom: 4px; border-bottom: 1.5px solid var(--ork-text); background: none; border-radius: 0; }
 .cp-prep-group { margin-bottom: 12px; break-inside: avoid; }
 .cp-prep-group h4 { font-size: var(--ork-font-size-base); margin: 8px 0 2px; background: none; border: none; padding: 0; border-radius: 0; }
-.cp-prep-group h4 span { color: var(--ork-text-hint); font-weight: 400; }
+.cp-prep-group h4 span { color: var(--ork-text-muted); font-weight: 400; }
 .cp-prep-status { color: var(--ork-text-muted); font-size: var(--ork-font-size-xs); }
 html[data-theme="dark"] .cp-prep-head { border-bottom-color: var(--ork-input-border); }
 /* Court Cards: a 4 x 3.5 in card, six to a Letter page (2 x 3), laid out in physical
@@ -710,7 +709,7 @@ html[data-theme="dark"] .cp-script-cite-text { color: var(--ork-text-strong); }
 }
 .cp-list-toolbar-label,
 .cp-sidebar-rail-label {
-    font-size: var(--ork-font-size-2xs); font-weight: 700; color: var(--ork-text-hint);
+    font-size: var(--ork-font-size-2xs); font-weight: 700; color: var(--ork-text-muted);
     text-transform: uppercase; letter-spacing: .08em;
 }
 .cp-list-toolbar-spacer { flex: 1 1 auto; min-width: 4px; }
@@ -798,7 +797,7 @@ button#cp-expand-all i { font-size: var(--ork-font-size-2xs); }
 .cp-cell-num    { font-variant-numeric: tabular-nums; font-size: var(--cp-row-num, 12px); text-align: right; padding-right: 2px; font-weight: 600; }
 .cp-cell-recipient { display: flex; align-items: baseline; gap: 6px; min-width: 0; font-weight: 700; color: var(--ork-text); overflow: hidden; }
 .cp-cell-recipient .cp-recipient-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.cp-cell-recipient .cp-note-btn      { background: none; border: none; cursor: pointer; color: var(--ork-text-hint); font-size: var(--ork-font-size-xs); padding: 0; flex-shrink: 0; line-height: 1; transition: color .15s; }
+.cp-cell-recipient .cp-note-btn      { background: none; border: none; cursor: pointer; color: var(--ork-text-muted); font-size: var(--ork-font-size-xs); padding: 0; flex-shrink: 0; line-height: 1; transition: color .15s; }
 .cp-cell-recipient .cp-note-btn:hover { color: var(--ork-text-secondary); }
 .cp-cell-award   { color: var(--ork-text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: flex; align-items: baseline; gap: 4px; min-width: 0; }
 .cp-cell-award .cp-award-name-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
@@ -887,7 +886,7 @@ html[data-theme="dark"] {
     font-size: var(--ork-font-size-sm); color: var(--ork-text); text-align: left;
 }
 .cp-track-menu[hidden] { display: none; }
-.cp-track-menu-head { font-size: var(--ork-font-size-2xs); font-weight: 700; text-transform: uppercase; letter-spacing: .07em; color: var(--ork-text-hint); padding: 4px 8px 2px; }
+.cp-track-menu-head { font-size: var(--ork-font-size-2xs); font-weight: 700; text-transform: uppercase; letter-spacing: .07em; color: var(--ork-text-muted); padding: 4px 8px 2px; }
 .cp-track-opt { display: flex; align-items: flex-start; gap: 8px; padding: 6px 8px; border-radius: var(--ork-radius-sm); cursor: pointer; outline: none; }
 .cp-track-opt:hover, .cp-track-opt:focus { background: var(--ork-surface-hover); }
 .cp-track-opt:focus-visible { box-shadow: inset 0 0 0 2px var(--ork-input-focus); }
@@ -1022,7 +1021,6 @@ html[data-theme="dark"] .cp-print-bar-close:hover { color: var(--ork-alert-info-
 
 /* ----- Sidebar collapse ----- */
 .cp-sidebar { width: 220px; flex-shrink: 0; transition: width .22s ease; position: relative; }
-@media (max-width: 768px) { .cp-sidebar { width: 100%; } }
 .cp-sidebar-rail {
     display: flex; align-items: center; justify-content: space-between;
     margin-bottom: 8px; padding: 0 2px;
@@ -1050,10 +1048,28 @@ html[data-theme="dark"] .cp-print-bar-close:hover { color: var(--ork-alert-info-
 .cp-body.cp-sidebar-collapsed .cp-sidebar-collapse-btn .cp-side-arrow-collapse { display: none; }
 .cp-body.cp-sidebar-collapsed .cp-sidebar-collapse-btn .cp-side-arrow-expand   { display: inline-block; }
 
+/* Phones: the tools sit above the awards list, as one "Tools" bar that opens
+   and closes. The button is stretched over the whole bar to make it easy to tap. */
+@media (max-width: 768px) {
+    .cp-sidebar,
+    .cp-body.cp-sidebar-collapsed .cp-sidebar { width: 100%; }
+    .cp-sidebar-rail,
+    .cp-body.cp-sidebar-collapsed .cp-sidebar-rail {
+        position: relative; justify-content: space-between; min-height: 44px; padding: 0 8px 0 14px;
+        background: var(--ork-card-bg); border: 1px solid var(--ork-divider); border-radius: var(--ork-radius-lg);
+    }
+    .cp-body.cp-sidebar-collapsed .cp-sidebar-rail { margin-bottom: 0; }
+    .cp-body.cp-sidebar-collapsed .cp-sidebar-rail-label { display: inline; }
+    .cp-sidebar-rail-label { font-size: var(--ork-font-size-sm); color: var(--ork-text-secondary); }
+    .cp-sidebar-collapse-btn { border: none; background: none; }
+    .cp-sidebar-collapse-btn::before { content: ""; position: absolute; inset: 0; }
+    .cp-sidebar-collapse-btn i { transform: rotate(90deg); }
+}
+
 /* ----- Error box + section-header reusable bits ----- */
 .cp-h2-icon   { color: var(--ork-text-secondary); margin-right: 6px; }
 .cp-count     { font-size: var(--ork-font-size-base); color: var(--ork-text-muted); font-weight: 400; }
-.cp-btn-danger-inline { background: var(--ork-alert-danger-bg) !important; border: 1px solid var(--ork-alert-danger-border) !important; color: var(--ork-status-danger) !important; }
+.cp-btn-danger-inline { border: 1px solid var(--ork-alert-danger-border) !important; }
 /* Item 13: a guarded action on a resolved row is DISABLED, not merely dimmed with the
    row. Style the disabled state so it reads as unavailable rather than broken; its
    data-tip (swapped in cpSyncRowGuards) says why. */
@@ -1061,7 +1077,7 @@ html[data-theme="dark"] .cp-print-bar-close:hover { color: var(--ork-alert-info-
 
 /* ----- About-card pills & legend (light mode defaults) ----- */
 .cp-about-body { font-size: var(--ork-font-size-sm); line-height: 1.55; color: var(--ork-text-secondary); }
-.cp-about-section { font-size: var(--ork-font-size-xs); font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--ork-text-hint); margin-bottom: 6px; }
+.cp-about-section { font-size: var(--ork-font-size-xs); font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--ork-text-muted); margin-bottom: 6px; }
 .cp-about-flow { display: flex; align-items: center; gap: 5px; margin-bottom: 12px; flex-wrap: wrap; }
 .cp-about-arrow { color: var(--ork-border-dark); font-size: var(--ork-font-size-2xs); }
 .cp-about-list { margin: 0 0 12px; padding-left: 14px; }
@@ -1083,14 +1099,14 @@ html[data-theme="dark"] .cp-print-bar-close:hover { color: var(--ork-alert-info-
 /* ----- Dark-mode pre-emptive overrides ----- */
 /* New spreadsheet surfaces */
 html[data-theme="dark"] .cp-density-seg button:hover { background: var(--ork-surface-hover); }
-html[data-theme="dark"] .cp-cell-chevron   { color: var(--ork-text-lighter); }
+html[data-theme="dark"] .cp-cell-chevron   { color: var(--ork-text-muted); }
 html[data-theme="dark"] .cp-sidebar-collapse-btn:hover { background: var(--ork-surface-hover); }
 /* Collapsed rail: the state rule re-sizes the button at higher specificity, so restate
    the dark palette at that specificity or the chevron reads as a light-grey box. */
 html[data-theme="dark"] .cp-body.cp-sidebar-collapsed .cp-sidebar-collapse-btn { color: var(--ork-text-secondary); }
 
 /* Status bar + section heading */
-html[data-theme="dark"] .cp-status-sep { color: var(--ork-text-lighter); }
+html[data-theme="dark"] .cp-status-sep { color: var(--ork-text-muted); }
 html[data-theme="dark"] #cp-award-count { color: var(--ork-text-muted) !important; }
 
 /* Sidebar cards */
@@ -1100,7 +1116,7 @@ html[data-theme="dark"] .cp-sb-sort-btn:hover,
 html[data-theme="dark"] .cp-sidebar-card hr { border-top-color: var(--ork-divider) !important; }
 
 /* About card content */
-html[data-theme="dark"] .cp-about-arrow { color: var(--ork-text-lighter); }
+html[data-theme="dark"] .cp-about-arrow { color: var(--ork-text-muted); }
 
 /* Type chips in spreadsheet rows — same softening */
 html[data-theme="dark"] .cp-type-note       { background: transparent; }
@@ -1119,30 +1135,26 @@ html[data-theme="dark"] .cp-reorder-btn:hover { background: var(--ork-surface-ho
 
 /* Buttons */
 html[data-theme="dark"] .cp-btn-skip:hover { color: var(--ork-text-strong); }
-html[data-theme="dark"] .cp-btn-grant:hover { background: var(--ork-badge-green-bg); }
-
 /* .cp-rank-pill-selected dark rule lives in the shared court-planner.css. */
 
 /* Recommendation modal */
 html[data-theme="dark"] .cp-rm-search { background: var(--ork-input-bg); }
-html[data-theme="dark"] .cp-rm-search::placeholder { color: var(--ork-text-lighter); }
+html[data-theme="dark"] .cp-rm-search::placeholder { color: var(--ork-text-muted); }
 html[data-theme="dark"] .cp-rm-list { background: var(--ork-card-bg); }
 html[data-theme="dark"] .cp-rm-row.selected { background: var(--ork-wash-blue); }
 html[data-theme="dark"] .cp-rm-row.selected::before { background: var(--ork-link); }
 html[data-theme="dark"] .cp-rm-row.already { opacity: .55; }
-html[data-theme="dark"] .cp-rm-sep     { color: var(--ork-text-lighter); }
+html[data-theme="dark"] .cp-rm-sep     { color: var(--ork-text-muted); }
 html[data-theme="dark"] .cp-rm-snooze-chip { background: var(--ork-glass); }
 
 /* Expand area inner controls */
 html[data-theme="dark"] .cp-notes-area   { background: var(--ork-bg-secondary); }
-html[data-theme="dark"] .cp-notes-area::placeholder { color: var(--ork-text-lighter); }
+html[data-theme="dark"] .cp-notes-area::placeholder { color: var(--ork-text-muted); }
 html[data-theme="dark"] .cp-artisan-row { color: var(--ork-text-secondary); }
 html[data-theme="dark"] .cp-maker-ac    { background: var(--ork-input-bg) !important; border-color: var(--ork-input-border) !important; color: var(--ork-text-strong) !important; }
-html[data-theme="dark"] .cp-maker-ac::placeholder { color: var(--ork-text-lighter); }
+html[data-theme="dark"] .cp-maker-ac::placeholder { color: var(--ork-text-muted); }
 
 /* Error inline */
-html[data-theme="dark"] .cp-btn-danger-inline { background: var(--ork-wash-red) !important; border-color: var(--ork-line-danger) !important; }
-
 /* ============================================================
    STAGE / FINALIZE — Court Planner v3 (spec §6)
    ============================================================ */
@@ -1152,8 +1164,7 @@ html[data-theme="dark"] .cp-btn-danger-inline { background: var(--ork-wash-red) 
 .cp-prev-banner.show { display: flex; }
 .cp-prev-banner i.cp-pb-icon { font-size: var(--ork-font-size-2xl); color: var(--ork-link); flex-shrink: 0; }
 .cp-prev-banner .cp-pb-text { flex: 1; min-width: 0; line-height: 1.45; }
-.cp-prev-banner .cp-pb-btn { background: var(--ork-btn-primary-bg); color: var(--ork-text-on-accent); border: none; padding: 7px 14px; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-base); font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
-.cp-prev-banner .cp-pb-btn:hover { background: var(--ork-btn-primary-hover-bg); }
+.cp-prev-banner .cp-pb-btn { border: none; padding: 7px 14px; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-base); font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
 .cp-prev-banner .cp-pb-dismiss { background: none; border: none; color: var(--ork-alert-info-border); cursor: pointer; font-size: var(--ork-font-size-xl); padding: 2px 4px; flex-shrink: 0; }
 .cp-prev-banner .cp-pb-dismiss:hover { color: var(--ork-link); }
 html[data-theme="dark"] .cp-prev-banner { color: var(--ork-alert-info-text); }
@@ -1175,7 +1186,7 @@ html[data-theme="dark"] .cp-award-row.cp-staged .cp-aw-badge { background: var(-
 .cp-award-drag:active { cursor: grabbing; }
 .cp-list-published .cp-award-drag { display: none; }
 .cp-award-row.cp-cp-dragging { opacity: .5; background: var(--ork-alert-info-bg) !important; }
-html[data-theme="dark"] .cp-award-drag { color: var(--ork-text-lighter); }
+html[data-theme="dark"] .cp-award-drag { color: var(--ork-text-muted); }
 html[data-theme="dark"] .cp-award-drag:hover { color: var(--ork-text-muted); }
 html[data-theme="dark"] .cp-award-row.cp-cp-dragging { background: var(--ork-surface-hover) !important; }
 
@@ -1236,10 +1247,10 @@ html[data-theme="dark"] .cp-award-row.cp-cp-dragging { background: var(--ork-sur
     padding: var(--cp-row-py, 6px) var(--cp-row-px, 12px);
     font-size: var(--cp-row-font, 13px);
 }
-.cp-cn-row .cp-cell-order::before { content: ''; position: absolute; left: -12px; top: 0; bottom: 0; width: 3px; background: var(--ork-text-hint); }
+.cp-cn-row .cp-cell-order::before { content: ''; position: absolute; left: -12px; top: 0; bottom: 0; width: 3px; background: var(--ork-border-strong); }
 .cp-cn-main .cp-reorder-btns { gap: 0; }
 .cp-cn-main .cp-reorder-btn { width: 18px; height: 13px; font-size: 8px; }
-.cp-cn-row .cp-cn-mark { color: var(--ork-text-hint); font-size: var(--ork-font-size-sm); text-align: right; padding-right: 2px; }
+.cp-cn-row .cp-cn-mark { color: var(--ork-text-muted); font-size: var(--ork-font-size-sm); text-align: right; padding-right: 2px; }
 .cp-cn-body { min-width: 0; padding: 2px 0; grid-column: 3 / 5; }
 .cp-cn-type { grid-column: 5; }
 .cp-cn-main .cp-cn-actions { grid-column: 6 / -1; justify-content: flex-end; }
@@ -1257,12 +1268,12 @@ html[data-theme="dark"] .cp-award-row.cp-cp-dragging { background: var(--ork-sur
 .cp-cn-pill-x:hover, .cp-cn-pill-x:focus-visible { background: var(--ork-wash-blue); }
 .cp-cn-person-wrap { flex: 1 1 140px; min-width: 140px; }
 .cp-cn-people-box input#cp-cn-person { border: none; outline: none; box-shadow: none; width: 100%; padding: 4px 2px; background: transparent; }
-.cp-optional { font-weight: 400; color: var(--ork-text-hint); }
+.cp-optional { font-weight: 400; color: var(--ork-text-muted); }
 html[data-theme="dark"] .cp-cn-people-box { background: var(--ork-bg); }
 html[data-theme="dark"] .cp-cn-pill { background: var(--ork-wash-strong-blue); color: var(--ork-text-info); }
 .cp-cn-details { margin-top: 2px; font-size: var(--ork-font-size-sm); line-height: 1.45; color: var(--ork-text-secondary); white-space: pre-line; overflow-wrap: anywhere; }
 .cp-cn-actions { display: flex; align-items: center; gap: 2px; }
-.cp-cn-act { background: none; border: none; border-radius: var(--ork-radius-sm); width: 26px; height: 26px; color: var(--ork-text-hint); font-size: var(--ork-font-size-sm); cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; }
+.cp-cn-act { background: none; border: none; border-radius: var(--ork-radius-sm); width: 26px; height: 26px; color: var(--ork-text-muted); font-size: var(--ork-font-size-sm); cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; }
 .cp-cn-act:hover { background: var(--ork-surface-hover); color: var(--ork-text-secondary); }
 .cp-cn-act-danger:hover { color: var(--ork-status-danger); }
 .cp-cn-row.cp-cp-dragging { opacity: .5; background: var(--ork-alert-info-bg) !important; }
@@ -1413,7 +1424,7 @@ button.cp-view-tab {
 button.cp-view-tab:hover { color: var(--ork-text); background: var(--ork-surface-hover); }
 button.cp-view-tab[aria-selected="true"] { color: var(--ork-text); box-shadow: inset 0 -2px 0 var(--ork-blue-primary); }
 button.cp-view-tab .cp-count { margin-left: 5px; }
-button.cp-view-tab[aria-selected="false"] .cp-h2-icon { color: var(--ork-text-hint); }
+button.cp-view-tab[aria-selected="false"] .cp-h2-icon { color: var(--ork-text-muted); }
 /* The Order's header actions (adds, Court Script) belong to the Order tab only. They
    carry an inline display:flex, so the hide needs !important to win. */
 .cp-main-content[data-cp-view="resources"] .cp-section-header .cp-header-actions,
@@ -1488,7 +1499,7 @@ button.cp-rp-need-btn {
     font: inherit; font-size: var(--ork-font-size-sm); font-weight: 600; line-height: 1.3; cursor: pointer; white-space: nowrap;
 }
 button.cp-rp-need-btn:hover { border-color: var(--ork-text-warn); }
-button.cp-rp-need-btn.active { background: var(--ork-btn-warning-bg); border-color: var(--ork-btn-warning-bg); color: var(--ork-text-on-accent); }
+button.cp-rp-need-btn.active { background: var(--ork-fill-orange); border-color: var(--ork-fill-orange); color: var(--ork-text-on-accent); }
 button.cp-rp-need-btn:focus-visible, button.cp-rp-fchip:focus-visible { outline: 2px solid var(--ork-link); outline-offset: 2px; }
 .cp-rp-need-ok { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; color: var(--ork-text-secondary); }
 .cp-rp-need-ok i { color: var(--ork-badge-green-text); }
@@ -1503,7 +1514,7 @@ button.cp-rp-need-btn:focus-visible, button.cp-rp-fchip:focus-visible { outline:
 /* Shown while the heartbeat waits on an Order line's open expand panel. */
 .cp-rp-paused { margin: 0 0 8px; font-size: var(--ork-font-size-sm); color: var(--ork-text-muted); }
 .cp-rp-paused[hidden] { display: none; }
-.cp-rp-paused i { margin-right: 4px; color: var(--ork-text-hint); }
+.cp-rp-paused i { margin-right: 4px; color: var(--ork-text-muted); }
 /* The grid root takes programmatic focus (tabIndex -1) when a focused line leaves the
    filter; it should not draw a ring for a mouse user. */
 #cp-rp-root:focus:not(:focus-visible) { outline: none; }
@@ -1599,9 +1610,9 @@ button.cp-rp-maker:not(:disabled):hover { background: var(--ork-surface-hover); 
 .cp-rp-maker-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .cp-rp-maker-icon { font-size: var(--ork-font-size-2xs); color: var(--ork-mark-purple); flex-shrink: 0; }
 /* Unassigned is quiet where no artisan is needed; where one is, it is the gap to fill. */
-button.cp-rp-maker[data-state="empty"] { color: var(--ork-text-hint); font-weight: 500; border-style: dashed; }
+button.cp-rp-maker[data-state="empty"] { color: var(--ork-text-muted); font-weight: 500; border-style: dashed; }
 button.cp-rp-maker.cp-rp-maker-need { color: var(--ork-badge-orange-text); border-color: var(--ork-text-warn); }
-button.cp-rp-maker[data-state="auto"] { color: var(--ork-text-hint); font-weight: 400; font-style: italic; padding-left: 0; cursor: default; }
+button.cp-rp-maker[data-state="auto"] { color: var(--ork-text-muted); font-weight: 400; font-style: italic; padding-left: 0; cursor: default; }
 /* A pick or clear on its way to the server. */
 button.cp-rp-maker.cp-rp-maker-busy { opacity: .6; cursor: progress; }
 .cp-rp-row .cp-rp-smaker, .cp-rp-row .cp-rp-rmaker { display: flex; align-items: center; gap: 2px; }
@@ -1610,7 +1621,7 @@ button.cp-rp-maker-clear {
     display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
     width: 20px; height: 20px; min-height: 0; margin: 0; padding: 0;
     border: 1px solid transparent; border-radius: 50%; background: none; box-shadow: none;
-    color: var(--ork-text-hint); font-size: var(--ork-font-size-2xs); line-height: 1; cursor: pointer;
+    color: var(--ork-text-muted); font-size: var(--ork-font-size-2xs); line-height: 1; cursor: pointer;
 }
 button.cp-rp-maker-clear:hover, button.cp-rp-maker-clear:focus-visible { background: var(--ork-badge-red-bg); border-color: var(--ork-line-danger); color: var(--ork-status-danger); }
 /* The inline search that replaces the maker button while it is open. */
@@ -1622,7 +1633,7 @@ button.cp-rp-maker-clear:hover, button.cp-rp-maker-clear:focus-visible { backgro
     font-family: inherit; font-size: var(--ork-font-size-sm); font-weight: 500; line-height: 1.35;
 }
 .cp-rp-grid input.cp-rp-maker-input:focus { outline: none; border-color: var(--ork-focus-ring); }
-.cp-rp-grid input.cp-rp-maker-input::placeholder { color: var(--ork-text-hint); }
+.cp-rp-grid input.cp-rp-maker-input::placeholder { color: var(--ork-text-muted); }
 /* The results list is sized to its input; a narrow maker column needs more room for
    a persona and its kingdom:park. cpPositionAc clamps it to the viewport. */
 #cp-rp-root .cp-ac-dropdown { min-width: 240px; }
@@ -1633,21 +1644,21 @@ button.cp-rp-maker-clear:hover, button.cp-rp-maker-clear:focus-visible { backgro
     button.cp-rp-maker-clear { width: 28px; height: 28px; font-size: var(--ork-font-size-sm); }
 }
 
-.cp-rp-nomatch { text-align: center; padding: 36px 24px; color: var(--ork-text-hint); font-size: var(--ork-font-size-md); }
+.cp-rp-nomatch { text-align: center; padding: 36px 24px; color: var(--ork-text-muted); font-size: var(--ork-font-size-md); }
 
 html[data-theme="dark"] .cp-rp-bars { --cp-rp-sel: #edf2f7; }
 html[data-theme="dark"] button.cp-rp-blk:focus-visible,
 html[data-theme="dark"] button.cp-rp-need-btn:focus-visible,
 html[data-theme="dark"] button.cp-rp-fchip:focus-visible { outline-color: var(--ork-line-info); }
 html[data-theme="dark"] button.cp-rp-need-btn { border-color: var(--ork-alert-warning-border); }
-html[data-theme="dark"] button.cp-rp-need-btn.active { border-color: var(--ork-btn-warning-bg); }
+html[data-theme="dark"] button.cp-rp-need-btn.active { border-color: var(--ork-fill-orange); }
 html[data-theme="dark"] button.cp-rp-fchip { border-color: var(--ork-text-muted); }
 html[data-theme="dark"] button.cp-rp-filter.active,
 html[data-theme="dark"] button.cp-rp-filter.active:hover { background: var(--ork-btn-primary-bg); }
 html[data-theme="dark"] button.cp-rp-maker-clear:hover,
 html[data-theme="dark"] button.cp-rp-maker-clear:focus-visible { background: var(--ork-wash-strong-red); color: var(--ork-badge-red-text); }
 html[data-theme="dark"] .cp-rp-grid input.cp-rp-maker-input { background: var(--ork-input-bg); }
-html[data-theme="dark"] .cp-rp-grid input.cp-rp-maker-input::placeholder { color: var(--ork-text-lighter); }
+html[data-theme="dark"] .cp-rp-grid input.cp-rp-maker-input::placeholder { color: var(--ork-text-muted); }
 
 /* Below 1280px the seven columns no longer fit beside the sidebar: each line takes two
    rows — recipient over award, each chip over its maker. */
@@ -1777,12 +1788,12 @@ html[data-theme="dark"] .cp-rp-grid input.cp-rp-maker-input::placeholder { color
             </button>
             <?php endif; ?>
             <?php if ($nextSt): ?>
-            <button class="cp-btn-primary" onclick="cpAdvanceStatus('<?= $nextSt ?>')">
+            <button class="cp-btn-primary ork-btn-success" onclick="cpAdvanceStatus('<?= $nextSt ?>')">
                 <?= $nextLabel[$courtSt] ?? 'Advance' ?> <i class="fas fa-arrow-right"></i>
             </button>
             <?php endif; ?>
             <?php if ($courtSt === 'published' && $canIssueAwards): ?>
-            <a class="cp-btn-primary" style="margin-top:5px" href="<?= UIR ?>Court/record/<?= (int)$court['CourtId'] ?>">
+            <a class="cp-btn-primary ork-btn-success" style="margin-top:5px" href="<?= UIR ?>Court/record/<?= (int)$court['CourtId'] ?>">
                 <i class="fas fa-clipboard-check"></i> Record Court
             </a>
             <?php endif; ?>
@@ -1893,7 +1904,7 @@ $_stat_html = function ($type) use ($_track_counts) {
             <span class="cp-sidebar-rail-label">Tools</span>
             <button class="cp-sidebar-collapse-btn" id="cp-sidebar-collapse-btn"
                     onclick="cpToggleSidebar()" type="button"
-                    data-tip="Collapse sidebar" aria-label="Collapse sidebar">
+                    data-tip="Hide tools" aria-label="Hide tools" aria-expanded="true">
                 <i class="fas fa-chevron-left cp-side-arrow-collapse"></i>
                 <i class="fas fa-chevron-right cp-side-arrow-expand"></i>
             </button>
@@ -2061,7 +2072,7 @@ $_stat_html = function ($type) use ($_track_counts) {
                 <span class="cp-print-bar-progress" id="cp-print-bar-progress" role="status" aria-live="polite"></span>
             </span>
             <span class="cp-print-bar-actions" id="cp-print-bar-actions">
-                <button type="button" class="cp-btn-primary cp-btn-sm" id="cp-print-bar-yes" onclick="cpCompletePrinted()" disabled><i class="fas fa-check" aria-hidden="true"></i> <span id="cp-print-bar-yes-label">Complete printed scrolls</span></button>
+                <button type="button" class="cp-btn-primary cp-btn-sm ork-btn-success" id="cp-print-bar-yes" onclick="cpCompletePrinted()" disabled><i class="fas fa-check" aria-hidden="true"></i> <span id="cp-print-bar-yes-label">Complete printed scrolls</span></button>
                 <button type="button" class="cp-btn-outline cp-btn-sm" id="cp-print-bar-no" onclick="cpDismissPrintBar()">Not yet</button>
             </span>
             <button type="button" class="cp-print-bar-close" id="cp-print-bar-close" onclick="cpDismissPrintBar()" aria-label="Dismiss" data-tip="Dismiss" hidden>&times;</button>
@@ -2476,7 +2487,7 @@ $_stat_html = function ($type) use ($_track_counts) {
                 <p class="rkf-hint" id="cp-rkf-hint" aria-live="polite">Tap a start rank, then an end rank.</p>
                 <p class="cp-rkf-note">Non-ladder awards (knighthoods, titles&hellip;) always show.</p>
                 <div class="rkf-foot">
-                    <button type="button" class="cp-btn-outline cp-btn-sm" onclick="cpRkfReset()">Reset</button>
+                    <button type="button" class="cp-btn-outline cp-btn-sm ork-btn-danger-quiet" onclick="cpRkfReset()">Reset</button>
                     <button type="button" class="cp-btn-primary cp-btn-sm" onclick="cpRkfClose(true)">Done</button>
                 </div>
             </div>
@@ -2650,7 +2661,7 @@ $_stat_html = function ($type) use ($_track_counts) {
                 <input type="hidden" id="cp-adhoc-award-id">
             </div>
             <div class="cp-field" id="cp-adhoc-rank-wrap" style="display:none">
-                <label>Rank <span id="cp-adhoc-rank-hint" style="color:var(--ork-text-hint);font-weight:400;font-size:var(--ork-font-size-xs);text-transform:none;letter-spacing:0">— select the rank being awarded</span></label>
+                <label>Rank <span id="cp-adhoc-rank-hint" style="color:var(--ork-text-muted);font-weight:400;font-size:var(--ork-font-size-xs);text-transform:none;letter-spacing:0">— select the rank being awarded</span></label>
                 <div class="cp-rank-pills" id="cp-adhoc-rank-pills"></div>
                 <input type="hidden" id="cp-adhoc-rank-val" value="">
             </div>
@@ -2722,7 +2733,7 @@ $_stat_html = function ($type) use ($_track_counts) {
             </div>
             <?php endif; ?>
             <div class="cp-field">
-                <label for="cp-cm-recorder-text">Recorder <span style="font-weight:400;color:var(--ork-text-hint)">— who records this court's grants; defaults to the Prime Minister</span></label>
+                <label for="cp-cm-recorder-text">Recorder <span style="font-weight:400;color:var(--ork-text-muted)">— who records this court's grants; defaults to the Prime Minister</span></label>
                 <div class="cp-ac-wrap">
                     <input type="text" id="cp-cm-recorder-text" placeholder="Search player name…" autocomplete="off"
                            oninput="cpAcSearch(this,'cp-cm-recorder-ac','cp-cm-recorder-id')">
@@ -2734,7 +2745,7 @@ $_stat_html = function ($type) use ($_track_counts) {
         </div>
         <div class="cp-modal-footer">
             <button class="cp-btn-outline" onclick="cpCloseCourtMetaModal()">Cancel</button>
-            <button class="cp-btn-primary" id="cp-cm-save" onclick="cpSubmitCourtMeta()">
+            <button class="cp-btn-primary ork-btn-success" id="cp-cm-save" onclick="cpSubmitCourtMeta()">
                 <i class="fas fa-check"></i> Save Changes
             </button>
         </div>
@@ -2809,7 +2820,7 @@ $_stat_html = function ($type) use ($_track_counts) {
         <div class="cp-modal-footer cp-cn-footer">
             <button class="cp-btn-primary cp-cn-add" onclick="cpCnSubmit('top')"><i class="fas fa-arrow-up"></i> Add to Top</button>
             <button class="cp-btn-primary cp-cn-add" onclick="cpCnSubmit('bottom')"><i class="fas fa-arrow-down"></i> Add to Bottom</button>
-            <button class="cp-btn-primary" id="cp-cn-save" onclick="cpCnSubmit()"><i class="fas fa-save"></i> Save</button>
+            <button class="cp-btn-primary ork-btn-success" id="cp-cn-save" onclick="cpCnSubmit()"><i class="fas fa-save"></i> Save</button>
             <button class="cp-btn-outline" onclick="cpCnClose()">Cancel</button>
         </div>
     </div>
@@ -2834,7 +2845,7 @@ $_stat_html = function ($type) use ($_track_counts) {
             <!-- Rank gets its own full-width row: ten pills do not fit in half the
                  modal, and the ad-hoc Add Award modal already lays it out this way. -->
             <div class="cp-field" id="cp-grant-rank-wrap">
-                <label>Rank <span id="cp-grant-rank-hint" style="color:var(--ork-text-hint);font-weight:400;font-size:var(--ork-font-size-xs);text-transform:none;letter-spacing:0">&mdash; select the rank being awarded</span></label>
+                <label>Rank <span id="cp-grant-rank-hint" style="color:var(--ork-text-muted);font-weight:400;font-size:var(--ork-font-size-xs);text-transform:none;letter-spacing:0">&mdash; select the rank being awarded</span></label>
                 <div class="cp-rank-pills" id="cp-grant-rank-pills"></div>
                 <!-- Informational only. Fires when the recipient holds the same ladder
                      in another kingdom (e.g. a principality's own row vs its parent's).
@@ -2869,7 +2880,7 @@ $_stat_html = function ($type) use ($_track_counts) {
         </div>
         <div class="cp-modal-footer">
             <button class="cp-btn-outline" onclick="cpCloseGrantModal()">Cancel</button>
-            <button class="cp-btn-primary" id="cp-grant-confirm" onclick="cpGrantConfirm()" style="background:var(--ork-btn-success-bg)">
+            <button class="cp-btn-primary ork-btn-success" id="cp-grant-confirm" onclick="cpGrantConfirm()">
                 <i class="fas fa-check"></i> Stage Grant
             </button>
         </div>
@@ -3115,7 +3126,7 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
               '<div class="cp-modal-body"><p class="cp-modal-lead">' + esc(opts.body || '') + '</p></div>' +
               '<div class="cp-modal-footer">' +
                 '<button class="cp-btn-outline" type="button" data-cp-cancel>' + esc(opts.cancelLabel || 'Cancel') + '</button>' +
-                '<button class="cp-btn-primary" type="button" data-cp-ok' + (opts.danger ? ' style="background:var(--ork-btn-danger-bg)"' : '') + '>' + esc(opts.confirmLabel || 'OK') + '</button>' +
+                '<button class="cp-btn-primary' + (opts.danger ? ' ork-btn-danger' : '') + '" type="button" data-cp-ok>' + esc(opts.confirmLabel || 'OK') + '</button>' +
               '</div>' +
             '</div>';
         function close() { ov.remove(); }
@@ -3421,22 +3432,25 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
         var collapsed = body.classList.toggle('cp-sidebar-collapsed');
         var btn = gid('cp-sidebar-collapse-btn');
         if (btn) {
-            var sbLabel = collapsed ? 'Expand sidebar' : 'Collapse sidebar';
+            var sbLabel = collapsed ? 'Show tools' : 'Hide tools';
             btn.dataset.tip = sbLabel;
             btn.setAttribute('aria-label', sbLabel);
+            btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
         }
         try { localStorage.setItem(CP_SIDEBAR_KEY, collapsed ? '1' : '0'); } catch (e) {}
     };
     function cpInitSidebar() {
-        var collapsed = false;
-        try { collapsed = localStorage.getItem(CP_SIDEBAR_KEY) === '1'; } catch (e) {}
+        // On a phone the tools sit above the awards list, so they start closed
+        var collapsed = window.matchMedia('(max-width: 768px)').matches;
+        try { var saved = localStorage.getItem(CP_SIDEBAR_KEY); if (saved) collapsed = saved === '1'; } catch (e) {}
         if (collapsed) {
             var body = gid('cp-body');
             if (body) body.classList.add('cp-sidebar-collapsed');
             var btn = gid('cp-sidebar-collapse-btn');
             if (btn) {
-                btn.dataset.tip = 'Expand sidebar';
-                btn.setAttribute('aria-label', 'Expand sidebar');
+                btn.dataset.tip = 'Show tools';
+                btn.setAttribute('aria-label', 'Show tools');
+                btn.setAttribute('aria-expanded', 'false');
             }
         }
     }
@@ -5604,7 +5618,7 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
             }
         }
         if (!any) {
-            drop.innerHTML = '<div class="cp-ac-item" style="color:var(--ork-text-hint);cursor:default">No ' + (wantTitle ? 'titles' : 'awards') + ' found</div>';
+            drop.innerHTML = '<div class="cp-ac-item" style="color:var(--ork-text-muted);cursor:default">No ' + (wantTitle ? 'titles' : 'awards') + ' found</div>';
         }
         cpPositionAc(input, drop);
         drop.style.display = 'block';

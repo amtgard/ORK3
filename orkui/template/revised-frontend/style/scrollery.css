@@ -2477,16 +2477,7 @@ section.SignAndDate {
 }
 
 .sc-btn-primary {
-    border-color: var(--sc-accent);
-    background: var(--sc-accent);
-    color: var(--sc-accent-ink);
     font-weight: 600;
-}
-
-.sc-btn-primary:hover,
-.sc-btn-primary:focus-visible {
-    background: var(--sc-accent);
-    filter: brightness(1.12);
 }
 
 /* The cue a &print=1 arrival gives instead of opening the print dialog: the Print

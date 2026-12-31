@@ -4,21 +4,6 @@
    ========================================================================== */
 
 /* Button dark mode overrides */
-html[data-theme="dark"] .pn-btn-primary,
-html[data-theme="dark"] .kn-btn-primary,
-html[data-theme="dark"] .pk-btn-primary,
-html[data-theme="dark"] .ev-btn-primary,
-html[data-theme="dark"] .en-btn-primary {
-  background: var(--ork-btn-primary-bg);
-  color: var(--ork-text-on-accent);
-}
-html[data-theme="dark"] .pn-btn-primary:hover:not(:disabled),
-html[data-theme="dark"] .kn-btn-primary:hover:not(:disabled),
-html[data-theme="dark"] .pk-btn-primary:hover:not(:disabled),
-html[data-theme="dark"] .ev-btn-primary:hover:not(:disabled),
-html[data-theme="dark"] .en-btn-primary:hover:not(:disabled) {
-  background: var(--ork-btn-primary-hover-bg);
-}
 html[data-theme="dark"] .pn-btn-secondary,
 html[data-theme="dark"] .kn-btn-secondary,
 html[data-theme="dark"] .pk-btn-secondary,
@@ -104,9 +89,9 @@ html[data-theme="dark"] .pk-btn-ghost:hover {
 
 /* Component containers
 ----------------------------------*/
-.ui-widget { font-family: Trebuchet MS, Tahoma, Verdana, Arial, sans-serif; font-size: 1.1em; }
+.ui-widget { font-size: 1.1em; }
 .ui-widget .ui-widget { font-size: 1em; }
-.ui-widget input, .ui-widget select, .ui-widget textarea, .ui-widget button { font-family: Trebuchet MS, Tahoma, Verdana, Arial, sans-serif; font-size: 1em; }
+.ui-widget input, .ui-widget select, .ui-widget textarea, .ui-widget button { font-size: 1em; }
 .ui-widget-content { border: 1px solid var(--ork-border); background: var(--ork-card-bg); color: var(--ork-text); }
 .ui-widget-content a { color: var(--ork-text); }
 .ui-widget-header { border: 1px solid var(--ork-btn-primary-bg); background: var(--ork-btn-primary-bg); color: var(--ork-text-on-accent); font-weight: bold; }
@@ -652,7 +637,7 @@ body {
     background-image: -webkit-linear-gradient(bottom, #EEE 0%, white 75%);
     background-image: -ms-linear-gradient(bottom, #EEE 0%, white 75%);
     */
-    font-family: "Open Sans", Helvetica, Arial, sans-serif;
+    font-family: var(--ork-font-body);
     font-size: var(--ork-font-size-lg);
     color: var(--ork-text-muted);
     background-color: var(--ork-bg);
@@ -666,7 +651,7 @@ body {
     padding: 6px;
 }
 h1,h2,h3,h4,h5,h6 {
-    font-family: "Open Sans", Helvetica, Arial, sans-serif;
+    font-family: var(--ork-font-body);
     font-weight: bold;
     color: var(--ork-text-muted);
     text-shadow: 0px 2px 3px var(--ork-card-bg);
@@ -859,23 +844,21 @@ p {
 }
 #nav-search-dropdown.nsdd-visible { display: block; }
 .nsdd-loading { padding: 12px 16px; color: var(--ork-text-muted); font-size: var(--ork-font-size-base); text-align: center; }
-.nsdd-empty { padding: 14px 16px; color: var(--ork-text-hint); font-size: var(--ork-font-size-base); font-style: italic; text-align: center; }
-.nsdd-section-header { padding: 8px 16px 3px; font-size: var(--ork-font-size-xs); font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; color: var(--ork-text-hint); }
+.nsdd-empty { padding: 14px 16px; color: var(--ork-text-muted); font-size: var(--ork-font-size-base); font-style: italic; text-align: center; }
+.nsdd-section-header { padding: 8px 16px 3px; font-size: var(--ork-font-size-xs); font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; color: var(--ork-text-muted); }
 .nsdd-item { display: flex; align-items: center; gap: 10px; padding: 7px 16px; text-decoration: none; color: var(--ork-text); transition: background 0.1s; outline: none; }
 .nsdd-item:hover { background: var(--ork-surface-hover); text-decoration: none; color: var(--ork-text); }
 .nsdd-item:focus { background: var(--ork-alert-info-bg); color: var(--ork-text-info); text-decoration: none; outline: none; border-left: 3px solid var(--ork-focus-ring); padding-left: 13px; }
-.nsdd-item-icon { width: 18px; text-align: center; color: var(--ork-text-hint); font-size: var(--ork-font-size-sm); flex-shrink: 0; }
+.nsdd-item-icon { width: 18px; text-align: center; color: var(--ork-text-muted); font-size: var(--ork-font-size-sm); flex-shrink: 0; }
 .nsdd-item-content { flex: 1; min-width: 0; }
 .nsdd-item-label { font-size: var(--ork-font-size-base); color: var(--ork-text); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.nsdd-item-sub { font-size: var(--ork-font-size-xs); color: var(--ork-text-hint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
-.nsdd-no-value { color: var(--ork-text-hint); font-style: italic; }
+.nsdd-item-sub { font-size: var(--ork-font-size-xs); color: var(--ork-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+.nsdd-no-value { color: var(--ork-text-muted); font-style: italic; }
 .nsdd-divider { border-top: 1px solid var(--ork-divider); margin: 4px 0; }
 .nav-login-btn {
     display: flex;
     align-items: center;
     gap: 6px;
-    background: var(--ork-btn-green-bg);
-    color: var(--ork-text-on-accent) !important;
     padding: 6px 14px;
     border-radius: var(--ork-radius-md);
     font-size: var(--ork-font-size-base);
@@ -884,7 +867,8 @@ p {
     white-space: nowrap;
     text-decoration: none;
 }
-.nav-login-btn:hover { background: var(--ork-btn-green-hover-bg); text-decoration: none; }
+.nav-login-btn:hover { text-decoration: none; }
+#newmenu .nav-login-btn { color: var(--ork-text-on-accent); }
 .nav-dropdown-wrap { position: relative; }
 .nav-avatar-btn {
     display: flex;
@@ -1036,14 +1020,14 @@ a:hover {
     color: var(--ork-text-muted);
     text-shadow: 0px 2px 3px var(--ork-card-bg);
     background-color: var(--ork-bg-tertiary);
-    font-family: "Open Sans", Helvetica, Arial, sans-serif;
+    font-family: var(--ork-font-body);
     font-size: var(--ork-font-size-lg);
 }
 .information-table td {
     border: 1px dotted var(--ork-border-strong);
     border-top: 1px solid var(--ork-input-border);
     padding: 2px 10px 2px 2px;
-    font-family: "Open Sans", Helvetica, Arial, sans-serif;
+    font-family: var(--ork-font-body);
     font-size: var(--ork-font-size-lg);
 }
 .information-table tbody tr:hover {
@@ -1092,7 +1076,7 @@ a:hover {
     border-radius: var(--ork-radius-xs);
 }
 .information-table>tbody>tr>td {
-    font-family: "Open Sans", Helvetica, Arial, sans-serif;
+    font-family: var(--ork-font-body);
     font-size: var(--ork-font-size-lg);
     text-align: left;
 }
@@ -1119,15 +1103,14 @@ a:hover {
     background-color: var(--ork-badge-gold-bg);
     margin: 3px 0px 3px 10px;
     font-size: var(--ork-font-size-base);
-    font-family: Lucida Console, Andale Mono, Consolas, Helvetica;
     color: var(--ork-link);
     padding: 3px;
     border-radius: var(--ork-radius-xs);
-    letter-spacing: 1px;
 }
 .form-container input[disabled="disabled"] {
     border: 1px solid var(--ork-input-border);
     background-color: var(--ork-btn-neutral-bg);
+    color: var(--ork-text-muted);
 }
 .form-container input[type="file"], .form-container input[type="radio"], .form-container input[type="checkbox"] {
     margin: 3px 0px 3px 10px;
@@ -1146,7 +1129,6 @@ a:hover {
 .form-container .form-informational-field {
     padding: 6px 3px 6px 10px;
     font-size: var(--ork-font-size-base);
-    font-family: Lucida Console, Andale Mono, Consolas, Helvetica;
     color: var(--ork-link);
 }
 .ui-menu-item {
@@ -1170,7 +1152,6 @@ ul.triple>li {
 .information-table > tbody > tr > td.deletion, .information-table > thead > tr > th.deletion {
     margin: 0;
     padding: 0px 6px;
-    font-family: verdana, "arial black";
     font-weight: bold;
 }
 .information-table > thead > tr > th.deletion { 
@@ -1216,7 +1197,7 @@ tr.table-data-break:last-child td {
     border: 1px solid var(--ork-status-danger) !important;
 }
 a.unimplemented, div.unimplemented, .unimplemented h3, .unimplemented .form-container input, .unimplemented .form-container select, .unimplemented .information-table th {
-    color: var(--ork-text-hint);
+    color: var(--ork-text-muted);
     background-color: var(--ork-bg-secondary);
 }
 html[data-theme="dark"] a.unimplemented,
@@ -1232,7 +1213,7 @@ html[data-theme="dark"] .unimplemented .information-table th {
     overflow: auto;
 }
 .gm-style-iw b a {
-    color: var(--ork-btn-bright-bg);
+    color: var(--ork-btn-primary-bg);
 }
 #directions-container img, .gm-style-iw img {
     max-width: 64px;
@@ -1241,7 +1222,6 @@ html[data-theme="dark"] .unimplemented .information-table th {
     margin: 0 10px 10px 0;
 }
 #directions {
-    font-family: roboto, arial, sans-serif;
     line-height: 1.5em;
 }
 
@@ -1904,12 +1884,6 @@ html[data-theme="dark"] .uc-btn-secondary {
 /* =====================================================
    DARK MODE — Login page extras
    ===================================================== */
-html[data-theme="dark"] .login-box input[type="submit"],
-html[data-theme="dark"] .form-container input[type="submit"] {
-  background: var(--ork-bg-tertiary);
-  border-color: var(--ork-border);
-  color: var(--ork-text);
-}
 
 /* =====================================================
    DARK MODE — Create Player / form-container labels
@@ -2104,7 +2078,7 @@ html[data-theme="dark"] .se-date-badge {
 }
 html[data-theme="dark"] .se-no-date { color: var(--ork-text-muted); }
 html[data-theme="dark"] .se-empty { color: var(--ork-text-muted); }
-html[data-theme="dark"] .se-empty i { color: var(--ork-text-lighter); }
+html[data-theme="dark"] .se-empty i { color: var(--ork-text-muted); }
 
 /* =====================================================
    DARK MODE — Reports event attendance filter notice

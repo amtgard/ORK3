@@ -48,7 +48,7 @@
 	width: 56px;
 	height: 56px;
 	border-radius: var(--ork-radius-2xl);
-	background: linear-gradient(135deg, var(--ork-btn-bright-bg), var(--ork-btn-primary-bg));
+	background: linear-gradient(135deg, var(--ork-btn-primary-bg), var(--ork-btn-primary-bg));
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -192,8 +192,6 @@
 	align-items: center;
 	gap: 10px;
 	padding: 14px 40px;
-	background: linear-gradient(135deg, var(--ork-btn-bright-bg), var(--ork-btn-primary-bg));
-	color: var(--ork-text-on-accent);
 	border: none;
 	border-radius: var(--ork-radius-lg);
 	font-size: var(--ork-font-size-xl);
@@ -203,7 +201,6 @@
 	box-shadow: 0 2px 8px color-mix(in srgb, var(--ork-link) 25%, transparent);
 }
 .qt-begin-btn:hover {
-	background: linear-gradient(135deg, var(--ork-btn-primary-bg), var(--ork-btn-primary-hover-bg));
 	transform: translateY(-1px);
 	box-shadow: 0 4px 14px color-mix(in srgb, var(--ork-link) 25%, transparent);
 }
@@ -478,8 +475,6 @@
 	align-items: center;
 	gap: 8px;
 	padding: 10px 26px;
-	background: var(--ork-btn-bright-bg);
-	color: var(--ork-text-on-accent);
 	border: none;
 	border-radius: var(--ork-radius-md);
 	font-size: var(--ork-font-size-lg);
@@ -487,7 +482,7 @@
 	cursor: pointer;
 	transition: background 0.15s, transform 0.1s;
 }
-.qt-nav-btn:hover { background: var(--ork-btn-primary-bg); transform: translateY(-1px); }
+.qt-nav-btn:hover { transform: translateY(-1px); }
 
 /* Card footer (Rules of Play attribution) */
 .qt-card-footer {
@@ -551,15 +546,12 @@
 .qt-report-comment:focus { background: var(--ork-card-bg); }
 .qt-report-submit {
 	padding: 5px 12px;
-	background: var(--ork-btn-danger-bg);
-	color: var(--ork-text-on-accent);
 	border: none;
 	border-radius: var(--ork-radius-sm);
 	font-size: var(--ork-font-size-base);
 	font-weight: 600;
 	cursor: pointer;
 }
-.qt-report-submit:hover { background: var(--ork-btn-danger-hover-bg); }
 .qt-report-cancel {
 	padding: 5px 10px;
 	background: transparent;
@@ -737,7 +729,7 @@
 .qt-history-meta { display: flex; flex-direction: column; gap: 1px; }
 .qt-history-score { font-weight: 700; color: var(--ork-text); font-size: var(--ork-font-size-lg); }
 .qt-history-date { font-size: var(--ork-font-size-base); color: var(--ork-text-muted); }
-.qt-history-chevron { margin-left: auto; color: var(--ork-text-hint); }
+.qt-history-chevron { margin-left: auto; color: var(--ork-text-muted); }
 .qt-history-detail { padding: 4px 14px 2px; }
 /* Shared muted text for the JS-rendered loading/empty states (was inline #718096,
    which has no dark override and measures 2.99:1 on the dark card). */
@@ -959,8 +951,6 @@ html[data-theme="dark"] .qt-exit-link:hover { color: var(--ork-link-bright); }
 .qt-confirm-btn { padding:7px 16px; border-radius:var(--ork-radius-md); font-size:var(--ork-font-size-md); font-weight:600; cursor:pointer; border:none; }
 .qt-confirm-cancel { background:var(--ork-btn-neutral-bg); color:var(--ork-text); }
 .qt-confirm-cancel:hover { background:var(--ork-btn-neutral-hover-bg); }
-.qt-confirm-ok { background:var(--ork-btn-bright-bg); color:var(--ork-text-on-accent); }
-.qt-confirm-ok:hover { background:var(--ork-btn-primary-bg); }
 </style>
 
 <div class="rp-root">
@@ -1187,7 +1177,7 @@ html[data-theme="dark"] .qt-exit-link:hover { color: var(--ork-link-bright); }
 						<!-- Per-question submit for multi-correct questions.
 						     Single questions submit on click and don't show this. -->
 						<div id="qt-multi-submit-row" style="display:none;margin:0 0 14px;">
-							<button class="qt-nav-btn" id="qt-multi-submit-btn" disabled><i class="fas fa-check"></i> Submit Answer</button>
+							<button class="qt-nav-btn ork-btn-success" id="qt-multi-submit-btn" disabled><i class="fas fa-check"></i> Submit Answer</button>
 						</div>
 						<div class="qt-feedback" id="qt-feedback" role="status" aria-live="polite" aria-atomic="true"></div>
 						<div class="qt-report-area" id="qt-report-area" style="display:none;">
@@ -1211,7 +1201,7 @@ html[data-theme="dark"] .qt-exit-link:hover { color: var(--ork-link-bright); }
 						</div>
 						<div class="qt-nav-row">
 							<button class="qt-nav-btn" id="qt-next-btn" style="display:none;">Next <i class="fas fa-chevron-right"></i></button>
-							<button class="qt-nav-btn" id="qt-submit-btn" style="display:none;"><i class="fas fa-check"></i> Submit Test</button>
+							<button class="qt-nav-btn ork-btn-success" id="qt-submit-btn" style="display:none;"><i class="fas fa-check"></i> Submit Test</button>
 						</div>
 						<?php if (!empty($Config['RulesVersion'])): ?>
 						<div class="qt-card-footer">
@@ -1268,7 +1258,7 @@ html[data-theme="dark"] .qt-exit-link:hover { color: var(--ork-link-bright); }
 		<div class="qt-confirm-body" id="qt-confirm-body"></div>
 		<div class="qt-confirm-footer">
 			<button type="button" class="qt-confirm-btn qt-confirm-cancel" id="qt-confirm-cancel">Cancel</button>
-			<button type="button" class="qt-confirm-btn qt-confirm-ok" id="qt-confirm-ok">Confirm</button>
+			<button type="button" class="qt-confirm-btn qt-confirm-ok ork-btn-success" id="qt-confirm-ok">Confirm</button>
 		</div>
 	</div>
 </div>

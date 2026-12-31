@@ -20,10 +20,10 @@ $_pdm_count  = count($_pdm_parks);
 	white-space: nowrap; max-height: 120px; overflow: hidden;
 	text-overflow: ellipsis; font-weight: 600; cursor: default;
 }
-.pdm-table td.pdm-self { background: var(--ork-bg-tertiary); color: var(--ork-text-hint); }
+.pdm-table td.pdm-self { background: var(--ork-bg-tertiary); color: var(--ork-text-muted); }
 .pdm-table th.pdm-corner { background: var(--ork-bg-secondary); }
 html[data-theme="dark"] .pdm-table td.pdm-rowhead a { color: var(--ork-link-bright); }
-html[data-theme="dark"] .pdm-table td.pdm-location { color: var(--ork-text-lighter); }
+html[data-theme="dark"] .pdm-table td.pdm-location { color: var(--ork-text-muted); }
 </style>
 
 <div class="rp-root">

@@ -344,7 +344,7 @@ if (!in_array($_pnNameFont, $_pnFontAllowed)) $_pnNameFont = '';
 .pna-tenure{text-align:center;padding:6px 0 2px}
 .pna-tenure-years{font-size:44px;font-weight:800;color:var(--ork-blue-primary);line-height:1}
 .pna-tenure-label{font-size:var(--ork-font-size-base);color:var(--ork-text-muted);margin-top:2px}
-.pna-tenure-since{font-size:var(--ork-font-size-xs);color:var(--ork-text-hint);margin-top:6px}
+.pna-tenure-since{font-size:var(--ork-font-size-xs);color:var(--ork-text-muted);margin-top:6px}
 .pna-tenure-info-btn{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:var(--ork-alert-info-bg);color:var(--ork-link);font-size:var(--ork-font-size-2xs);cursor:help;border:1px solid var(--ork-line-info);position:relative;z-index:10;flex-shrink:0;margin-top:8px;vertical-align:middle}
 .pna-tenure-info-btn .pna-tenure-info-text{display:none;position:fixed;width:260px;background:var(--ork-bg-dark);color:var(--ork-text-on-accent);font-size:var(--ork-font-size-sm);font-weight:400;line-height:1.5;padding:8px 10px;border-radius:var(--ork-radius-md);pointer-events:none;z-index:9999;white-space:normal;box-shadow:var(--ork-shadow-tooltip)}
 @keyframes pna-card-glow{0%,100%{box-shadow:0 0 10px 3px #f687b360,0 1px 3px rgba(0,0,0,.07)}25%{box-shadow:0 0 10px 3px #63b3ed60,0 1px 3px rgba(0,0,0,.07)}50%{box-shadow:0 0 10px 3px #68d39160,0 1px 3px rgba(0,0,0,.07)}75%{box-shadow:0 0 10px 3px #f6ad5560,0 1px 3px rgba(0,0,0,.07)}} /* color-ok: rainbow glow */
@@ -363,16 +363,16 @@ if (!in_array($_pnNameFont, $_pnFontAllowed)) $_pnNameFont = '';
 .pna-bar-wrap{height:6px;background:var(--ork-surface-hover);border-radius:var(--ork-radius-sm);overflow:hidden}
 .pna-bar{height:100%;background:linear-gradient(90deg,var(--ork-success-bright),var(--ork-success-bright));border-radius:var(--ork-radius-sm);transition:width .4s ease}
 .pna-bar-max{background:linear-gradient(90deg,var(--ork-text-warn),var(--ork-text-warn))}
-.pna-class-credits{font-size:var(--ork-font-size-2xs);color:var(--ork-text-hint);margin-top:3px}
+.pna-class-credits{font-size:var(--ork-font-size-2xs);color:var(--ork-text-muted);margin-top:3px}
 .pna-paragon-dot{color:var(--ork-badge-gold-text);font-size:var(--ork-font-size-2xs);margin-left:3px}
 .pna-officer-row{display:flex;flex-direction:column;padding:6px 0;border-bottom:1px solid var(--ork-divider)}
 .pna-officer-row:last-child{border-bottom:none}
 .pna-officer-title{font-size:var(--ork-font-size-sm);font-weight:600;color:var(--ork-text)}
 .pna-officer-entity{font-size:var(--ork-font-size-xs);color:var(--ork-link-bright);text-decoration:none}
 .pna-officer-entity:hover{text-decoration:underline}
-.pna-assoc-group{font-size:var(--ork-font-size-2xs);font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--ork-text-hint);padding:8px 0 3px;margin-top:4px;border-top:1px solid var(--ork-divider)}.pna-assoc-group:first-child{border-top:none;margin-top:0;padding-top:2px}.pna-feed-row{display:flex;align-items:baseline;gap:8px;padding:5px 0;border-bottom:1px solid var(--ork-divider);font-size:var(--ork-font-size-sm)}
+.pna-assoc-group{font-size:var(--ork-font-size-2xs);font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--ork-text-muted);padding:8px 0 3px;margin-top:4px;border-top:1px solid var(--ork-divider)}.pna-assoc-group:first-child{border-top:none;margin-top:0;padding-top:2px}.pna-feed-row{display:flex;align-items:baseline;gap:8px;padding:5px 0;border-bottom:1px solid var(--ork-divider);font-size:var(--ork-font-size-sm)}
 .pna-feed-row:last-child{border-bottom:none}
-.pna-feed-date{flex-shrink:0;color:var(--ork-text-hint);font-size:var(--ork-font-size-xs);min-width:46px}
+.pna-feed-date{flex-shrink:0;color:var(--ork-text-muted);font-size:var(--ork-font-size-xs);min-width:46px}
 .pna-feed-label{flex:1;color:var(--ork-text);font-weight:500;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pna-feed-label a{color:var(--ork-text);text-decoration:none}
 .pna-feed-label a:hover{text-decoration:underline}
@@ -420,7 +420,7 @@ if (!in_array($_pnNameFont, $_pnFontAllowed)) $_pnNameFont = '';
 .pna-ev-col-hdr{font-size:var(--ork-font-size-xs);font-weight:700;color:var(--ork-text-body);text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px;padding-bottom:4px;border-bottom:1px solid var(--ork-divider)}
 .pna-ev-park{color:var(--ork-text-muted);font-size:var(--ork-font-size-xs);font-weight:500;margin-left:2px}
 .pna-spark-months{display:flex;gap:3px;margin-top:2px}
-.pna-spark-month-lbl{flex:1;font-size:var(--ork-font-size-3xs);color:var(--ork-text-hint);text-align:left;white-space:nowrap;overflow:hidden;min-width:0}
+.pna-spark-month-lbl{flex:1;font-size:var(--ork-font-size-3xs);color:var(--ork-text-muted);text-align:left;white-space:nowrap;overflow:hidden;min-width:0}
 /* Profile tab layouts switch on the TAB PANEL's width, not the viewport: a
    4:3 foldable or small tablet keeps the profile's 300px sidebar beside the
    tabs, leaving a ~480px panel that a viewport query still split in two
@@ -456,7 +456,7 @@ if (!in_array($_pnNameFont, $_pnFontAllowed)) $_pnNameFont = '';
 .required-indicator { color: var(--ork-red-danger); }
 
 /* Inline danger buttons — light default, dark override below */
-.btn-danger-confirm { background: var(--ork-btn-danger-bg); color: var(--ork-text-on-accent); border: none; cursor: pointer; }
+.btn-danger-confirm { border: none; cursor: pointer; }
 
 /* ============================================================
    html[data-theme="dark"] overrides
@@ -475,7 +475,7 @@ html[data-theme="dark"] .pn-mini-table { background: var(--ork-card-bg); border-
 html[data-theme="dark"] .pn-mini-table th { background: var(--ork-bg-secondary); color: var(--ork-text-secondary); border-color: var(--ork-border); }
 html[data-theme="dark"] .pn-mini-table td { color: var(--ork-text); border-color: var(--ork-border); }
 html[data-theme="dark"] .pn-mini-table tbody tr:hover { background: var(--ork-bg-tertiary); }
-html[data-theme="dark"] .pn-badge-gray { background: var(--ork-bg-tertiary); color: var(--ork-text-hint); }
+html[data-theme="dark"] .pn-badge-gray { background: var(--ork-bg-tertiary); color: var(--ork-text-muted); }
 html[data-theme="dark"] .pn-badge-blue { background: var(--ork-bg-navy); }
 html[data-theme="dark"] .pn-badge-yellow { background: var(--ork-badge-gold-bg); color: var(--ork-badge-orange-text); }
 html[data-theme="dark"] .pn-badge-gold { color: var(--ork-badge-orange-text); }
@@ -545,18 +545,18 @@ html[data-theme="dark"] .pn-persona { color: var(--ork-text-on-accent) !importan
 .pn-sub-sep{margin:0 6px;color:var(--ork-on-dark-faint);font-size:var(--ork-font-size-2xs)}
 .pn-tooltip-trigger{position:relative;display:inline-flex;align-items:center}
 .pn-tooltip-trigger .pn-tooltip-text{display:none} /* text is shown via the fixed-position .pn-acct-help-bubble (revised.js) so the modal cannot clip it */
-.pn-about-empty{text-align:center;padding:40px 20px;color:var(--ork-text-hint);font-size:var(--ork-font-size-md)}
+.pn-about-empty{text-align:center;padding:40px 20px;color:var(--ork-text-muted);font-size:var(--ork-font-size-md)}
 .pn-about-layout{display:flex;gap:24px;align-items:flex-start}
 .pn-about-main{flex:1;min-width:0;position:relative}
 .pn-about-edit-btn{position:absolute;top:0;right:0;width:30px;height:30px;border:1px solid var(--ork-input-border);border-radius:var(--ork-radius-md);background:var(--ork-card-bg);color:var(--ork-link-bright);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;font-size:var(--ork-font-size-base);transition:background 0.15s,color 0.15s;z-index:5}
-.pn-about-edit-btn:hover,.pn-about-edit-btn:focus{background:var(--ork-btn-bright-bg);color:var(--ork-text-on-accent);border-color:var(--ork-btn-bright-bg);outline:none}
+.pn-about-edit-btn:hover,.pn-about-edit-btn:focus{background:var(--ork-btn-primary-bg);color:var(--ork-text-on-accent);border-color:var(--ork-btn-primary-bg);outline:none}
 html[data-theme="dark"] .pn-about-edit-btn{color:var(--pn-accent,#63b3ed)}
 html[data-theme="dark"] .pn-about-edit-btn:hover,html[data-theme="dark"] .pn-about-edit-btn:focus{background:var(--pn-accent,#63b3ed);color:var(--ork-card-bg);border-color:var(--pn-accent,#63b3ed)}
 .pn-about-sidebar{flex:0 0 240px}
 .pn-belt-card{background:var(--ork-bg-inset);border:1px solid var(--ork-border);border-radius:var(--ork-radius-lg);padding:14px 16px;margin-bottom:12px}
 .pn-belt-card-title{font-size:var(--ork-font-size-base);font-weight:700;color:var(--ork-text);margin-bottom:10px;display:flex;align-items:center;gap:6px}
 .pn-belt-card-title i{color:var(--pn-accent,#4299e1);font-size:var(--ork-font-size-sm)}
-.pn-belt-group{font-size:var(--ork-font-size-2xs);font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--ork-text-hint);padding:8px 0 3px;margin-top:4px;border-top:1px solid var(--ork-bg-secondary)}
+.pn-belt-group{font-size:var(--ork-font-size-2xs);font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--ork-text-muted);padding:8px 0 3px;margin-top:4px;border-top:1px solid var(--ork-bg-secondary)}
 .pn-belt-group:first-of-type{border-top:none;margin-top:0;padding-top:0}
 .pn-belt-row{display:flex;align-items:baseline;justify-content:space-between;padding:4px 0;gap:8px}
 .pn-belt-name{font-size:var(--ork-font-size-base);font-weight:600;color:var(--pn-accent,#4299e1);text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -568,7 +568,7 @@ html[data-theme="dark"] .pn-about-edit-btn:hover,html[data-theme="dark"] .pn-abo
 /* Icons tab — design modal preview strip */
 .pn-icons-preview{background:var(--ork-bg-inset);border:1px solid var(--ork-border);border-radius:var(--ork-radius-md);padding:14px 16px;display:flex;align-items:center;justify-content:center;gap:8px;min-height:56px}
 .pn-icons-preview img{height:32px;width:auto}
-.pn-icons-preview-empty{font-size:var(--ork-font-size-sm);color:var(--ork-text-hint);font-style:italic}
+.pn-icons-preview-empty{font-size:var(--ork-font-size-sm);color:var(--ork-text-muted);font-style:italic}
 .pn-icons-option{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border:1px solid var(--ork-border);border-radius:var(--ork-radius-md);margin-bottom:8px;cursor:pointer;transition:border-color .12s}
 .pn-icons-option:hover{border-color:var(--pn-accent,#4299e1)}
 .pn-icons-option input[type="radio"]{margin-top:3px;accent-color:var(--pn-accent,#4299e1)}
@@ -595,7 +595,7 @@ html[data-theme="dark"] .pn-about-edit-btn:hover,html[data-theme="dark"] .pn-abo
 .pn-tl-item:nth-child(even) .pn-tl-left{order:3;text-align:left;padding-left:16px;padding-right:0}
 .pn-tl-item:nth-child(even) .pn-tl-right{order:1;text-align:right;padding-right:16px;padding-left:0}
 .pn-tl-item:nth-child(even) .pn-tl-node{order:2}
-.pn-tl-empty{text-align:center;padding:24px 16px;color:var(--ork-text-hint);font-size:var(--ork-font-size-base)}
+.pn-tl-empty{text-align:center;padding:24px 16px;color:var(--ork-text-muted);font-size:var(--ork-font-size-base)}
 @container pn-tab (max-width:560px){
 .pn-timeline::before{left:18px}
 .pn-tl-item{flex-wrap:nowrap}
@@ -651,7 +651,7 @@ html[data-theme="dark"] .pn-about-edit-btn:hover,html[data-theme="dark"] .pn-abo
 .pn-ms-add-row .pn-ms-field input,.pn-ms-add-row .pn-ms-field select{font-size:var(--ork-font-size-sm);padding:6px 8px;border:1px solid var(--ork-input-border);border-radius:var(--ork-radius-sm);background:var(--ork-card-bg)}
 .pn-ms-add-row .pn-ms-field input[type=text]{width:180px}
 .pn-ms-add-row .pn-ms-field input[type=date]{width:130px}
-.pn-ms-add-btn{padding:6px 12px;font-size:var(--ork-font-size-sm);font-weight:600;background:var(--pn-accent,#4299e1);color:var(--ork-text-on-accent);border:none;border-radius:var(--ork-radius-sm);cursor:pointer;white-space:nowrap}
+.pn-ms-add-btn{padding:6px 12px;font-size:var(--ork-font-size-sm);font-weight:600;rder:none;border-radius:var(--ork-radius-sm);cursor:pointer;white-space:nowrap}
 .pn-ms-add-btn:hover{opacity:.9}
 .pn-ms-error{color:var(--ork-red-danger);font-size:var(--ork-font-size-sm);margin-top:6px;display:none}
 .pn-ms-icon-grid{display:flex;flex-wrap:wrap;gap:4px}
@@ -687,7 +687,7 @@ html[data-theme="dark"] .pn-about-edit-btn:hover,html[data-theme="dark"] .pn-abo
 .pn-design-field textarea:focus{background:var(--ork-card-bg);outline:none;border-color:var(--pn-accent,#4299e1);box-shadow:var(--ork-shadow-focus-wide)}
 .pn-design-field input[type="text"],.pn-design-field select{width:100%;background:var(--ork-input-bg);border:1px solid var(--ork-input-border);border-radius:var(--ork-radius-md);padding:8px 12px;font-size:var(--ork-font-size-md);box-sizing:border-box}
 .pn-design-field input[type="text"]:focus,.pn-design-field select:focus{background:var(--ork-card-bg);outline:none;border-color:var(--pn-accent,#4299e1);box-shadow:var(--ork-shadow-focus-wide)}
-.pn-design-hint{font-size:var(--ork-font-size-xs);color:var(--ork-text-hint);margin-top:4px}
+.pn-design-hint{font-size:var(--ork-font-size-xs);color:var(--ork-text-muted);margin-top:4px}
 .pn-design-preview-label{font-size:var(--ork-font-size-xs);font-weight:700;color:var(--ork-text-muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px}
 .pn-color-presets{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
 .pn-color-swatch{width:36px;height:36px;border-radius:50%;border:3px solid transparent;cursor:pointer;transition:border-color .15s,transform .15s}
@@ -731,7 +731,7 @@ html[data-theme="dark"] .pn-hero-pride .pn-persona{text-shadow:0 0 2px rgba(0,0,
 .pn-overlay-btn{padding:8px 20px;border:2px solid var(--ork-input-border);border-radius:var(--ork-radius-md);background:var(--ork-card-bg);font-size:var(--ork-font-size-sm);font-weight:600;color:var(--ork-text-secondary);cursor:pointer;transition:all .15s}
 .pn-overlay-btn:hover{border-color:var(--ork-border-strong)}
 .pn-overlay-btn.pn-active{border-color:var(--pn-accent,#4299e1);background:var(--pn-accent,#4299e1);color:var(--ork-text-on-accent)}
-.pn-comma-toggle{width:32px;height:32px;border:2px solid var(--ork-border-dark);border-radius:var(--ork-radius-md);background:var(--ork-bg-secondary);font-size:var(--ork-font-size-xl);font-weight:700;color:var(--ork-text-hint);cursor:pointer;transition:all .15s;font-family:inherit;line-height:1;display:flex;align-items:center;justify-content:center;padding:0}
+.pn-comma-toggle{width:32px;height:32px;border:2px solid var(--ork-border-dark);border-radius:var(--ork-radius-md);background:var(--ork-bg-secondary);font-size:var(--ork-font-size-xl);font-weight:700;color:var(--ork-text-muted);cursor:pointer;transition:all .15s;font-family:inherit;line-height:1;display:flex;align-items:center;justify-content:center;padding:0}
 .pn-comma-toggle:hover{border-color:var(--ork-border-strong);background:var(--ork-bg-tertiary)}
 .pn-comma-toggle.pn-active{border-color:var(--pn-accent,#4299e1);background:var(--pn-accent,#4299e1);color:var(--ork-text-on-accent)}
 .pn-name-parts{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}
@@ -773,14 +773,14 @@ html[data-theme="dark"] .pn-hero-pride .pn-persona{text-shadow:0 0 2px rgba(0,0,
 .pn-welcome-mock{background:var(--ork-card-bg);border:1px solid var(--ork-divider);border-radius:var(--ork-radius-md);padding:10px;display:flex;align-items:center;justify-content:center;min-height:48px}
 .pn-wm-about{flex-direction:column;align-items:stretch;gap:5px;padding:10px 12px}
 .pn-wm-line{height:6px;border-radius:var(--ork-radius-xs);background:var(--ork-badge-gray-bg)}
-.pn-wm-line-h{height:8px;width:55%;background:var(--ork-text-hint)}
+.pn-wm-line-h{height:8px;width:55%;background:var(--ork-border-strong)}
 .pn-wm-line-short{width:70%}
 .pn-wm-colors{gap:6px}
 .pn-wm-colors span{width:20px;height:20px;border-radius:50%;display:inline-block;border:2px solid var(--ork-text-on-accent);box-shadow:0 0 0 1px rgba(0,0,0,0.08)}
 .pn-wm-name{gap:6px;flex-wrap:wrap}
 .pn-wm-pill{font-size:var(--ork-font-size-2xs);font-weight:600;padding:3px 8px;border-radius:var(--ork-radius-xl);background:var(--ork-badge-blue-bg);color:var(--ork-badge-blue-text)}
 .pn-wm-name-core{font-family:Georgia,serif;font-size:var(--ork-font-size-md);font-weight:700;color:var(--ork-text)}
-.pn-wm-focus-frame{width:60px;height:40px;border-radius:var(--ork-radius-sm);background:linear-gradient(135deg,var(--ork-badge-gray-bg),var(--ork-text-hint));position:relative;overflow:hidden}
+.pn-wm-focus-frame{width:60px;height:40px;border-radius:var(--ork-radius-sm);background:linear-gradient(135deg,var(--ork-badge-gray-bg),var(--ork-border-strong));position:relative;overflow:hidden}
 .pn-wm-focus-target{position:absolute;top:50%;left:50%;width:18px;height:18px;border:2px solid var(--ork-text-on-accent);border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 0 0 1px rgba(0,0,0,0.3)}
 .pn-wm-milestones{position:relative;height:36px;padding:0}
 .pn-wm-ms-line{position:absolute;left:6%;right:6%;top:50%;height:2px;background:var(--ork-badge-gray-bg);transform:translateY(-50%)}
@@ -843,7 +843,7 @@ html[data-theme="dark"] .pn-hero-pride .pn-persona{text-shadow:0 0 2px rgba(0,0,
 .pn-amtpride-toggle{width:100%;display:flex;align-items:center;gap:8px;padding:10px 12px;background:transparent;border:0;border-radius:var(--ork-radius-lg);cursor:pointer;font-size:var(--ork-font-size-sm);font-weight:700;color:var(--ork-text-secondary);text-transform:uppercase;letter-spacing:.04em}
 .pn-amtpride-section.pn-amtpride-open .pn-amtpride-toggle{border-radius:var(--ork-radius-lg) var(--ork-radius-lg) 0 0}
 .pn-amtpride-toggle:hover{background:var(--ork-wash-blue)}
-.pn-amtpride-chev{transition:transform .2s ease;font-size:var(--ork-font-size-xs);color:var(--ork-text-hint)}
+.pn-amtpride-chev{transition:transform .2s ease;font-size:var(--ork-font-size-xs);color:var(--ork-text-muted)}
 .pn-amtpride-section.pn-amtpride-open .pn-amtpride-chev{transform:rotate(90deg)}
 .pn-amtpride-active-badge{margin-left:auto;font-size:var(--ork-font-size-2xs);font-weight:700;padding:2px 8px;border-radius:var(--ork-radius-xl);background:linear-gradient(90deg,#e40303,#ff8c00,#ffed00,#008026,#004dff,#750787);color:#fff;text-shadow:0 1px 1px rgba(0,0,0,0.5);letter-spacing:.03em}
 .pn-amtpride-body{display:none;padding:4px 12px 12px}
@@ -986,7 +986,7 @@ html[data-theme="dark"] #dp-info-pop a{color:var(--ork-link)}
 .dp-toggle-sw.dp-on::after{left:17px}
 .dp-anon-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0 10px;border-bottom:1px solid var(--ork-divider);margin-bottom:4px}
 .dp-anon-label{font-size:var(--ork-font-size-base);font-weight:600;color:var(--ork-text)}
-.dp-anon-sub{font-size:var(--ork-font-size-xs);color:var(--ork-text-hint);margin-top:1px}
+.dp-anon-sub{font-size:var(--ork-font-size-xs);color:var(--ork-text-muted);margin-top:1px}
 .dp-allergens{display:flex;flex-direction:column;gap:6px}
 .dp-al-row{display:flex;align-items:center;gap:10px}
 .dp-al-name{font-size:var(--ork-font-size-base);color:var(--ork-text);width:80px;flex-shrink:0}
@@ -1000,7 +1000,7 @@ html[data-theme="dark"] .dp-al-seg.dp-active[data-v="0"]{box-shadow:none}
 .dp-no-restrict-row{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:var(--ork-radius-md);background:var(--ork-bg-inset);border:1px solid var(--ork-border);margin:8px 0 12px;cursor:pointer;transition:background .15s}
 .dp-no-restrict-row:hover{background:var(--ork-bg-tertiary)}
 .dp-no-restrict-label{font-size:var(--ork-font-size-base);font-weight:600;color:var(--ork-text)}
-.dp-no-restrict-sub{font-size:var(--ork-font-size-xs);color:var(--ork-text-hint);margin-top:1px}
+.dp-no-restrict-sub{font-size:var(--ork-font-size-xs);color:var(--ork-text-muted);margin-top:1px}
 #dp-prefs-body{transition:opacity .15s}
 #dp-prefs-body.dp-locked{opacity:.35;pointer-events:none;user-select:none}
 html[data-theme="dark"] .dp-no-restrict-row{background:var(--ork-bg-tertiary);}
@@ -1019,8 +1019,8 @@ html[data-theme="dark"] .dp-no-restrict-row:hover{background:var(--ork-border)}
 .pna-notif-icon { color: var(--ork-status-warning); flex-shrink: 0; }
 .pna-notif-msg { flex: 1; color: var(--ork-text); text-decoration: none; }
 a.pna-notif-msg:hover { text-decoration: underline; }
-.pna-notif-time { color: var(--ork-text-hint); font-size: var(--ork-font-size-xs); white-space: nowrap; }
-.pna-notif-x { background: none; border: none; color: var(--ork-text-hint); font-size: var(--ork-font-size-2xl); line-height: 1; cursor: pointer; padding: 0 2px; }
+.pna-notif-time { color: var(--ork-text-muted); font-size: var(--ork-font-size-xs); white-space: nowrap; }
+.pna-notif-x { background: none; border: none; color: var(--ork-text-muted); font-size: var(--ork-font-size-2xl); line-height: 1; cursor: pointer; padding: 0 2px; }
 .pna-notif-x:hover { color: var(--ork-status-danger); }
 </style>
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>revised-frontend/style/revised.css?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/style/revised.css') ?>">
@@ -1440,7 +1440,7 @@ a.pna-notif-msg:hover { text-decoration: underline; }
 						<td>
 							<form method="post" action="<?= UIR ?>Player/profile/<?= $Player['MundaneId'] ?>" style="margin:0">
 								<input type="hidden" name="cancel_rsvp_detail_id" value="<?= $rsvp['EventCalendarDetailId'] ?>">
-								<button type="submit" class="pn-btn pn-btn-sm pn-btn-danger">Cancel RSVP</button>
+								<button type="submit" class="pn-btn pn-btn-sm pn-btn-danger ork-btn-danger-quiet">Cancel RSVP</button>
 							</form>
 						</td>
 						<?php endif; ?>
@@ -1847,7 +1847,7 @@ a.pna-notif-msg:hover { text-decoration: underline; }
 									</div>
 									<?php endforeach; ?>
 									<?php else: ?>
-									<div style="font-size:var(--ork-font-size-xs);color:var(--ork-text-hint);">No upcoming RSVPs.</div>
+									<div style="font-size:var(--ork-font-size-xs);color:var(--ork-text-muted);">No upcoming RSVPs.</div>
 									<?php endif; ?>
 								</div>
 								<div class="pna-ev-col">
@@ -1860,7 +1860,7 @@ a.pna-notif-msg:hover { text-decoration: underline; }
 									</div>
 									<?php endforeach; ?>
 									<?php else: ?>
-									<div style="font-size:var(--ork-font-size-xs);color:var(--ork-text-hint);">No other upcoming events.</div>
+									<div style="font-size:var(--ork-font-size-xs);color:var(--ork-text-muted);">No other upcoming events.</div>
 									<?php endif; ?>
 								</div>
 							</div>
@@ -2014,7 +2014,7 @@ a.pna-notif-msg:hover { text-decoration: underline; }
 							<i class="fas fa-exclamation-circle"></i> Unsaved changes
 						</span>
 						<button type="button" class="pn-btn pn-btn-secondary" id="pn-dp-cancel-btn">Cancel</button>
-						<button type="button" class="pn-btn pn-btn-primary" id="pn-dp-save-btn" disabled>
+						<button type="button" class="pn-btn pn-btn-primary ork-btn-success" id="pn-dp-save-btn" disabled>
 							<i class="fas fa-save"></i> Save
 						</button>
 					</div>
@@ -2053,7 +2053,7 @@ a.pna-notif-msg:hover { text-decoration: underline; }
 							<?php endif; ?>
 							<?php if (!$_hasAboutPersona && !$_hasAboutStory && $isOwnProfile && !$_hasBeltline && !$_hasMilestones): ?>
 							<div class="pn-about-empty">
-								<i class="fas fa-scroll" style="font-size:var(--ork-font-size-5xl);color:var(--ork-text-hint);margin-bottom:10px"></i>
+								<i class="fas fa-scroll" style="font-size:var(--ork-font-size-5xl);color:var(--ork-text-muted);margin-bottom:10px"></i>
 								<p>Your About section is empty. Click <strong>Design My Profile</strong> above to add a bio and tell your story!</p>
 							</div>
 							<?php endif; ?>
@@ -2244,7 +2244,7 @@ a.pna-notif-msg:hover { text-decoration: underline; }
 				</a>
 				<?php endif; ?>
 				<?php if (!empty($awardsList) && $canEditAwards): ?>
-				<button class="pn-btn pn-btn-sm btn-danger-confirm" style="margin-left:8px" onclick="pnOpenRevokeAllModal()"><i class="fas fa-ban"></i> Revoke All</button>
+				<button class="pn-btn pn-btn-sm ork-btn-danger-quiet" style="margin-left:8px" onclick="pnOpenRevokeAllModal()"><i class="fas fa-ban"></i> Revoke All</button>
 				<?php endif; ?>
 				<?php if ($isOwnProfile): ?>
 				<?php /* An officer on their own profile takes this branch, not the one below,
@@ -2258,7 +2258,7 @@ a.pna-notif-msg:hover { text-decoration: underline; }
 				<div class="pn-tab-toolbar">
 					<?php if ($hasHistoricalTip): ?>
 					<a href="<?= UIR ?>Player/reconcile/<?= (int)$Player['MundaneId'] ?>"
-					   class="pn-btn pn-btn-sm" style="background:var(--ork-btn-bright-bg);color:var(--ork-text-on-accent)">
+					   class="pn-btn pn-btn-sm ork-btn-primary">
 						<i class="fas fa-history"></i> View Historical Awards
 					</a>
 					<?php endif; ?>
@@ -2871,12 +2871,12 @@ a.pna-notif-msg:hover { text-decoration: underline; }
 			<div id="pn-img-resize-notice" style="font-size:var(--ork-font-size-sm);color:var(--ork-text-muted);min-height:16px;"></div>
 			<div class="pn-form-error" id="pn-img-error"></div>
 			<div style="text-align:center;margin-top:10px">
-				<button class="pn-btn" id="pn-img-remove-btn" type="button" style="background:transparent;color:var(--ork-red-danger);border:1px solid var(--ork-line-danger);font-size:var(--ork-font-size-sm);padding:4px 14px;"><i class="fas fa-trash"></i> <span id="pn-img-remove-label">Remove Image</span></button>
+				<button class="pn-btn ork-btn-danger-quiet" id="pn-img-remove-btn" type="button" style="font-size:var(--ork-font-size-sm);padding:4px 14px"><i class="fas fa-trash"></i> <span id="pn-img-remove-label">Remove Image</span></button>
 				<div id="pn-img-remove-confirm" style="display:none;margin-top:10px;padding:10px;background:var(--ork-bg-danger-soft);border:1px solid var(--ork-line-danger-soft);border-radius:var(--ork-radius-md);font-size:var(--ork-font-size-base);color:var(--ork-status-danger);text-align:left">
 					<span id="pn-img-remove-confirm-text">Remove this image?</span>
 					<div style="margin-top:8px;display:flex;gap:8px">
 						<button type="button" class="pn-btn pn-btn-ghost pn-btn-sm" onclick="document.getElementById('pn-img-remove-confirm').style.display='none'">Cancel</button>
-						<button type="button" class="pn-btn pn-btn-sm" id="pn-img-remove-confirm-btn" style="background:var(--ork-btn-danger-bg);color:var(--ork-text-on-accent)">Yes, Remove</button>
+						<button type="button" class="pn-btn pn-btn-sm ork-btn-danger" id="pn-img-remove-confirm-btn">Yes, Remove</button>
 					</div>
 				</div>
 			</div>
@@ -3077,11 +3077,11 @@ a.pna-notif-msg:hover { text-decoration: underline; }
 			<?php if ($canIssueRecovery || $canMovePlayer): ?>
 			<div class="pn-acct-footer-left">
 				<?php if ($canIssueRecovery): ?><button class="pn-btn pn-btn-ghost" id="pn-acct-recovery-btn"><i class="fas fa-qrcode"></i> Account Helper</button><?php endif; ?>
-				<?php if ($canMovePlayer): ?><button class="pn-btn pn-btn-ghost" id="pn-acct-move-player-btn" style="color:var(--ork-status-danger);border-color:var(--ork-line-danger);"><i class="fas fa-arrows-alt"></i> Move Player</button><?php endif; ?>
+				<?php if ($canMovePlayer): ?><button class="pn-btn pn-btn-ghost" id="pn-acct-move-player-btn"><i class="fas fa-arrows-alt"></i> Move Player</button><?php endif; ?>
 			</div>
 			<?php endif; ?>
 			<button class="pn-btn pn-btn-secondary" id="pn-acct-cancel">Cancel</button>
-			<button class="pn-btn pn-btn-primary" id="pn-acct-save"><i class="fas fa-save"></i> Save Changes</button>
+			<button class="pn-btn pn-btn-primary ork-btn-success" id="pn-acct-save"><i class="fas fa-save"></i> Save Changes</button>
 		</div>
 	</div>
 </div>
@@ -3243,7 +3243,7 @@ html[data-theme="dark"] #pn-qual-overlay input[type="date"] { accent-color: var(
 
 		<div class="pn-modal-footer">
 			<button class="pn-btn pn-btn-secondary" id="pn-qual-cancel">Cancel</button>
-			<button class="pn-btn pn-btn-primary" id="pn-qual-save"><i class="fas fa-save"></i> Save Changes</button>
+			<button class="pn-btn pn-btn-primary ork-btn-success" id="pn-qual-save"><i class="fas fa-save"></i> Save Changes</button>
 		</div>
 	</div>
 </div>
@@ -3303,7 +3303,7 @@ html[data-theme="dark"] #pn-qual-overlay input[type="date"] { accent-color: var(
 
 			<!-- Alias dropdown (shown only for "Custom Title") -->
 			<div class="pn-acct-field" id="pn-award-alias-row" style="display:none">
-				<label for="pn-award-alias">Alias of <span style="color:var(--ork-text-lighter);font-weight:400;font-size:var(--ork-font-size-xs)">(optional)</span></label>
+				<label for="pn-award-alias">Alias of <span style="color:var(--ork-text-muted);font-weight:400;font-size:var(--ork-font-size-xs)">(optional)</span></label>
 				<select name="AliasAwardId" id="pn-award-alias">
 					<option value="0">— None —</option>
 					<?php if (!empty($CustomTitleAliasOptions['Peerage'])): ?>
@@ -3326,7 +3326,7 @@ html[data-theme="dark"] #pn-qual-overlay input[type="date"] { accent-color: var(
 
 			<!-- Rank Picker (only for ladder awards) -->
 			<div class="pn-acct-field" id="pn-award-rank-row" style="display:none">
-				<label><span id="pn-rank-label">Rank</span> <span id="pn-rank-hint" style="color:var(--ork-text-hint);font-weight:400;font-size:var(--ork-font-size-xs)">— Select the rank that was given. Green ranks have already been awarded.</span></label>
+				<label><span id="pn-rank-label">Rank</span> <span id="pn-rank-hint" style="color:var(--ork-text-muted);font-weight:400;font-size:var(--ork-font-size-xs)">— Select the rank that was given. Green ranks have already been awarded.</span></label>
 				<?php /* `for` cannot point at a <div> — it is only valid on a labelable element,
 				         so this bare <label> named nothing and the pill group had no accessible
 				         name: a screen reader met a row of ten (twelve, on zodiac) unrelated toggle buttons. role="group" named
@@ -3380,7 +3380,7 @@ html[data-theme="dark"] #pn-qual-overlay input[type="date"] { accent-color: var(
 
 			<!-- Note -->
 			<div class="pn-acct-field">
-				<label for="pn-award-note">Note <span style="color:var(--ork-text-hint);font-weight:400;font-size:var(--ork-font-size-xs)">(optional)</span></label>
+				<label for="pn-award-note">Note <span style="color:var(--ork-text-muted);font-weight:400;font-size:var(--ork-font-size-xs)">(optional)</span></label>
 				<textarea name="Note" id="pn-award-note" rows="3" maxlength="400"
 				          placeholder="What was this award given for?"></textarea>
 				<span class="pn-char-count" id="pn-award-char-count">400 characters remaining</span>
@@ -3440,7 +3440,7 @@ html[data-theme="dark"] #pn-qual-overlay input[type="date"] { accent-color: var(
 						</select>
 					</div>
 					<div class="pn-acct-field" id="pn-edit-reconcile-rank-row" style="display:none;">
-						<label><span id="pn-edit-reconcile-rank-label">Rank</span> <span id="pn-edit-reconcile-rank-hint" style="font-weight:400;color:var(--ork-text-hint);font-size:var(--ork-font-size-xs)">— click to select</span></label>
+						<label><span id="pn-edit-reconcile-rank-label">Rank</span> <span id="pn-edit-reconcile-rank-hint" style="font-weight:400;color:var(--ork-text-muted);font-size:var(--ork-font-size-xs)">— click to select</span></label>
 						<?php /* `for` cannot point at a <div> — it is only valid on a labelable element,
 						         so this bare <label> named nothing and the pill group had no accessible
 						         name: a screen reader met a row of ten (twelve, on zodiac) unrelated toggle buttons. role="group" named
@@ -3480,7 +3480,7 @@ html[data-theme="dark"] #pn-qual-overlay input[type="date"] { accent-color: var(
 				<input type="text" id="pn-edit-custom-name" maxlength="64" />
 			</div>
 			<div class="pn-acct-field" id="pn-edit-alias-row" style="display:none">
-				<label for="pn-edit-alias">Alias of <span style="color:var(--ork-text-lighter);font-weight:400;font-size:var(--ork-font-size-xs)">(optional)</span></label>
+				<label for="pn-edit-alias">Alias of <span style="color:var(--ork-text-muted);font-weight:400;font-size:var(--ork-font-size-xs)">(optional)</span></label>
 				<select id="pn-edit-alias">
 					<option value="0">— None —</option>
 					<?php if (!empty($CustomTitleAliasOptions['Peerage'])): ?>
@@ -3502,7 +3502,7 @@ html[data-theme="dark"] #pn-qual-overlay input[type="date"] { accent-color: var(
 			</div>
 
 			<div class="pn-acct-field" id="pn-edit-rank-row" style="display:none">
-				<label><span id="pn-edit-rank-label">Rank</span> <span id="pn-edit-rank-hint" style="color:var(--ork-text-hint);font-weight:400;font-size:var(--ork-font-size-xs)">— click to select</span></label>
+				<label><span id="pn-edit-rank-label">Rank</span> <span id="pn-edit-rank-hint" style="color:var(--ork-text-muted);font-weight:400;font-size:var(--ork-font-size-xs)">— click to select</span></label>
 				<?php /* `for` cannot point at a <div> — it is only valid on a labelable element,
 				         so this bare <label> named nothing and the pill group had no accessible
 				         name: a screen reader met a row of ten (twelve, on zodiac) unrelated toggle buttons. role="group" named
@@ -3548,14 +3548,14 @@ html[data-theme="dark"] #pn-qual-overlay input[type="date"] { accent-color: var(
 			</div>
 
 			<div class="pn-acct-field">
-				<label for="pn-edit-award-note">Note <span style="color:var(--ork-text-hint);font-weight:400;font-size:var(--ork-font-size-xs)">(optional)</span></label>
+				<label for="pn-edit-award-note">Note <span style="color:var(--ork-text-muted);font-weight:400;font-size:var(--ork-font-size-xs)">(optional)</span></label>
 				<textarea id="pn-edit-award-note" rows="3" maxlength="400" placeholder="What was this award given for?"></textarea>
 				<span class="pn-char-count" id="pn-edit-award-char-count">400 characters remaining</span>
 			</div>
 		</div>
 		<div class="pn-modal-footer">
 			<button class="pn-btn pn-btn-ghost" id="pn-edit-award-cancel">Cancel</button>
-			<button class="pn-btn pn-btn-primary" id="pn-edit-award-save"><i class="fas fa-save"></i> Save Changes</button>
+			<button class="pn-btn pn-btn-primary ork-btn-success" id="pn-edit-award-save"><i class="fas fa-save"></i> Save Changes</button>
 		</div>
 	</div>
 </div>
@@ -3859,7 +3859,7 @@ html[data-theme="dark"] #pn-qual-overlay input[type="date"] { accent-color: var(
 					<button class="pn-overlay-btn<?= $_pnOverlay === 'vignette' ? ' pn-active' : '' ?>" data-overlay="vignette">Vignette</button>
 				</div>
 				<input type="hidden" id="pn-hero-overlay" value="<?= $_pnOverlay ?>" />
-				<button class="pn-btn pn-btn-ghost pn-btn-sm" id="pn-color-reset" style="margin-top:12px"><i class="fas fa-undo"></i> Reset to Default</button>
+				<button class="pn-btn pn-btn-ghost pn-btn-sm ork-btn-danger-quiet" id="pn-color-reset" style="margin-top:12px"><i class="fas fa-undo"></i> Reset to Default</button>
 			</div>
 
 			<!-- Name Panel -->
@@ -3929,7 +3929,7 @@ html[data-theme="dark"] #pn-qual-overlay input[type="date"] { accent-color: var(
 					<label class="pn-section-toggle-label">
 						<input type="checkbox" id="pn-name-shadow" <?= !empty($Player['NameShadow']) ? 'checked' : '' ?> style="width:18px;height:18px;accent-color:var(--pn-accent,#4299e1)" />
 						Name shadow / outline
-						<span class="pn-tooltip-trigger" tabindex="0"><i class="fas fa-question-circle" style="color:var(--ork-text-hint);font-size:var(--ork-font-size-base);cursor:help"></i><span class="pn-tooltip-text">Adds a dark outline and shadow to your persona name, improving legibility over banner images or light-colored backgrounds. Applied automatically when an AmtPride gradient is active.</span></span>
+						<span class="pn-tooltip-trigger" tabindex="0"><i class="fas fa-question-circle" style="color:var(--ork-text-muted);font-size:var(--ork-font-size-base);cursor:help"></i><span class="pn-tooltip-text">Adds a dark outline and shadow to your persona name, improving legibility over banner images or light-colored backgrounds. Applied automatically when an AmtPride gradient is active.</span></span>
 					</label>
 				</div>
 				<div style="margin-top:18px;padding-top:16px;border-top:1px solid var(--ork-divider)">
@@ -3944,21 +3944,21 @@ html[data-theme="dark"] #pn-qual-overlay input[type="date"] { accent-color: var(
 						<label class="pn-section-toggle-label" <?= $_isRestricted ? 'style="opacity:0.5"' : '' ?>>
 							<input type="checkbox" id="pn-design-show-first" <?= ((int)($Player['ShowMundaneFirst'] ?? 0)) ? 'checked' : '' ?> <?= $_isRestricted ? 'disabled' : '' ?> style="width:18px;height:18px;accent-color:var(--pn-accent,#4299e1)" />
 							Show Mundane First Name
-							<span class="pn-tooltip-trigger" tabindex="0"><i class="fas fa-question-circle" style="color:var(--ork-text-hint);font-size:var(--ork-font-size-base);cursor:help"></i><span class="pn-tooltip-text">Monarchy and administrators can always see your real name. Set this to yes to show it to any logged-in user.</span></span>
+							<span class="pn-tooltip-trigger" tabindex="0"><i class="fas fa-question-circle" style="color:var(--ork-text-muted);font-size:var(--ork-font-size-base);cursor:help"></i><span class="pn-tooltip-text">Monarchy and administrators can always see your real name. Set this to yes to show it to any logged-in user.</span></span>
 						</label>
 					</div>
 					<div class="pn-design-field" style="margin-bottom:10px">
 						<label class="pn-section-toggle-label" <?= $_isRestricted ? 'style="opacity:0.5"' : '' ?>>
 							<input type="checkbox" id="pn-design-show-last" <?= ((int)($Player['ShowMundaneLast'] ?? 0)) ? 'checked' : '' ?> <?= $_isRestricted ? 'disabled' : '' ?> style="width:18px;height:18px;accent-color:var(--pn-accent,#4299e1)" />
 							Show Mundane Last Name
-							<span class="pn-tooltip-trigger" tabindex="0"><i class="fas fa-question-circle" style="color:var(--ork-text-hint);font-size:var(--ork-font-size-base);cursor:help"></i><span class="pn-tooltip-text">Monarchy and administrators can always see your real name. Set this to yes to show it to any logged-in user.</span></span>
+							<span class="pn-tooltip-trigger" tabindex="0"><i class="fas fa-question-circle" style="color:var(--ork-text-muted);font-size:var(--ork-font-size-base);cursor:help"></i><span class="pn-tooltip-text">Monarchy and administrators can always see your real name. Set this to yes to show it to any logged-in user.</span></span>
 						</label>
 					</div>
 					<div class="pn-design-field">
 						<label class="pn-section-toggle-label" <?= $_isRestricted ? 'style="opacity:0.5"' : '' ?>>
 							<input type="checkbox" id="pn-design-show-email" <?= ((int)($Player['ShowEmail'] ?? 0)) ? 'checked' : '' ?> <?= $_isRestricted ? 'disabled' : '' ?> style="width:18px;height:18px;accent-color:var(--pn-accent,#4299e1)" />
 							Show Email Address
-							<span class="pn-tooltip-trigger" tabindex="0"><i class="fas fa-question-circle" style="color:var(--ork-text-hint);font-size:var(--ork-font-size-base);cursor:help"></i><span class="pn-tooltip-text">Monarchy and administrators can always see your email address. Set this to yes to show it to any logged-in user.</span></span>
+							<span class="pn-tooltip-trigger" tabindex="0"><i class="fas fa-question-circle" style="color:var(--ork-text-muted);font-size:var(--ork-font-size-base);cursor:help"></i><span class="pn-tooltip-text">Monarchy and administrators can always see your email address. Set this to yes to show it to any logged-in user.</span></span>
 						</label>
 					</div>
 				</div>
@@ -3977,7 +3977,7 @@ html[data-theme="dark"] #pn-qual-overlay input[type="date"] { accent-color: var(
 				<input type="hidden" id="pn-focus-size" value="<?= (int)($Player['PhotoFocusSize'] ?? 100) ?>" />
 				<?php else: ?>
 				<div class="pn-about-empty">
-					<i class="fas fa-camera" style="font-size:var(--ork-font-size-5xl);color:var(--ork-text-hint);margin-bottom:10px"></i>
+					<i class="fas fa-camera" style="font-size:var(--ork-font-size-5xl);color:var(--ork-text-muted);margin-bottom:10px"></i>
 					<p>Upload a player photo first, then come back here to set the focus area.</p>
 				</div>
 				<?php endif; ?>
@@ -4103,7 +4103,7 @@ html[data-theme="dark"] #pn-qual-overlay input[type="date"] { accent-color: var(
 
 		<div class="pn-modal-footer">
 			<button class="pn-btn pn-btn-secondary" id="pn-design-cancel">Cancel</button>
-			<button class="pn-btn pn-btn-primary" id="pn-design-save"><i class="fas fa-save"></i> Save Changes</button>
+			<button class="pn-btn pn-btn-primary ork-btn-success" id="pn-design-save"><i class="fas fa-save"></i> Save Changes</button>
 		</div>
 	</div>
 </div>
@@ -4160,7 +4160,7 @@ html[data-theme="dark"] #pn-qual-overlay input[type="date"] { accent-color: var(
 					<div id="pn-rec-award-desc" class="pn-rec-award-desc" style="display:none"></div>
 				</div>
 				<div class="pn-rec-field" id="pn-rec-rank-row" style="display:none">
-					<label><span id="pn-rec-rank-label">Rank</span> <span id="pn-rec-rank-hint" style="color:var(--ork-text-hint);font-weight:400;font-size:var(--ork-font-size-xs)">— Select a rank of the award to recommend. Green ranks have already been awarded. You can suggest a rank higher than their next if you believe they have achieved it.</span></label>
+					<label><span id="pn-rec-rank-label">Rank</span> <span id="pn-rec-rank-hint" style="color:var(--ork-text-muted);font-weight:400;font-size:var(--ork-font-size-xs)">— Select a rank of the award to recommend. Green ranks have already been awarded. You can suggest a rank higher than their next if you believe they have achieved it.</span></label>
 					<?php /* `for` cannot point at a <div> — it is only valid on a labelable element,
 					         so this bare <label> named nothing and the pill group had no accessible
 					         name: a screen reader met a row of ten (twelve, on zodiac) unrelated toggle buttons. role="group" named
@@ -4198,7 +4198,7 @@ html[data-theme="dark"] #pn-qual-overlay input[type="date"] { accent-color: var(
 		</div>
 		<div class="pn-modal-footer">
 			<button class="pn-btn pn-btn-secondary" id="pn-rec-cancel" type="button">Cancel</button>
-			<button class="pn-btn pn-btn-primary" id="pn-rec-submit" type="button"><i class="fas fa-paper-plane"></i> Submit Recommendation</button>
+			<button class="pn-btn pn-btn-primary ork-btn-success" id="pn-rec-submit" type="button"><i class="fas fa-paper-plane"></i> Submit Recommendation</button>
 		</div>
 	</div>
 </div>
@@ -5598,7 +5598,7 @@ var PnBannerConfig = {
 			return newestFirst ? bd.localeCompare(ad) : ad.localeCompare(bd);
 		});
 		if (customData.length === 0) {
-			customList.innerHTML = '<div style="font-size:var(--ork-font-size-sm);color:var(--ork-text-hint);padding:8px 0">No custom milestones yet.</div>';
+			customList.innerHTML = '<div style="font-size:var(--ork-font-size-sm);color:var(--ork-text-muted);padding:8px 0">No custom milestones yet.</div>';
 			return;
 		}
 		var html = '';
@@ -6146,7 +6146,7 @@ html[data-theme="dark"] .pn-qt-reset-retakes-btn {
 /* Segmented progress bar */
 .pn-quiz-progress-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
 .pn-quiz-progress { font-size: var(--ork-font-size-base); font-weight: 600; color: var(--ork-text-muted); }
-.pn-quiz-progress-score { font-size: var(--ork-font-size-sm); color: var(--ork-text-hint); }
+.pn-quiz-progress-score { font-size: var(--ork-font-size-sm); color: var(--ork-text-muted); }
 .pn-quiz-progress-segments { display: flex; gap: 3px; margin-bottom: 20px; }
 .pn-quiz-progress-seg { flex: 1; height: 7px; border-radius: var(--ork-radius-sm); background: var(--ork-bg-tertiary); transition: background 0.3s; }
 .pn-quiz-progress-seg-done { background: var(--ork-btn-success-bg); }
@@ -6374,7 +6374,7 @@ html[data-theme="dark"] .pn-quiz-instructions-body {
 						<?php if ($_qtMaxRetakes > 0): ?>
 							Retakes used: <strong><?= $_qtRetakes ?> of <?= $_qtMaxRetakes ?></strong>
 						<?php else: ?>
-							Retakes used: <strong><?= $_qtRetakes ?></strong> <span style="color:var(--ork-text-hint)">(no limit)</span>
+							Retakes used: <strong><?= $_qtRetakes ?></strong> <span style="color:var(--ork-text-muted)">(no limit)</span>
 						<?php endif; ?>
 					</div>
 					<?php
@@ -6403,11 +6403,10 @@ html[data-theme="dark"] .pn-quiz-instructions-body {
 				      // blocks anyone, so resetting it changes nothing a player can feel — offering it
 				      // there just invites "did that actually do something?". ?>
 					<?php if ($_qualCanManage && $_qtMaxRetakes > 0): ?>
-					<button class="pn-btn pn-btn-sm pn-btn-ghost pn-qt-reset-retakes-btn"
+					<button class="pn-btn pn-btn-sm pn-btn-ghost pn-qt-reset-retakes-btn ork-btn-danger-quiet"
 					        data-type="<?= $_qtType ?>"
 					        data-kingdom="<?= $_qualKingdomId ?>"
-					        data-player="<?= $QualPlayerId ?? 0 ?>"
-					        style="color:var(--ork-badge-purple-text);border-color:var(--ork-badge-purple-bg);font-size:var(--ork-font-size-sm);">
+					        data-player="<?= $QualPlayerId ?? 0 ?>" style="font-size:var(--ork-font-size-sm)">
 						<i class="fas fa-undo-alt"></i> Reset Retakes
 					</button>
 					<?php endif; ?>
@@ -6578,7 +6577,7 @@ function pnOpenTestChooser() {
 				<!-- Multi-correct affordances: hidden for single-answer questions. -->
 				<div class="pn-quiz-multi-hint" id="pn-quiz-multi-hint" style="display:none;font-size:var(--ork-font-size-base);margin:6px 0 10px;"><i class="fas fa-check-square" style="margin-right:5px;color:var(--ork-link);"></i>Select all that apply, then submit.</div>
 				<div id="pn-quiz-multi-submit-row" style="display:none;">
-					<button class="pn-btn pn-btn-primary" id="pn-quiz-multi-submit-btn" disabled><i class="fas fa-check"></i> Submit Answer</button>
+					<button class="pn-btn pn-btn-primary ork-btn-success" id="pn-quiz-multi-submit-btn" disabled><i class="fas fa-check"></i> Submit Answer</button>
 				</div>
 				<div class="pn-quiz-feedback" id="pn-quiz-feedback" role="status" aria-live="polite" aria-atomic="true" tabindex="-1"></div>
 				<div id="pn-quiz-report-area" style="display:none;margin-top:10px;">
@@ -6594,7 +6593,7 @@ function pnOpenTestChooser() {
 						</select>
 						<label class="pn-quiz-sr-only" for="pn-quiz-report-comment">Describe the problem with this question</label>
 						<textarea id="pn-quiz-report-comment" rows="2" maxlength="500" placeholder="What's wrong with this question?" hidden></textarea>
-						<button class="pn-btn pn-btn-sm pn-btn-primary" id="pn-quiz-report-submit">Submit</button>
+						<button class="pn-btn pn-btn-sm pn-btn-primary ork-btn-success" id="pn-quiz-report-submit">Submit</button>
 						<button class="pn-btn pn-btn-sm pn-btn-ghost" id="pn-quiz-report-cancel">Cancel</button>
 					</div>
 					<!-- Outside the form: a successful submit hides the form. -->
@@ -6603,7 +6602,7 @@ function pnOpenTestChooser() {
 				<div class="pn-quiz-nav">
 					<span></span>
 					<button class="pn-btn pn-btn-primary" id="pn-quiz-next" style="display:none"><i class="fas fa-chevron-right"></i> Next</button>
-					<button class="pn-btn pn-btn-primary" id="pn-quiz-submit" style="display:none"><i class="fas fa-check"></i> Submit Test</button>
+					<button class="pn-btn pn-btn-primary ork-btn-success" id="pn-quiz-submit" style="display:none"><i class="fas fa-check"></i> Submit Test</button>
 				</div>
 			</div>
 
@@ -7483,7 +7482,7 @@ function pnOpenTestChooser() {
 		</div>
 		<div class="pn-modal-footer">
 			<button class="pn-btn pn-btn-secondary" id="pn-clearnotes-cancel">Cancel</button>
-			<button class="pn-btn" id="pn-clearnotes-confirm" style="background:var(--ork-btn-warning-bg);color:var(--ork-text-on-accent)"><i class="fas fa-trash"></i> Delete All Notes</button>
+			<button class="pn-btn ork-btn-danger" id="pn-clearnotes-confirm"><i class="fas fa-trash"></i> Delete All Notes</button>
 		</div>
 	</div>
 </div>
@@ -7570,7 +7569,7 @@ function pnOpenTestChooser() {
 		</div>
 		<div class="pn-modal-footer">
 			<button class="pn-btn pn-btn-secondary" id="pn-att-edit-cancel">Cancel</button>
-			<button class="pn-btn pn-btn-primary" id="pn-att-edit-submit"><i class="fas fa-save"></i> Save</button>
+			<button class="pn-btn pn-btn-primary ork-btn-success" id="pn-att-edit-submit"><i class="fas fa-save"></i> Save</button>
 		</div>
 	</div>
 </div>
@@ -7613,7 +7612,7 @@ function pnOpenTestChooser() {
 .pn-mp-toggle { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:14px; }
 .pn-mp-toggle-btn { flex:1 1 auto; min-width:130px; padding:7px 10px; border:1px solid var(--ork-border-dark); border-radius:var(--ork-radius-md); font-size:var(--ork-font-size-sm); font-weight:var(--ork-font-weight-semibold); cursor:pointer; background:var(--ork-card-bg); color:var(--ork-text-body); white-space:nowrap; }
 .pn-mp-toggle-btn:hover { border-color:var(--ork-border-strong); }
-.pn-mp-toggle-btn.pn-mp-active { background:var(--ork-btn-bright-bg); color:var(--ork-text-on-accent); border-color:var(--ork-accent); box-shadow:var(--ork-shadow-raised); }
+.pn-mp-toggle-btn.pn-mp-active { background:var(--ork-btn-primary-bg); color:var(--ork-text-on-accent); border-color:var(--ork-accent); box-shadow:var(--ork-shadow-raised); }
 .pn-mp-cascade { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:6px; }
 .pn-mp-cascade-sel { flex:1 1 140px; min-width:0; font-size:var(--ork-font-size-sm); padding:6px 8px; border:1px solid var(--ork-input-border); border-radius:var(--ork-radius-md); background:var(--ork-input-bg); color:var(--ork-text-body); }
 .pn-mp-cascade-sel:focus { background:var(--ork-card-bg); }
@@ -7712,11 +7711,11 @@ function pnOpenTestChooser() {
 				</thead>
 				<tbody id="pn-reconcile-tbody"></tbody>
 			</table>
-			<p style="font-size:var(--ork-font-size-xs);color:var(--ork-text-hint);padding:8px 16px;margin:0">Adjustment adds or subtracts from attendance-based credits.</p>
+			<p style="font-size:var(--ork-font-size-xs);color:var(--ork-text-muted);padding:8px 16px;margin:0">Adjustment adds or subtracts from attendance-based credits.</p>
 		</div>
 		<div class="pn-modal-footer">
 			<button class="pn-btn pn-btn-secondary" id="pn-reconcile-cancel">Cancel</button>
-			<button class="pn-btn pn-btn-primary" id="pn-reconcile-save"><i class="fas fa-save"></i> Save</button>
+			<button class="pn-btn pn-btn-primary ork-btn-success" id="pn-reconcile-save"><i class="fas fa-save"></i> Save</button>
 		</div>
 	</div>
 </div>
@@ -7750,7 +7749,7 @@ function pnOpenTestChooser() {
 					</select>
 				</div>
 				<div class="pn-acct-field">
-					<label>Website URL <span style="font-weight:400;color:var(--ork-text-hint);">(optional)</span></label>
+					<label>Website URL <span style="font-weight:400;color:var(--ork-text-muted);">(optional)</span></label>
 					<input type="url" name="Url" placeholder="https://…">
 				</div>
 			</div>
@@ -8074,7 +8073,7 @@ $(function() {
 					return c && ((parseInt(c.Credits||0) + parseInt(c.Reconciled||0)) > 0);
 				});
 				if (!maClasses.length) { cpBody.innerHTML = ''; return; }
-				var maHtml = '<div class="pna-card"><div class="pna-card-title"><i class="fas fa-shield-alt"></i> Class Progress <a class="pna-card-more" href="#" onclick="pnActivateTab(\'classes\');return false;">All &rarr;</a></div><div style="font-size:var(--ork-font-size-xs);color:var(--ork-text-hint);margin-bottom:6px;">Your recent classes&hellip;</div>';
+				var maHtml = '<div class="pna-card"><div class="pna-card-title"><i class="fas fa-shield-alt"></i> Class Progress <a class="pna-card-more" href="#" onclick="pnActivateTab(\'classes\');return false;">All &rarr;</a></div><div style="font-size:var(--ork-font-size-xs);color:var(--ork-text-muted);margin-bottom:6px;">Your recent classes&hellip;</div>';
 				var levelThresholds = PnConfig.classLevelThresholds || [];
 				var thresholds = [0].concat(levelThresholds);
 				var maxCredits = levelThresholds.length ? levelThresholds[levelThresholds.length - 1] : null;
@@ -8323,10 +8322,10 @@ $(function() {
 					}
 					if (PnConfig.canManageAwards && kaid > 0) {
 						var rd = JSON.stringify({RecommendationsId: parseInt(rec.RecommendationsId, 10)||0, KingdomAwardId: kaid, Rank: parseInt(rec.Rank)||0, Reason: rec.Reason||'', AwardName: rec.AwardName||'', MonarchyOnlyLevel: parseInt(rec.MonarchyOnlyLevel, 10)||0});
-						actions += '<button class="pk-btn pk-btn-primary pn-rec-grant-btn" data-rec="' + rd.replace(/"/g, '&quot;') + '"><i class="fas fa-medal"></i> Grant</button> ';
+						actions += '<button class="pk-btn pk-btn-primary pn-rec-grant-btn ork-btn-success" data-rec="' + rd.replace(/"/g, '&quot;') + '"><i class="fas fa-medal"></i> Grant</button> ';
 					}
 					var canDel = PnConfig.canDeleteRec || rec.RecommendedById == PnConfig.loggedInUserId || mid == PnConfig.loggedInUserId;
-					if (canDel) actions += '<button class="pk-rec-dismiss-btn pn-rec-dismiss-btn" data-href="' + PnConfig.uir + 'Player/profile/' + mid + '/deleterecommendation/' + recId + '"><i class="fas fa-times"></i> Dismiss</button>';
+					if (canDel) actions += '<button class="pk-rec-dismiss-btn pn-rec-dismiss-btn ork-btn-danger-quiet" data-href="' + PnConfig.uir + 'Player/profile/' + mid + '/deleterecommendation/' + recId + '"><i class="fas fa-times"></i> Dismiss</button>';
 					html += '<td class="pk-rec-actions rs-tip-right" style="white-space:nowrap;text-align:right;width:1%">' + actions + '</td>';
 				}
 				html += '</tr>';

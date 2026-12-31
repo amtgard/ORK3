@@ -34,7 +34,7 @@
 /* The hosts style bare h3s (the kingdom page boxes them); this one is a dialog title. */
 #theme_container .bc-title, .bc-title { margin:0; padding:0; font-size:var(--ork-font-size-xl); font-weight:700; background:none; border:0; box-shadow:none; text-shadow:none; color:inherit; }
 .bc-sub { margin:2px 0 0; font-size:var(--ork-font-size-sm); color:var(--ork-text-muted); }
-.bc-close { background:none; border:0; font-size:var(--ork-font-size-4xl); line-height:1; color:var(--ork-text-lighter); cursor:pointer; padding:0 4px; }
+.bc-close { background:none; border:0; font-size:var(--ork-font-size-4xl); line-height:1; color:var(--ork-text-muted); cursor:pointer; padding:0 4px; }
 .bc-close:hover { color:var(--ork-text); }
 .bc-body { padding:16px 20px; overflow-y:auto; flex:1; }
 .bc-foot { padding:12px 20px; border-top:1px solid var(--ork-divider); display:flex; justify-content:flex-end; gap:8px; }
@@ -54,8 +54,6 @@
 .bc-sm { flex:0 0 96px; }
 .bc-md { flex:0 0 170px; }
 .bc-btn { font:inherit; font-size:var(--ork-font-size-base); font-weight:600; padding:8px 14px; border-radius:var(--ork-radius-md); border:1px solid transparent; cursor:pointer; min-height:36px; }
-.bc-btn-primary { background:var(--ork-btn-primary-bg); color:var(--ork-text-on-accent); }
-.bc-btn-primary:hover { background:var(--ork-btn-primary-hover-bg); }
 .bc-btn-primary:disabled { opacity:.5; cursor:default; }
 .bc-btn-ghost { background:transparent; border-color:var(--ork-input-border); color:inherit; }
 .bc-btn-ghost:hover { background:var(--ork-bg-secondary); }
@@ -180,7 +178,7 @@
                             <input type="text" id="bc-new-desc" maxlength="500" placeholder="What earns it" autocomplete="off">
                         </div>
                         <label class="bc-check"><input type="checkbox" id="bc-new-repeat"> Can be earned more than once</label>
-                        <button type="button" class="bc-btn bc-btn-primary" id="bc-new-save" disabled>Save category</button>
+                        <button type="button" class="bc-btn bc-btn-primary ork-btn-success" id="bc-new-save" disabled>Save category</button>
                     </div>
                 </div>
                 <div class="bc-list-label">

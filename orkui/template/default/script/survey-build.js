@@ -1204,7 +1204,7 @@
         html += '<button type="button" class="sv-btn sv-btn-ghost" data-upload="' + esc(job) + '">' +
                 '<i class="fas fa-upload" aria-hidden="true"></i> ' + (url ? 'Replace' : 'Upload') + '</button>';
         if (url) {
-            html += '<button type="button" class="sv-btn" data-imgclear="' + esc(job) + '">Remove</button>';
+            html += '<button type="button" class="sv-btn ork-btn-danger-quiet" data-imgclear="' + esc(job) + '">Remove</button>';
         }
         html += '</span></div>';
         if (hint) { html += '<p class="svb-hint">' + esc(hint) + '</p>'; }

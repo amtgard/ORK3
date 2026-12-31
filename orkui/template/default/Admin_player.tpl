@@ -35,7 +35,7 @@
 		</div>
 		<div>
 			<span></span>
-			<span><input type='submit' value='Update Media' name='Update' /></span>
+			<span><input class="ork-btn ork-btn-success" type='submit' value='Update Media' name='Update' /></span>
 		</div>
 		<div>
 			<span></span>
@@ -129,7 +129,7 @@
 		</div>
 		<div class="unimplemented">
 			<span>Dues Paid:</span>
-			<span class='form-informational-field'><?=$Player['DuesThrough']==0?"No":$Player['DuesThrough'] ?><input type="submit" value="Revoke Dues" name="RemoveDues" disabled="disabled" /></span>
+			<span class='form-informational-field'><?=$Player['DuesThrough']==0?"No":$Player['DuesThrough'] ?><input class="ork-btn ork-btn-danger" type="submit" value="Revoke Dues" name="RemoveDues" disabled="disabled" /></span>
 		</div>
 		<div class="unimplemented">
 			<span>Dues Semesters:</span>
@@ -176,7 +176,7 @@
 		</div>
 		<div>
 			<span></span>
-			<span><input type='submit' value='Update Details' name='Update' /></span>
+			<span><input class="ork-btn ork-btn-success" type='submit' value='Update Details' name='Update' /></span>
 		</div>
 		<input type="hidden" name="MAX_FILE_SIZE" value="153600" />
 	</form>
@@ -199,7 +199,7 @@
 		</div>
 		<div>
 			<span></span>
-			<span><input type='submit' id='Add' value='Add Dues' /></span>
+			<span><input class="ork-btn ork-btn-primary" type='submit' id='Add' value='Add Dues' /></span>
 		</div>
 		<input type='hidden' id='MundaneId' name='MundaneId' value='<?=isset($Admin_player)?$Admin_player['MundaneId']:0 ?>' />
 		<input type='hidden' id='ParkId' name='ParkId' value='<?=isset($Admin_player)?$Admin_player['ParkId']:$Player['ParkId'] ?>' />
@@ -285,7 +285,7 @@
 				</tr>
 <?php endforeach ?>
 				<tr>
-					<td colspan='4'><input type='submit' value='Update' /></td>
+					<td colspan='4'><input class="ork-btn ork-btn-success" type='submit' value='Update' /></td>
 				</tr>
 			</tbody>
 		</table>
@@ -649,7 +649,7 @@
 		</div>
 		<div>
 			<span></span>
-			<span><input type='submit' id='AddAward' value='Add' disabled /><button type='button' id='Cancel' value='Cancel'>Cancel</button></span>
+			<span><input class="ork-btn ork-btn-primary" type='submit' id='AddAward' value='Add' disabled /><button class="ork-btn ork-btn-neutral" type='button' id='Cancel' value='Cancel'>Cancel</button></span>
 		</div>
 		<input type='hidden' id='MundaneId' name='MundaneId' value='<?=$Player['MundaneId'] ?>' />
 		<input type='hidden' id='GivenById' name='GivenById' value='<?=isset($Admin_player)?$Admin_player['GivenById']:'' ?>' />
@@ -758,7 +758,7 @@
 			</div>
 			<div>
 				<span></span>
-				<input type="submit" name="strip-all" value="Strip All Awards">
+				<input class="ork-btn ork-btn-danger" type="submit" name="strip-all" value="Strip All Awards">
 			</div>
 		</form>
 	</div>
@@ -806,7 +806,7 @@
 			</div>
 			<div>
 				<span></span>
-				<input type="submit" name="strip-all" value="Strip All Awards">
+				<input class="ork-btn ork-btn-danger" type="submit" name="strip-all" value="Strip All Awards">
 			</div>
 		</form>
 	</div>
@@ -1141,7 +1141,6 @@ html {
 	border: 1px solid var(--ork-shade);
 	background-clip: padding-box;
 	margin: 20px;
-	font-family: 'Roboto', sans-serif;
 	/*Fallback*/
 	display: inline-block;
 	vertical-align: middle;
@@ -1187,7 +1186,6 @@ _:-ms-lang(x),
 	padding: 0 20px;
 }
 .popup_wrapper .popup .buttons button {
-	font-family: 'Roboto', sans-serif;
 	font-size: var(--ork-font-size-md);
 	font-weight: 700;
 	color: var(--ork-text-muted);

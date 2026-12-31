@@ -71,7 +71,7 @@
 		</div>
 		<div>
 			<span></span>
-			<span><input type='submit' value='Edit Park' name='EditPark' /></span>
+			<span><input class="ork-btn ork-btn-success" type='submit' value='Edit Park' name='EditPark' /></span>
 		</div>
 	</form>
 </div>
@@ -125,7 +125,7 @@
 <?php 	endif; ?>
 <?php endforeach; ?>
 				<tr>
-					<td colspan=2><input type='submit' value='Update Config' /></td>
+					<td colspan=2><input class="ork-btn ork-btn-success" type='submit' value='Update Config' /></td>
 				</tr>
 			</tbody>
 		</table>
@@ -247,7 +247,7 @@
 		</div>
 		<div>
 			<span></span>
-			<span><input type='submit' value='Add Park Day' name='EditPark' /></span>
+			<span><input class="ork-btn ork-btn-primary" type='submit' value='Add Park Day' name='EditPark' /></span>
 		</div>
 	</form></div>
 

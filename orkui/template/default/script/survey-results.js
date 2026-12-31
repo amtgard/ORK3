@@ -1901,7 +1901,7 @@
                     ? '<i class="fas fa-hourglass-half" aria-hidden="true"></i> <span>' + esc(heldText()) + '</span>'
                     : narrowingFilters(filters)
                     ? '<i class="fas fa-filter-circle-xmark" aria-hidden="true"></i> <span>No responses match these filters.</span> ' +
-                      '<button type="button" class="sv-btn svr-nomatch-reset" data-svr-reset-filters>' +
+                      '<button type="button" class="sv-btn svr-nomatch-reset ork-btn-danger-quiet" data-svr-reset-filters>' +
                       '<i class="fas fa-rotate-left" aria-hidden="true"></i> Reset filters</button>'
                     : '<i class="fas fa-inbox" aria-hidden="true"></i> <span>No responses yet. Results appear here once people start answering.</span>';
             } else if (s.suppressed) {

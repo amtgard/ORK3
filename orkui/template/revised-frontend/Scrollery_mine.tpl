@@ -75,8 +75,6 @@ $displayTitle = static function (array $a): string {
 .sc-actions .adm-btn + .adm-btn { margin-left: 6px; }
 /* reports.css colours every link in a report table with the accent, which outranks
    .adm-btn-primary and leaves indigo text on the blue Print button. */
-.rp-table-area table.dataTable tbody .sc-actions a.adm-btn-primary,
-.rp-table-area table.dataTable tbody .sc-actions a.adm-btn-primary:hover { color: var(--ork-text-on-accent); }
 .rp-table-area table.dataTable tbody .sc-actions a.adm-btn:hover { text-decoration: none; }
 .sc-credit      { margin-top: 22px; font-size: var(--ork-font-size-xs); color: var(--rp-text-muted); line-height: 1.6;
                   text-align: left; }

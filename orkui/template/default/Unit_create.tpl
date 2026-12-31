@@ -50,7 +50,7 @@ html[data-theme="dark"] #uc-legacy-confirm-back { background: var(--ork-bg-terti
 		</div>
 		<div>
 			<span></span>
-			<span><input type='button' value='Create Unit' id='uc-legacy-submit-btn' /></span>
+			<span><input class="ork-btn ork-btn-primary" type='button' value='Create Unit' id='uc-legacy-submit-btn' /></span>
 		</div>
 	</form>
 </div>
@@ -66,8 +66,8 @@ html[data-theme="dark"] #uc-legacy-confirm-back { background: var(--ork-bg-terti
 			<p style="margin:0;font-size:var(--ork-font-size-base);color:var(--ork-text-muted);">You will become its manager. Other players must be added by a manager — they cannot join on their own.</p>
 		</div>
 		<div style="padding:12px 20px;border-top:1px solid var(--ork-divider);display:flex;justify-content:flex-end;gap:8px;">
-			<button type="button" id="uc-legacy-confirm-back" style="padding:7px 16px;border:1px solid var(--ork-input-border);border-radius:var(--ork-radius-md);background:var(--ork-bg-secondary);cursor:pointer;font-size:var(--ork-font-size-base);">Go Back</button>
-			<button type="button" id="uc-legacy-confirm-yes" style="padding:7px 16px;border:none;border-radius:var(--ork-radius-md);background:var(--ork-btn-bright-bg);color:var(--ork-text-on-accent);cursor:pointer;font-size:var(--ork-font-size-base);font-weight:600;"><i class="fas fa-check"></i> Yes, Create It</button>
+			<button class="ork-btn ork-btn-neutral" type="button" id="uc-legacy-confirm-back">Go Back</button>
+			<button class="ork-btn ork-btn-primary" type="button" id="uc-legacy-confirm-yes"><i class="fas fa-check"></i> Yes, Create It</button>
 		</div>
 	</div>
 </div>

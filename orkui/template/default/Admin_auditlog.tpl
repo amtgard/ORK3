@@ -112,7 +112,7 @@ function _auditIdLink($type, $id, $nameMap) {
 		case 'event':   $url = UIR . 'Event/view/'      . $id; break;
 		default:        return $name ? htmlspecialchars($name) . ' (#' . $id . ')' : '#' . $id;
 	}
-	$label = $name ? htmlspecialchars($name) . ' <span style="color:var(--ork-text-hint);font-size:var(--ork-font-size-xs)">#' . $id . '</span>' : '#' . $id;
+	$label = $name ? htmlspecialchars($name) . ' <span style="color:var(--ork-text-muted);font-size:var(--ork-font-size-xs)">#' . $id . '</span>' : '#' . $id;
 	return '<a href="' . $url . '" style="color:var(--rp-accent)">' . $label . '</a>';
 }
 
@@ -581,7 +581,7 @@ function _auditDetail($method, $params, $prior, $post, $parkMap, $kingdomMap, $m
 				  . 'Prior state unavailable — this record predates the audit schema fix (2026-04-21). '
 				  . 'New values are shown but "Before" cannot be determined.</td></tr>'
 				: '';
-			if (!$rows && !$truncatedNotice) return '<em style="color:var(--ork-text-hint)">No tracked fields changed.</em>';
+			if (!$rows && !$truncatedNotice) return '<em style="color:var(--ork-text-muted)">No tracked fields changed.</em>';
 			return '<table class="al-diff-table"><thead><tr><th>Field</th><th>Before</th><th>After</th></tr></thead><tbody>' . $truncatedNotice . $rows . '</tbody></table>';
 
 		case 'Player::UpdateAward':
@@ -636,7 +636,7 @@ function _auditDetail($method, $params, $prior, $post, $parkMap, $kingdomMap, $m
 				return (string)$v;
 			};
 			$_fmt = function($v, $kind) use ($mundaneMap, $parkMap, $kingdomMap, $eventMap, $kawardMap) {
-				if ($v === null || $v === '' || $v === 0 || $v === '0') return '<span style="color:var(--ork-text-hint)">—</span>';
+				if ($v === null || $v === '' || $v === 0 || $v === '0') return '<span style="color:var(--ork-text-muted)">—</span>';
 				switch ($kind) {
 					case 'int':          return (int)$v;
 					case 'player':       return _auditIdLink('player', $v, $mundaneMap);
@@ -659,14 +659,14 @@ function _auditDetail($method, $params, $prior, $post, $parkMap, $kingdomMap, $m
 				       . '<td class="al-diff-new">' . $_fmt($_n, $_meta['fmt']) . '</td>'
 				       . '</tr>';
 			}
-			if (!$_rows) return '<em style="color:var(--ork-text-hint)">No tracked fields changed.</em>';
+			if (!$_rows) return '<em style="color:var(--ork-text-muted)">No tracked fields changed.</em>';
 			// Header row: award name for context (drawn from prior state)
 			$_awardName = $b['KingdomAwardName'] ?? $a['KingdomAwardName'] ?? null;
 			if (!$_awardName && !empty($b['kingdomaward_id'])) {
 				$_awardName = $kawardMap[(int)$b['kingdomaward_id']] ?? null;
 			}
 			$_headRow = $_awardName ? '<tr><td class="al-diff-field">Award</td><td colspan="2">' . htmlspecialchars($_awardName) . '</td></tr>' : '';
-			$_legacyNote = $_isLegacy ? '<tr><td colspan="3"><em style="color:var(--ork-text-hint);font-size:var(--ork-font-size-xs)">Legacy entry &mdash; post-state was not recorded; the &ldquo;After&rdquo; column shows the values the user requested (intent), not necessarily what was written.</em></td></tr>' : '';
+			$_legacyNote = $_isLegacy ? '<tr><td colspan="3"><em style="color:var(--ork-text-muted);font-size:var(--ork-font-size-xs)">Legacy entry &mdash; post-state was not recorded; the &ldquo;After&rdquo; column shows the values the user requested (intent), not necessarily what was written.</em></td></tr>' : '';
 			return '<table class="al-diff-table"><thead><tr><th>Field</th><th>Before</th><th>After</th></tr></thead><tbody>' . $_headRow . $_legacyNote . $_rows . '</tbody></table>';
 
 		case 'Player::AddAward':
@@ -687,7 +687,7 @@ function _auditDetail($method, $params, $prior, $post, $parkMap, $kingdomMap, $m
 			if ($_awardName)
 				$html .= '<tr><td class="al-diff-field">Award</td><td colspan="2">' . htmlspecialchars($_awardName) . '</td></tr>';
 			elseif (!empty($state['kingdomaward_id']))
-				$html .= '<tr><td class="al-diff-field">Award</td><td colspan="2"><em style="color:var(--ork-text-hint)">Unknown award #' . (int)$state['kingdomaward_id'] . '</em></td></tr>';
+				$html .= '<tr><td class="al-diff-field">Award</td><td colspan="2"><em style="color:var(--ork-text-muted)">Unknown award #' . (int)$state['kingdomaward_id'] . '</em></td></tr>';
 			$_rank = $state['Rank'] ?? $state['rank'] ?? null;
 			if ($_rank !== null && $_rank !== '')
 				$html .= '<tr><td class="al-diff-field">Rank</td><td colspan="2">' . (int)$_rank . '</td></tr>';
@@ -801,7 +801,7 @@ function _auditDetail($method, $params, $prior, $post, $parkMap, $kingdomMap, $m
 			if ($_awardName)
 				$html .= '<tr><td class="al-diff-field">Award</td><td colspan="2">' . htmlspecialchars($_awardName) . '</td></tr>';
 			elseif ($_kid)
-				$html .= '<tr><td class="al-diff-field">Award</td><td colspan="2"><em style="color:var(--ork-text-hint)">Unknown award #' . $_kid . '</em></td></tr>';
+				$html .= '<tr><td class="al-diff-field">Award</td><td colspan="2"><em style="color:var(--ork-text-muted)">Unknown award #' . $_kid . '</em></td></tr>';
 			if (!empty($b['rank']) && $b['rank'] > 0)
 				$html .= '<tr><td class="al-diff-field">Rank</td><td colspan="2">' . (int)$b['rank'] . '</td></tr>';
 			if (!empty($b['mundane_id']))
@@ -822,7 +822,7 @@ function _auditDetail($method, $params, $prior, $post, $parkMap, $kingdomMap, $m
 			if ($_awardName)
 				$html .= '<tr><td class="al-diff-field">Award</td><td colspan="2">' . htmlspecialchars($_awardName) . '</td></tr>';
 			elseif ($_kid)
-				$html .= '<tr><td class="al-diff-field">Award</td><td colspan="2"><em style="color:var(--ork-text-hint)">Unknown award #' . $_kid . '</em></td></tr>';
+				$html .= '<tr><td class="al-diff-field">Award</td><td colspan="2"><em style="color:var(--ork-text-muted)">Unknown award #' . $_kid . '</em></td></tr>';
 			if (!empty($b['rank']) && $b['rank'] > 0)
 				$html .= '<tr><td class="al-diff-field">Rank</td><td colspan="2">' . (int)$b['rank'] . '</td></tr>';
 			if (!empty($b['mundane_id']))
@@ -848,7 +848,7 @@ function _auditDetail($method, $params, $prior, $post, $parkMap, $kingdomMap, $m
 			if ($_awardName)
 				$html .= '<tr><td class="al-diff-field">Award</td><td colspan="2">' . htmlspecialchars($_awardName) . '</td></tr>';
 			elseif ($_kid)
-				$html .= '<tr><td class="al-diff-field">Award</td><td colspan="2"><em style="color:var(--ork-text-hint)">Unknown award #' . $_kid . '</em></td></tr>';
+				$html .= '<tr><td class="al-diff-field">Award</td><td colspan="2"><em style="color:var(--ork-text-muted)">Unknown award #' . $_kid . '</em></td></tr>';
 			if (!empty($p['Rank']) && $p['Rank'] > 0)
 				$html .= '<tr><td class="al-diff-field">Rank</td><td colspan="2">' . (int)$p['Rank'] . '</td></tr>';
 			if (!empty($p['SupporterMundaneId']))
@@ -880,7 +880,7 @@ function _auditDetail($method, $params, $prior, $post, $parkMap, $kingdomMap, $m
 
 		case 'Attendance::RemoveAttendance':
 		case 'Attendance::SetAttendance':
-			if (empty($b) && empty($p)) return '<em style="color:var(--ork-text-hint)">No detail available.</em>';
+			if (empty($b) && empty($p)) return '<em style="color:var(--ork-text-muted)">No detail available.</em>';
 			$html = '<table class="al-diff-table">';
 			if ($method === 'Attendance::SetAttendance' && !empty($b) && !empty($p)) {
 				// Show before/after diff for edits
@@ -948,7 +948,7 @@ function _auditDetail($method, $params, $prior, $post, $parkMap, $kingdomMap, $m
 
 		case 'Attendance::UpdateSelfSigninClass':
 			// Self-signin class edit. Prior/post use CamelCase keys (ClassId, Date, ParkId, etc.).
-			if (empty($b) && empty($p)) return '<em style="color:var(--ork-text-hint)">No detail available.</em>';
+			if (empty($b) && empty($p)) return '<em style="color:var(--ork-text-muted)">No detail available.</em>';
 			$_priorCid = (int)($p['PriorClassId'] ?? $b['ClassId'] ?? 0);
 			$_newCid   = (int)($p['NewClassId']   ?? $a['ClassId'] ?? 0);
 			$_priorCls = $classMap[$_priorCid] ?? ('Class #' . $_priorCid);
@@ -1075,7 +1075,7 @@ function _auditDetail($method, $params, $prior, $post, $parkMap, $kingdomMap, $m
 					: ($_bytes >= 1024 ? number_format($_bytes / 1024, 0) . ' KB' : $_bytes . ' B');
 				$_rows .= '<tr class="al-diff-changed"><td class="al-diff-field">Heraldry</td><td colspan="2">Uploaded (' . htmlspecialchars($_size) . ')</td></tr>';
 			}
-			if (!$_rows) return '<em style="color:var(--ork-text-hint)">No tracked fields changed.</em>';
+			if (!$_rows) return '<em style="color:var(--ork-text-muted)">No tracked fields changed.</em>';
 			return '<table class="al-diff-table"><thead><tr><th>Field</th><th>Before</th><th>After</th></tr></thead><tbody>' . $_rows . '</tbody></table>';
 
 		case 'Park::SetOfficer':
@@ -1131,7 +1131,7 @@ function _auditDetail($method, $params, $prior, $post, $parkMap, $kingdomMap, $m
 			elseif ($_kid) $html .= '<tr><td class="al-diff-field">Kingdom Scope</td><td colspan="2">' . _auditIdLink('kingdom', $_kid, $kingdomMap) . '</td></tr>';
 			elseif ($_eid) $html .= '<tr><td class="al-diff-field">Event Scope</td><td colspan="2">'   . _auditIdLink('event',   $_eid, $eventMap)   . '</td></tr>';
 			elseif ($_uid) $html .= '<tr><td class="al-diff-field">Unit</td><td colspan="2">' . htmlspecialchars($unitMap[$_uid] ?? ('unit #' . $_uid)) . '</td></tr>';
-			else           $html .= '<tr><td class="al-diff-field">Scope</td><td colspan="2"><em style="color:var(--ork-text-hint)">Global (unscoped)</em></td></tr>';
+			else           $html .= '<tr><td class="al-diff-field">Scope</td><td colspan="2"><em style="color:var(--ork-text-muted)">Global (unscoped)</em></td></tr>';
 			if (!empty($_state['authorization_id']))
 				$html .= '<tr><td class="al-diff-field">Authorization ID</td><td colspan="2">#' . (int)$_state['authorization_id'] . '</td></tr>';
 			$html .= '</tbody></table>';
@@ -1186,7 +1186,7 @@ function _auditDetail($method, $params, $prior, $post, $parkMap, $kingdomMap, $m
 			if ($_pid)  $_head .= '<tr><td class="al-diff-field">Park</td><td colspan="2">' . _auditIdLink('park', $_pid, $parkMap) . '</td></tr>';
 			if ($_pdid) $_head .= '<tr><td class="al-diff-field">Park Day ID</td><td colspan="2">' . (int)$_pdid . '</td></tr>';
 			$_head .= '<tr><td class="al-diff-field">Action</td><td colspan="2">' . ($_isRemove ? 'Removed' : ($_isAdd ? 'Added' : 'Updated')) . '</td></tr>';
-			if (!$_rows && !$_head) return '<em style="color:var(--ork-text-hint)">No detail available.</em>';
+			if (!$_rows && !$_head) return '<em style="color:var(--ork-text-muted)">No detail available.</em>';
 			$_thead = $_isDiff ? '<thead><tr><th>Field</th><th>Before</th><th>After</th></tr></thead>' : '';
 			return '<table class="al-diff-table">' . $_thead . '<tbody>' . $_head . $_rows . '</tbody></table>';
 
@@ -1276,7 +1276,7 @@ function _auditDetail($method, $params, $prior, $post, $parkMap, $kingdomMap, $m
 				$_size = $_bytes >= 1024 * 1024
 					? number_format($_bytes / (1024 * 1024), 1) . ' MB'
 					: ($_bytes >= 1024 ? number_format($_bytes / 1024, 0) . ' KB' : $_bytes . ' B');
-				$html .= '<tr><td class="al-diff-field">Size</td><td colspan="2">' . htmlspecialchars($_size) . ($_bytes > 0 ? ' <span style="color:var(--ork-text-hint);font-size:var(--ork-font-size-xs)">(' . number_format($_bytes) . ' bytes)</span>' : '') . '</td></tr>';
+				$html .= '<tr><td class="al-diff-field">Size</td><td colspan="2">' . htmlspecialchars($_size) . ($_bytes > 0 ? ' <span style="color:var(--ork-text-muted);font-size:var(--ork-font-size-xs)">(' . number_format($_bytes) . ' bytes)</span>' : '') . '</td></tr>';
 				if ($_mime)
 					$html .= '<tr><td class="al-diff-field">MIME Type</td><td colspan="2">' . htmlspecialchars($_mime) . '</td></tr>';
 			}
@@ -1327,7 +1327,7 @@ function _auditDetail($method, $params, $prior, $post, $parkMap, $kingdomMap, $m
 			// Bonus credits: class credits that are not attendance (class.BonusCredit.php).
 			// Prior/post are the credit row with its names already resolved.
 			$_c = $a ?: $b;
-			if (empty($_c)) return '<em style="color:var(--ork-text-hint)">No detail available.</em>';
+			if (empty($_c)) return '<em style="color:var(--ork-text-muted)">No detail available.</em>';
 			$_fmtCr = function ($v) { return rtrim(rtrim(number_format((float)$v, 2, '.', ''), '0'), '.'); };
 			$html = '<table class="al-diff-table"><tbody>';
 			$html .= '<tr><td class="al-diff-field">Category</td><td colspan="2">' . htmlspecialchars($_c['CategoryName'] ?? '') . '</td></tr>';
@@ -1336,9 +1336,9 @@ function _auditDetail($method, $params, $prior, $post, $parkMap, $kingdomMap, $m
 			if (!empty($_c['Date'])) $html .= '<tr><td class="al-diff-field">Date</td><td colspan="2">' . htmlspecialchars($_c['Date']) . '</td></tr>';
 			if (!empty($_c['Note'])) $html .= '<tr><td class="al-diff-field">Note</td><td colspan="2">' . htmlspecialchars($_c['Note']) . '</td></tr>';
 			$html .= '<tr><td class="al-diff-field">Player</td><td colspan="2">' . _auditIdLink('player', (int)($_c['MundaneId'] ?? 0), $mundaneMap + [(int)($_c['MundaneId'] ?? 0) => $_c['Persona'] ?? '']) . '</td></tr>';
-			if (!empty($_c['GrantedBy'])) $html .= '<tr><td class="al-diff-field">Granted By</td><td colspan="2">' . _auditIdLink('player', (int)$_c['GrantedBy'], $mundaneMap + [(int)$_c['GrantedBy'] => $_c['GrantedByPersona'] ?? '']) . ($_c['GrantedAt'] ?? '' ? ' <span style="color:var(--ork-text-hint);font-size:var(--ork-font-size-xs)">' . htmlspecialchars($_c['GrantedAt']) . '</span>' : '') . '</td></tr>';
+			if (!empty($_c['GrantedBy'])) $html .= '<tr><td class="al-diff-field">Granted By</td><td colspan="2">' . _auditIdLink('player', (int)$_c['GrantedBy'], $mundaneMap + [(int)$_c['GrantedBy'] => $_c['GrantedByPersona'] ?? '']) . ($_c['GrantedAt'] ?? '' ? ' <span style="color:var(--ork-text-muted);font-size:var(--ork-font-size-xs)">' . htmlspecialchars($_c['GrantedAt']) . '</span>' : '') . '</td></tr>';
 			if ($method === 'BonusCredit::revoke') {
-				$html .= '<tr class="al-diff-changed"><td class="al-diff-field">Removed By</td><td colspan="2">' . _auditIdLink('player', (int)($_c['RevokedBy'] ?? 0), $mundaneMap + [(int)($_c['RevokedBy'] ?? 0) => $_c['RevokedByPersona'] ?? '']) . ($_c['RevokedAt'] ?? '' ? ' <span style="color:var(--ork-text-hint);font-size:var(--ork-font-size-xs)">' . htmlspecialchars($_c['RevokedAt']) . '</span>' : '') . '</td></tr>';
+				$html .= '<tr class="al-diff-changed"><td class="al-diff-field">Removed By</td><td colspan="2">' . _auditIdLink('player', (int)($_c['RevokedBy'] ?? 0), $mundaneMap + [(int)($_c['RevokedBy'] ?? 0) => $_c['RevokedByPersona'] ?? '']) . ($_c['RevokedAt'] ?? '' ? ' <span style="color:var(--ork-text-muted);font-size:var(--ork-font-size-xs)">' . htmlspecialchars($_c['RevokedAt']) . '</span>' : '') . '</td></tr>';
 				if (!empty($_c['RevokeNote'])) $html .= '<tr><td class="al-diff-field">Why Removed</td><td colspan="2">' . htmlspecialchars($_c['RevokeNote']) . '</td></tr>';
 			}
 			if (!empty($_c['BonusCreditId'])) $html .= '<tr><td class="al-diff-field">Credit ID</td><td colspan="2">' . (int)$_c['BonusCreditId'] . '</td></tr>';
@@ -1347,7 +1347,7 @@ function _auditDetail($method, $params, $prior, $post, $parkMap, $kingdomMap, $m
 			return $html;
 
 		case 'BonusCredit::update':
-			if (empty($a) || empty($b)) return '<em style="color:var(--ork-text-hint)">No detail available.</em>';
+			if (empty($a) || empty($b)) return '<em style="color:var(--ork-text-muted)">No detail available.</em>';
 			$_fmtCr = function ($v) { return rtrim(rtrim(number_format((float)$v, 2, '.', ''), '0'), '.'); };
 			$_clsChanged = (int)($a['ClassId'] ?? 0) !== (int)($b['ClassId'] ?? 0);
 			$_crChanged  = abs((float)($a['Credits'] ?? 0) - (float)($b['Credits'] ?? 0)) > 0.0001;
@@ -1366,9 +1366,9 @@ function _auditDetail($method, $params, $prior, $post, $parkMap, $kingdomMap, $m
 		case 'BonusCredit::adopt':
 		case 'BonusCredit::withdraw':
 			$_n = (string)($a['CategoryName'] ?? $b['CategoryName'] ?? '');
-			if ($_n === '') return '<em style="color:var(--ork-text-hint)">No detail available.</em>';
+			if ($_n === '') return '<em style="color:var(--ork-text-muted)">No detail available.</em>';
 			$html = '<table class="al-diff-table"><tbody>';
-			$html .= '<tr><td class="al-diff-field">Category</td><td colspan="2">' . htmlspecialchars($_n) . ' <span style="color:var(--ork-text-hint);font-size:var(--ork-font-size-xs)">Amtgard-wide</span></td></tr>';
+			$html .= '<tr><td class="al-diff-field">Category</td><td colspan="2">' . htmlspecialchars($_n) . ' <span style="color:var(--ork-text-muted);font-size:var(--ork-font-size-xs)">Amtgard-wide</span></td></tr>';
 			if (!empty($p['KingdomId'])) $html .= '<tr><td class="al-diff-field">Kingdom</td><td colspan="2">' . _auditIdLink('kingdom', (int)$p['KingdomId'], $kingdomMap) . '</td></tr>';
 			$html .= '<tr class="al-diff-changed"><td class="al-diff-field">Status</td><td colspan="2">' . ($method === 'BonusCredit::adopt' ? 'Adopted — may now be granted to this kingdom\'s players' : 'Withdrawn — no longer offered here; credits already granted stay') . '</td></tr>';
 			$html .= '<tr><td class="al-diff-field">Acting As</td><td colspan="2">' . (!empty($p['as_ork_admin']) ? 'ORK admin, on the kingdom\'s behalf' : 'Kingdom officer') . '</td></tr>';
@@ -1392,7 +1392,7 @@ function _auditDetail($method, $params, $prior, $post, $parkMap, $kingdomMap, $m
 		case 'BonusCredit::addGranter':
 		case 'BonusCredit::removeGranter':
 			$_m = $a ?: $b;
-			if (empty($_m)) return '<em style="color:var(--ork-text-hint)">No detail available.</em>';
+			if (empty($_m)) return '<em style="color:var(--ork-text-muted)">No detail available.</em>';
 			$html = '<table class="al-diff-table"><tbody>';
 			$html .= '<tr><td class="al-diff-field">Granter</td><td colspan="2">' . _auditIdLink('player', (int)($_m['MundaneId'] ?? 0), $mundaneMap + [(int)($_m['MundaneId'] ?? 0) => $_m['Persona'] ?? '']) . '</td></tr>';
 			$html .= '<tr><td class="al-diff-field">Can Grant</td><td colspan="2">' . (!empty($_m['AllCredits']) || empty($_m['CategoryName']) ? 'All of the kingdom\'s credit categories' : htmlspecialchars($_m['CategoryName']) . ' only') . '</td></tr>';
@@ -1406,7 +1406,7 @@ function _auditDetail($method, $params, $prior, $post, $parkMap, $kingdomMap, $m
 		case 'BonusCredit::restoreCategory':
 			// A credit category (ork_bonus_credit_category). Post is the row after the change.
 			$_r = $a ?: $b;
-			if (empty($_r) || !is_array($_r) || empty($_r['Name'])) return '<em style="color:var(--ork-text-hint)">No detail available.</em>';
+			if (empty($_r) || !is_array($_r) || empty($_r['Name'])) return '<em style="color:var(--ork-text-muted)">No detail available.</em>';
 			$_fmtCr = function ($v) { return rtrim(rtrim(number_format((float)$v, 2, '.', ''), '0'), '.'); };
 			$html = '<table class="al-diff-table"><tbody>';
 			$html .= '<tr><td class="al-diff-field">Category</td><td colspan="2">' . htmlspecialchars($_r['Name']) . '</td></tr>';
@@ -1487,7 +1487,7 @@ function _auditDetail($method, $params, $prior, $post, $parkMap, $kingdomMap, $m
 			if ($prior && $prior !== 'null') $out[] = '<strong>Prior state:</strong><pre class="al-raw-json">' . htmlspecialchars($prior) . '</pre>';
 			if ($post  && $post  !== 'null') $out[] = '<strong>Post state:</strong><pre class="al-raw-json">' . htmlspecialchars($post) . '</pre>';
 			if ($params && $params !== '[]')  $out[] = '<strong>Parameters:</strong><pre class="al-raw-json">' . htmlspecialchars($params) . '</pre>';
-			return $out ? implode('', $out) : '<em style="color:var(--ork-text-hint)">No detail available.</em>';
+			return $out ? implode('', $out) : '<em style="color:var(--ork-text-muted)">No detail available.</em>';
 	}
 }
 
@@ -1526,11 +1526,9 @@ function _auditPageUrl($page, $start, $end, $method, $bywhom, $entity, $entityTy
 .al-form-input    { border:1px solid var(--ork-input-border); border-radius:var(--ork-radius-md); padding:6px 8px; font-size:var(--ork-font-size-base);
                     color:var(--rp-text); background:var(--ork-input-bg); box-sizing:border-box; width:100%; }
 .al-form-input:focus { outline:none; border-color:var(--ork-report-accent); background:var(--ork-card-bg); }
-.al-btn-run       { width:100%; padding:8px 0; background:var(--ork-report-fill); color:var(--ork-text-on-accent); border:none; border-radius:var(--ork-radius-md);
+.al-btn-run       { width:100%; padding:8px 0; border:none; border-radius:var(--ork-radius-md);
                     font-size:var(--ork-font-size-base); font-weight:700; cursor:pointer; margin-top:4px; }
-.al-btn-run:hover { background:var(--ork-report-fill-hover); }
-.al-btn-clear     { width:100%; padding:6px 0; background:transparent; color:var(--rp-text-muted);
-                    border:1px solid var(--rp-border); border-radius:var(--ork-radius-md); font-size:var(--ork-font-size-sm); cursor:pointer; margin-top:6px; }
+.al-btn-clear     { width:100%; padding:6px 0; border:1px solid var(--rp-border); border-radius:var(--ork-radius-md); font-size:var(--ork-font-size-sm); cursor:pointer; margin-top:6px; }
 .al-table-wrap    { overflow-x:auto; }
 /* Light only: the results table sits in .al-main with no card, so give its wrap
    the L1 card treatment (row dividers would vanish on the gray ground otherwise).
@@ -1588,8 +1586,6 @@ html[data-theme="dark"] .al-diff-table th { color:var(--ork-text-strong); }
 html[data-theme="dark"] .al-diff-val     { color:var(--ork-text-strong); }
 html[data-theme="dark"] .al-page-link     { border-color:var(--ork-border); color:var(--ork-link-bright); }
 html[data-theme="dark"] .al-page-link:hover { background:var(--ork-bg-tertiary); }
-html[data-theme="dark"] .al-btn-clear     { border-color:var(--ork-border); color:var(--ork-text-muted); }
-
 @media (max-width:800px) {
 	.al-layout { flex-direction:column; }
 	.al-sidebar { width:100%; }

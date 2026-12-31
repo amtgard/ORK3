@@ -359,7 +359,7 @@
 	        
 	        <p>
 	        
-	        <button id='imsure'>Yes, I'm Sure!</button>
+	        <button class="ork-btn ork-btn-danger" id='imsure'>Yes, I'm Sure!</button>
 	    </div>
 	</div>
 <?php endif; ?>
@@ -400,7 +400,7 @@
 		</div>
 		<div>
 			<span></span>
-			<span><input type='submit' value='Create Event Template' name='Create Event' /></span>
+			<span><input class="ork-btn ork-btn-primary" type='submit' value='Create Event Template' name='Create Event' /></span>
 		</div>
 		<input type='hidden' name='CreateUnitId' id='CreateUnitId' value='<?=(isset($CreateUnitId)?$CreateUnitId:$Admin_manageevent['CreateUnitId']) ?>' />
 		<input type='hidden' name='CreateKingdomId' id='CreateKingdomId' value='<?=(isset($this->__session->kingdom_id)?$this->__session->kingdom_id:$Admin_manageevent['CreateKingdomId']) ?>' />

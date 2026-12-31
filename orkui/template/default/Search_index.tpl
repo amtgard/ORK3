@@ -46,10 +46,10 @@
 }
 .sr-search-icon {
 	position:absolute; left:10px; top:50%; transform:translateY(-50%);
-	color:var(--ork-text-hint); font-size:var(--ork-font-size-base); pointer-events:none;
+	color:var(--ork-text-muted); font-size:var(--ork-font-size-base); pointer-events:none;
 }
 .sr-search-hint {
-	font-size:var(--ork-font-size-sm); color:var(--ork-text-hint); white-space:nowrap;
+	font-size:var(--ork-font-size-sm); color:var(--ork-text-muted); white-space:nowrap;
 }
 
 /* ── Results card ── */
@@ -96,7 +96,7 @@
 .sr-table tbody tr:hover td { color:var(--ork-text); }
 
 /* Active/inactive states */
-.sr-row-inactive td { color:var(--ork-text-hint); font-style:italic; }
+.sr-row-inactive td { color:var(--ork-text-muted); font-style:italic; }
 .sr-row-inactive:hover td { color:var(--ork-text-muted); }
 .sr-badge-inactive {
 	display:inline-block; font-size:var(--ork-font-size-2xs); font-weight:600;
@@ -117,14 +117,14 @@
 
 /* Player name column */
 .sr-player-name { font-weight:600; color:var(--ork-text); }
-.sr-row-inactive .sr-player-name { font-weight:400; color:var(--ork-text-hint); }
+.sr-row-inactive .sr-player-name { font-weight:400; color:var(--ork-text-muted); }
 
 /* Empty / loading states */
 .sr-empty {
 	text-align:center; padding:40px 16px;
-	color:var(--ork-text-hint); font-size:var(--ork-font-size-base); font-style:italic;
+	color:var(--ork-text-muted); font-size:var(--ork-font-size-base); font-style:italic;
 }
-.sr-empty i { display:block; width:auto; font-size:var(--ork-font-size-4xl); margin-bottom:8px; color:var(--ork-text-hint); }
+.sr-empty i { display:block; width:auto; font-size:var(--ork-font-size-4xl); margin-bottom:8px; color:var(--ork-text-muted); }
 
 .sr-overflow-warning {
 	text-align:center; padding:10px 16px; font-style:normal;

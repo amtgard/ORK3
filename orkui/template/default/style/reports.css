@@ -18,7 +18,7 @@
     --rp-text          : var(--ork-text);
     --rp-text-body     : var(--ork-text-secondary);
     --rp-text-muted    : var(--ork-text-muted);
-    --rp-text-hint     : var(--ork-text-lighter);
+    --rp-text-hint     : var(--ork-text-muted);
 }
 
 /* ── Header ──────────────────────────────────────────────── */
@@ -843,7 +843,7 @@ html[data-theme="dark"] .rp-col-guide-desc {
   color: var(--ork-text-muted);
 }
 html[data-theme="dark"] .rp-no-filters {
-  color: var(--ork-text-lighter);
+  color: var(--ork-text-muted);
 }
 
 /* rp-table-area container + DataTables even/odd row striping */
@@ -879,7 +879,7 @@ html[data-theme="dark"] .rp-table-area .dataTables_wrapper .dataTables_length la
 }
 /* DataTables info text */
 html[data-theme="dark"] .rp-table-area .dataTables_wrapper .dataTables_info {
-  color: var(--ork-text-lighter);
+  color: var(--ork-text-muted);
 }
 /* Pagination buttons */
 html[data-theme="dark"] .rp-table-area .dataTables_wrapper .dataTables_paginate .paginate_button {
@@ -902,7 +902,7 @@ html[data-theme="dark"] .rp-table-area .dataTables_wrapper .dataTables_paginate 
 html[data-theme="dark"] .rp-table-area .dataTables_wrapper .dataTables_paginate .paginate_button.disabled:hover {
   background: var(--ork-card-bg) !important;
   border-color: var(--ork-border) !important;
-  color: var(--ork-text-lighter) !important;
+  color: var(--ork-text-muted) !important;
 }
 /* jQuery UI Datepicker dark mode — uses ID for max specificity, loads after orkui.css */
 html[data-theme="dark"] #ui-datepicker-div,
@@ -993,12 +993,6 @@ html[data-theme="dark"] .lg-search-bar input {
 html[data-theme="dark"] .rp-form-input:focus {
   border-color: var(--ork-report-accent);
 }
-html[data-theme="dark"] .rp-btn-run {
-  background: var(--ork-report-fill);
-}
-html[data-theme="dark"] .rp-btn-run:hover {
-  background: var(--ork-report-fill);
-}
 html[data-theme="dark"] .rp-rank-badge:not(.rp-rank-1, .rp-rank-2, .rp-rank-3) {
   background: var(--ork-bg-tertiary);
   color: var(--ork-text-muted);
@@ -1047,16 +1041,16 @@ html[data-theme="dark"] .be-view-btn:hover {
   border-color: var(--ork-report-fill);
 }
 html[data-theme="dark"] .be-empty-state {
-  color: var(--ork-text-lighter);
+  color: var(--ork-text-muted);
 }
 html[data-theme="dark"] .be-empty-state i {
-  color: var(--ork-text-lighter);
+  color: var(--ork-text-muted);
 }
 html[data-theme="dark"] .be-empty-state h3 {
   color: var(--ork-text-muted) !important;
 }
 html[data-theme="dark"] .be-tree-title {
-  color: var(--ork-text-lighter);
+  color: var(--ork-text-muted);
 }
 html[data-theme="dark"] .be-tree ul::before {
   border-left-color: var(--ork-border);
@@ -1090,7 +1084,7 @@ html[data-theme="dark"] .be-knight-types {
   color: var(--ork-status-warning);
 }
 html[data-theme="dark"] .be-date {
-  color: var(--ork-text-lighter);
+  color: var(--ork-text-muted);
 }
 html[data-theme="dark"] .be-badge-squire {
   background: var(--ork-badge-gold-bg);
@@ -1150,7 +1144,7 @@ html[data-theme="dark"] .pdm-table th.pdm-colhead {
 }
 html[data-theme="dark"] .pdm-table td.pdm-self {
   background: var(--ork-bg-tertiary);
-  color: var(--ork-text-lighter);
+  color: var(--ork-text-muted);
 }
 html[data-theme="dark"] .pdm-table th.pdm-corner {
   background: var(--ork-card-bg);
@@ -1191,7 +1185,7 @@ html[data-theme="dark"] .be-table-wrap .dataTables_wrapper .dataTables_length la
   color: var(--ork-text-muted);
 }
 html[data-theme="dark"] .be-table-wrap .dataTables_wrapper .dataTables_info {
-  color: var(--ork-text-lighter);
+  color: var(--ork-text-muted);
 }
 html[data-theme="dark"] .be-table-wrap .dataTables_wrapper .dataTables_paginate .paginate_button {
   color: var(--ork-text-muted) !important;
@@ -1705,19 +1699,12 @@ html[data-theme="dark"] .lg-sc-r {
   cursor: default;
   opacity: 0.5;
 }
-.lg-sc-clear.lg-sc-clear-armed {
-  background: var(--ork-btn-danger-bg);
-  border-color: var(--ork-btn-danger-bg);
-  color: var(--ork-text-on-accent);
-}
 .lg-sc-card-foot .lg-sc-save {
   margin-left: auto;
 }
 .lg-sc-save {
   border: 0;
   border-radius: var(--ork-radius-md);
-  background: var(--ork-report-fill);
-  color: var(--ork-text-on-accent);
   cursor: pointer;
   font-size: var(--ork-font-size-base);
   font-weight: 600;
@@ -1746,9 +1733,7 @@ html[data-theme="dark"] .lg-sc-row:nth-child(even) {
   height: 54px;
   border: 0;
   border-radius: 50%;
-  background: var(--ork-report-fill);
   box-shadow: var(--ork-shadow-dropdown);
-  color: var(--ork-text-on-accent);
   cursor: pointer;
   font-size: var(--ork-font-size-3xl);
 }
@@ -1930,7 +1915,7 @@ html[data-theme="dark"] .lg-sc-fp .flatpickr-day:hover {
 html[data-theme="dark"] .lg-sc-fp .flatpickr-day.prevMonthDay,
 html[data-theme="dark"] .lg-sc-fp .flatpickr-day.nextMonthDay,
 html[data-theme="dark"] .lg-sc-fp .flatpickr-day.flatpickr-disabled {
-  color: var(--ork-text-lighter);
+  color: var(--ork-text-muted);
 }
 html[data-theme="dark"] .lg-sc-fp .flatpickr-day.today {
   border-color: var(--ork-report-accent);
@@ -2091,5 +2076,4 @@ html[data-theme="dark"] .apexcharts-tooltip-text-y-value {
 .rp-param-form { display: flex; flex-direction: column; gap: 10px; }
 .rp-form-group { display: flex; flex-direction: column; gap: 3px; }
 .rp-form-group label { font-size: var(--ork-font-size-xs); font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--rp-text-muted); }
-.rp-btn-run { width: 100%; padding: 8px 0; background: var(--ork-report-fill); color: var(--ork-text-on-accent); border: none; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-base); font-weight: 700; cursor: pointer; transition: background 0.15s; }
-.rp-btn-run:hover { background: var(--ork-report-fill-hover); }
+.rp-btn-run { width: 100%; padding: 8px 0; border: none; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-base); font-weight: 700; cursor: pointer; transition: background 0.15s; }

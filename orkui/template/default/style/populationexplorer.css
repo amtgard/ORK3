@@ -202,8 +202,6 @@
     gap          : 8px;
     min-height   : 38px;
     padding      : 0 22px;
-    background   : var(--pe-accent-fill);
-    color        : var(--ork-text-on-accent);
     border       : none;
     border-radius: var(--ork-radius-md);
     font-size    : var(--ork-font-size-md);
@@ -211,7 +209,6 @@
     cursor       : pointer;
     transition   : background 0.15s;
 }
-.pe-btn-run:hover { background: var(--pe-accent-hover); }
 .pe-btn-run[aria-disabled="true"] { opacity: 0.75; cursor: progress; }
 .pe-btn-run:focus-visible { outline: 2px solid var(--pe-accent); outline-offset: 2px; }
 
@@ -780,7 +777,7 @@ html[data-theme="dark"] .pe-chips.is-open,
 html[data-theme="dark"] .pe-chips:focus-within { border-color: var(--ork-report-accent); }
 html[data-theme="dark"] .pe-btn-add { color: var(--ork-report-accent-mid); }
 html[data-theme="dark"] .pe-btn-add:hover:not(.is-disabled) { border-color: var(--ork-report-accent); background: var(--ork-report-tint); }
-html[data-theme="dark"] .pe-btn-link,
+html[data-theme="dark"] .pe-btn-link:not(.pe-btn-clear),
 html[data-theme="dark"] .pe-card-toggle:hover .pe-card-title { color: var(--ork-report-accent-mid); }
 html[data-theme="dark"] .pe-action-bar { border-color: var(--ork-border); }
 html[data-theme="dark"] .pe-btn-action:hover:not(.is-disabled) { background: var(--ork-report-tint); border-color: var(--ork-report-accent); color: var(--ork-report-text); }
@@ -806,7 +803,7 @@ html[data-theme="dark"] .pe-fp .flatpickr-day { color: var(--ork-text-strong); }
 html[data-theme="dark"] .pe-fp .flatpickr-day:hover { background: var(--ork-surface-hover); border-color: var(--ork-border); }
 html[data-theme="dark"] .pe-fp .flatpickr-day.prevMonthDay,
 html[data-theme="dark"] .pe-fp .flatpickr-day.nextMonthDay,
-html[data-theme="dark"] .pe-fp .flatpickr-day.flatpickr-disabled { color: var(--ork-text-lighter); }
+html[data-theme="dark"] .pe-fp .flatpickr-day.flatpickr-disabled { color: var(--ork-text-muted); }
 html[data-theme="dark"] .pe-fp .flatpickr-day.today { border-color: var(--ork-report-accent); }
 html[data-theme="dark"] .pe-fp .flatpickr-day.selected { background: var(--ork-report-fill); border-color: var(--ork-report-fill); color: var(--ork-text-on-accent); }
 

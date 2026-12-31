@@ -509,10 +509,10 @@ html[data-theme="dark"] .rp-table-area table.dataTable tbody .sv-survey-title a:
 									<button type="button" class="sv-row-btn sv-clone-btn" data-sid="<?=$_sid?>" data-tip="Clone: copy it into a new draft"><i class="fas fa-clone" aria-hidden="true"></i> <span class="sv-row-btn-label">Clone</span></button>
 									<button type="button" class="sv-row-btn sv-copylink-btn" data-link="<?=htmlspecialchars(HTTP_UI_REMOTE . 'index.php?Route=Survey/s/' . rawurlencode((string)$_row['slug']))?>" data-tip="Copy link: copy the share link to your clipboard"><i class="fas fa-link" aria-hidden="true"></i> <span class="sv-row-btn-label">Copy link</span></button>
 <?php if ($_status !== 'archived'): ?>
-									<button type="button" class="sv-row-btn sv-archive-btn" data-sid="<?=$_sid?>" data-title="<?=htmlspecialchars((string)$_row['title'])?>" data-tip="Archive: stop collecting responses and hide it"><i class="fas fa-box-archive" aria-hidden="true"></i> <span class="sv-row-btn-label">Archive</span></button>
+									<button type="button" class="sv-row-btn sv-archive-btn ork-btn-danger-quiet" data-sid="<?=$_sid?>" data-title="<?=htmlspecialchars((string)$_row['title'])?>" data-tip="Archive: stop collecting responses and hide it"><i class="fas fa-box-archive" aria-hidden="true"></i> <span class="sv-row-btn-label">Archive</span></button>
 <?php endif; ?>
 <?php if ($_status === 'draft' && (int)$_row['ResponseCount'] === 0): /* Survey::delete refuses anything else */ ?>
-									<button type="button" class="sv-row-btn sv-delete-btn" data-sid="<?=$_sid?>" data-title="<?=htmlspecialchars((string)$_row['title'])?>" data-tip="Delete: remove this draft for good"><i class="fas fa-trash" aria-hidden="true"></i> <span class="sv-row-btn-label">Delete</span></button>
+									<button type="button" class="sv-row-btn sv-delete-btn ork-btn-danger-quiet" data-sid="<?=$_sid?>" data-title="<?=htmlspecialchars((string)$_row['title'])?>" data-tip="Delete: remove this draft for good"><i class="fas fa-trash" aria-hidden="true"></i> <span class="sv-row-btn-label">Delete</span></button>
 <?php endif; ?>
 <?php endif; /* Access === manage */ ?>
 <?php if ($_row['Access'] === 'shared'): ?>

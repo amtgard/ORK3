@@ -461,8 +461,7 @@ $(function() {
 .rp-form-input    { padding: 6px 8px; border: 1px solid var(--rp-border); border-radius: var(--ork-radius-sm); font-size: var(--ork-font-size-md); width: 100%; box-sizing: border-box; }
 .rp-form-check    { flex-direction: row; align-items: center; }
 .rp-form-check label { font-size: var(--ork-font-size-md); text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--rp-text-body); display: flex; align-items: center; gap: 6px; cursor: pointer; }
-.rp-btn-run       { background: var(--rp-accent); color: var(--ork-text-on-accent); border: none; padding: 8px 16px; border-radius: var(--ork-radius-md); font-weight: 600; cursor: pointer; width: 100%; font-size: var(--ork-font-size-md); }
-.rp-btn-run:hover { background: var(--rp-accent-mid); }
+.rp-btn-run       { border: none; padding: 8px 16px; border-radius: var(--ork-radius-md); font-weight: 600; cursor: pointer; width: 100%; font-size: var(--ork-font-size-md); }
 .rp-about-body    { font-size: var(--ork-font-size-base); color: var(--rp-text-body); line-height: 1.5; }
 .rp-about-body p  { margin: 0 0 8px; }
 .rp-section-heading { font-size: var(--ork-font-size-xl); font-weight: 700; color: var(--rp-text); margin: 0 0 12px; padding: 0 !important; background: none !important; border: none !important; text-shadow: none !important; }

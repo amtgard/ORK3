@@ -39,8 +39,7 @@
 .qt-action-btn-dup:hover { background: var(--ork-btn-soft-blue-hover-bg); }
 /* "Clear Flags" — was an inline style, so dark mode could never reach it and it stayed a
    light chip beside its correctly-dark siblings. */
-.qt-action-btn-clear { background: var(--ork-alert-danger-bg); color: var(--ork-status-danger); border: 1px solid var(--ork-line-danger); }
-.qt-action-btn-clear:hover { background: var(--ork-badge-red-bg); }
+.qt-action-btn-clear { border: 1px solid var(--ork-line-danger); }
 .qt-correct-answer { font-size: var(--ork-font-size-sm); color: var(--ork-badge-green-text); margin-top: 3px; font-style: italic; }
 .qt-success-green  { background: var(--ork-badge-green-bg); color: var(--ork-badge-green-text); }
 .qt-success-yellow { background: var(--ork-badge-gold-bg); color: var(--ork-badge-gold-text); }
@@ -67,7 +66,7 @@
 /* Publish stays disabled until the draft can actually pass publishSet()'s guards. */
 .qt-ver-btn:disabled { opacity:.5; cursor:not-allowed; }
 /* Rename a version in place. Subtle until hovered — it is metadata, not a primary action. */
-.qt-ver-rename, .qt-ver-editlabel { background:none; border:none; cursor:pointer; color:var(--ork-text-hint); font-size:var(--ork-font-size-sm); padding:2px 4px; }
+.qt-ver-rename, .qt-ver-editlabel { background:none; border:none; cursor:pointer; color:var(--ork-text-muted); font-size:var(--ork-font-size-sm); padding:2px 4px; }
 .qt-ver-rename:hover, .qt-ver-editlabel:hover { color:var(--ork-link); }
 /* The live version's rules/corpora label, edited in place like the name. */
 .qt-ver-label { font-size:var(--ork-font-size-base); color:var(--ork-text-muted); }
@@ -111,10 +110,8 @@ html[data-theme="dark"] .qt-vq-archived { color:var(--ork-badge-red-text); }
 .qt-ver-input:focus { background:var(--ork-card-bg); }
 .qt-ver-btn { margin-left:auto; padding:5px 13px; border:1px solid var(--ork-border-dark); background:var(--ork-card-bg); border-radius:var(--ork-radius-md); font-size:var(--ork-font-size-base); font-weight:600; color:var(--ork-text); cursor:pointer; }
 .qt-ver-btn:hover { background:var(--ork-bg-tertiary); }
-.qt-ver-publish { background:var(--ork-btn-bright-bg); border-color:var(--ork-btn-bright-bg); color:var(--ork-text-on-accent); margin-left:auto; }
-.qt-ver-publish:hover { background:var(--ork-btn-primary-bg); }
-.qt-ver-discard { margin-left:0; color:var(--ork-badge-red-text); border-color:var(--ork-line-danger); }
-.qt-ver-discard:hover { background:var(--ork-bg-danger-soft); }
+.qt-ver-publish { margin-left:auto; }
+.qt-ver-discard { margin-left:0; }
 .qt-ver-note { margin-top:10px; font-size:var(--ork-font-size-base); color:var(--ork-badge-purple-text); background:var(--ork-soft-purple); border:1px solid var(--ork-line-purple); border-radius:var(--ork-radius-md); padding:8px 11px; line-height:1.5; }
 /* membership chips on question rows */
 .qt-mem { display:inline-flex; align-items:center; gap:4px; font-size:var(--ork-font-size-xs); font-weight:700; text-transform:uppercase; letter-spacing:.03em; padding:1px 6px; border-radius:var(--ork-radius-sm); margin-left:5px; white-space:nowrap; }
@@ -139,7 +136,6 @@ html[data-theme="dark"] .qt-mem-btn.qt-mem-in { background:var(--ork-badge-purpl
 /* The "multi" / "select all that apply" badge — was inline-styled, now a class so dark works. */
 .qt-multi-badge { background:var(--ork-badge-teal-bg); color:var(--ork-badge-teal-text); font-size:var(--ork-font-size-xs); padding:1px 6px; border-radius:var(--ork-radius-xs); font-weight:600; margin-left:6px; }
 
-html[data-theme="dark"] .qt-ver-btn { background:var(--ork-bg-tertiary); }
 
 /* Unsaved-config warning (test is running on invisible defaults) */
 .qt-unsaved-warning {
@@ -157,8 +153,7 @@ html[data-theme="dark"] .qt-unsaved-warning a { color:var(--ork-badge-orange-tex
 .qt-lib-kingdom { font-size:var(--ork-font-size-sm); color:var(--ork-text-muted); margin-top:2px; }
 .qt-lib-answers { margin-top:8px; padding-left:14px; }
 .qt-lib-answer { font-size:var(--ork-font-size-base); color:var(--ork-text-secondary); line-height:1.6; }
-.qt-lib-add-btn { white-space:nowrap; padding:4px 12px; background:var(--ork-btn-bright-bg); color:var(--ork-text-on-accent); border:none; border-radius:var(--ork-radius-sm); font-size:var(--ork-font-size-base); font-weight:600; cursor:pointer; }
-.qt-lib-add-btn:hover { background:var(--ork-btn-primary-bg); }
+.qt-lib-add-btn { white-space:nowrap; padding:4px 12px; border:none; border-radius:var(--ork-radius-sm); font-size:var(--ork-font-size-base); font-weight:600; cursor:pointer; }
 .qt-lib-add-btn:disabled { background:var(--ork-border-strong); cursor:default; }
 .qt-lib-flag { display:inline-flex; align-items:center; gap:3px; margin-left:8px; font-size:var(--ork-font-size-sm); font-weight:700; color:var(--ork-red-danger); vertical-align:middle; }
 /* Which rules edition the sharing kingdom's live test is built on. Neutral when it matches the
@@ -166,7 +161,7 @@ html[data-theme="dark"] .qt-unsaved-warning a { color:var(--ork-badge-orange-tex
 .qt-lib-ver { display:inline-block; margin-left:8px; padding:1px 7px; border-radius:var(--ork-radius-pill); font-size:var(--ork-font-size-xs);
 	font-weight:600; background:var(--ork-bg-tertiary); color:var(--ork-text-secondary); vertical-align:middle; }
 .qt-lib-ver-diff { background:var(--ork-badge-orange-bg); color:var(--ork-alert-warning-text); }
-.qt-lib-ver-none { background:var(--ork-bg-tertiary); color:var(--ork-text-hint); font-style:italic; font-weight:400; }
+.qt-lib-ver-none { background:var(--ork-bg-tertiary); color:var(--ork-text-muted); font-style:italic; font-weight:400; }
 html[data-theme="dark"] .qt-lib-ver { background:var(--ork-card-bg); }
 html[data-theme="dark"] .qt-lib-ver-diff { color:var(--ork-badge-orange-text); }
 #qt-library-search:focus { border-color:var(--ork-accent); box-shadow:var(--ork-shadow-focus-wide); }
@@ -198,7 +193,7 @@ html[data-theme="dark"] .qt-lib-ver-diff { color:var(--ork-badge-orange-text); }
 .qt-report-reason-row { display:flex; justify-content:space-between; align-items:center; padding:6px 0; border-bottom:1px solid var(--ork-divider); font-size:var(--ork-font-size-md); color:var(--ork-text-secondary); }
 .qt-report-reason-row:last-of-type { border-bottom:none; }
 .qt-report-count { font-weight:700; color:var(--ork-red-danger); min-width:24px; text-align:right; }
-.qt-report-reporters-hdr { margin:14px 0 6px; font-size:var(--ork-font-size-sm); font-weight:700; text-transform:uppercase; letter-spacing:0.04em; color:var(--ork-text-hint); }
+.qt-report-reporters-hdr { margin:14px 0 6px; font-size:var(--ork-font-size-sm); font-weight:700; text-transform:uppercase; letter-spacing:0.04em; color:var(--ork-text-muted); }
 .qt-report-reporter-row { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:baseline; gap:2px 12px; padding:5px 0; border-bottom:1px solid var(--ork-divider); font-size:var(--ork-font-size-md); }
 /* What the reporter typed, on its own line under their name. */
 .qt-report-reporter-comment { flex:0 0 100%; color:var(--ork-text-secondary); white-space:pre-wrap; overflow-wrap:anywhere; }
@@ -218,7 +213,7 @@ html[data-theme="dark"] .qt-lib-ver-diff { color:var(--ork-badge-orange-text); }
 .qt-bulk-bar-archive:hover { background:var(--ork-btn-soft-red-hover-bg); }
 .qt-bulk-bar-restore { background:var(--ork-badge-green-bg); color: var(--ork-badge-green-text); }
 .qt-bulk-bar-restore:hover { background:var(--ork-btn-soft-green-hover-bg); }
-.qt-bulk-bar-deselect { color:var(--ork-text-hint); text-decoration:underline; cursor:pointer; background:none; border:none; font-size:var(--ork-font-size-base); }
+.qt-bulk-bar-deselect { color:var(--ork-text-muted); text-decoration:underline; cursor:pointer; background:none; border:none; font-size:var(--ork-font-size-base); }
 /* Bulk import modal */
 .qt-bulk-import-modal { background:var(--ork-card-bg); border-radius:var(--ork-radius-lg); padding:24px 26px; min-width:0; max-width:680px; width:95%; max-height:90vh; max-height:90dvh; box-sizing:border-box; box-shadow:var(--ork-shadow-dialog); display:flex; flex-direction:column; }
 .qt-bulk-import-modal h4 { margin:0 0 14px; font-size:var(--ork-font-size-xl); color:var(--ork-text); }
@@ -264,16 +259,11 @@ html[data-theme="dark"] .qt-lib-ver-diff { color:var(--ork-badge-orange-text); }
 .qt-preview-btn-draft { background:var(--ork-badge-purple-bg); color:var(--ork-badge-purple-text); }
 .qt-preview-btn-draft:hover { background:var(--ork-badge-purple-bg); }
 .qt-preview-btn-sub { display:block; font-weight:400; font-size:var(--ork-font-size-sm); opacity:.75; margin-top:1px; margin-left:18px; }
-.qt-preview-btn-draw { background:var(--ork-btn-bright-bg); color:var(--ork-text-on-accent); }
-.qt-preview-btn-draw:hover { background:var(--ork-btn-primary-bg); }
-
 /* ── In-product confirm/alert modal (replaces native confirm/alert) ── */
 
 /* ── Dark mode ────────────────────────────────────────── */
 html[data-theme="dark"] .qt-nav-link:hover { background: var(--ork-surface-hover); border-color: var(--ork-border-strong); color: var(--ork-link-bright); }
 /* Action buttons */
-html[data-theme="dark"] .qt-action-btn-clear   { background: var(--ork-bg-danger-soft); }
-html[data-theme="dark"] .qt-action-btn-clear:hover { background: var(--ork-alert-danger-bg); }
 /* Success-rate cells */
 html[data-theme="dark"] .qt-success-none   { background: var(--ork-badge-gray-bg); }
 /* Library panel */
@@ -1733,7 +1723,7 @@ $(function() {
 					.then(function(j) {
 						if (j.status !== 0) { qtAlert(j.error || 'Error adding question.'); btn.disabled = false; btn.innerHTML = '<i class="fas fa-plus"></i> Add'; return; }
 						btn.innerHTML = '<i class="fas fa-check"></i> Added';
-						btn.style.background = '#276749';
+						btn.classList.add('ork-btn-success');
 						addedCount++;
 						// Closed mid-flight: closeLibrary() saw addedCount === 0 and skipped its
 						// reload, so the bank behind is stale and the question looks like it never

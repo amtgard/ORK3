@@ -33,7 +33,6 @@ html[data-theme="dark"] .rkf-stop.is-anchor .rkf-num { box-shadow:inset 0 0 0 1.
 .rkf-foot { display:flex; justify-content:space-between; gap:8px; margin-top:12px; }
 .rkf-fbtn { padding:6px 14px; border-radius:var(--ork-radius-md); border:1.5px solid var(--ork-input-border); background:transparent; color:var(--ork-text); font-size:var(--ork-font-size-sm); font-weight:600; cursor:pointer; }
 .rkf-fbtn:hover { border-color:var(--rkf-accent); }
-.rkf-fbtn-primary { background:var(--rkf-accent); border-color:var(--rkf-accent); color:var(--rkf-on); }
 /* Phones: pin the popover to the viewport (same as the filter-help popover below) so
    the 11-stop scale always fits a 390px screen; grow the hit targets. */
 @media (max-width: 600px) {

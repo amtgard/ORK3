@@ -71,7 +71,7 @@ $doorPath = static function (string $route, array $scope): string {
    is theirs by role, and that an officer looking at the same page does not have it. */
 .sc-admin        { margin-top: 16px; padding: 20px; border: 1.5px dashed var(--ork-text-warn); }
 .sc-admin-badge  { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: var(--ork-radius-pill);
-                   background: var(--ork-btn-warning-bg); color: var(--ork-text-on-accent); font-size: var(--ork-font-size-xs); font-weight: 700;
+                   background: var(--ork-fill-orange); color: var(--ork-text-on-accent); font-size: var(--ork-font-size-xs); font-weight: 700;
                    letter-spacing: .05em; text-transform: uppercase; }
 .sc-admin h2     { font-size: var(--ork-font-size-lg); margin: 10px 0 6px; background: none; border: 0; padding: 0;
                    color: var(--rp-text); }

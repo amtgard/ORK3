@@ -165,7 +165,7 @@ html[data-theme="dark"] .cp-badge { box-shadow: inset 0 0 0 1px rgba(255,255,255
         ?>
         <div class="cp-court-card">
             <div class="cp-court-date">
-                <?= $court['CourtDate'] ? date('M j, Y', strtotime($court['CourtDate'])) : '<em style="color:var(--ork-text-hint)">No date</em>' ?>
+                <?= $court['CourtDate'] ? date('M j, Y', strtotime($court['CourtDate'])) : '<em style="color:var(--ork-text-muted)">No date</em>' ?>
             </div>
             <div class="cp-court-info">
                 <div class="cp-court-name"><?= htmlspecialchars($court['Name']) ?></div>

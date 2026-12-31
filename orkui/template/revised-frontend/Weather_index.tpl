@@ -331,7 +331,7 @@ html[data-theme="dark"] .wx-map .leaflet-bar a,
 html[data-theme="dark"] .wx-map .leaflet-bar a:hover { background: var(--ork-card-bg); color: var(--ork-text-strong); border-bottom-color: var(--ork-border); }
 html[data-theme="dark"] .wx-map .leaflet-bar a:hover { background: var(--ork-btn-neutral-bg); }
 html[data-theme="dark"] .wx-map .leaflet-bar { border-color: var(--ork-border); box-shadow: var(--ork-shadow-raised); }
-html[data-theme="dark"] .wx-map .leaflet-bar a.leaflet-disabled { background: var(--ork-bg); color: var(--ork-text-lighter); }
+html[data-theme="dark"] .wx-map .leaflet-bar a.leaflet-disabled { background: var(--ork-bg); color: var(--ork-text-muted); }
 /* Leaflet popups in dark mode */
 html[data-theme="dark"] .wx-map .leaflet-popup-content-wrapper { background: var(--ork-card-bg); color: var(--ork-text-strong); box-shadow: var(--ork-shadow-float); }
 html[data-theme="dark"] .wx-map .leaflet-popup-tip { background: var(--ork-card-bg); }

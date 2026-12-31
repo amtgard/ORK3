@@ -127,7 +127,7 @@
 }
 .sr-field-hint {
 	font-size: var(--ork-font-size-xs);
-	color: var(--ork-text-hint);
+	color: var(--ork-text-muted);
 	margin-top: 4px;
 }
 .sr-field-row {
@@ -140,8 +140,6 @@
 .sr-btn-primary {
 	width: 100%;
 	padding: 14px;
-	background: var(--ork-btn-success-bg);
-	color: var(--ork-text-on-accent);
 	border: none;
 	border-radius: var(--ork-radius-lg);
 	font-size: var(--ork-font-size-xl);
@@ -152,7 +150,6 @@
 	touch-action: manipulation;
 	margin-top: 8px;
 }
-.sr-btn-primary:hover:not(:disabled) { background: var(--ork-btn-success-hover-bg); }
 .sr-btn-primary:disabled { background: var(--ork-btn-muted-bg); cursor: default; }
 .sr-expired-wrap {
 	text-align: center;
@@ -227,7 +224,7 @@ html[data-theme="dark"] .sr-error,
 html[data-theme="dark"] .sr-inline-error {
 	color: var(--ork-alert-danger-text);
 }
-html[data-theme="dark"] .sr-field-hint { color: var(--ork-text-lighter); }
+html[data-theme="dark"] .sr-field-hint { color: var(--ork-text-muted); }
 html[data-theme="dark"] .sr-btn-primary:disabled { background: var(--ork-bg-tertiary); color: var(--ork-text-muted); }
 html[data-theme="dark"] .sr-timer.sr-timer-expired { background: var(--ork-alert-danger-bg); color: var(--ork-alert-danger-text); }
 
@@ -254,7 +251,7 @@ html[data-theme="dark"] .sr-timer.sr-timer-expired { background: var(--ork-alert
 			<?php endif; ?>
 			<p style="margin-top:14px">Self-registration links are for new players. You already have an ORK account, so you don't need to register again.</p>
 			<p style="margin-top:18px">
-				<a href="<?= UIR ?>Player/profile/<?= (int)$current_user['mundane_id'] ?>" class="sr-btn-primary" style="display:inline-block;background:var(--ork-btn-bright-bg);color:var(--ork-text-on-accent);padding:9px 18px;border-radius:var(--ork-radius-md);text-decoration:none;font-weight:600">Go to my profile</a>
+				<a href="<?= UIR ?>Player/profile/<?= (int)$current_user['mundane_id'] ?>" class="sr-btn-primary" style="display:inline-block;padding:9px 18px;border-radius:var(--ork-radius-md);text-decoration:none;font-weight:600">Go to my profile</a>
 			</p>
 		</div>
 	</div>
@@ -271,7 +268,7 @@ html[data-theme="dark"] .sr-timer.sr-timer-expired { background: var(--ork-alert
 			<i class="fas fa-exclamation-circle"></i>
 			<h3>Registration Link Unavailable</h3>
 			<p><?= htmlspecialchars($error) ?></p>
-			<p style="margin-top:16px;font-size:var(--ork-font-size-base);color:var(--ork-text-hint);">Please ask the park officer to generate a new QR code.</p>
+			<p style="margin-top:16px;font-size:var(--ork-font-size-base);color:var(--ork-text-muted);">Please ask the park officer to generate a new QR code.</p>
 		</div>
 	</div>
 </div>

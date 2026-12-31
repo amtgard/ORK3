@@ -15,7 +15,7 @@ $scope_qs = ($ScopeType === 'park')
 .cr-filter { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; background: var(--ork-bg-secondary); border: 1px solid var(--ork-divider); border-radius: var(--ork-radius-lg); padding: 12px 14px; margin-bottom: 18px; }
 .cr-filter label { display: block; font-size: var(--ork-font-size-sm); color: var(--ork-text-secondary); margin-bottom: 4px; }
 .cr-filter input[type=text] { padding: 7px 10px; border: 1px solid var(--ork-border-dark); border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-md); }
-.cr-btn { padding: 8px 16px; border: none; border-radius: var(--ork-radius-md); background: var(--ork-btn-primary-bg); color: var(--ork-text-on-accent); font-size: var(--ork-font-size-md); cursor: pointer; }
+.cr-btn { padding: 8px 16px; border: none; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-md); cursor: pointer; }
 .cr-list { list-style: none; margin: 0; padding: 0; }
 .cr-court { display: block; border: 1px solid var(--ork-divider); border-radius: var(--ork-radius-lg); padding: 14px 16px; margin-bottom: 10px; text-decoration: none; color: inherit; transition: box-shadow .15s, border-color .15s; }
 .cr-court:hover { border-color: var(--ork-link); box-shadow: var(--ork-shadow-card-hover); }

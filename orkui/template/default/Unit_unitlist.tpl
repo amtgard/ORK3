@@ -434,7 +434,7 @@ html[data-theme="dark"] .ul-default-note { background: var(--ork-bg-secondary); 
 					</select>
 				</div>
 				<div class="uc-field">
-					<label>Website URL <span style="font-weight:400;color:var(--ork-text-hint);">(optional)</span></label>
+					<label>Website URL <span style="font-weight:400;color:var(--ork-text-muted);">(optional)</span></label>
 					<input type="url" name="Url" placeholder="https://…">
 				</div>
 			</div>

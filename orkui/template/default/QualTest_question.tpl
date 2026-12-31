@@ -55,9 +55,8 @@ html:not([data-theme="dark"]) .rp-table-area {
 .qt-draft-target-note { display:flex; align-items:flex-start; gap:10px; margin:0 0 18px; padding:10px 14px;
 	background:var(--ork-soft-purple); border:1px solid var(--ork-line-purple); border-radius:var(--ork-radius-md); font-size:var(--ork-font-size-md); color:var(--ork-badge-purple-text); line-height:1.5; }
 .qt-draft-target-note i { margin-top:2px; flex-shrink:0; }
-.qt-submit-btn { padding: 8px 22px; background: var(--ork-btn-bright-bg); color: var(--ork-text-on-accent); border: none; border-radius: var(--ork-radius-sm);
+.qt-submit-btn { padding: 8px 22px; border: none; border-radius: var(--ork-radius-sm);
                  font-size: var(--ork-font-size-md); font-weight: 600; cursor: pointer; }
-.qt-submit-btn:hover { background: var(--ork-btn-primary-bg); }
 .qt-submit-btn-ghost { background: transparent; color: var(--ork-link); border: 1px solid var(--ork-accent); }
 .qt-submit-btn-ghost:hover { background: var(--ork-alert-info-bg); }
 .qt-cancel-btn { display: inline-block; padding: 8px 18px; background: var(--ork-btn-neutral-bg); color: var(--ork-text);
@@ -111,7 +110,6 @@ html[data-theme="dark"] .qt-quick-pill:focus-visible { outline-color: var(--ork-
 /* ── Touch: no hover, so WebKit latches the hover state until the next tap ── */
 @media (hover: none) {
 	.qt-nav-link:hover { background: var(--ork-bg-secondary); border-color: var(--ork-divider); color: var(--ork-link); }
-	.qt-submit-btn:hover { background: var(--ork-btn-bright-hover-bg); }
 	.qt-submit-btn-ghost:hover { background: transparent; color: var(--ork-link); }
 	.qt-cancel-btn:hover { background: var(--ork-btn-secondary-hover-bg); }
 	.qt-remove-btn:hover { color: var(--ork-text-warn); }

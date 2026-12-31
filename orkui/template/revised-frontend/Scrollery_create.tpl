@@ -240,9 +240,7 @@ $awardOption = static function (array $c) use ($awardLumAttr, $prefillKaId): str
 .sc-stale-title { margin: 0 0 4px; font-weight: 700; font-size: var(--ork-font-size-md); color: var(--ork-status-danger); }
 .sc-stale-why   { margin: 0 0 10px; font-size: var(--ork-font-size-sm); line-height: 1.45; }
 .sc-stale-why:empty { display: none; }
-.sc-stale-retry { padding: 6px 16px; border: 1px solid var(--ork-report-fill); border-radius: var(--ork-radius-sm); background: var(--ork-report-fill);
-                  color: var(--ork-text-on-accent); font: inherit; font-size: var(--ork-font-size-base); font-weight: 600; cursor: pointer; }
-.sc-stale-retry:hover, .sc-stale-retry:focus-visible { background: var(--ork-report-fill-hover); }
+.sc-stale-retry { padding: 6px 16px; border: 1px solid var(--ork-report-fill); border-radius: var(--ork-radius-sm); font: inherit; font-size: var(--ork-font-size-base); font-weight: 600; cursor: pointer; }
 /* The autocomplete's empty / unavailable row: not a choice, so not a .kn-ac-item. */
 .sc-ac-empty    { padding: 8px 12px; font-size: var(--ork-font-size-sm); color: var(--ork-text-muted); cursor: default; }
 

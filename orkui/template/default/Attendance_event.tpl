@@ -168,7 +168,7 @@
 		<div>
 			<span></span>
 <?php if ($LoggedIn) : ?>
-			<span><input value='Add' type='submit' /></span>
+			<span><input class="ork-btn ork-btn-primary" value='Add' type='submit' /></span>
 <?php endif ; ?>
 		</div>
     	<input type='hidden' id='AttendanceDate' name='AttendanceDate' value='<?=date("Y-m-d", strtotime($EventDetailInfo['EventStart'])) ?>' />

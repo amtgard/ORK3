@@ -47,10 +47,10 @@ if (($ScopeType ?? '') === 'kingdom' && !empty($ScopeId)) {
 	color: var(--ork-badge-red-text);
 }
 .rp-expired-row td {
-	color: var(--ork-text-hint) !important;
+	color: var(--ork-text-muted) !important;
 }
 .rp-expired-row td a {
-	color: var(--ork-text-hint) !important;
+	color: var(--ork-text-muted) !important;
 }
 
 /* History drill-in */
@@ -108,12 +108,12 @@ html[data-theme="dark"] .rp-rev-q.bad .rp-rev-qh { color: var(--ork-status-dange
 .rp-filter-label { font-size: var(--ork-font-size-base); font-weight: 600; color: var(--ork-text-muted); }
 .rp-filter-pill { padding: 5px 14px; font-size: var(--ork-font-size-base); font-weight: 600; color: var(--ork-text-secondary); background: var(--ork-card-bg); border: 1px solid var(--ork-border-dark); border-radius: var(--ork-radius-pill); cursor: pointer; }
 .rp-filter-pill:hover { background: var(--ork-bg-secondary); }
-.rp-filter-pill.rp-filter-active { background: var(--ork-btn-bright-bg); border-color: var(--ork-accent); color: var(--ork-text-on-accent); }
+.rp-filter-pill.rp-filter-active { background: var(--ork-btn-primary-bg); border-color: var(--ork-accent); color: var(--ork-text-on-accent); }
 html[data-theme="dark"] .rp-filter-pill { background: var(--ork-card-bg); }
 html[data-theme="dark"] .rp-filter-pill:hover { background: var(--ork-bg-tertiary); }
-html[data-theme="dark"] .rp-filter-pill.rp-filter-active { background: var(--ork-btn-bright-bg); border-color: var(--ork-btn-primary-bg); color: var(--ork-text-on-accent); }
+html[data-theme="dark"] .rp-filter-pill.rp-filter-active { background: var(--ork-btn-primary-bg); border-color: var(--ork-btn-primary-bg); color: var(--ork-text-on-accent); }
 /* Info tooltip ("i") on stat labels */
-.rp-info { position: relative; display: inline-block; margin-left: 4px; color: var(--ork-text-hint); cursor: help; font-size: 0.82em; vertical-align: middle; }
+.rp-info { position: relative; display: inline-block; margin-left: 4px; color: var(--ork-text-muted); cursor: help; font-size: 0.82em; vertical-align: middle; }
 .rp-info:hover, .rp-info:focus { color: var(--ork-link); outline: none; }
 .rp-info-bubble {
 	display: none; position: absolute; left: 50%; transform: translateX(-50%);
@@ -132,7 +132,7 @@ html[data-theme="dark"] .rp-filter-pill.rp-filter-active { background: var(--ork
 <?php if (!empty($Error)): ?>
 <div class="rp-root">
 	<div style="max-width:560px;margin:60px auto;padding:32px 28px;text-align:center;background:var(--ork-card-bg);border:1px solid var(--ork-border);border-radius:var(--ork-radius-xl);box-shadow:var(--ork-shadow-card);">
-		<i class="fas fa-lock" style="font-size:var(--ork-font-size-7xl);color:var(--ork-text-hint);margin-bottom:14px;"></i>
+		<i class="fas fa-lock" style="font-size:var(--ork-font-size-7xl);color:var(--ork-text-muted);margin-bottom:14px;"></i>
 		<h1 style="font-size:var(--ork-font-size-3xl);color:var(--ork-text);margin:0 0 8px;background:none;border:0;padding:0;text-shadow:none;"><?= htmlspecialchars($page_title ?? 'Access Denied') ?></h1>
 		<p style="color:var(--ork-text-muted);margin:0;"><?= htmlspecialchars($Error) ?></p>
 	</div>

@@ -20,7 +20,7 @@ $c = $Court;
 .cr-artisan { display: block; font-size: var(--ork-font-size-base); }
 .cr-artisan-role { color: var(--ork-text-muted); }
 .cr-maker { display: block; font-size: var(--ork-font-size-sm); color: var(--ork-text-muted); }
-.cr-none { color: var(--ork-text-hint); font-style: italic; }
+.cr-none { color: var(--ork-text-muted); font-style: italic; }
 .cr-empty { text-align: center; color: var(--ork-text-muted); padding: 40px 20px; border: 1px dashed var(--ork-border-dark); border-radius: var(--ork-radius-lg); }
 
 /* Phones: the 4-column table squeezed the award name over five lines and the citation

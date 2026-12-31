@@ -374,7 +374,7 @@ function _cp_trend($cur, $prev, $fmt = 'number') {
 	font-size: var(--ork-font-size-xl); font-weight: 700; color: var(--ork-text-strong); margin: 0;
 	background: transparent; border: none; padding: 0; border-radius: 0; text-shadow: none;
 }
-.cp-modal-close { background: none; border: none; font-size: var(--ork-font-size-3xl); cursor: pointer; color: var(--ork-text-hint); line-height: 1; padding: 2px 6px; }
+.cp-modal-close { background: none; border: none; font-size: var(--ork-font-size-3xl); cursor: pointer; color: var(--ork-text-muted); line-height: 1; padding: 2px 6px; }
 .cp-modal-close:hover { color: var(--ork-text); }
 .cp-modal-body { padding: 20px; overflow: visible; flex: 1; }
 .cp-modal-footer { padding: 14px 20px; border-top: 1px solid var(--ork-divider); display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-shrink: 0; background: var(--ork-bg-secondary); border-radius: 0 0 var(--ork-radius-xl) var(--ork-radius-xl); }
@@ -797,7 +797,7 @@ html[data-theme="dark"] .cp-warning { color: var(--ork-badge-orange-text); }
 				<input type="text" id="cp-crpk-name" placeholder="e.g. Eternal Darkness" maxlength="128" autocomplete="off">
 			</div>
 			<div class="cp-field" style="margin-top:12px">
-				<label for="cp-crpk-abbr">Abbreviation <span style="color:var(--ork-red-danger)">*</span> <span style="color:var(--ork-text-hint);font-size:var(--ork-font-size-xs)">(up to 4 alphanumeric characters)</span></label>
+				<label for="cp-crpk-abbr">Abbreviation <span style="color:var(--ork-red-danger)">*</span> <span style="color:var(--ork-text-muted);font-size:var(--ork-font-size-xs)">(up to 4 alphanumeric characters)</span></label>
 				<input type="text" id="cp-crpk-abbr" placeholder="e.g. ED" maxlength="4" autocomplete="off">
 				<div id="cp-crpk-abbr-warn" style="display:none;color:var(--ork-text-warn);font-size:var(--ork-font-size-sm);margin-top:4px"></div>
 			</div>
@@ -947,7 +947,7 @@ html[data-theme="dark"] .cp-warning { color: var(--ork-badge-orange-text); }
 					label: p.name,
 					extra: p.kingdom || '',
 					html:  cpEsc(p.name)
-					     + (p.kingdom ? ' <span style="color:var(--ork-text-hint);font-size:var(--ork-font-size-xs)">[' + cpEsc(p.kingdom) + ']</span>' : '')
+					     + (p.kingdom ? ' <span style="color:var(--ork-text-muted);font-size:var(--ork-font-size-xs)">[' + cpEsc(p.kingdom) + ']</span>' : '')
 				};
 			}));
 		}).catch(function(){cb([]);});
@@ -956,7 +956,7 @@ html[data-theme="dark"] .cp-warning { color: var(--ork-badge-orange-text); }
 		var url = UIR + 'SearchAjax/universal&focus=kingdom&q=' + encodeURIComponent(q);
 		fetch(url).then(function(r){return r.json();}).then(function(d) {
 			cb((d.kingdoms || []).map(function(k) {
-				return { id: k.id, label: k.name, html: cpEsc(k.name) + ' <span style="color:var(--ork-text-hint);font-size:var(--ork-font-size-xs)">(' + cpEsc(k.abbr) + ')</span>' };
+				return { id: k.id, label: k.name, html: cpEsc(k.name) + ' <span style="color:var(--ork-text-muted);font-size:var(--ork-font-size-xs)">(' + cpEsc(k.abbr) + ')</span>' };
 			}));
 		}).catch(function(){cb([]);});
 	}
@@ -964,7 +964,7 @@ html[data-theme="dark"] .cp-warning { color: var(--ork-badge-orange-text); }
 		var url = UIR + 'SearchAjax/universal&focus=unit&q=' + encodeURIComponent(q);
 		fetch(url).then(function(r){return r.json();}).then(function(d) {
 			cb((d.units || []).map(function(u) {
-				return { id: u.id, label: u.name, html: cpEsc(u.name) + ' <span style="color:var(--ork-text-hint);font-size:var(--ork-font-size-xs)">(' + cpEsc(u.unitType || '') + ')</span>' };
+				return { id: u.id, label: u.name, html: cpEsc(u.name) + ' <span style="color:var(--ork-text-muted);font-size:var(--ork-font-size-xs)">(' + cpEsc(u.unitType || '') + ')</span>' };
 			}));
 		}).catch(function(){cb([]);});
 	}
@@ -976,7 +976,7 @@ html[data-theme="dark"] .cp-warning { color: var(--ork-badge-orange-text); }
 				var inactive = p.Legend ? ' <span class="legend-pill">Legend</span>' : (p.active === 0 ? ' <span style="color:var(--ork-red-danger);font-size:var(--ork-font-size-2xs);font-weight:600">inactive</span>' : '');
 				return {
 					id: p.id, label: p.name,
-					html: cpEsc(p.name) + ' <span style="color:var(--ork-text-hint);font-size:var(--ork-font-size-xs)">(' + cpEsc(p.abbr) + ' · ' + cpEsc(p.park) + ')</span>' + inactive,
+					html: cpEsc(p.name) + ' <span style="color:var(--ork-text-muted);font-size:var(--ork-font-size-xs)">(' + cpEsc(p.abbr) + ' · ' + cpEsc(p.park) + ')</span>' + inactive,
 				};
 			}));
 		}).catch(function(){cb([]);});
@@ -991,7 +991,7 @@ html[data-theme="dark"] .cp-warning { color: var(--ork-badge-orange-text); }
 			cb((d || []).map(function(p) {
 				var inactive = p.Legend ? ' <span class="legend-pill">Legend</span>' : (p.Active === 0 ? ' <span style="color:var(--ork-red-danger);font-size:var(--ork-font-size-2xs);font-weight:600">inactive</span>' : '');
 				return { id: p.MundaneId, label: p.Persona,
-					html: cpEsc(p.Persona) + ' <span style="color:var(--ork-text-hint);font-size:var(--ork-font-size-xs)">(' + cpEsc(p.KAbbr||'') + ' · ' + cpEsc(p.ParkName||'') + ')</span>' + inactive };
+					html: cpEsc(p.Persona) + ' <span style="color:var(--ork-text-muted);font-size:var(--ork-font-size-xs)">(' + cpEsc(p.KAbbr||'') + ' · ' + cpEsc(p.ParkName||'') + ')</span>' + inactive };
 			}));
 		}).catch(function(){cb([]);});
 	}

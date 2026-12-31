@@ -889,8 +889,7 @@ function acKeyNav(inputEl, resultsEl, openClass, itemSel) {
         document.getElementById('pn-confirm-message').textContent = opts.message || '';
         var okBtn = document.getElementById('pn-confirm-ok');
         okBtn.textContent        = opts.confirmText || 'Confirm';
-        okBtn.style.background   = opts.danger !== false ? '#c53030' : '';
-        okBtn.style.color        = opts.danger !== false ? '#fff'    : '';
+        okBtn.className          = 'pn-btn ' + (opts.danger !== false ? 'ork-btn-danger' : 'ork-btn-primary');
         // Replace node to clear previous listeners
         var fresh = okBtn.cloneNode(true);
         okBtn.parentNode.replaceChild(fresh, okBtn);
@@ -3456,7 +3455,7 @@ window.orkConfirm = function(message, onConfirm, opts) {
     titleEl.style.display = (opts.title === '') ? 'none' : '';
     msgEl.textContent = message || '';
     okBtn.textContent = opts.okLabel || 'OK';
-    okBtn.className = 'ork-confirm-ok' + (opts.danger === false ? ' ork-confirm-ok-neutral' : '');
+    okBtn.className = 'ork-confirm-ok ' + (opts.danger === false ? 'ork-btn-primary' : 'ork-btn-danger');
     // alertMode: informational one-button dialog (no Cancel). Same shell,
     // no second button — used as a styled replacement for window.alert().
     cancelBtn.style.display = opts.alertMode ? 'none' : '';
@@ -10594,8 +10593,8 @@ $(document).ready(function() {
             qaList.innerHTML = staff.map(function(s) {
                 return '<div style="display:flex;align-items:center;justify-content:space-between;padding:7px 10px;border-bottom:1px solid #f0f0f0;font-size:13px">' +
                     '<span>' + escHtmlSt(s.Persona) + '</span>' +
-                    '<button type="button" onclick="evStaffQuickAddLead(' + s.MundaneId + ',\'' + encodeURIComponent(s.Persona) + '\')" ' +
-                    'style="background:#276749;color:#fff;border:none;border-radius:4px;padding:3px 10px;cursor:pointer;font-size:12px">+ Add</button>' +
+                    '<button class="ork-btn ork-btn-primary" type="button" onclick="evStaffQuickAddLead(' + s.MundaneId + ',\'' + encodeURIComponent(s.Persona) + '\')" ' +
+                    ' style="border-radius:4px;padding:3px 10px;cursor:pointer;font-size:12px">+ Add</button>' +
                     '</div>';
             }).join('');
         }
@@ -12824,9 +12823,9 @@ $(document).ready(function() {
                     '<td style="padding:4px 6px">' + expStr + (parseInt(lnk.Online, 10) === 1 ? ' ' + ornOnlineBadge() : '') + '</td>' +
                     '<td style="padding:4px 6px">' + lnk.Credits + '</td>' +
                     '<td style="padding:4px 6px;text-align:right;white-space:nowrap">' +
-                        '<button class="pk-btn pk-links-copy" data-url="' + lnk.Url + '" style="font-size:11px;padding:2px 8px;margin-right:4px;background:#edf2f7;border:1px solid #cbd5e0;color:#4a5568"><i class="fas fa-copy"></i> Copy</button>' +
-                        '<button class="pk-btn pk-links-qr" data-token="' + lnk.Token + '" data-expires="' + expStr + '" style="font-size:11px;padding:2px 8px;margin-right:4px;background:#edf2f7;border:1px solid #cbd5e0;color:#4a5568"><i class="fas fa-qrcode"></i> QR</button>' +
-                        '<button class="pk-btn pk-links-revoke" data-id="' + lnk.LinkId + '" style="font-size:11px;padding:2px 8px;background:#fed7d7;border-color:#fc8181;color:#c53030"><i class="fas fa-times"></i> Revoke</button>' +
+                        '<button class="pk-btn pk-links-copy ork-btn-neutral" data-url="' + lnk.Url + '" style="font-size:11px;padding:2px 8px;margin-right:4px"><i class="fas fa-copy"></i> Copy</button>' +
+                        '<button class="pk-btn pk-links-qr ork-btn-neutral" data-token="' + lnk.Token + '" data-expires="' + expStr + '" style="font-size:11px;padding:2px 8px;margin-right:4px"><i class="fas fa-qrcode"></i> QR</button>' +
+                        '<button class="pk-btn pk-links-revoke ork-btn-danger-quiet" data-id="' + lnk.LinkId + '" style="font-size:11px;padding:2px 8px"><i class="fas fa-times"></i> Revoke</button>' +
                     '</td>';
                 tbody.appendChild(tr);
             });
@@ -13071,7 +13070,7 @@ $(document).ready(function() {
                     '<td style="padding:4px 6px;text-align:right;white-space:nowrap">' +
                         '<button type="button" class="ev-icon-btn ev-signin-links-copy" data-url="' + lnk.Url + '" style="font-size:11px;padding:2px 8px;margin-right:4px"><i class="fas fa-copy"></i> Copy</button>' +
                         '<button type="button" class="ev-icon-btn ev-signin-links-qr" data-token="' + lnk.Token + '" data-expires="' + expStr + '" style="font-size:11px;padding:2px 8px;margin-right:4px"><i class="fas fa-qrcode"></i> QR</button>' +
-                        '<button type="button" class="ev-icon-btn ev-signin-links-revoke" data-id="' + lnk.LinkId + '" style="font-size:11px;padding:2px 8px;background:#fed7d7;border-color:#fc8181;color:#c53030"><i class="fas fa-times"></i> Revoke</button>' +
+                        '<button type="button" class="ev-icon-btn ev-signin-links-revoke ork-btn-danger-quiet" data-id="' + lnk.LinkId + '" style="font-size:11px;padding:2px 8px"><i class="fas fa-times"></i> Revoke</button>' +
                     '</td>';
                 tbody.appendChild(tr);
             });
@@ -13303,9 +13302,9 @@ $(document).ready(function() {
                     '<td style="padding:4px 6px;color:#4a5568">' + expStr + (parseInt(lnk.Online, 10) === 1 ? ' ' + ornOnlineBadge() : '') + '</td>' +
                     '<td style="padding:4px 6px;color:#4a5568">' + lnk.Credits + '</td>' +
                     '<td style="padding:4px 6px;text-align:right;white-space:nowrap">' +
-                        '<button class="kn-btn kn-links-copy" data-url="' + lnk.Url + '" style="font-size:11px;padding:2px 8px;margin-right:4px;background:#edf2f7;border:1px solid #cbd5e0;color:#4a5568"><i class="fas fa-copy"></i> Copy</button>' +
-                        '<button class="kn-btn kn-links-qr" data-token="' + lnk.Token + '" data-expires="' + expStr + '" style="font-size:11px;padding:2px 8px;margin-right:4px;background:#edf2f7;border:1px solid #cbd5e0;color:#4a5568"><i class="fas fa-qrcode"></i> QR</button>' +
-                        '<button class="kn-btn kn-links-revoke" data-id="' + lnk.LinkId + '" style="font-size:11px;padding:2px 8px;background:#fed7d7;border-color:#fc8181;color:#c53030"><i class="fas fa-times"></i> Revoke</button>' +
+                        '<button class="kn-btn kn-links-copy ork-btn-neutral" data-url="' + lnk.Url + '" style="font-size:11px;padding:2px 8px;margin-right:4px"><i class="fas fa-copy"></i> Copy</button>' +
+                        '<button class="kn-btn kn-links-qr ork-btn-neutral" data-token="' + lnk.Token + '" data-expires="' + expStr + '" style="font-size:11px;padding:2px 8px;margin-right:4px"><i class="fas fa-qrcode"></i> QR</button>' +
+                        '<button class="kn-btn kn-links-revoke ork-btn-danger-quiet" data-id="' + lnk.LinkId + '" style="font-size:11px;padding:2px 8px"><i class="fas fa-times"></i> Revoke</button>' +
                     '</td>';
                 tbody.appendChild(tr);
             });

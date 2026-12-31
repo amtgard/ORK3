@@ -199,7 +199,7 @@
 		</div>
 		<div>
 			<span></span>
-			<span><input type='submit' value='Add Authorization' name='AddAuthorization' /></span>
+			<span><input class="ork-btn ork-btn-primary" type='submit' value='Add Authorization' name='AddAuthorization' /></span>
 		</div>
 		<input type='hidden' value='<?=$Admin_authorization['MundaneId'] ?>' id='MundaneId' name='MundaneId' />
 		<input type='hidden' value='<?=$Admin_authorization['Id'] ?>' id='Id' name='Id' />

@@ -1,7 +1,6 @@
 /* Shared by Recap_index.tpl and Recap_trends.tpl. */
 
 .recap-root { max-width: 900px; margin: 1.5em auto 3em; padding: 0 1em;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
     color: var(--ork-text-strong); line-height: 1.5;
     /* White paper surface on the gray page ground (editorial document look) */
     background: var(--ork-card-bg); border: 1px solid var(--ork-border); border-radius: var(--ork-radius-2xl);

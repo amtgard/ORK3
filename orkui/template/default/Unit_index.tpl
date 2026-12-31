@@ -280,7 +280,7 @@ $_show_claim    = !$_is_retired && $_logged_in && $_mgr_count === 0;
 }
 .un-field-hint {
 	font-size: var(--ork-font-size-xs);
-	color: var(--ork-text-lighter);
+	color: var(--ork-text-muted);
 	margin-top: 3px;
 }
 /* "Filter players by" cascade (kingdom → park) in the add-member/manager modals */
@@ -308,7 +308,7 @@ $_show_claim    = !$_is_retired && $_logged_in && $_mgr_count === 0;
 	padding: 6px 12px 3px;
 	font-size: var(--ork-font-size-2xs);
 	font-weight: 700;
-	color: var(--ork-text-lighter);
+	color: var(--ork-text-muted);
 	text-transform: uppercase;
 	letter-spacing: 0.06em;
 	background: var(--ork-bg-secondary);
@@ -432,7 +432,6 @@ html[data-theme="dark"] .un-jstip-bubble.un-jstip-above::before { border-top-col
 
 /* Destructive-action color preserved across themes. Inline color:#e53e3e on
    buttons gets stomped by a dark-mode rule in revised.css; this class wins. */
-.un-btn-danger { color: var(--ork-red-danger) !important; border-color: var(--ork-line-danger) !important; }
 </style>
 
 <?php if ($_err): ?>
@@ -540,7 +539,7 @@ html[data-theme="dark"] .un-jstip-bubble.un-jstip-above::before { border-top-col
 <?php if ($_can_officer): ?>
 			<form method="post" action="<?=htmlspecialchars($_base_url)?>">
 				<input type="hidden" name="Action" value="restore_unit">
-				<button type="submit" class="pn-btn pn-btn-primary" style="width:100%;">
+				<button type="submit" class="pn-btn pn-btn-primary ork-btn-success" style="width:100%;">
 					<i class="fas fa-undo"></i> Reactivate This <?=htmlspecialchars($_type)?>
 				</button>
 			</form>
@@ -660,7 +659,7 @@ if ($_can_edit && (count($_auths) > 0 || true)):
 		<div class="pn-card un-retire-card">
 			<h4 style="display:flex;align-items:center;justify-content:space-between;"><span><i class="fas fa-archive"></i> Retire <?=htmlspecialchars($_type)?></span></h4>
 			<p class="un-card-text">If <?=htmlspecialchars($_name)?> is no longer active or has disbanded, you can retire it here.</p>
-			<button type="button" class="pn-btn pn-btn-ghost" style="width:100%;color:var(--ork-text-warn);border-color:var(--ork-text-warn);" onclick="unOpenModal('un-modal-retire')">
+			<button type="button" class="pn-btn pn-btn-ghost ork-btn-danger-quiet" style="width:100%" onclick="unOpenModal('un-modal-retire')">
 				<i class="fas fa-archive"></i> Retire This Unit
 			</button>
 		</div>
@@ -721,7 +720,7 @@ if ($_can_edit && (count($_auths) > 0 || true)):
 						</a>
 						<?php if (!empty($_m['IsLegend'])): ?><span class="legend-pill">Legend</span><?php endif; ?>
 						<?php if (!$_is_active && !empty($_last_signin) && empty($_m['IsLegend'])): ?>
-						<span style="font-size:var(--ork-font-size-2xs);color:var(--ork-text-lighter);margin-left:4px;">(inactive)</span>
+						<span style="font-size:var(--ork-font-size-2xs);color:var(--ork-text-muted);margin-left:4px;">(inactive)</span>
 						<?php endif; ?>
 					</td>
 					<td>
@@ -813,14 +812,14 @@ if ($_can_edit && (count($_auths) > 0 || true)):
 			<input type="file" id="un-img-file-input" accept=".jpg,.jpeg,.gif,.png,image/jpeg,image/gif,image/png" style="display:none">
 <?php if (!empty($_unit['HasHeraldry'])): ?>
 			<div style="text-align:center;margin-top:14px">
-				<button type="button" id="un-img-remove-btn" class="pn-btn pn-btn-ghost" style="color:var(--ork-red-danger);border-color:var(--ork-alert-danger-border);font-size:var(--ork-font-size-sm);padding:4px 14px">
+				<button type="button" id="un-img-remove-btn" class="pn-btn pn-btn-ghost ork-btn-danger-quiet" style="font-size:var(--ork-font-size-sm);padding:4px 14px">
 					<i class="fas fa-trash"></i> Remove Heraldry
 				</button>
 				<div id="un-img-remove-confirm" style="display:none;margin-top:10px;padding:10px;background:var(--ork-alert-danger-bg);border:1px solid var(--ork-alert-danger-border);border-radius:var(--ork-radius-md);font-size:var(--ork-font-size-base);color:var(--ork-alert-danger-text);text-align:left">
 					Remove this unit's heraldry image?
 					<div style="margin-top:8px;display:flex;gap:8px">
 						<button type="button" class="pn-btn pn-btn-ghost pn-btn-sm" onclick="document.getElementById('un-img-remove-confirm').style.display='none'">Cancel</button>
-						<button type="button" class="pn-btn pn-btn-sm" style="background:var(--ork-btn-danger-bg);color:var(--ork-text-on-accent)" onclick="unDoRemoveHeraldry()">Yes, Remove</button>
+						<button type="button" class="pn-btn pn-btn-sm ork-btn-danger" onclick="unDoRemoveHeraldry()">Yes, Remove</button>
 					</div>
 				</div>
 			</div>
@@ -890,7 +889,7 @@ if ($_can_edit && (count($_auths) > 0 || true)):
 			<div class="pn-modal-footer">
 				<button type="button" class="pn-btn pn-btn-secondary"
 					onclick="unCloseDetailsModal()">Cancel</button>
-				<button type="submit" class="pn-btn pn-btn-primary" id="un-details-save-btn" disabled>
+				<button type="submit" class="pn-btn pn-btn-primary ork-btn-success" id="un-details-save-btn" disabled>
 					<i class="fas fa-save"></i> Save
 				</button>
 			</div>
@@ -963,7 +962,7 @@ if ($_can_edit && (count($_auths) > 0 || true)):
 					</select>
 				</div>
 				<div class="pn-acct-field">
-					<label>Title <span style="font-weight:400;color:var(--ork-text-lighter);">(optional)</span></label>
+					<label>Title <span style="font-weight:400;color:var(--ork-text-muted);">(optional)</span></label>
 					<input type="text" name="Title" placeholder="Honorific or rank">
 				</div>
 			</div>
@@ -1006,7 +1005,7 @@ if ($_can_edit && (count($_auths) > 0 || true)):
 			<div class="pn-modal-footer">
 				<button type="button" class="pn-btn pn-btn-secondary"
 					onclick="unCloseModal('un-modal-edit-member')">Cancel</button>
-				<button type="submit" class="pn-btn pn-btn-primary">
+				<button type="submit" class="pn-btn pn-btn-primary ork-btn-success">
 					<i class="fas fa-save"></i> Save
 				</button>
 			</div>
@@ -1029,7 +1028,7 @@ if ($_can_edit && (count($_auths) > 0 || true)):
 			<div class="pn-modal-body">
 <?php if (count($_nonmgr_members) > 0): ?>
 				<div class="pn-acct-field">
-					<label>Existing member <span style="font-weight:400;color:var(--ork-text-lighter);">(quick pick)</span></label>
+					<label>Existing member <span style="font-weight:400;color:var(--ork-text-muted);">(quick pick)</span></label>
 					<select id="un-mg-member-pick">
 						<option value="">— Choose a current member —</option>
 <?php foreach ($_nonmgr_members as $_nm): ?>
@@ -1111,7 +1110,7 @@ foreach ($_transfer_targets as $_tt):
 			</div>
 			<form method="post" action="<?=htmlspecialchars($_base_url)?>">
 				<input type="hidden" name="Action" value="retire_unit">
-				<button type="submit" class="pn-btn pn-btn-ghost" style="width:100%;color:var(--ork-text-warn);border-color:var(--ork-text-warn);">
+				<button type="submit" class="pn-btn pn-btn-ghost ork-btn-danger-quiet" style="width:100%">
 					<i class="fas fa-archive"></i> Retire This <?=htmlspecialchars($_type)?>
 				</button>
 			</form>
@@ -1125,7 +1124,7 @@ foreach ($_transfer_targets as $_tt):
 				<input type="hidden" name="Action" value="retire_unit">
 				<div class="pn-modal-footer" style="padding:0;border:0;">
 					<button type="button" class="pn-btn pn-btn-secondary" onclick="unCloseModal('un-modal-retire')">Cancel</button>
-					<button type="submit" class="pn-btn pn-btn-primary" style="background:var(--ork-btn-warning-bg);border-color:var(--ork-btn-warning-bg);">
+					<button type="submit" class="pn-btn pn-btn-primary ork-btn-danger">
 						<i class="fas fa-archive"></i> Retire This <?=htmlspecialchars($_type)?>
 					</button>
 				</div>
@@ -1891,7 +1890,7 @@ html[data-theme="dark"] #un-roster-table_wrapper .dataTables_paginate .paginate_
   font-size: var(--ork-font-size-xs);
   text-transform: uppercase;
   letter-spacing: .05em;
-  color: var(--ork-text-lighter);
+  color: var(--ork-text-muted);
   margin: 16px 0;
   position: relative;
 }

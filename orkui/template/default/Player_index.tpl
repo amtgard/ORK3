@@ -172,7 +172,7 @@
 				<td>
 					<form method='post' action='<?=UIR ?>Player/profile/<?=$Player['MundaneId'] ?>'>
 						<input type='hidden' name='cancel_rsvp_detail_id' value='<?=$rsvp['EventCalendarDetailId'] ?>'>
-						<button type='submit' class='btn btn-attending'>Cancel RSVP</button>
+						<button type='submit' class='btn btn-attending ork-btn-danger-quiet'>Cancel RSVP</button>
 					</form>
 				</td>
 				<?php endif ?>
@@ -344,7 +344,7 @@
 				</select>
 				Reason: <input type="text" name="Reason">
 			</form>
-			<button id="rec-form-submit" type="submit">Recommend</button>
+			<button class="ork-btn ork-btn-primary" id="rec-form-submit" type="submit">Recommend</button>
 		<?php else: ?>
 			Login to send an award recommendation.
 

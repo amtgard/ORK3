@@ -389,7 +389,7 @@ function ecCancelAndReturn(ev, eventId) {
 .ev-btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-base); font-weight: 600; cursor: pointer; border: 1px solid transparent; }
 .ev-btn-outline { background: var(--ork-card-bg); border-color: var(--ork-border-dark); color: var(--ork-text-secondary); }
 .ev-btn-outline:hover { background: var(--ork-bg-secondary); }
-.ev-btn-white { background: var(--ork-btn-bright-bg); color: var(--ork-text-on-accent); }
+.ev-btn-white { background: var(--ork-btn-primary-bg); color: var(--ork-text-on-accent); }
 .ev-btn-white:hover { background: var(--ork-btn-primary-hover-bg); }
 /* revised.css dark .ev-btn-white / .ev-btn-outline are hero-bar styles: Upload lost its fill on the dark modal */
 html[data-theme="dark"] .ev-img-modal .ev-btn-outline { background: var(--ork-bg-secondary); color: var(--ork-text); border-color: var(--ork-border); }

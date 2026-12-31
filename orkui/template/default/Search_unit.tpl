@@ -360,7 +360,7 @@ if ($_su_park_id)    $_su_ajax_params .= '&ParkId='    . $_su_park_id;
 					</select>
 				</div>
 				<div class="uc-field">
-					<label>Website URL <span style="font-weight:400;color:var(--ork-text-hint);">(optional)</span></label>
+					<label>Website URL <span style="font-weight:400;color:var(--ork-text-muted);">(optional)</span></label>
 					<input type="url" name="Url" placeholder="https://…">
 				</div>
 			</div>

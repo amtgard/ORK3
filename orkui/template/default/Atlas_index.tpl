@@ -105,7 +105,7 @@ $atKingdomCount = count($atKingdomIds);
 	background:var(--ork-toggle-knob); transition:left .2s;
 	box-shadow:var(--ork-shadow-knob);
 }
-.at-toggle-input:checked + .at-toggle-track { background:var(--ork-btn-bright-bg); }
+.at-toggle-input:checked + .at-toggle-track { background:var(--ork-btn-primary-bg); }
 .at-toggle-input:checked + .at-toggle-track .at-toggle-thumb { left:19px; }
 .at-toggle-label { font-size:var(--ork-font-size-base); color:var(--ork-text-secondary); font-weight:500; }
 
@@ -150,7 +150,7 @@ $atKingdomCount = count($atKingdomIds);
 	font-size:var(--ork-font-size-3xl);
 }
 .at-sidebar-empty p {
-	font-size:var(--ork-font-size-base); color:var(--ork-text-hint); font-style:italic; margin:0;
+	font-size:var(--ork-font-size-base); color:var(--ork-text-muted); font-style:italic; margin:0;
 }
 
 /* ── Sidebar: park hero ── */
@@ -195,7 +195,7 @@ $atKingdomCount = count($atKingdomIds);
 }
 .at-park-section-label {
 	font-size:var(--ork-font-size-2xs); font-weight:700; text-transform:uppercase;
-	letter-spacing:.08em; color:var(--ork-text-hint); margin-bottom:4px;
+	letter-spacing:.08em; color:var(--ork-text-muted); margin-bottom:4px;
 }
 .at-park-section-text {
 	font-size:var(--ork-font-size-base); color:var(--ork-text-secondary); line-height:1.55; margin:0;
@@ -211,11 +211,11 @@ $atKingdomCount = count($atKingdomIds);
 }
 .at-park-profile-btn {
 	display:block; text-align:center;
-	background:var(--ork-btn-bright-bg); color:var(--ork-text-on-accent); font-size:var(--ork-font-size-base); font-weight:600;
+	font-size:var(--ork-font-size-base); font-weight:600;
 	padding:9px 16px; border-radius:var(--ork-radius-md); text-decoration:none;
 	transition:background .15s; margin-top:auto;
 }
-.at-park-profile-btn:hover { background:var(--ork-btn-bright-hover-bg); color:var(--ork-text-on-accent); text-decoration:none; }
+.at-park-profile-btn:hover { text-decoration:none; }
 .at-park-profile-btn i { margin-right:6px; }
 
 /* ── Empty ── */

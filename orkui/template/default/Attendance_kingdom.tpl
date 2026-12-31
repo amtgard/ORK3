@@ -46,7 +46,6 @@ $show_charts = $total > 0;
 <link rel="stylesheet" href="<?=HTTP_TEMPLATE?>default/style/attendance.css?v=<?=filemtime(DIR_TEMPLATE.'default/style/attendance.css')?>">
 <style>
 /* ── Attendance-specific styles ───────────────────── */
-.att-form-btn:hover { background: var(--ork-report-fill-hover); }
 .att-charts-row {
 	display: flex;
 	gap: 20px;

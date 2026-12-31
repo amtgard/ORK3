@@ -41,19 +41,17 @@
 .ul-search-input:focus { outline: none; background: var(--ork-card-bg); border-color: var(--ork-focus-ring); box-shadow: var(--ork-shadow-focus); }
 .su-search-clear,
 .ul-search-clear {
-    background: none; border: none; color: var(--ork-text-hint); cursor: pointer; font-size: var(--ork-font-size-2xl);
+    background: none; border: none; color: var(--ork-text-muted); cursor: pointer; font-size: var(--ork-font-size-2xl);
     padding: 0 6px; line-height: 1; display: none;
 }
 .su-search-clear:hover,
 .ul-search-clear:hover { color: var(--ork-text-secondary); }
 .su-search-btn,
 .ul-search-btn {
-    padding: 8px 18px; background: var(--ork-btn-green-bg); color: var(--ork-text-on-accent); border: none; border-radius: var(--ork-radius-md);
+    padding: 8px 18px; border: none; border-radius: var(--ork-radius-md);
     font-size: var(--ork-font-size-md); font-weight: 600; cursor: pointer; white-space: nowrap; font-family: inherit;
     transition: background 0.15s;
 }
-.su-search-btn:hover,
-.ul-search-btn:hover { background: var(--ork-btn-green-hover-bg); }
 .su-loading,
 .ul-loading { text-align: center; padding: 32px; color: var(--rp-text-muted); font-size: var(--ork-font-size-md); }
 /* Mobile */
@@ -112,11 +110,8 @@ html[data-theme="dark"] .uc-btn-secondary:hover { background: var(--ork-bg-terti
 .uc-btn { border: none; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-base); font-weight: 600; cursor: pointer; padding: 7px 16px; }
 .uc-btn-secondary { background: var(--ork-btn-secondary-bg); color: var(--ork-text-secondary); }
 .uc-btn-secondary:hover { background: var(--ork-btn-secondary-hover-bg); }
-.uc-btn-primary { background: var(--ork-btn-bright-bg); color: var(--ork-text-on-accent); }
-.uc-btn-primary:hover { background: var(--ork-btn-bright-hover-bg); }
 .uc-new-btn {
     display: inline-flex; align-items: center; gap: 6px;
-    background: var(--ork-btn-bright-bg); color: var(--ork-text-on-accent); border: none; border-radius: var(--ork-radius-md);
+    border: none; border-radius: var(--ork-radius-md);
     font-size: var(--ork-font-size-base); font-weight: 600; padding: 6px 14px; cursor: pointer;
 }
-.uc-new-btn:hover { background: var(--ork-btn-bright-hover-bg); }

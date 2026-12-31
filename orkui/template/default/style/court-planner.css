@@ -56,8 +56,7 @@
 .cp-mode-plan { background: var(--ork-star); color: var(--ork-place-ink); }
 
 /* ---- Buttons ---- */
-.cp-btn-primary { background: var(--ork-btn-primary-bg); color: var(--ork-text-on-accent); border: none; padding: 8px 14px; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-base); font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
-.cp-btn-primary:hover:not(:disabled) { background: var(--ork-btn-primary-hover-bg); }
+.cp-btn-primary { border: none; padding: 8px 14px; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-base); font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
 .cp-btn-primary:disabled { opacity: .45; cursor: not-allowed; }
 .cp-btn-sm { padding: 5px 10px; font-size: var(--ork-font-size-sm); border-radius: var(--ork-radius-md); border: none; cursor: pointer; font-weight: 600; display: inline-flex; align-items: center; gap: 4px; }
 .cp-btn-outline { background: var(--ork-card-bg); border: 1px solid var(--ork-border-dark); color: var(--ork-text-secondary); padding: 7px 14px; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-base); cursor: pointer; }
@@ -159,7 +158,7 @@ html[data-theme="dark"] .cp-fieldbox.cp-fieldbox-internal > textarea:not([readon
    disables the pill. !important because .ladder-rank[data-lvl=N] sets a
    per-level background these must sit on top of. */
 .cp-rank-pills .cp-rank-pill.cp-rank-pill-held    { background: var(--ork-rank-held) !important; color: var(--ork-text-strong); opacity: 1; }
-.cp-rank-pills .cp-rank-pill.cp-rank-pill-planned { background: var(--ork-btn-warning-bg) !important; color: var(--ork-text-on-accent); opacity: 1; }
+.cp-rank-pills .cp-rank-pill.cp-rank-pill-planned { background: var(--ork-fill-orange) !important; color: var(--ork-text-on-accent); opacity: 1; }
 .cp-rank-pill-selected { opacity: 1; box-shadow: 0 0 0 2px var(--ork-card-bg), 0 0 0 4px var(--ork-accent); }
 
 /* ---- Staged-not-finalized safeguard indicator (spec 5.3) ---- */
@@ -168,9 +167,7 @@ html[data-theme="dark"] .cp-fieldbox.cp-fieldbox-internal > textarea:not([readon
 .cp-staged-indicator i.cp-si-icon { font-size: var(--ork-font-size-2xl); color: var(--ork-badge-gold-text); flex-shrink: 0; }
 .cp-staged-indicator .cp-si-text { flex: 1; min-width: 0; }
 .cp-staged-indicator .cp-si-text strong { color: var(--ork-badge-gold-text); }
-.cp-staged-indicator .cp-si-btn { background: var(--ork-fill-gold); color: var(--ork-text-on-accent); border: none; padding: 7px 14px; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-base); font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
-.cp-staged-indicator .cp-si-btn:hover { background: var(--ork-star); }
-
+.cp-staged-indicator .cp-si-btn { border: none; padding: 7px 14px; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-base); font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
 /* ---- Complete-court three-option modal (spec 6.6); also the Publish choice's look ---- */
 .cp-complete-opts { display: flex; flex-direction: column; gap: 10px; }
 .cp-complete-opt { text-align: left; background: var(--ork-card-bg); border: 1px solid var(--ork-border-dark); border-radius: var(--ork-radius-lg); padding: 13px 15px; cursor: pointer; display: flex; align-items: flex-start; gap: 12px; transition: border-color .12s, background .12s; }
@@ -203,7 +200,7 @@ html[data-theme="dark"] .cp-btn-outline:hover { background: var(--ork-surface-ho
 html[data-theme="dark"] .cp-modal-close:hover { color: var(--ork-text-secondary); }
 
 html[data-theme="dark"] .cp-field input::placeholder,
-html[data-theme="dark"] .cp-field textarea::placeholder { color: var(--ork-text-lighter); }
+html[data-theme="dark"] .cp-field textarea::placeholder { color: var(--ork-text-muted); }
 html[data-theme="dark"] .cp-field input:focus,
 html[data-theme="dark"] .cp-field select:focus,
 html[data-theme="dark"] .cp-field textarea:focus { border-color: var(--ork-input-focus); box-shadow: var(--ork-shadow-focus-wide); outline: none; }

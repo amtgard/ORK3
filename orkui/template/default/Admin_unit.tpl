@@ -123,7 +123,7 @@
 		</div>
 		<div>
 			<span></span>
-			<span><input type='submit' value='Edit <?=$Unit['Details']['Unit']['Type'] ?>' name='EditUnit' /></span>
+			<span><input class="ork-btn ork-btn-success" type='submit' value='Edit <?=$Unit['Details']['Unit']['Type'] ?>' name='EditUnit' /></span>
 		</div>
 	</form>
 </div>
@@ -151,7 +151,7 @@
 					<td colspan='3'><input class='name-field' type='text' name='PlayerName' id='PlayerName' /></td>
 				</tr>
 				<tr>
-					<td colspan='3'><input type='submit' value='Add Player' /></td>
+					<td colspan='3'><input class="ork-btn ork-btn-primary" type='submit' value='Add Player' /></td>
 				</tr>
 			</tbody>
 		</table>
@@ -217,7 +217,7 @@
 						</select>
 					</td>
 					<td><input type='text' name='Title' id='Title' /></td>
-					<td colspan='2'><button type='button' id='MemberCancelEdit' onClick='javscript:HideEdit()'>Cancel</button><input type='submit' value='Add' id='MemberSubmit' /></td>
+					<td colspan='2'><button class="ork-btn ork-btn-neutral" type='button' id='MemberCancelEdit' onClick='javscript:HideEdit()'>Cancel</button><input class="ork-btn ork-btn-primary" type='submit' value='Add' id='MemberSubmit' /></td>
 				</tr>
 			</tbody>
 		</table>

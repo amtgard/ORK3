@@ -258,11 +258,9 @@
 .ev-icon-btn { background: var(--ork-card-bg); border: 1px solid var(--ork-border); border-radius: var(--ork-radius-md); padding: 5px 9px; font-size: var(--ork-font-size-base); color: var(--ork-text-body); cursor: pointer; transition: background .15s, border-color .15s; line-height: 1; }
 .ev-icon-btn:hover { background: var(--ork-surface-hover); border-color: var(--ork-border-dark); }
 .ev-modal-btn-delete {
-	background: var(--ork-alert-danger-bg); border: 1px solid var(--ork-alert-danger-border); color: var(--ork-status-danger);
-	padding: 8px 14px; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-base); font-weight: 600;
+	border: 1px solid var(--ork-alert-danger-border); padding: 8px 14px; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-base); font-weight: 600;
 	cursor: pointer; transition: background .15s, border-color .15s;
 }
-.ev-modal-btn-delete:hover:not(:disabled) { background: var(--ork-badge-red-bg); border-color: var(--ork-red-danger); }
 .ev-modal-btn-delete-disabled { opacity: .45; cursor: not-allowed; }
 .ev-del-detail-wrap { position: relative; display: inline-block; }
 .ev-del-detail-tooltip {
@@ -304,7 +302,7 @@
 #ev-signin-links-wrap { margin-top:14px; border-top:1px solid var(--ork-divider); padding-top:10px; }
 #ev-signin-links-toggle { background:none; border:none; padding:0; cursor:pointer; font-size:var(--ork-font-size-sm); color:var(--ork-text-secondary); display:flex; align-items:center; gap:6px; }
 #ev-signin-links-chevron { font-size:var(--ork-font-size-2xs); transition:transform .15s; }
-#ev-signin-links-loading, #ev-signin-links-empty { font-size:var(--ork-font-size-sm); color:var(--ork-text-hint); padding:4px 0; }
+#ev-signin-links-loading, #ev-signin-links-empty { font-size:var(--ork-font-size-sm); color:var(--ork-text-muted); padding:4px 0; }
 #ev-signin-links-table { width:100%; border-collapse:collapse; font-size:var(--ork-font-size-sm); margin-top:6px; }
 #ev-signin-links-table th { color:var(--ork-text-muted); text-align:left; padding:4px 6px; font-weight:600; }
 #ev-signin-links-table td { color:var(--ork-text-secondary); }
@@ -359,10 +357,9 @@
 .ev-modal-footer .ev-btn-outline { background: var(--ork-card-bg); color: var(--ork-text); border-color: var(--ork-input-border); }
 .ev-img-modal .ev-btn-outline:hover,
 .ev-modal-footer .ev-btn-outline:hover { background: var(--ork-bg-inset); }
-.ev-modal-footer .ev-sched-delete-btn { color: var(--ork-status-danger); border-color: var(--ork-status-danger); margin-right: 8px; }
-.ev-modal-footer .ev-sched-delete-btn:hover { background: var(--ork-wash-red); }
-.ev-img-modal .ev-btn-white { background: var(--ork-btn-bright-bg); color: var(--ork-text-on-accent); border: 1px solid var(--ork-accent); }
-.ev-img-modal .ev-btn-white:hover { background: var(--ork-blue-primary); border-color: var(--ork-btn-primary-bg); }
+.ev-modal-footer .ev-sched-delete-btn { margin-right: 8px; }
+.ev-img-modal .ev-btn-white { background: var(--ork-btn-primary-bg); color: var(--ork-text-on-accent); border: 1px solid var(--ork-btn-primary-bg); }
+.ev-img-modal .ev-btn-white:hover { background: var(--ork-btn-primary-hover-bg); border-color: var(--ork-btn-primary-hover-bg); }
 html[data-theme="dark"] .ev-img-modal .ev-btn-outline,
 html[data-theme="dark"] .ev-modal-footer .ev-btn-outline { background: var(--ork-bg-secondary); color: var(--ork-text); border-color: var(--ork-border); }
 html[data-theme="dark"] .ev-img-modal .ev-btn-outline:hover,
@@ -393,14 +390,11 @@ html[data-theme="dark"] .ev-img-modal .ev-btn-white:hover { background: var(--or
 .att-edit-feedback { background:var(--ork-alert-danger-bg); border:1px solid var(--ork-line-danger); color:var(--ork-badge-red-text); border-radius:var(--ork-radius-md); padding:8px 12px; font-size:var(--ork-font-size-base); margin-bottom:12px; display:none; }
 .att-edit-modal-footer { padding:12px 18px; border-top:1px solid var(--ork-divider); display:flex; justify-content:flex-end; gap:8px; }
 .att-edit-btn-cancel { padding:7px 16px; background:var(--ork-btn-secondary-bg); color:var(--ork-text); border:1px solid var(--ork-border); border-radius:var(--ork-radius-md); font-size:var(--ork-font-size-md); cursor:pointer; }
-.att-edit-btn-save { padding:7px 16px; background:var(--ork-btn-primary-bg); color:var(--ork-text-on-accent); border:none; border-radius:var(--ork-radius-md); font-size:var(--ork-font-size-md); font-weight:600; cursor:pointer; }
-.att-edit-btn-save:hover:not(:disabled) { background:var(--ork-btn-primary-hover-bg); }
+.att-edit-btn-save { padding:7px 16px; border:none; border-radius:var(--ork-radius-md); font-size:var(--ork-font-size-md); font-weight:600; cursor:pointer; }
 .att-edit-btn-save:disabled { opacity:.5; cursor:not-allowed; }
 /* ==============================================   DARK MODE — Eventnew components
    ===================================================== */
 html[data-theme="dark"] .ev-checkin-locked i { color: var(--ork-alert-warning-border); }
-html[data-theme="dark"] .ev-modal-btn-delete { background: var(--ork-alert-danger-bg); border-color: var(--ork-line-danger); color: var(--ork-badge-red-text); }
-html[data-theme="dark"] .ev-modal-btn-delete:hover:not(:disabled) { background: var(--ork-btn-danger-hover-bg); }
 html[data-theme="dark"] .ev-img-modal-header { background: var(--ork-bg-secondary); }
 html[data-theme="dark"] .ev-upload-area { background: var(--ork-bg-secondary); }
 html[data-theme="dark"] .ev-upload-area:hover { border-color: var(--ork-link); background: var(--ork-bg-tertiary); }
@@ -418,7 +412,7 @@ html[data-theme="dark"] .ev-rsvp-th-tip { background: var(--ork-text); color: va
 .ev-att-form .ev-pn-field { position: relative; }
 .ev-att-form #ev-PlayerName-results { position: fixed; top: 0; left: 0; right: auto; width: min(320px, calc(100vw - 24px)); max-height: 360px; margin: 0; }
 .ev-ac-section { padding: 4px 10px; font-size: var(--ork-font-size-xs); font-weight: 700; letter-spacing: .04em; color: var(--ork-text-muted); background: var(--ork-bg-secondary); text-transform: uppercase; border-bottom: 1px solid var(--ork-divider); }
-.ev-ac-empty { padding: 8px 12px; font-size: var(--ork-font-size-base); color: var(--ork-text-hint); cursor: default; }
+.ev-ac-empty { padding: 8px 12px; font-size: var(--ork-font-size-base); color: var(--ork-text-muted); cursor: default; }
 
 /* Schedule pills + day-section table layout */
 /* ==============================================   DARK MODE — Schedule tab (list)
@@ -541,9 +535,9 @@ html[data-theme="dark"] #ev-qr-img { border-color: var(--ork-border); background
 }
 .ev-sched-pill-inactive {
 	background: var(--ork-card-bg) !important; border-color: var(--ork-border) !important;
-	color: var(--ork-text-hint) !important; opacity: 0.6;
+	color: var(--ork-text-muted) !important; opacity: 0.6;
 }
-.ev-sched-pill-inactive i { color: var(--ork-text-hint) !important; }
+.ev-sched-pill-inactive i { color: var(--ork-text-muted) !important; }
 .ev-sched-day-header {
 	font-weight: 700; font-size: var(--ork-font-size-lg); color: var(--ork-text);
 	margin: 18px 0 6px; padding-bottom: 5px;
@@ -785,7 +779,7 @@ html[data-theme="dark"] .ev-ds-pill.ev-ds-pill-severe{background:var(--ork-badge
 				<div class="ev-stat-subvalue"><i class="fas fa-arrow-right" style="font-size:var(--ork-font-size-3xs);opacity:.55;margin-right:3px"></i><?= $endLabel ?></div>
 				<?php endif; ?>
 			<?php else: ?>
-				<span style="color:var(--ork-text-hint)">TBD</span>
+				<span style="color:var(--ork-text-muted)">TBD</span>
 			<?php endif; ?>
 		</div>
 		<div class="ev-stat-label"><?= ($endLabel && $endLabel !== $startLabel) ? 'Dates' : 'Date' ?></div>
@@ -793,7 +787,7 @@ html[data-theme="dark"] .ev-ds-pill.ev-ds-pill-severe{background:var(--ork-badge
 	<div class="ev-stat-card">
 		<div class="ev-stat-icon"><i class="fas fa-clock"></i></div>
 		<div class="ev-stat-value" style="font-size:var(--ork-font-size-lg);padding-top:3px">
-			<?= $eventStart ? date('g:i A', strtotime($eventStart)) : '<span style="color:var(--ork-text-hint)">TBD</span>' ?>
+			<?= $eventStart ? date('g:i A', strtotime($eventStart)) : '<span style="color:var(--ork-text-muted)">TBD</span>' ?>
 		</div>
 		<div class="ev-stat-label">Starts At</div>
 	</div>
@@ -802,7 +796,7 @@ html[data-theme="dark"] .ev-ds-pill.ev-ds-pill-severe{background:var(--ork-badge
 	<div class="ev-stat-card ev-stat-card-location">
 		<div class="ev-stat-icon"><i class="fas fa-map-marker-alt"></i></div>
 		<div class="ev-stat-value" style="font-size:var(--ork-font-size-md);padding-top:3px">
-			<?= $_dispLoc ? htmlspecialchars($_dispLoc) : '<span style="color:var(--ork-text-hint)">TBD</span>' ?>
+			<?= $_dispLoc ? htmlspecialchars($_dispLoc) : '<span style="color:var(--ork-text-muted)">TBD</span>' ?>
 		</div>
 		<div class="ev-stat-label">Location</div>
 		<?php if ($hasMapTab || $mapLink || ($mapUrl && $mapUrlName)): ?>
@@ -1356,7 +1350,7 @@ html[data-theme="dark"] .ev-ds-pill.ev-ds-pill-severe{background:var(--ork-badge
 						<?= $_dsCheckedIn ?> checked in<?php if ($_dsRsvpOnly > 0): ?> &middot; <?= $_dsRsvpOnly ?> RSVPed only<?php endif; ?>
 						<?php if ($_dsPrefsCount > 0): ?> &middot; <?= $_dsPrefsCount ?> with restrictions<?php endif; ?>
 						<?php if ($_dsAllClear > 0): ?> &middot; <?= $_dsAllClear ?> no restrictions<?php endif; ?>
-						<?php if ($_dsNoResponse > 0): ?><span style="color:var(--ork-text-hint);font-size:var(--ork-font-size-xs)"> &middot; <?= $_dsNoResponse ?> no preferences set</span><?php endif; ?>
+						<?php if ($_dsNoResponse > 0): ?><span style="color:var(--ork-text-muted);font-size:var(--ork-font-size-xs)"> &middot; <?= $_dsNoResponse ?> no preferences set</span><?php endif; ?>
 					</div>
 
 					<?php if (!empty($_dsDietCounts)): ?>
@@ -1399,7 +1393,7 @@ html[data-theme="dark"] .ev-ds-pill.ev-ds-pill-severe{background:var(--ork-badge
 
 					<?php if (!empty($_dsDietCounts) || !empty($_dsRestrictCounts) || !empty($_dsAllergenCounts)): ?>
 					<?php else: ?>
-					<div style="font-size:var(--ork-font-size-sm);color:var(--ork-text-hint);font-style:italic">No dietary preferences recorded yet.</div>
+					<div style="font-size:var(--ork-font-size-sm);color:var(--ork-text-muted);font-style:italic">No dietary preferences recorded yet.</div>
 					<?php endif; ?>
 
 					<?php if (!empty($_dsNamed)): ?>
@@ -1419,7 +1413,7 @@ html[data-theme="dark"] .ev-ds-pill.ev-ds-pill-severe{background:var(--ork-badge
 						?>
 						<div class="ev-ds-named-row">
 							<span class="ev-ds-named-persona"><?= htmlspecialchars($_dsp['Persona']) ?></span>
-							<span class="ev-ds-named-details"><?= !empty($_dspParts) ? implode(' &middot; ', array_map('htmlspecialchars', $_dspParts)) : '<em style="color:var(--ork-text-hint)">No restrictions</em>' ?></span>
+							<span class="ev-ds-named-details"><?= !empty($_dspParts) ? implode(' &middot; ', array_map('htmlspecialchars', $_dspParts)) : '<em style="color:var(--ork-text-muted)">No restrictions</em>' ?></span>
 						</div>
 						<?php endforeach; ?>
 					</div>
@@ -1447,7 +1441,7 @@ html[data-theme="dark"] .ev-ds-pill.ev-ds-pill-severe{background:var(--ork-badge
 					<strong>Reconcile</strong> will create a new past occurrence for those dates and move the attendance there, leaving this future occurrence clean.
 					<form id="ev-reconcile-form" method="post" action="<?= UIR ?>Event/detail/<?= $eventId ?>/<?= $detailId ?>/reconcile"
 						  style="display:inline-block;margin-top:8px;">
-						<button type="button" style="background:var(--ork-btn-warning-bg);color:var(--ork-text-on-accent);border:none;border-radius:var(--ork-radius-sm);padding:7px 16px;font-size:var(--ork-font-size-base);font-weight:600;cursor:pointer;"
+						<button type="button" class="ork-btn ork-btn-danger-quiet"
 						        onclick="pnConfirm({title:'Reconcile Attendance?',message:'Move <?= count($attendanceList) ?> attendance record(s) to a new past occurrence? This cannot be undone.',confirmText:'Reconcile',danger:true},function(){document.getElementById('ev-reconcile-form').submit();});">
 							<i class="fas fa-tools" style="margin-right:5px;"></i>Reconcile Attendance
 						</button>
@@ -1589,11 +1583,11 @@ html[data-theme="dark"] .ev-ds-pill.ev-ds-pill-severe{background:var(--ork-badge
 				</div>
 				<?php if ($loggedIn && count($rsvpList) > 0): ?>
 					<div style="margin-bottom:10px;position:relative;">
-						<i class="fas fa-search" style="position:absolute;left:9px;top:50%;transform:translateY(-50%);color:var(--ork-text-hint);font-size:var(--ork-font-size-sm);pointer-events:none"></i>
+						<i class="fas fa-search" style="position:absolute;left:9px;top:50%;transform:translateY(-50%);color:var(--ork-text-muted);font-size:var(--ork-font-size-sm);pointer-events:none"></i>
 						<input type="text" id="ev-rsvp-search" placeholder="Filter by name…" oninput="evFilterRsvp(this.value)"
 							style="width:100%;box-sizing:border-box;padding:6px 28px 6px 28px;border:1px solid var(--ork-input-border);border-radius:var(--ork-radius-md);font-size:var(--ork-font-size-base);color:var(--ork-text);background:var(--ork-input-bg);">
 						<button id="ev-rsvp-clear" onclick="evClearRsvpSearch()" data-tip="Clear search"
-							style="display:none;position:absolute;right:7px;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--ork-text-hint);font-size:var(--ork-font-size-md);cursor:pointer;padding:0;line-height:1;">&times;</button>
+							style="display:none;position:absolute;right:7px;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--ork-text-muted);font-size:var(--ork-font-size-md);cursor:pointer;padding:0;line-height:1;">&times;</button>
 					</div>
 					<table class="ev-table" id="ev-rsvp-table">
 						<thead>
@@ -1603,7 +1597,7 @@ html[data-theme="dark"] .ev-ds-pill.ev-ds-pill-severe{background:var(--ork-badge
 									<th>Park</th>
 									<th>Status</th>
 									<th style="white-space:nowrap">Waivered?
-									<span class="ev-rsvp-th-tooltip" style="font-size:11px;color:var(--ork-text-hint);margin-left:2px">(?)<span class="ev-rsvp-th-tip">This column indicates that the player's profile is marked as having a waiver. Please follow your kingdom, park, and/or event policy for confirming or completing waivers at check-in if necessary.</span></span>
+									<span class="ev-rsvp-th-tooltip" style="font-size:11px;color:var(--ork-text-muted);margin-left:2px">(?)<span class="ev-rsvp-th-tip">This column indicates that the player's profile is marked as having a waiver. Please follow your kingdom, park, and/or event policy for confirming or completing waivers at check-in if necessary.</span></span>
 								</th>
 									<?php if ($canManageAttendance): ?>
 									<th style="text-align:right;white-space:nowrap">
@@ -1632,7 +1626,7 @@ html[data-theme="dark"] .ev-ds-pill.ev-ds-pill-severe{background:var(--ork-badge
 									<?php if (!empty($attendee['Waivered'])): ?>
 										<i class="fas fa-check-circle" style="color:var(--ork-status-success)" data-tip="Waivered"></i>
 									<?php else: ?>
-										<i class="fas fa-circle" style="color:var(--ork-text-hint)" data-tip="Not waivered"></i>
+										<i class="fas fa-circle" style="color:var(--ork-text-muted)" data-tip="Not waivered"></i>
 									<?php endif; ?>
 								</td>
 								<?php if ($canManageAttendance): ?>
@@ -1719,10 +1713,10 @@ html[data-theme="dark"] .ev-ds-pill.ev-ds-pill-severe{background:var(--ork-badge
 							<td><a href="<?= UIR ?>Player/profile/<?= (int)$staff['MundaneId'] ?>"><?= htmlspecialchars($staff['Persona']) ?></a></td>
 							<td><?= htmlspecialchars($staff['RoleName']) ?></td>
 							<td class="evb-staff-leads"><?php if (empty($staff['LeadCategories'])): ?><span class="evb-staff-none">&mdash;</span><?php else: foreach ($staff['LeadCategories'] as $leadCat): ?><span class="evb-cat-chip" data-category="<?= htmlspecialchars($leadCat) ?>" style="--evb-cat:<?= htmlspecialchars($evStaffCats[$leadCat]['bold'] ?? '#616161') ?>"><?= htmlspecialchars($leadCat) ?></span><?php endforeach; endif; ?></td>
-							<td><?= $staff['CanManage'] ? '<i class="fas fa-check" style="color:var(--ork-status-success)"></i>' : '<i class="fas fa-times" style="color:var(--ork-text-hint)"></i>' ?></td>
-							<td><?= $staff['CanAttendance'] ? '<i class="fas fa-check" style="color:var(--ork-status-success)"></i>' : '<i class="fas fa-times" style="color:var(--ork-text-hint)"></i>' ?></td>
-							<td><?= $staff['CanSchedule'] ? '<i class="fas fa-check" style="color:var(--ork-status-success)"></i>' : '<i class="fas fa-times" style="color:var(--ork-text-hint)"></i>' ?></td>
-							<td><?= $staff['CanFeast'] ? '<i class="fas fa-check" style="color:var(--ork-status-success)"></i>' : '<i class="fas fa-times" style="color:var(--ork-text-hint)"></i>' ?></td>
+							<td><?= $staff['CanManage'] ? '<i class="fas fa-check" style="color:var(--ork-status-success)"></i>' : '<i class="fas fa-times" style="color:var(--ork-text-muted)"></i>' ?></td>
+							<td><?= $staff['CanAttendance'] ? '<i class="fas fa-check" style="color:var(--ork-status-success)"></i>' : '<i class="fas fa-times" style="color:var(--ork-text-muted)"></i>' ?></td>
+							<td><?= $staff['CanSchedule'] ? '<i class="fas fa-check" style="color:var(--ork-status-success)"></i>' : '<i class="fas fa-times" style="color:var(--ork-text-muted)"></i>' ?></td>
+							<td><?= $staff['CanFeast'] ? '<i class="fas fa-check" style="color:var(--ork-status-success)"></i>' : '<i class="fas fa-times" style="color:var(--ork-text-muted)"></i>' ?></td>
 							<?php if ($canManageStaff): ?>
 							<td class="ev-del-cell" style="white-space:nowrap">
 								<button class="ev-del-link" data-tip="Edit"
@@ -2206,7 +2200,7 @@ var _evRsvpCr = document.getElementById('ev-rsvp-credits'); if (_evRsvpCr && _ev
 			</div>
 			<div id="ev-signin-links-wrap">
 				<div style="font-size:var(--ork-font-size-sm);color:var(--ork-text-secondary);font-weight:600">
-					Active Links <span id="ev-signin-links-count" style="color:var(--ork-text-hint);font-weight:400"></span>
+					Active Links <span id="ev-signin-links-count" style="color:var(--ork-text-muted);font-weight:400"></span>
 				</div>
 				<div id="ev-signin-links-body" style="margin-top:8px">
 					<div id="ev-signin-links-loading">Loading&hellip;</div>
@@ -2225,7 +2219,7 @@ var _evRsvpCr = document.getElementById('ev-rsvp-credits'); if (_evRsvpCr && _ev
 	<div class="ev-qr-box">
 		<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
 			<span style="font-weight:700;font-size:var(--ork-font-size-lg);color:var(--ork-text)"><i class="fas fa-qrcode" style="margin-right:8px;color:var(--ork-link)"></i>Scan to Sign In</span>
-			<button type="button" onclick="evCloseQrModal()" style="background:none;border:none;font-size:var(--ork-font-size-3xl);cursor:pointer;color:var(--ork-text-hint);line-height:1">&times;</button>
+			<button type="button" onclick="evCloseQrModal()" style="background:none;border:none;font-size:var(--ork-font-size-3xl);cursor:pointer;color:var(--ork-text-muted);line-height:1">&times;</button>
 		</div>
 		<img id="ev-qr-img" src="" alt="QR Code">
 		<div id="ev-qr-expires" style="font-size:var(--ork-font-size-xs);color:var(--ork-text-muted);margin-bottom:14px"></div>
@@ -2625,7 +2619,7 @@ html[data-theme="dark"] #ev-attendance-table_wrapper .dataTables_paginate .pagin
 		<div class="ev-modal-body">
 			<div class="ev-modal-row">
 				<div class="ev-modal-field">
-					<label>Primary Category <span style="cursor:help;color:var(--ork-text-hint);font-size:var(--ork-font-size-xs);border-bottom:1px dotted var(--ork-border-strong)" data-tip="The primary category will determine schedule color coding.">(?)</span></label>
+					<label>Primary Category <span style="cursor:help;color:var(--ork-text-muted);font-size:var(--ork-font-size-xs);border-bottom:1px dotted var(--ork-border-strong)" data-tip="The primary category will determine schedule color coding.">(?)</span></label>
 					<select id="ev-sched-category" style="width:100%"<?= $evFeastOnly ? ' disabled aria-describedby="ev-sched-cat-locked"' : '' ?>>
 						<?php foreach ($evSchedCategories as $evCatName => $evCatDef): ?>
 						<option value="<?= htmlspecialchars($evCatName, ENT_QUOTES) ?>"><?= htmlspecialchars($evCatName) ?></option>
@@ -2633,7 +2627,7 @@ html[data-theme="dark"] #ev-attendance-table_wrapper .dataTables_paginate .pagin
 					</select>
 				</div>
 				<div class="ev-modal-field">
-					<label>Secondary Category <span style="font-size:var(--ork-font-size-xs);font-weight:400;color:var(--ork-text-hint)">(optional)</span></label>
+					<label>Secondary Category <span style="font-size:var(--ork-font-size-xs);font-weight:400;color:var(--ork-text-muted)">(optional)</span></label>
 					<select id="ev-sched-secondary-category" style="width:100%"<?= $evFeastOnly ? ' disabled aria-describedby="ev-sched-cat-locked"' : '' ?>>
 						<option value="">— None —</option>
 						<?php foreach ($evSchedCategories as $evCatName => $evCatDef): ?>
@@ -2744,18 +2738,18 @@ html[data-theme="dark"] #ev-attendance-table_wrapper .dataTables_paginate .pagin
 		<div class="ev-modal-footer">
 			<!-- Shown in edit mode only (evShowScheduleSaveButtons): the same remove as the
 			     List view's trash icon, so the board's popover → Edit path has a way out too. -->
-			<button class="ev-btn ev-btn-outline ev-sched-delete-btn" type="button" id="ev-sched-delete-btn" onclick="evDeleteScheduleFromModal()" style="display:none"><i class="fas fa-trash-alt"></i> Delete</button>
+			<button class="ev-btn ev-sched-delete-btn" type="button" id="ev-sched-delete-btn" onclick="evDeleteScheduleFromModal()" style="display:none"><i class="fas fa-trash-alt"></i> Delete</button>
 			<button class="ev-btn ev-btn-outline" type="button" onclick="evCloseScheduleModal()" style="margin-right:auto">Close</button>
 			<input type="hidden" id="ev-sched-mode" value="add">
 			<input type="hidden" id="ev-sched-id" value="">
 			<input type="hidden" id="ev-sched-seen" value="">
-			<button class="ev-submit-btn ev-sched-save-any ev-sched-save-secondary" type="button" id="ev-sched-save-similar-btn" onclick="evSubmitSchedule('similar')">
+			<button class="ev-submit-btn ev-sched-save-any ev-sched-save-secondary ork-btn-success" type="button" id="ev-sched-save-similar-btn" onclick="evSubmitSchedule('similar')">
 				<i class="fas fa-copy"></i> <span>Save and Create Similar</span>
 			</button>
-			<button class="ev-submit-btn ev-sched-save-any ev-sched-save-secondary" type="button" id="ev-sched-save-new-btn" onclick="evSubmitSchedule('new')">
+			<button class="ev-submit-btn ev-sched-save-any ev-sched-save-secondary ork-btn-success" type="button" id="ev-sched-save-new-btn" onclick="evSubmitSchedule('new')">
 				<i class="fas fa-plus"></i> <span>Save and Create New</span>
 			</button>
-			<button class="ev-submit-btn ev-sched-save-any" type="button" id="ev-sched-save-btn" onclick="evSubmitSchedule('close')">
+			<button class="ev-submit-btn ev-sched-save-any ork-btn-success" type="button" id="ev-sched-save-btn" onclick="evSubmitSchedule('close')">
 				<i class="fas fa-save"></i> <span id="ev-sched-save-label">Save and Close</span>
 			</button>
 		</div>

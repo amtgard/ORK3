@@ -512,7 +512,7 @@ html[data-theme="dark"] .kn-ac-item.kn-ac-focused { background:var(--ork-bg-tert
 			return '<div class="kn-ac-item" tabindex="-1" data-id="' + p.MundaneId
 				+ '" data-name="' + encodeURIComponent(p.Persona) + '">'
 				+ apEsc(p.Persona)
-				+ ' <span style="color:var(--ork-text-hint);font-size:var(--ork-font-size-xs)">(' + apEsc((p.KAbbr||'') + ':' + (p.PAbbr||'')) + ')</span></div>';
+				+ ' <span style="color:var(--ork-text-muted);font-size:var(--ork-font-size-xs)">(' + apEsc((p.KAbbr||'') + ':' + (p.PAbbr||'')) + ')</span></div>';
 		}).join('');
 		apResults.classList.add('kn-ac-open');
 	}

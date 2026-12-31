@@ -82,7 +82,7 @@ html[data-theme="dark"] .sh-metric {
 html[data-theme="dark"] .sh-metric-label { color: var(--ork-text-muted); }
 html[data-theme="dark"] .sh-metric-val   { color: var(--ork-text-strong); }
 html[data-theme="dark"] .sh-proc-table th {
-	color: var(--ork-text-lighter);
+	color: var(--ork-text-muted);
 	border-color: var(--ork-border);
 }
 html[data-theme="dark"] .sh-proc-table td {
@@ -90,12 +90,11 @@ html[data-theme="dark"] .sh-proc-table td {
 	color: var(--ork-text-secondary);
 }
 html[data-theme="dark"] .sh-proc-table td.sh-query { color: var(--ork-text-muted); }
-html[data-theme="dark"] .sh-empty        { color: var(--ork-text-lighter); }
+html[data-theme="dark"] .sh-empty        { color: var(--ork-text-muted); }
 
 /* Alert log */
 .sh-al-subtitle { font-weight: 400; font-size: var(--ork-font-size-xs); color: var(--rp-text-muted, #9ca3af); margin-left: 4px; }
-.sh-al-clear { margin-left: auto; font-size: var(--ork-font-size-sm); padding: 2px 10px; border: 1px solid var(--rp-border, #d1d5db); border-radius: var(--ork-radius-sm); background: transparent; cursor: pointer; color: var(--rp-text-muted, #6b7280); }
-.sh-al-clear:hover { background: var(--rp-bg-light); }
+.sh-al-clear { margin-left: auto; font-size: var(--ork-font-size-sm); padding: 2px 10px; border: 1px solid var(--rp-border, #d1d5db); border-radius: var(--ork-radius-sm); cursor: pointer; }
 .sh-al-entry { padding: 10px 0; border-bottom: 1px solid var(--rp-divider); }
 .sh-al-entry:last-child { border-bottom: none; }
 .sh-al-header { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
@@ -110,17 +109,15 @@ html[data-theme="dark"] .sh-empty        { color: var(--ork-text-lighter); }
 .sh-al-sql { font-family: monospace; font-size: var(--ork-font-size-sm); color: var(--rp-text-secondary, #374151); word-break: break-all; }
 .sh-al-none { font-size: var(--ork-font-size-sm); color: var(--rp-text-muted, #9ca3af); font-style: italic; }
 
-html[data-theme="dark"] .sh-al-clear { border-color: var(--ork-border); color: var(--ork-text-muted); }
-html[data-theme="dark"] .sh-al-clear:hover { background: var(--ork-bg-tertiary); }
 html[data-theme="dark"] .sh-al-entry { border-color: var(--ork-border); }
 html[data-theme="dark"] .sh-al-time  { color: var(--ork-text-strong); }
 html[data-theme="dark"] .sh-al-tag   { background: var(--ork-badge-gold-bg); }
-html[data-theme="dark"] .sh-al-ctx   { color: var(--ork-text-lighter); }
+html[data-theme="dark"] .sh-al-ctx   { color: var(--ork-text-muted); }
 html[data-theme="dark"] .sh-al-rows  { border-color: var(--ork-border); }
-html[data-theme="dark"] .sh-al-state { color: var(--ork-text-lighter); }
-html[data-theme="dark"] .sh-al-user  { color: var(--ork-text-lighter); }
+html[data-theme="dark"] .sh-al-state { color: var(--ork-text-muted); }
+html[data-theme="dark"] .sh-al-user  { color: var(--ork-text-muted); }
 html[data-theme="dark"] .sh-al-sql   { color: var(--ork-text-muted); }
-html[data-theme="dark"] .sh-al-none  { color: var(--ork-text-lighter); }
+html[data-theme="dark"] .sh-al-none  { color: var(--ork-text-muted); }
 
 /* Optional filesystem check */
 .sh-fs-btn { font-size: var(--ork-font-size-sm); padding: 6px 14px; border: 1px solid var(--rp-border, #d1d5db); border-radius: var(--ork-radius-sm); background: var(--rp-bg-secondary, #f3f4f6); cursor: pointer; color: var(--rp-text, #111827); display: inline-flex; align-items: center; gap: 6px; }
@@ -135,7 +132,7 @@ html[data-theme="dark"] .sh-al-none  { color: var(--ork-text-lighter); }
 html[data-theme="dark"] .sh-fs-btn { background: var(--ork-bg-tertiary); border-color: var(--ork-border); color: var(--ork-text-strong); }
 html[data-theme="dark"] .sh-fs-btn:hover:not(:disabled) { background: var(--ork-surface-hover); }
 html[data-theme="dark"] .sh-fs-row { border-color: var(--ork-border); }
-html[data-theme="dark"] .sh-fs-checked { color: var(--ork-text-lighter); }
+html[data-theme="dark"] .sh-fs-checked { color: var(--ork-text-muted); }
 
 <?php if (!empty($ShowLoadTest)): ?>
 /* Load test (dev only) */
@@ -147,8 +144,6 @@ html[data-theme="dark"] .sh-fs-checked { color: var(--ork-text-lighter); }
 .sh-lt-slider { width: 120px; }
 .sh-lt-slider-val { font-weight: 700; min-width: 2ch; font-variant-numeric: tabular-nums; }
 .sh-lt-btn { padding: 7px 20px; border: none; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-md); font-weight: 700; cursor: pointer; }
-.sh-lt-btn-start { background: var(--ork-report-fill); color: var(--ork-text-on-accent); }
-.sh-lt-btn-start:hover { background: var(--ork-report-fill-hover); }
 .sh-lt-btn-stop  { background: var(--ork-btn-danger-bg); color: var(--ork-text-on-accent); }
 .sh-lt-btn-stop:hover { background: var(--ork-btn-danger-hover-bg); }
 .sh-lt-stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
@@ -222,7 +217,7 @@ html[data-theme="dark"] .sh-lt-log { background: var(--ork-bg); border-color: va
 					<button class="sh-fs-btn" id="sh-opcache-btn"><i class="fab fa-php"></i> Check OPcache</button>
 					<button class="sh-fs-btn" id="sh-weather-btn"><i class="fas fa-cloud-sun"></i> Refresh Weather</button>
 					<button class="sh-fs-btn" id="sh-wxstats-btn"><i class="fas fa-chart-bar"></i> Weather API Stats</button>
-					<button class="sh-fs-btn" id="sh-clear-btn" style="margin-left:auto"><i class="fas fa-times"></i> Clear</button>
+					<button class="sh-fs-btn ork-btn-danger-quiet" id="sh-clear-btn" style="margin-left:auto"><i class="fas fa-times"></i> Clear</button>
 				</div>
 				<div id="sh-fs-result"></div>
 				<div id="sh-memcache-result"></div>
