@@ -1,7 +1,7 @@
 <link rel="stylesheet" href="<?=HTTP_TEMPLATE?>default/style/reports.css?v=<?=filemtime(__DIR__.'/style/reports.css')?>">
 
 <style>
-.sh-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+.sh-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; margin: 16px 0; }
 @media (max-width: 900px) { .sh-grid { grid-template-columns: 1fr; } }
 
 .sh-panel {
@@ -432,7 +432,7 @@ html[data-theme="dark"] .sh-lt-log { background: var(--ork-bg); border-color: va
 	/* ── Render process list ────────────────────────── */
 	function renderProcs(procs) {
 		if (!procs || !procs.length) {
-			document.getElementById('sh-procs').innerHTML = '<div class="sh-empty"><i class="fas fa-check-circle" style="font-size:var(--ork-font-size-4xl);color:var(--ork-status-success);margin-bottom:6px;display:block"></i>No active queries</div>';
+			document.getElementById('sh-procs').innerHTML = '<div class="sh-empty"><i class="fas fa-check-circle ork-empty-icon" style="color:var(--ork-status-success);opacity:1"></i>No active queries</div>';
 			return;
 		}
 		var html = '<table class="sh-proc-table"><thead><tr><th>Time</th><th>Cmd</th><th>User</th><th>State</th><th>Query</th></tr></thead><tbody>';

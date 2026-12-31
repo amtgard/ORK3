@@ -207,7 +207,7 @@ $_hr_label = match($_hr_type) {
 
 <?php if ($_hr_total === 0): ?>
 		<div style="padding:40px 16px;text-align:center;color:var(--rp-text-muted);font-size:var(--ork-font-size-md);">
-			<i class="fas <?=$_hr_icon?>" style="font-size:var(--ork-font-size-6xl);display:block;margin-bottom:12px;opacity:0.25;"></i>
+			<i class="fas <?=$_hr_icon?> ork-empty-icon"></i>
 			No <?=strtolower($_hr_label)?> with heraldry found.
 		</div>
 <?php else: ?>

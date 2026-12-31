@@ -69,13 +69,16 @@
     .rp-stats-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .rp-stat-card { flex: unset; }
 }
+#su-stats-row + .rp-table-area,
+#ul-stats-row + .rp-table-area { margin-top: 16px; }  /* Gap while the stats are still hidden */
 /* Create Unit Modal */
 .uc-overlay {
     position: fixed; inset: 0; background: var(--ork-scrim);
     display: flex; align-items: center; justify-content: center;
-    z-index: 1000; opacity: 0; pointer-events: none; transition: opacity 0.18s;
+    z-index: var(--z-modal); opacity: 0; visibility: hidden; pointer-events: none;
+    transition: opacity 0.18s, visibility 0s 0.18s;
 }
-.uc-overlay.uc-open { opacity: 1; pointer-events: auto; }
+.uc-overlay.uc-open { opacity: 1; visibility: visible; pointer-events: auto; transition-delay: 0s; }
 .uc-modal {
     background: var(--ork-card-bg); border-radius: var(--ork-radius-xl); width: 460px;
     max-width: calc(100vw - 32px); box-shadow: var(--ork-shadow-dialog);

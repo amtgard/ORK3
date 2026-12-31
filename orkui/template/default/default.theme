@@ -99,7 +99,7 @@ if (($_SERVER['HTTP_HOST'] ?? '') === 'staging.amtgard.com') {
 	.ork-dues-banner-close:hover { opacity:1; }
 
 	/* What's New modal */
-	.wn-overlay { display:none; position:fixed; inset:0; background:var(--ork-scrim); z-index:10000; align-items:center; justify-content:center; }
+	.wn-overlay { display:none; position:fixed; inset:0; background:var(--ork-scrim); z-index:var(--z-modal); align-items:center; justify-content:center; }
 	.wn-overlay.wn-open { display:flex; }
 	/* max-height ordering: vh fallback FIRST so browsers that support dvh
 	   override with the dynamic value. dvh handles iOS Safari's shrinking
@@ -131,8 +131,6 @@ if (($_SERVER['HTTP_HOST'] ?? '') === 'staging.amtgard.com') {
 
 	/* Never print the What's New modal over report/page content. */
 	@media print { .wn-overlay { display: none !important; } }
-	html[data-theme="dark"] .wn-all-versions { animation:wnGlowPulseDark 2.2s ease-in-out infinite; }
-	@keyframes wnGlowPulseDark { 0%, 100% { box-shadow:0 0 0 0 color-mix(in srgb, var(--ork-success-bright) 50%, transparent); } 50% { box-shadow:0 0 16px 4px color-mix(in srgb, var(--ork-success-bright) 50%, transparent); } }
 	
 	/* Dark mode toggle button */
 	.nav-theme-toggle {
@@ -181,7 +179,7 @@ if (($_SERVER['HTTP_HOST'] ?? '') === 'staging.amtgard.com') {
 	html[data-theme="dark"] #ork-survey-banner .svb-close:hover { color:var(--ork-text-on-accent); }
 
 	/* Site footer: sits on the page ground in light; keeps its band in dark. */
-	.ork-site-footer { background: transparent; color: var(--ork-text-on-ground); }
+	.ork-site-footer { background: transparent; color: var(--ork-text-muted); }
 	html[data-theme="dark"] .ork-site-footer { background: var(--ork-bg-secondary); }
 
 	</style>
@@ -320,7 +318,7 @@ if (!function_exists('nav_session_ago')) {
 // Computed here (renders before the nav); the nav dropdown reuses it.
 $__laSessions = Ork3::$Lib->authorization->ListSessionsForToken((string)($this->__session->token ?? ''));
 if (count($__laSessions) > 1) : ?>
-<div id="logout-all-overlay" style="display:none;position:fixed;inset:0;background:var(--ork-scrim);z-index:9999;align-items:center;justify-content:center;" onclick="if(event.target===this)closeLogoutAllDialog();">
+<div id="logout-all-overlay" style="display:none;position:fixed;inset:0;background:var(--ork-scrim);z-index:var(--z-modal);align-items:center;justify-content:center;" onclick="if(event.target===this)closeLogoutAllDialog();">
 	<div style="background:var(--ork-card-bg);border-radius:var(--ork-radius-xl);padding:28px 26px 24px;max-width:440px;width:90%;box-shadow:var(--ork-shadow-dialog);font-family:inherit;color:var(--ork-text);">
 		<div style="font-size:var(--ork-font-size-7xl);text-align:center;margin-bottom:6px;line-height:1;color:var(--ork-status-danger);"><i class="fas fa-power-off"></i></div>
 		<div style="font-size:var(--ork-font-size-xl);font-weight:700;text-align:center;margin-bottom:12px;color:var(--ork-text);">Log Out Everywhere?</div>
@@ -341,7 +339,7 @@ if (count($__laSessions) > 1) : ?>
 		</div>
 		<div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
 			<button type="button" onclick="closeLogoutAllDialog()" style="background:transparent;color:var(--ork-text-secondary);border:1px solid var(--ork-border);border-radius:var(--ork-radius-md);padding:8px 22px;font-size:var(--ork-font-size-md);cursor:pointer;font-family:inherit;">Cancel</button>
-			<button type="button" onclick="window.location.href='<?=UIR?>Login/logout_all';" style="background:var(--ork-btn-danger-hover-bg);color:var(--ork-text-on-accent);border:none;border-radius:var(--ork-radius-md);padding:8px 22px;font-size:var(--ork-font-size-md);cursor:pointer;font-family:inherit;"><i class="fas fa-power-off" style="margin-right:6px;"></i>Log Out All <?=count($__laSessions)?></button>
+			<button type="button" onclick="window.location.href='<?=UIR?>Login/logout_all';" style="background:var(--ork-btn-danger-bg);color:var(--ork-text-on-accent);border:none;border-radius:var(--ork-radius-md);padding:8px 22px;font-size:var(--ork-font-size-md);cursor:pointer;font-family:inherit;"><i class="fas fa-power-off" style="margin-right:6px;"></i>Log Out All <?=count($__laSessions)?></button>
 		</div>
 	</div>
 </div>
@@ -362,7 +360,7 @@ document.addEventListener('keydown', function (e) {
 </script>
 <?php endif; ?>
 
-<div id="wx-safety-overlay" style="display:none;position:fixed;inset:0;background:var(--ork-scrim);z-index:9999;align-items:center;justify-content:center;">
+<div id="wx-safety-overlay" style="display:none;position:fixed;inset:0;background:var(--ork-scrim);z-index:var(--z-modal);align-items:center;justify-content:center;">
 	<div style="background:var(--ork-card-bg);border-radius:var(--ork-radius-xl);padding:28px 26px 24px;max-width:440px;width:90%;box-shadow:var(--ork-shadow-dialog);font-family:inherit;color:var(--ork-text);">
 		<div id="wx-safety-icon" style="font-size:var(--ork-font-size-7xl);text-align:center;margin-bottom:6px;line-height:1"></div>
 		<div id="wx-safety-title" style="font-size:var(--ork-font-size-xl);font-weight:700;text-align:center;margin-bottom:12px;color:var(--ork-text);"></div>
@@ -838,7 +836,7 @@ if (is_array($__dn) && empty($this->__data['DuesNoticeDismissed'])): ?>
 	</script>
 
 	<!-- Simple info dialog -->
-	<div id="nav-info-overlay" style="display:none;position:fixed;inset:0;background:var(--ork-scrim);z-index:9999;align-items:center;justify-content:center;">
+	<div id="nav-info-overlay" style="display:none;position:fixed;inset:0;background:var(--ork-scrim);z-index:var(--z-modal);align-items:center;justify-content:center;">
 		<div style="background:var(--ork-card-bg);border-radius:var(--ork-radius-xl);padding:32px 28px;max-width:360px;width:90%;box-shadow:var(--ork-shadow-dialog);text-align:center;font-family:inherit;color:var(--ork-text);">
 			<div style="font-size:var(--ork-font-size-6xl);margin-bottom:12px;color:var(--ork-text-secondary);"><i class="fas fa-book"></i></div>
 			<div id="nav-info-msg" style="font-size:var(--ork-font-size-lg);color:var(--ork-text);line-height:1.5;margin-bottom:12px;"></div>
@@ -932,7 +930,7 @@ endif;
 ?>
 <?php if (!empty($__showEmailPrompt)): ?>
 <style>
-.emp-overlay { display:none; position:fixed; inset:0; background:var(--ork-scrim); z-index:10100; align-items:center; justify-content:center; }
+.emp-overlay { display:none; position:fixed; inset:0; background:var(--ork-scrim); z-index:var(--z-modal); align-items:center; justify-content:center; }
 .emp-overlay.emp-open { display:flex; }
 .emp-modal { background:var(--ork-card-bg); border-radius:var(--ork-radius-2xl); padding:28px 28px 22px; max-width:440px; width:92%; box-shadow:var(--ork-shadow-dialog); font-family:inherit; }
 .emp-header { display:flex; align-items:center; gap:10px; margin-bottom:14px; }
@@ -1072,7 +1070,7 @@ endif;
 <footer class="ork-site-footer" style="margin-top:40px;padding:18px 24px;border-top:1px solid var(--ork-border);font-size:var(--ork-font-size-xs);text-align:center;line-height:1.7;">
   Amtgard is a registered trademark of Amtgard International, Inc., a 501(c)(3) non-profit organization.
   &nbsp;&middot;&nbsp;
-  <a href="<?=UIR?>ReleaseNotes" style="color:var(--ork-text-on-ground);text-decoration:none;border-bottom:1px dotted var(--ork-text-on-ground);">ORK v<?=ORK_VERSION?></a>
+  <a href="<?=UIR?>ReleaseNotes" style="color:var(--ork-text-muted);text-decoration:none;border-bottom:1px dotted var(--ork-text-muted);">ORK v<?=ORK_VERSION?></a>
   &nbsp;&middot;&nbsp;
 <?php
     // Pre-render today's E.P. summary so opening the popover doesn't need
@@ -1083,19 +1081,19 @@ endif;
 ?>
   <button type="button" id="ork-ep-footer-btn"
           onclick="orkOpenEpPopover()"
-          style="background:none;border:none;padding:0;font:inherit;color:var(--ork-text-on-ground);cursor:pointer;border-bottom:1px dotted var(--ork-text-on-ground);">
+          style="background:none;border:none;padding:0;font:inherit;color:var(--ork-text-muted);cursor:pointer;border-bottom:1px dotted var(--ork-text-muted);">
     <?= htmlspecialchars(EraPhoenice::format($_epToday)) ?>
   </button>
 <?php if (!empty($IsOwnProfile)): ?>
   &nbsp;&middot;&nbsp;
-  <a href="<?=UIR?>Reports/orkremental" aria-label="Back to top" style="color:var(--ork-text-on-ground);text-decoration:none;"><i class="fas fa-chevron-up"></i></a>
+  <a href="<?=UIR?>Reports/orkremental" aria-label="Back to top" style="color:var(--ork-text-muted);text-decoration:none;"><i class="fas fa-chevron-up"></i></a>
 <?php endif; ?>
 </footer>
 
 <!-- Era Phoenice popover — mirrors electricsamurai.com/ad -->
 <div id="ork-ep-overlay"
      onclick="if(event.target===this)orkCloseEpPopover()"
-     style="display:none;position:fixed;inset:0;background:var(--ork-scrim);z-index:9998;align-items:center;justify-content:center;padding:20px;">
+     style="display:none;position:fixed;inset:0;background:var(--ork-scrim);z-index:var(--z-modal);align-items:center;justify-content:center;padding:20px;">
   <div style="background:var(--ork-card-bg);color:var(--ork-text);border-radius:var(--ork-radius-2xl);padding:28px 32px 24px;max-width:520px;width:100%;box-shadow:var(--ork-shadow-dialog);text-align:center;font-family:inherit;">
     <button type="button" onclick="orkCloseEpPopover()" aria-label="Close"
             style="float:right;background:none;border:none;font-size:var(--ork-font-size-4xl);line-height:1;cursor:pointer;color:var(--ork-text-muted);padding:0 4px;">&times;</button>

@@ -76,7 +76,7 @@ $show_charts = $total > 0;
 /* ── Edit Attendance Modal ───────────────────────── */
 .att-edit-overlay {
 	display: none; position: fixed; inset: 0;
-	background: var(--ork-scrim); z-index: 9990;
+	background: var(--ork-scrim); z-index: var(--z-modal);
 	align-items: center; justify-content: center;
 }
 
@@ -231,7 +231,7 @@ $show_charts = $total > 0;
 		<div class="rp-table-area">
 <?php if ($total === 0) : ?>
 			<div style="padding:40px 0;text-align:center;color:var(--ork-text-muted);">
-				<i class="fas fa-calendar-times" style="font-size:var(--ork-font-size-6xl);margin-bottom:8px;display:block;"></i>
+				<i class="fas fa-calendar-times ork-empty-icon"></i>
 				No attendance records for this date.
 			</div>
 <?php else : ?>

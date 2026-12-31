@@ -18,7 +18,7 @@
 	font-size:var(--ork-font-size-4xl); font-weight:700; color:var(--ork-text); margin:0;
 	background:transparent; border:none; padding:0; border-radius:0; text-shadow:none;
 }
-.sr-header-sub { font-size:var(--ork-font-size-base); color:var(--ork-text-on-ground); margin-top:1px; }
+.sr-header-sub { font-size:var(--ork-font-size-base); color:var(--ork-text-muted); margin-top:1px; }
 
 /* ── Search bar ── */
 .sr-search-card {
@@ -124,7 +124,7 @@
 	text-align:center; padding:40px 16px;
 	color:var(--ork-text-hint); font-size:var(--ork-font-size-base); font-style:italic;
 }
-.sr-empty i { display:block; font-size:var(--ork-font-size-4xl); margin-bottom:8px; color:var(--ork-text-hint); }
+.sr-empty i { display:block; width:auto; font-size:var(--ork-font-size-4xl); margin-bottom:8px; color:var(--ork-text-hint); }
 
 .sr-overflow-warning {
 	text-align:center; padding:10px 16px; font-style:normal;
@@ -137,7 +137,7 @@
 	.sr-search-card { flex-direction:column; align-items:stretch; gap:10px; }
 	.sr-search-hint { display:none; }
 	.sr-table th:first-child,
-	.sr-table td:first-child { display:none; } /* hide Kingdom on mobile */
+	.sr-table td:first-child:not([colspan]) { display:none; } /* hide Kingdom on mobile */
 }
 
 html[data-theme="dark"] .sr-results-header { background: var(--ork-bg-tertiary); }

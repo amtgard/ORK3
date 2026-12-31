@@ -123,7 +123,7 @@ html[data-theme="dark"] .ul-default-note { background: var(--ork-bg-secondary); 
 		</div>
 
 		<div id="ul-loading" class="ul-loading">
-			<i class="fas fa-spinner fa-spin" style="font-size:var(--ork-font-size-4xl);display:block;margin-bottom:8px;opacity:0.4;"></i>
+			<i class="fas fa-spinner fa-spin ork-empty-icon"></i>
 			Loading units…
 		</div>
 
@@ -286,7 +286,7 @@ html[data-theme="dark"] .ul-default-note { background: var(--ork-bg-secondary); 
 
 	function loadData(q) {
 		defaultMode = !q;
-		$('#ul-loading').html('<i class="fas fa-spinner fa-spin" style="font-size:var(--ork-font-size-4xl);display:block;margin-bottom:8px;opacity:0.4;"></i>Loading units…').show();
+		$('#ul-loading').html('<i class="fas fa-spinner fa-spin ork-empty-icon"></i>Loading units…').show();
 		$('#ul-table-wrap').hide();
 		$('#ul-limit-warn').hide();
 		if (q) $('#ul-default-note').hide();
@@ -300,7 +300,7 @@ html[data-theme="dark"] .ul-default-note { background: var(--ork-bg-secondary); 
 			$('#ul-loading').hide();
 			if (!units || !units.length) {
 				$('#ul-table-wrap').hide();
-				$('#ul-loading').html('<i class="fas fa-search" style="font-size:var(--ork-font-size-4xl);display:block;margin-bottom:8px;opacity:0.3;"></i>No units found.').show();
+				$('#ul-loading').html('<i class="fas fa-search ork-empty-icon"></i>No units found.').show();
 				updateStats([]);
 				return;
 			}

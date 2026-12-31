@@ -14,7 +14,6 @@
 
 .svr-root {
     /* Chart surface, handed to Highcharts as the segment-gap colour. */
-    --svr-surface     : var(--ork-card-bg);
     --svr-border      : var(--rp-border, #e2e8f0);
     --svr-text        : var(--ork-text);
     /* --ork-text-muted (#718096) is only 4.02:1 on the white card — under AA
@@ -1190,11 +1189,11 @@ html[data-theme="dark"] .svr-card .highcharts-data-label.svr-dl-ink-light tspan 
        white. Restate the light values for both themes. survey-results.js
        redraws the charts with the light theme on beforeprint for the same
        reason. */
-    .svr-root {
+    .svr-root,
+    html[data-theme="dark"] .svr-root {
         --svr-text       : #000;
         --svr-text-muted : #333;
         --svr-border     : #999;
-        --svr-surface    : #fff;
     }
 
     /* Same trap on the shared header: its indigo background is dropped while

@@ -7,7 +7,7 @@
 	$activeQs   = array_values(array_filter($Questions, fn($q) => $q['Status'] === 'active'));
 	$archivedQs = array_values(array_filter($Questions, fn($q) => $q['Status'] === 'archived'));
 ?>
-<link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>default/style/reports.css">
+<link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>default/style/reports.css?v=<?= filemtime(DIR_TEMPLATE . 'default/style/reports.css') ?>">
 
 <link rel="stylesheet" href="<?=HTTP_TEMPLATE?>default/style/qualtest.css?v=<?=filemtime(DIR_TEMPLATE.'default/style/qualtest.css')?>">
 <style>
@@ -100,7 +100,6 @@
    defaulted to #fff — a wall of white slabs inside a dark card. */
 html[data-theme="dark"] .qt-ver-past { background:var(--ork-bg-tertiary); }
 html[data-theme="dark"] .qt-vq { background:var(--ork-bg-tertiary); }
-html[data-theme="dark"] .qt-vq-ans.qt-vq-correct::before { color:var(--ork-success-bright); }
 html[data-theme="dark"] .qt-vq-archived { color:var(--ork-badge-red-text); }
 /* The kingdom hasn't switched the test on — a published version still reaches nobody. */
 .qt-notlive-warning { display:flex; align-items:flex-start; gap:10px; margin:0 0 12px; padding:11px 14px;
@@ -112,7 +111,7 @@ html[data-theme="dark"] .qt-vq-archived { color:var(--ork-badge-red-text); }
 .qt-ver-input:focus { background:var(--ork-card-bg); }
 .qt-ver-btn { margin-left:auto; padding:5px 13px; border:1px solid var(--ork-border-dark); background:var(--ork-card-bg); border-radius:var(--ork-radius-md); font-size:var(--ork-font-size-base); font-weight:600; color:var(--ork-text); cursor:pointer; }
 .qt-ver-btn:hover { background:var(--ork-bg-tertiary); }
-.qt-ver-publish { background:var(--ork-btn-bright-hover-bg); border-color:var(--ork-btn-bright-hover-bg); color:var(--ork-text-on-accent); margin-left:auto; }
+.qt-ver-publish { background:var(--ork-btn-bright-bg); border-color:var(--ork-btn-bright-bg); color:var(--ork-text-on-accent); margin-left:auto; }
 .qt-ver-publish:hover { background:var(--ork-btn-primary-bg); }
 .qt-ver-discard { margin-left:0; color:var(--ork-badge-red-text); border-color:var(--ork-line-danger); }
 .qt-ver-discard:hover { background:var(--ork-bg-danger-soft); }
@@ -158,8 +157,7 @@ html[data-theme="dark"] .qt-unsaved-warning a { color:var(--ork-badge-orange-tex
 .qt-lib-kingdom { font-size:var(--ork-font-size-sm); color:var(--ork-text-muted); margin-top:2px; }
 .qt-lib-answers { margin-top:8px; padding-left:14px; }
 .qt-lib-answer { font-size:var(--ork-font-size-base); color:var(--ork-text-secondary); line-height:1.6; }
-.qt-lib-answer.qt-lib-correct { color:var(--ork-badge-green-text); font-weight:600; }
-.qt-lib-add-btn { white-space:nowrap; padding:4px 12px; background:var(--ork-btn-bright-hover-bg); color:var(--ork-text-on-accent); border:none; border-radius:var(--ork-radius-sm); font-size:var(--ork-font-size-base); font-weight:600; cursor:pointer; }
+.qt-lib-add-btn { white-space:nowrap; padding:4px 12px; background:var(--ork-btn-bright-bg); color:var(--ork-text-on-accent); border:none; border-radius:var(--ork-radius-sm); font-size:var(--ork-font-size-base); font-weight:600; cursor:pointer; }
 .qt-lib-add-btn:hover { background:var(--ork-btn-primary-bg); }
 .qt-lib-add-btn:disabled { background:var(--ork-border-strong); cursor:default; }
 .qt-lib-flag { display:inline-flex; align-items:center; gap:3px; margin-left:8px; font-size:var(--ork-font-size-sm); font-weight:700; color:var(--ork-red-danger); vertical-align:middle; }
@@ -181,7 +179,7 @@ html[data-theme="dark"] .qt-lib-ver-diff { color:var(--ork-badge-orange-text); }
    inline on each one, which no dark rule could reach (#718096 is 2.99:1 on a dark card). */
 .qt-modal-close { background:none; border:none; font-size:var(--ork-font-size-4xl); cursor:pointer; color:var(--ork-text-muted); line-height:1; padding:0 4px; }
 .qt-modal-muted { color:var(--ork-text-muted); }
-.qt-report-overlay { display:none; position:fixed; inset:0; background:var(--ork-scrim); z-index:9000; align-items:center; justify-content:center; }
+.qt-report-overlay { display:none; position:fixed; inset:0; background:var(--ork-scrim); z-index:var(--z-modal); align-items:center; justify-content:center; }
 .qt-report-overlay.qt-open { display:flex; }
 /* box-sizing + no min-width floor: padding must live INSIDE the width, or the modal is
    wider than a 320px phone and the corners shear off both edges. max-width still governs
@@ -194,11 +192,7 @@ html[data-theme="dark"] .qt-lib-ver-diff { color:var(--ork-badge-orange-text); }
    text, and in dark mode it was a glaring white box (the global dark override for headings
    is less specific than this, so the light chip won). Strip the chrome from modal titles in
    both themes; the dark-context selectors are specific enough to beat the global heading rule. */
-.qt-preview-modal h4, .qt-bulk-import-modal h4, .qt-report-modal h4, .qt-confirm-title,
-html[data-theme="dark"] .qt-preview-modal h4,
-html[data-theme="dark"] .qt-bulk-import-modal h4,
-html[data-theme="dark"] .qt-report-modal h4,
-html[data-theme="dark"] .qt-confirm-title {
+.qt-preview-modal h4, .qt-bulk-import-modal h4, .qt-report-modal h4, .qt-confirm-title {
 	background:none; border:none; box-shadow:none; text-shadow:none; padding:0; border-radius:0;
 }
 .qt-report-reason-row { display:flex; justify-content:space-between; align-items:center; padding:6px 0; border-bottom:1px solid var(--ork-divider); font-size:var(--ork-font-size-md); color:var(--ork-text-secondary); }
@@ -246,7 +240,7 @@ html[data-theme="dark"] .qt-confirm-title {
 .qt-bulk-import-error { background:var(--ork-badge-red-bg); border:1px solid var(--ork-alert-danger-border); color:var(--ork-badge-red-text); padding:6px 10px; border-radius:var(--ork-radius-sm); font-size:var(--ork-font-size-base); margin-bottom:6px; }
 .qt-bulk-import-success { color:var(--ork-status-success); font-weight:600; font-size:var(--ork-font-size-md); margin-bottom:8px; }
 /* Test preview modal */
-.qt-preview-overlay { display:none; position:fixed; inset:0; background:var(--ork-scrim); z-index:9100; align-items:center; justify-content:center; }
+.qt-preview-overlay { display:none; position:fixed; inset:0; background:var(--ork-scrim); z-index:calc(var(--z-modal) + 10); align-items:center; justify-content:center; }
 .qt-preview-overlay.qt-open { display:flex; }
 .qt-preview-modal { background:var(--ork-card-bg); border-radius:var(--ork-radius-lg); padding:24px 26px; box-sizing:border-box; max-width:720px; width:95%; max-height:85vh; max-height:85dvh; display:flex; flex-direction:column; box-shadow:var(--ork-shadow-dialog); }
 .qt-preview-info { background:var(--ork-alert-info-bg); border:1px solid var(--ork-line-info); border-radius:var(--ork-radius-md); padding:8px 14px; font-size:var(--ork-font-size-md); color:var(--ork-link); font-weight:600; margin-bottom:14px; flex-shrink:0; }
@@ -270,7 +264,7 @@ html[data-theme="dark"] .qt-confirm-title {
 .qt-preview-btn-draft { background:var(--ork-badge-purple-bg); color:var(--ork-badge-purple-text); }
 .qt-preview-btn-draft:hover { background:var(--ork-badge-purple-bg); }
 .qt-preview-btn-sub { display:block; font-weight:400; font-size:var(--ork-font-size-sm); opacity:.75; margin-top:1px; margin-left:18px; }
-.qt-preview-btn-draw { background:var(--ork-btn-bright-hover-bg); color:var(--ork-text-on-accent); }
+.qt-preview-btn-draw { background:var(--ork-btn-bright-bg); color:var(--ork-text-on-accent); }
 .qt-preview-btn-draw:hover { background:var(--ork-btn-primary-bg); }
 
 /* ── In-product confirm/alert modal (replaces native confirm/alert) ── */

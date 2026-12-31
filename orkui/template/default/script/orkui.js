@@ -25173,7 +25173,7 @@ function _typeof(e) {
         var st = d.createElement('style');
         st.id = 'ork-dialog-styles';
         st.textContent = [
-            '.ork-dialog-overlay{position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,.45);}',
+            '.ork-dialog-overlay{position:fixed;inset:0;z-index:var(--z-modal-top,10200);display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,.45);}',
             '.ork-dialog{width:100%;max-width:440px;box-sizing:border-box;padding:18px 20px 16px;border-radius:8px;border:1px solid #d8d8d8;background:#fff;color:#222;box-shadow:0 10px 40px rgba(0,0,0,.35);font-size:13px;}',
             '.ork-dialog-title{background:none;border:none;padding:0;border-radius:0;text-shadow:none;margin:0 0 6px;font-size:18px;font-weight:700;color:#222;}',
             '.ork-dialog-body{font-size:13px;line-height:1.45;color:#555;white-space:pre-line;}',

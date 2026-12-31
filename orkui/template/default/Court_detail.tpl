@@ -190,8 +190,6 @@ if (!function_exists('cp_track_chip')) {
 .cp-btn-skip:hover  { background: var(--ork-btn-secondary-hover-bg); color: var(--ork-text-secondary); }
 .cp-award-row.cp-granted { opacity: .6; }
 .cp-award-row.cp-skipped  { opacity: .45; }
-.cp-award-row.cp-granted .cp-award-row-main,
-.cp-award-row.cp-skipped  .cp-award-row-main { padding-top: 5px; padding-bottom: 5px; }
 .cp-award-row.cp-granted .cp-reorder-btns,
 .cp-award-row.cp-skipped  .cp-reorder-btns { visibility: hidden; }
 
@@ -203,29 +201,26 @@ if (!function_exists('cp_track_chip')) {
    viewports (the page <html> is overflow-x:hidden). Below 600px the grid collapses to
    stacked cards (see the mobile @media block) so this scroll only bites at 601–768px. */
 .cp-award-list { border: 1px solid var(--ork-divider); border-radius: var(--ork-radius-lg); overflow-x: auto; -webkit-overflow-scrolling: touch; margin-bottom: 20px; }
-.cp-award-row { background: var(--ork-card-bg); border-bottom: 1px solid var(--ork-divider); }
 .cp-award-row:last-child { border-bottom: none; }
-.cp-award-row-main { display: flex; align-items: center; gap: 10px; padding: 10px 16px; cursor: pointer; }
+.cp-award-row-main { align-items: center; gap: 10px; }
 .cp-award-row-main:hover { background: var(--ork-surface-hover); }
-.cp-award-drag { color: var(--ork-border-dark); cursor: grab; font-size: var(--ork-font-size-md); }
 .cp-award-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .cp-award-line1 { display: flex; align-items: center; gap: 6px; font-weight: 700; color: var(--ork-text); font-size: var(--ork-font-size-md); min-width: 0; }
 .cp-award-park,
-.cp-cell-recipient .cp-award-park { font-weight: 400; color: var(--ork-text-muted); font-size: var(--ork-font-size-xs); letter-spacing: .2px; flex-shrink: 0; }
+.cp-cell-recipient .cp-award-park { font-weight: 400; font-size: var(--ork-font-size-xs); letter-spacing: .2px; flex-shrink: 0; }
 .cp-award-line2 { display: flex; align-items: center; gap: 5px; color: var(--ork-text-secondary); font-size: var(--ork-font-size-base); min-width: 0; flex-wrap: wrap; }
 .cp-award-name-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex-shrink: 1; }
 .cp-note-btn { background: none; border: none; cursor: pointer; color: var(--ork-text-hint); font-size: var(--ork-font-size-sm); padding: 0 2px; flex-shrink: 0; line-height: 1; transition: color .15s; }
 .cp-note-btn:hover { color: var(--ork-text-secondary); }
-#cp-note-popup { position: fixed; background: var(--ork-tip-bg); color: var(--ork-tip-text); font-size: var(--ork-font-size-sm); line-height: 1.55; border-radius: var(--ork-radius-md); padding: 10px 12px; max-width: 280px; z-index: 1200; box-shadow: var(--ork-shadow-float); display: none; }
+#cp-note-popup { position: fixed; background: var(--ork-tip-bg); color: var(--ork-tip-text); font-size: var(--ork-font-size-sm); line-height: 1.55; border-radius: var(--ork-radius-md); padding: 10px 12px; max-width: 280px; z-index: var(--z-modal-top); box-shadow: var(--ork-shadow-float); display: none; }
 #cp-note-popup-text { white-space: pre-wrap; word-break: break-word; display: block; }
 #cp-note-popup-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
 #cp-note-popup-title { font-size: var(--ork-font-size-2xs); font-weight: 700; text-transform: uppercase; letter-spacing: .6px; opacity: .75; }
 #cp-note-popup-close { background: none; border: none; color: inherit; opacity: .7; cursor: pointer; font-size: var(--ork-font-size-md); line-height: 1; padding: 0; margin-left: 12px; flex-shrink: 0; }
 #cp-note-popup-close:hover { opacity: 1; }
-.cp-award-rank:not(.ladder-rank) { color: var(--ork-text-hint); font-size: var(--ork-font-size-sm); flex-shrink: 0; }
+.cp-award-rank:not(.ladder-rank) { font-size: var(--ork-font-size-sm); flex-shrink: 0; }
 .cp-award-rank.ladder-rank { font-size: var(--ork-font-size-sm); flex-shrink: 0; }
 .cp-award-flags { display: inline-flex; gap: 5px; align-items: center; flex-shrink: 0; }
-.cp-award-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 .cp-flag-local { background: var(--ork-badge-gold-bg); color: var(--ork-badge-gold-text); border: 1px solid var(--ork-star); width: 20px; height: 20px; border-radius: 50%; font-size: var(--ork-font-size-2xs); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; cursor: default; }
 .cp-flag-rec   { background: var(--ork-badge-blue-bg); color: var(--ork-badge-blue-text); border: 1px solid var(--ork-line-info); width: 20px; height: 20px; border-radius: 50%; font-size: var(--ork-font-size-2xs); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; cursor: default; }
 .cp-type-ladder { background: var(--ork-soft-purple); color: var(--ork-badge-purple-text); border: 1px solid var(--ork-line-purple); padding: 2px 8px; border-radius: var(--ork-radius-xl); font-size: var(--ork-font-size-xs); font-weight: 700; }
@@ -236,7 +231,7 @@ if (!function_exists('cp_track_chip')) {
 .cp-type-knighthood { background: var(--ork-bg-danger-soft); color: var(--ork-badge-red-text); border: 1px solid var(--ork-line-danger); padding: 2px 8px; border-radius: var(--ork-radius-xl); font-size: var(--ork-font-size-xs); font-weight: 700; }
 .cp-type-custom     { background: var(--ork-alert-info-bg); color: var(--ork-text-secondary); border: 1px solid var(--ork-input-border); padding: 2px 8px; border-radius: var(--ork-radius-xl); font-size: var(--ork-font-size-xs); font-weight: 700; }
 .cp-type-note       { background: var(--ork-card-bg); color: var(--ork-badge-gray-text); border: 1px dashed var(--ork-input-border); padding: 2px 8px; border-radius: var(--ork-radius-xl); font-size: var(--ork-font-size-xs); font-weight: 700; }
-.cp-award-row-expand { display: none; padding: 12px 16px 16px 52px; border-top: 1px solid var(--ork-divider); background: var(--ork-bg-secondary); }
+.cp-award-row-expand { display: none; }
 .cp-award-row-expand.open { display: block; }
 /* Highlight the main line of the row whose details panel is open, so it's clear
    which row the expanded panel belongs to. Uses an inset left accent (no layout
@@ -246,8 +241,7 @@ if (!function_exists('cp_track_chip')) {
 html[data-theme="dark"] .cp-award-row-main:has(+ .cp-award-row-expand.open) { background: var(--ork-wash-blue); }
 .cp-expand-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
 .cp-expand-ptl { margin-bottom: 12px; }
-.cp-expand-label { font-size: var(--ork-font-size-xs); font-weight: 700; color: var(--ork-text-on-ground); text-transform: uppercase; letter-spacing: .4px; margin-bottom: 3px; }
-.cp-expand-val { font-size: var(--ork-font-size-base); color: var(--ork-text); }
+.cp-expand-label { font-size: var(--ork-font-size-xs); font-weight: 700; color: var(--ork-text-muted); text-transform: uppercase; letter-spacing: .4px; margin-bottom: 3px; }
 /* Base font-size for the maker autocompletes; was inline, moved here so the
    pointer:coarse 16px rule can win without an inline style outranking it. */
 /* box-sizing, so the two maker inputs actually sit in their grid cells. Each
@@ -341,10 +335,10 @@ button.cp-btn-primary.cp-row-save.is-saved { background: var(--ork-btn-success-b
    first (and twice as fast), which costs less: it repeats down the list and is
    usually the same player several rows running. */
 .cp-rm-persona { font-weight: 700; font-size: var(--ork-font-size-base); color: var(--ork-text-strong); flex-shrink: 2; min-width: 90px; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cp-rm-park    { font-size: var(--ork-font-size-xs); font-weight: 400; color: var(--ork-text-hint); letter-spacing: .2px; flex-shrink: 0; }
+.cp-rm-park    { font-size: var(--ork-font-size-xs); font-weight: 400; letter-spacing: .2px; flex-shrink: 0; }
 .cp-rm-award   { font-size: var(--ork-font-size-sm); color: var(--ork-text-secondary); flex-shrink: 1; min-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cp-rm-rank    { display: inline-block; background: var(--ork-bg-tertiary); color: var(--ork-text-secondary); border-radius: var(--ork-radius-sm); font-size: var(--ork-font-size-2xs); font-weight: 700; padding: 1px 6px; flex-shrink: 0; }
-.cp-rm-date    { font-size: var(--ork-font-size-xs); color: var(--ork-text-hint); white-space: nowrap; flex-shrink: 0; }
+.cp-rm-date    { font-size: var(--ork-font-size-xs); white-space: nowrap; flex-shrink: 0; }
 .cp-rm-sep     { color: var(--ork-border-dark); font-size: var(--ork-font-size-xs); flex-shrink: 0; user-select: none; }
 .cp-rm-reason  { font-size: var(--ork-font-size-xs); color: var(--ork-text-muted); line-height: 1.35; margin-top: 2px; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; font-style: italic; }
 .cp-rm-right { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; flex-shrink: 0; }
@@ -404,7 +398,7 @@ button.cp-btn-primary.cp-row-save.is-saved { background: var(--ork-btn-success-b
    Court deltas only: z-index above .cp-overlay (1000), the "10+" stop, and the trigger button.
    .rkf-root supplies the --rkf-* vars; display:contents keeps the wrapper out of layout. */
 .rkf-root.cp-rkf-wrap { display: contents; }
-#cp-rkf-pop { z-index: 1002; }
+#cp-rkf-pop { z-index: var(--z-modal-top); }
 #cp-rkf-pop .rkf-num { min-width: 26px; width: auto; }
 #cp-rkf-pop .rkf-hint { margin: 8px 0 4px; }
 .cp-rkf-note { margin: 0 0 10px; font-size: var(--ork-font-size-sm); color: var(--ork-text-muted); }
@@ -441,10 +435,9 @@ button.cp-btn-primary.cp-row-save.is-saved { background: var(--ork-btn-success-b
 
 /* Sidebar layout */
 .cp-body { display: flex; gap: 20px; align-items: flex-start; }
-.cp-sidebar { width: 210px; flex-shrink: 0; }
 .cp-main-content { flex: 1; min-width: 0; }
 .cp-sidebar-card { background: var(--ork-card-bg); border: 1px solid var(--ork-divider); border-radius: var(--ork-radius-lg); overflow: hidden; margin-bottom: 12px; box-shadow: var(--ork-shadow-card); }
-.cp-sidebar-card-header { padding: 9px 14px; background: var(--ork-bg-secondary); border-bottom: 1px solid var(--ork-divider); font-size: var(--ork-font-size-xs); font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--ork-text-on-ground); display: flex; align-items: center; gap: 6px; }
+.cp-sidebar-card-header { padding: 9px 14px; background: var(--ork-bg-secondary); border-bottom: 1px solid var(--ork-divider); font-size: var(--ork-font-size-xs); font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--ork-text-muted); display: flex; align-items: center; gap: 6px; }
 .cp-sidebar-card-body { padding: 12px 14px; }
 .cp-sb-sort-btn { width: 100%; text-align: left; background: var(--ork-bg-tertiary); border: 1px solid var(--ork-divider); color: var(--ork-text-secondary); padding: 7px 10px; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-sm); cursor: pointer; font-weight: 600; margin-bottom: 6px; display: flex; align-items: center; gap: 6px; transition: background .1s; }
 .cp-sb-sort-btn:hover { background: var(--ork-btn-secondary-hover-bg); }
@@ -457,7 +450,6 @@ button.cp-btn-primary.cp-row-save.is-saved { background: var(--ork-btn-success-b
    header button row's max-content and overflow the viewport. Force it to the column. */
 @media (max-width: 768px) {
     .cp-body { flex-direction: column; }
-    .cp-sidebar { width: 100%; }
     .cp-main-content { width: 100%; min-width: 0; }
     /* --- Section header: the nowrap button row keeps a ~707px min-content floor, so the
        four action buttons run off the right edge across the whole stacked range. Wrap. --- */
@@ -500,13 +492,7 @@ button.cp-btn-primary.cp-row-save.is-saved { background: var(--ork-btn-success-b
 .cp-script-body { padding: 20px 24px; font-family: Georgia, serif; max-height: 60vh; overflow: auto; }
 .cp-script-empty { color: var(--ork-text-muted); text-align: center; padding: 20px; }
 /* compact density */
-.cp-script-compact { width: 100%; border-collapse: collapse; font-size: var(--ork-font-size-base); }
-.cp-script-compact td { padding: 5px 8px 5px 0; vertical-align: top; border-bottom: 1px solid var(--ork-divider); line-height: 1.35; }
-.cp-script-num { color: var(--ork-text-hint); font-size: var(--ork-font-size-xs); width: 26px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.cp-script-check { width: 22px; font-size: var(--ork-font-size-xl); line-height: 1; }
-.cp-script-recip { font-weight: 700; white-space: nowrap; width: 38%; }
-.cp-script-award { color: var(--ork-text); }
-.cp-script-park { color: var(--ork-text-muted); font-weight: 400; font-size: var(--ork-font-size-xs); margin-left: 4px; }
+.cp-script-park { font-weight: 400; font-size: var(--ork-font-size-xs); margin-left: 4px; }
 .cp-script-ptl { color: var(--ork-badge-gold-text); font-size: var(--ork-font-size-xs); font-style: italic; }
 /* citation density */
 .cp-script-cite { padding: 10px 0; border-bottom: 1px solid var(--ork-divider); }
@@ -523,8 +509,6 @@ button.cp-btn-primary.cp-row-save.is-saved { background: var(--ork-btn-success-b
 .cp-script-cite-src { font-style: normal; font-size: var(--ork-font-size-2xs); font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--ork-badge-gold-text); margin-right: 4px; }
 /* skipped rows: struck through, dimmed, marked, on both densities */
 .cp-script-skipped { opacity: .65; }
-.cp-script-skipped .cp-script-recip,
-.cp-script-skipped .cp-script-award,
 .cp-script-skipped .cp-script-cite-recip,
 .cp-script-skipped .cp-script-cite-award,
 .cp-script-skipped .cp-rec-recip,
@@ -613,8 +597,6 @@ html[data-theme="dark"] .cp-prep-head { border-bottom-color: var(--ork-input-bor
 /* Shared chrome (printed stamp + court URL footer) every sheet embeds. */
 .cp-sheet-stamp { text-align: right; font-size: var(--ork-font-size-xs); color: var(--ork-text-muted); margin-bottom: 6px; }
 .cp-sheet-foot { margin-top: 14px; padding-top: 8px; border-top: 1px solid var(--ork-divider); font-size: var(--ork-font-size-xs); color: var(--ork-text-muted); word-break: break-all; }
-html[data-theme="dark"] .cp-script-recip,
-html[data-theme="dark"] .cp-script-award,
 html[data-theme="dark"] .cp-script-cite-recip,
 html[data-theme="dark"] .cp-script-cite-award,
 html[data-theme="dark"] .cp-script-cite-text { color: var(--ork-text-strong); }
@@ -641,11 +623,8 @@ html[data-theme="dark"] .cp-script-cite-text { color: var(--ork-text-strong); }
     body.cp-script-open .cp-rec-giver-own { color: #000; }
     body.cp-script-open .cp-script-chrome { border-bottom: 2px solid #333; padding: 0 0 10px; }
     body.cp-script-open .cp-script-body { max-height: none; overflow: visible; padding: 14px 0 0; color: #000; }
-    body.cp-script-open .cp-script-cite,
-    body.cp-script-open .cp-script-compact tr { break-inside: avoid; }
+    body.cp-script-open .cp-script-cite { break-inside: avoid; }
     body.cp-script-open .cp-script-h1,
-    body.cp-script-open .cp-script-recip,
-    body.cp-script-open .cp-script-award,
     body.cp-script-open .cp-script-cite-recip,
     body.cp-script-open .cp-script-cite-award,
     body.cp-script-open .cp-script-cite-text { color: #000; }
@@ -690,7 +669,7 @@ html[data-theme="dark"] .cp-script-cite-text { color: var(--ork-text-strong); }
 .cp-stat                           { font-weight: 600; }
 .cp-stat[hidden], .cp-stat-none[hidden] { display: none; }
 .cp-stat-sep::before               { content: ", "; font-weight: 400; color: var(--ork-text-secondary); white-space: pre; }
-.cp-stat-none                      { color: var(--ork-text-on-ground); }
+.cp-stat-none                      { color: var(--ork-text-muted); }
 .cp-stat[data-group="pending"]     { color: var(--cp-trk-pending-fg); }
 .cp-stat[data-group="print"]       { color: var(--cp-trk-print-fg); }
 .cp-stat[data-group="assigned"]    { color: var(--cp-trk-assigned-fg); }
@@ -783,7 +762,7 @@ button#cp-expand-all i { font-size: var(--ork-font-size-2xs); }
     border-bottom: 1px solid var(--ork-divider);
     padding: 7px var(--cp-row-px, 12px);
     font-size: var(--ork-font-size-2xs); font-weight: 700;
-    color: var(--ork-text-on-ground);
+    color: var(--ork-text-muted);
     text-transform: uppercase; letter-spacing: .07em;
     position: sticky; top: 0; z-index: 4;
 }
@@ -816,14 +795,14 @@ button#cp-expand-all i { font-size: var(--ork-font-size-2xs); }
 /* Cells */
 .cp-cell { min-width: 0; }
 .cp-cell-order  { display: flex; align-items: center; justify-content: flex-start; position: relative; flex-direction: column; gap: 2px; }
-.cp-cell-num    { color: var(--ork-text-hint); font-variant-numeric: tabular-nums; font-size: var(--cp-row-num, 12px); text-align: right; padding-right: 2px; font-weight: 600; }
+.cp-cell-num    { font-variant-numeric: tabular-nums; font-size: var(--cp-row-num, 12px); text-align: right; padding-right: 2px; font-weight: 600; }
 .cp-cell-recipient { display: flex; align-items: baseline; gap: 6px; min-width: 0; font-weight: 700; color: var(--ork-text); overflow: hidden; }
 .cp-cell-recipient .cp-recipient-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .cp-cell-recipient .cp-note-btn      { background: none; border: none; cursor: pointer; color: var(--ork-text-hint); font-size: var(--ork-font-size-xs); padding: 0; flex-shrink: 0; line-height: 1; transition: color .15s; }
 .cp-cell-recipient .cp-note-btn:hover { color: var(--ork-text-secondary); }
 .cp-cell-award   { color: var(--ork-text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: flex; align-items: baseline; gap: 4px; min-width: 0; }
 .cp-cell-award .cp-award-name-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.cp-cell-award .cp-award-rank:not(.ladder-rank) { color: var(--ork-text-hint); font-size: var(--ork-font-size-xs); flex-shrink: 0; font-weight: 600; }
+.cp-cell-award .cp-award-rank:not(.ladder-rank) { font-size: var(--ork-font-size-xs); flex-shrink: 0; font-weight: 600; }
 .cp-cell-award .cp-award-rank.ladder-rank { font-size: var(--ork-font-size-xs); flex-shrink: 0; font-weight: 600; }
 .cp-cell-type    { display: flex; align-items: center; }
 .cp-cell-type > * { width: 100%; text-align: center; }
@@ -1043,6 +1022,7 @@ html[data-theme="dark"] .cp-print-bar-close:hover { color: var(--ork-alert-info-
 
 /* ----- Sidebar collapse ----- */
 .cp-sidebar { width: 220px; flex-shrink: 0; transition: width .22s ease; position: relative; }
+@media (max-width: 768px) { .cp-sidebar { width: 100%; } }
 .cp-sidebar-rail {
     display: flex; align-items: center; justify-content: space-between;
     margin-bottom: 8px; padding: 0 2px;
@@ -1090,7 +1070,7 @@ html[data-theme="dark"] .cp-print-bar-close:hover { color: var(--ork-alert-info-
 .cp-about-track-row { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 6px; }
 .cp-about-track-type { flex-shrink: 0; min-width: 52px; }
 .cp-about-chips { display: flex; flex-wrap: wrap; gap: 4px; }
-.cp-about-legend { background: var(--ork-bg-secondary); border: 1px solid var(--ork-divider); border-radius: var(--ork-radius-md); padding: 8px 10px; font-size: var(--ork-font-size-xs); color: var(--ork-text-on-ground); margin-top: 4px; }
+.cp-about-legend { background: var(--ork-bg-secondary); border: 1px solid var(--ork-divider); border-radius: var(--ork-radius-md); padding: 8px 10px; font-size: var(--ork-font-size-xs); color: var(--ork-text-muted); margin-top: 4px; }
 
 /* Status pills used in About section (workflow chain + grant/skip examples) */
 .cp-pill { display: inline-block; padding: 2px 7px; border-radius: var(--ork-radius-sm); font-size: var(--ork-font-size-xs); font-weight: 700; }
@@ -1111,7 +1091,6 @@ html[data-theme="dark"] .cp-body.cp-sidebar-collapsed .cp-sidebar-collapse-btn {
 
 /* Status bar + section heading */
 html[data-theme="dark"] .cp-status-sep { color: var(--ork-text-lighter); }
-html[data-theme="dark"] .cp-stat-sep::before { color: var(--ork-text-secondary); }
 html[data-theme="dark"] #cp-award-count { color: var(--ork-text-muted) !important; }
 
 /* Sidebar cards */
@@ -1189,9 +1168,6 @@ html[data-theme="dark"] .cp-prev-banner .cp-pb-dismiss:hover { color: var(--ork-
 /* Staged rows keep full opacity (active), but tint the badge in dark mode */
 html[data-theme="dark"] .cp-award-row.cp-staged .cp-aw-badge { background: var(--ork-badge-gold-bg) !important; color: var(--ork-badge-gold-text) !important; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ork-star) 25%, transparent); }
 
-/* Bulk "Record grants" button (plan mode) */
-.cp-btn-record { background: var(--ork-fill-gold); color: var(--ork-text-on-accent); border: none; padding: 8px 14px; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-base); font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
-.cp-btn-record:hover { background: var(--ork-star); }
 
 /* Drag handle for reorder (spec §6.2) */
 .cp-award-drag { color: var(--ork-border-dark); cursor: grab; font-size: var(--ork-font-size-sm); display: flex; align-items: center; justify-content: center; touch-action: none; user-select: none; padding: 2px; }
@@ -1199,7 +1175,6 @@ html[data-theme="dark"] .cp-award-row.cp-staged .cp-aw-badge { background: var(-
 .cp-award-drag:active { cursor: grabbing; }
 .cp-list-published .cp-award-drag { display: none; }
 .cp-award-row.cp-cp-dragging { opacity: .5; background: var(--ork-alert-info-bg) !important; }
-.cp-award-drop-line { height: 0; border-top: 2px solid var(--ork-blue-primary); margin: -1px 0; }
 html[data-theme="dark"] .cp-award-drag { color: var(--ork-text-lighter); }
 html[data-theme="dark"] .cp-award-drag:hover { color: var(--ork-text-muted); }
 html[data-theme="dark"] .cp-award-row.cp-cp-dragging { background: var(--ork-surface-hover) !important; }
@@ -1240,12 +1215,11 @@ html[data-theme="dark"] .cp-award-row.cp-cp-dragging { background: var(--ork-sur
 .cp-cell-num,
 .cp-cell-award .cp-award-rank:not(.ladder-rank),
 .cp-award-rank:not(.ladder-rank),
-.cp-rm-date,
-.cp-script-num { color: var(--ork-text-on-ground); }
+.cp-rm-date { color: var(--ork-text-muted); }
 .cp-award-park,
 .cp-cell-recipient .cp-award-park,
 .cp-rm-park,
-.cp-script-park { color: var(--ork-text-on-ground); }
+.cp-script-park { color: var(--ork-text-muted); }
 
 /* ---- Court notes: non-award line items on the running order ----
    A note shares the list with the award rows but none of their columns, so it gets
@@ -1417,14 +1391,6 @@ html[data-theme="dark"] .cp-cn-row.cp-cp-dragging { background: var(--ork-surfac
     .cp-script-sheetpick .cp-script-density button:nth-child(n+3) { border-top: 1px solid var(--ork-input-border); }
     html[data-theme="dark"] .cp-script-sheetpick .cp-script-density button { border-color: var(--ork-divider); }
     .cp-script-actions { flex: 1 1 100%; justify-content: center; gap: 20px; }
-    /* Stack each entry — the 4-column table squeezed the award to ~54px and broke the
-       name over five lines. This is the one genuinely on-stage surface: reading scale. */
-    .cp-script-compact tr { display: block; padding: 10px 0; border-bottom: 1px solid var(--ork-input-border); }
-    .cp-script-compact td { display: block; width: auto; padding: 0; border-bottom: none; }
-    .cp-script-compact .cp-script-num   { display: inline-block; width: auto; font-size: var(--ork-font-size-md); margin-right: 8px; vertical-align: middle; }
-    .cp-script-compact .cp-script-check { display: inline-block; width: auto; font-size: var(--ork-font-size-5xl); line-height: 1; margin-right: 8px; vertical-align: middle; }
-    .cp-script-compact .cp-script-recip { display: inline; white-space: normal; width: auto; font-size: var(--ork-font-size-2xl); line-height: 1.45; }
-    .cp-script-compact .cp-script-award { font-size: var(--ork-font-size-xl); line-height: 1.45; margin-top: 3px; }
 }
 
 html[data-theme="dark"] #cp-mobile-runbar { background: var(--ork-bg-secondary); color: var(--ork-text-secondary); box-shadow: var(--ork-shadow-bar-strong); }
@@ -1595,7 +1561,7 @@ button.cp-rp-fchip:hover i { color: var(--ork-status-danger); }
     position: sticky; top: 48px; z-index: 4;
     background: var(--ork-bg-secondary); border-bottom: 1px solid var(--ork-divider); border-radius: var(--ork-radius-lg) var(--ork-radius-lg) 0 0;
     padding: 7px var(--cp-row-px, 12px);
-    font-size: var(--ork-font-size-2xs); font-weight: 700; color: var(--ork-text-on-ground); text-transform: uppercase; letter-spacing: .07em;
+    font-size: var(--ork-font-size-2xs); font-weight: 700; color: var(--ork-text-muted); text-transform: uppercase; letter-spacing: .07em;
 }
 .cp-rp-head > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cp-rp-head .cp-rp-num { text-align: right; padding-right: 2px; }
@@ -1610,10 +1576,10 @@ button.cp-rp-fchip:hover i { color: var(--ork-status-danger); }
 .cp-rp-row.cp-rp-needs { box-shadow: inset 3px 0 0 var(--ork-text-warn); }
 /* Skipped lines stay in place, dimmed — as on the Order. */
 .cp-rp-row.cp-rp-skipped { opacity: .5; }
-.cp-rp-row .cp-rp-num { color: var(--ork-text-on-ground); font-variant-numeric: tabular-nums; font-size: var(--cp-row-num, 12px); text-align: right; padding-right: 2px; font-weight: 600; }
+.cp-rp-row .cp-rp-num { color: var(--ork-text-muted); font-variant-numeric: tabular-nums; font-size: var(--cp-row-num, 12px); text-align: right; padding-right: 2px; font-weight: 600; }
 .cp-rp-row .cp-rp-who { display: flex; align-items: baseline; gap: 6px; overflow: hidden; }
 .cp-rp-persona { font-weight: 700; color: var(--ork-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.cp-rp-park { font-size: var(--ork-font-size-xs); color: var(--ork-text-on-ground); flex-shrink: 0; }
+.cp-rp-park { font-size: var(--ork-font-size-xs); color: var(--ork-text-muted); flex-shrink: 0; }
 .cp-rp-row .cp-rp-award { display: flex; align-items: baseline; gap: 4px; overflow: hidden; color: var(--ork-text-secondary); }
 .cp-rp-award-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .cp-rp-award .cp-award-rank.ladder-rank { font-size: var(--ork-font-size-xs); flex-shrink: 0; font-weight: 600; }
@@ -2158,7 +2124,7 @@ $_stat_html = function ($type) use ($_track_counts) {
 
         <?php if (empty($cpLines)): ?>
         <div class="cp-award-empty" id="cp-award-empty">
-            <i class="fas fa-award" style="font-size:var(--ork-font-size-5xl);opacity:.3;margin-bottom:10px;display:block"></i>
+            <i class="fas fa-award ork-empty-icon"></i>
             No awards planned yet. Add from recommendations or create an ad-hoc entry.
         </div>
         <?php else: ?>
@@ -2273,7 +2239,7 @@ $_stat_html = function ($type) use ($_track_counts) {
                     <?php elseif ($courtSt === 'published' && $ast === 'cancelled'): ?>
                     <!-- QW#7: inline un-skip returns a skipped row to planned (guarded server-side). -->
                     <div class="cp-grant-actions" onclick="event.stopPropagation()">
-                        <span class="cp-grant-static" style="font-size:var(--ork-font-size-sm);color:var(--ork-text-on-ground);font-weight:700"><i class="fas fa-forward"></i> Skipped</span>
+                        <span class="cp-grant-static" style="font-size:var(--ork-font-size-sm);color:var(--ork-text-muted);font-weight:700"><i class="fas fa-forward"></i> Skipped</span>
                         <button class="cp-btn-unskip" onclick="cpUnskipAward(<?= (int)$aw['CourtAwardId'] ?>)" data-tip="Un-skip — return this award to planned" aria-label="Un-skip award, return to planned"><i class="fas fa-undo"></i> Un-skip</button>
                     </div>
                     <?php endif; ?>
@@ -2428,7 +2394,7 @@ $_stat_html = function ($type) use ($_track_counts) {
                 <div style="margin-bottom:10px">
                     <div class="cp-expand-label" style="margin-bottom:6px">Contributing Artisans</div>
                     <?php // The rows are the same markup as cpArtisanRowHtml() in the script below — keep the two in step. ?>
-                    <div id="cp-artisans-<?= (int)$aw['CourtAwardId'] ?>"><?php foreach ($aw['Artisans'] as $art): ?><div class="cp-artisan-row" id="cp-art-<?= (int)$art['CourtAwardArtisanId'] ?>"><i class="fas fa-paint-brush" style="color:var(--cp-trk-assigned-mark)"></i><strong><?= htmlspecialchars($art['Persona'] ?? '') ?></strong><?php if (!empty($art['IsLegend'])): ?> <span class="legend-pill">Legend</span><?php endif; ?><?php if ((string)($art['Contribution'] ?? '') !== ''): ?><span style="color:var(--ork-text-on-ground)">— <?= htmlspecialchars($art['Contribution']) ?></span><?php endif; ?><button class="cp-btn-danger-sm" data-tip="Remove artisan" aria-label="Remove artisan" onclick="cpRemoveArtisan(<?= (int)$art['CourtAwardArtisanId'] ?>)"><i class="fas fa-times"></i></button></div><?php endforeach; ?></div>
+                    <div id="cp-artisans-<?= (int)$aw['CourtAwardId'] ?>"><?php foreach ($aw['Artisans'] as $art): ?><div class="cp-artisan-row" id="cp-art-<?= (int)$art['CourtAwardArtisanId'] ?>"><i class="fas fa-paint-brush" style="color:var(--cp-trk-assigned-mark)"></i><strong><?= htmlspecialchars($art['Persona'] ?? '') ?></strong><?php if (!empty($art['IsLegend'])): ?> <span class="legend-pill">Legend</span><?php endif; ?><?php if ((string)($art['Contribution'] ?? '') !== ''): ?><span style="color:var(--ork-text-muted)">— <?= htmlspecialchars($art['Contribution']) ?></span><?php endif; ?><button class="cp-btn-danger-sm" data-tip="Remove artisan" aria-label="Remove artisan" onclick="cpRemoveArtisan(<?= (int)$art['CourtAwardArtisanId'] ?>)"><i class="fas fa-times"></i></button></div><?php endforeach; ?></div>
                     <button class="cp-btn-sm cp-btn-outline" style="margin-top:6px"
                             onclick="cpOpenArtisanModal(<?= (int)$aw['CourtAwardId'] ?>)">
                         <i class="fas fa-plus"></i> Add Artisan
@@ -3149,7 +3115,7 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
               '<div class="cp-modal-body"><p class="cp-modal-lead">' + esc(opts.body || '') + '</p></div>' +
               '<div class="cp-modal-footer">' +
                 '<button class="cp-btn-outline" type="button" data-cp-cancel>' + esc(opts.cancelLabel || 'Cancel') + '</button>' +
-                '<button class="cp-btn-primary" type="button" data-cp-ok' + (opts.danger ? ' style="background:var(--ork-btn-danger-hover-bg)"' : '') + '>' + esc(opts.confirmLabel || 'OK') + '</button>' +
+                '<button class="cp-btn-primary" type="button" data-cp-ok' + (opts.danger ? ' style="background:var(--ork-btn-danger-bg)"' : '') + '>' + esc(opts.confirmLabel || 'OK') + '</button>' +
               '</div>' +
             '</div>';
         function close() { ov.remove(); }
@@ -4318,7 +4284,7 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
         var remaining = total - granted - skipped;
         prog.innerHTML =
             '<span style="color:var(--ork-status-success);font-weight:600"><i class="fas fa-check-circle"></i> ' + granted + ' granted</span>' +
-            (skipped > 0 ? ' &nbsp;<span style="color:var(--ork-text-on-ground)">' + skipped + ' skipped</span>' : '') +
+            (skipped > 0 ? ' &nbsp;<span style="color:var(--ork-text-muted)">' + skipped + ' skipped</span>' : '') +
             ' &nbsp;<span style="color:var(--ork-text-secondary)">' + remaining + ' remaining</span>';
         // Mirror into the phone sticky run bar (mobile-only element).
         var mini = document.getElementById('cp-mini-progress');
@@ -4630,7 +4596,7 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
         empty = document.createElement('div');
         empty.className = 'cp-award-empty';
         empty.id = 'cp-award-empty';
-        empty.innerHTML = '<i class="fas fa-award" style="font-size:var(--ork-font-size-5xl);opacity:.3;margin-bottom:10px;display:block"></i>No awards planned yet.';
+        empty.innerHTML = '<i class="fas fa-award ork-empty-icon"></i>No awards planned yet.';
         gid('cp-award-list').appendChild(empty);
     }
 
@@ -4816,7 +4782,7 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
         if (status === 'cancelled') {
             // QW#7: inline Un-skip returns the row to planned (server-guarded vs given rows).
             return '<div class="cp-grant-actions" onclick="event.stopPropagation()">' +
-                '<span class="cp-grant-static" style="font-size:var(--ork-font-size-sm);color:var(--ork-text-on-ground);font-weight:700"><i class="fas fa-forward"></i> Skipped</span>' +
+                '<span class="cp-grant-static" style="font-size:var(--ork-font-size-sm);color:var(--ork-text-muted);font-weight:700"><i class="fas fa-forward"></i> Skipped</span>' +
                 '<button class="cp-btn-unskip" onclick="cpUnskipAward(' + caid + ')" data-tip="Un-skip — return this award to planned" aria-label="Un-skip award, return to planned"><i class="fas fa-undo"></i> Un-skip</button></div>';
         }
         // planned / announced
@@ -6254,7 +6220,7 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
         return '<div class="cp-artisan-row" id="cp-art-' + id + '">' +
             '<i class="fas fa-paint-brush" style="color:var(--cp-trk-assigned-mark)"></i>' +
             '<strong>' + esc(art.Persona || '') + '</strong>' + (art.IsLegend ? ' <span class="legend-pill">Legend</span>' : '') +
-            (art.Contribution ? '<span style="color:var(--ork-text-on-ground)">— ' + esc(art.Contribution) + '</span>' : '') +
+            (art.Contribution ? '<span style="color:var(--ork-text-muted)">— ' + esc(art.Contribution) + '</span>' : '') +
             '<button class="cp-btn-danger-sm" data-tip="Remove artisan" aria-label="Remove artisan" onclick="cpRemoveArtisan(' + id + ')"><i class="fas fa-times"></i></button>' +
             '</div>';
     }

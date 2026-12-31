@@ -1,11 +1,11 @@
 <?php if (!empty($Error)): ?>
-<link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>default/style/reports.css">
+<link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>default/style/reports.css?v=<?= filemtime(DIR_TEMPLATE . 'default/style/reports.css') ?>">
 <div class="rp-context" style="background:var(--ork-badge-red-bg);border-color:var(--ork-alert-danger-border);color:var(--ork-badge-red-text);">
 	<i class="fas fa-exclamation-circle rp-context-icon" style="color:var(--ork-red-danger);"></i>
 	<span><?= htmlspecialchars($Error) ?></span>
 </div>
 <?php return; endif; ?>
-<link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>default/style/reports.css">
+<link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>default/style/reports.css?v=<?= filemtime(DIR_TEMPLATE . 'default/style/reports.css') ?>">
 
 <style>
 /* ── QualTest Take Page — qt- prefix ─────────────────────── */
@@ -132,7 +132,6 @@
 .qt-status-pill-pass    { background: var(--ork-badge-green-bg); color: var(--ork-badge-green-text); }
 .qt-status-pill-expired { background: var(--ork-badge-gold-bg); color: var(--ork-badge-gold-text); }
 .qt-status-pill-none    { background: var(--ork-badge-gray-bg); color: var(--ork-badge-gray-text); }
-.qt-status-pill-blocked { background: var(--ork-badge-red-bg); color: var(--ork-badge-red-text); }
 .qt-status-detail {
 	font-size: var(--ork-font-size-md);
 	color: var(--rp-text-muted);
@@ -208,7 +207,6 @@
 	transform: translateY(-1px);
 	box-shadow: 0 4px 14px color-mix(in srgb, var(--ork-link) 25%, transparent);
 }
-.qt-begin-btn:active { transform: translateY(0); }
 .qt-cta-back {
 	display: inline-flex;
 	align-items: center;
@@ -480,7 +478,7 @@
 	align-items: center;
 	gap: 8px;
 	padding: 10px 26px;
-	background: var(--ork-btn-bright-hover-bg);
+	background: var(--ork-btn-bright-bg);
 	color: var(--ork-text-on-accent);
 	border: none;
 	border-radius: var(--ork-radius-md);
@@ -490,7 +488,6 @@
 	transition: background 0.15s, transform 0.1s;
 }
 .qt-nav-btn:hover { background: var(--ork-btn-primary-bg); transform: translateY(-1px); }
-.qt-nav-btn:active { transform: translateY(0); }
 
 /* Card footer (Rules of Play attribution) */
 .qt-card-footer {
@@ -756,7 +753,7 @@ html:not([data-theme="dark"]) .rp-table-area {
 html:not([data-theme="dark"]) .qt-history-section {
 	background: var(--ork-card-bg); border: 1px solid var(--rp-border); border-radius: var(--ork-radius-lg);
 }
-html:not([data-theme="dark"]) .qt-loading { color: var(--ork-text-on-ground); }
+html:not([data-theme="dark"]) .qt-loading { color: var(--ork-text-muted); }
 
 /* Dark: clearly-filled pills with near-white text, matching the reeve/corpora
    results report — state reads from the fill + left accent, text stays high
@@ -945,7 +942,7 @@ html[data-theme="dark"] .qt-loading { color: var(--ork-text-muted); }
 html[data-theme="dark"] .qt-exit-link { color: var(--ork-text-muted); }
 html[data-theme="dark"] .qt-exit-link:hover { color: var(--ork-link-bright); }
 /* ── In-product confirm modal (replaces native confirm) ── */
-.qt-confirm-overlay { display:none; position:fixed; inset:0; background:var(--ork-scrim); z-index:9500; align-items:center; justify-content:center; overscroll-behavior:contain; }
+.qt-confirm-overlay { display:none; position:fixed; inset:0; background:var(--ork-scrim); z-index:var(--z-modal-top); align-items:center; justify-content:center; overscroll-behavior:contain; }
 .qt-confirm-overlay.qt-open { display:flex; }
 /* box-sizing + min-width:0 so the 300px floor and the 24px padding can't push the
    modal past a 320px viewport; max-width still governs the desktop width. */
@@ -954,7 +951,7 @@ html[data-theme="dark"] .qt-exit-link:hover { color: var(--ork-link-bright); }
 /* orkui.css paints every h1..h6 as a grey "chip" (background + border + white text-shadow),
    which on a modal title reads as a pale box — a glaring white box in dark mode. Strip it.
    The dark-context selector is specific enough to beat that global heading rule. */
-.qt-confirm-title, html[data-theme="dark"] .qt-confirm-title {
+.qt-confirm-title {
 	background:none; border:none; box-shadow:none; text-shadow:none; padding:0; border-radius:0;
 }
 .qt-confirm-body { font-size:var(--ork-font-size-md); color:var(--ork-text-secondary); line-height:1.5; margin-bottom:18px; }
@@ -962,7 +959,7 @@ html[data-theme="dark"] .qt-exit-link:hover { color: var(--ork-link-bright); }
 .qt-confirm-btn { padding:7px 16px; border-radius:var(--ork-radius-md); font-size:var(--ork-font-size-md); font-weight:600; cursor:pointer; border:none; }
 .qt-confirm-cancel { background:var(--ork-btn-neutral-bg); color:var(--ork-text); }
 .qt-confirm-cancel:hover { background:var(--ork-btn-neutral-hover-bg); }
-.qt-confirm-ok { background:var(--ork-btn-bright-hover-bg); color:var(--ork-text-on-accent); }
+.qt-confirm-ok { background:var(--ork-btn-bright-bg); color:var(--ork-text-on-accent); }
 .qt-confirm-ok:hover { background:var(--ork-btn-primary-bg); }
 </style>
 

@@ -149,10 +149,10 @@ unset($__a);
    is now sized to its tallest control, not doubled by a citation banner. */
 .cp-rec-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 5px; padding: 5px 12px; border-bottom: 1px solid var(--ork-divider); }
 .cp-rec-row:last-child { border-bottom: none; }
-.cp-rec-row-header { background: var(--ork-bg-secondary); font-size: var(--ork-font-size-xs); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--ork-text-on-ground); }
+.cp-rec-row-header { background: var(--ork-bg-secondary); font-size: var(--ork-font-size-xs); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--ork-text-muted); }
 .cp-rec-c-label { display: none; }
 .cp-rec-c-num { flex: 0 0 26px; color: var(--ork-text-hint); font-size: var(--ork-font-size-sm); }
-.cp-rec-row-header .cp-rec-c-num { color: var(--ork-text-on-ground); }
+.cp-rec-row-header .cp-rec-c-num { color: var(--ork-text-muted); }
 /* Fix round 1 / Finding 1: mark control sits right after # — same position as
    the paper's ✓/✕ columns (cpSheetRecord in Court_detail.tpl: # · ✓ · ✕ ·
    Recipient · Award · Rank · Given by · PTL). DOM order carries the visual
@@ -289,7 +289,7 @@ html[data-theme="dark"] .cp-rec-walkon-input::placeholder { color: var(--ork-tex
 .cp-rec-seg-btn:hover:not(:disabled) { background: var(--ork-bg-secondary); }
 .cp-rec-seg-btn:disabled { cursor: not-allowed; opacity: .5; }
 .cp-rec-row[data-mark="given"] .cp-rec-seg-given { background: var(--ork-btn-success-bg); color: var(--ork-text-on-accent); }
-.cp-rec-row[data-mark="skipped"] .cp-rec-seg-skipped { background: var(--ork-btn-danger-hover-bg); color: var(--ork-text-on-accent); }
+.cp-rec-row[data-mark="skipped"] .cp-rec-seg-skipped { background: var(--ork-btn-danger-bg); color: var(--ork-text-on-accent); }
 .cp-rec-row[data-mark="none"] .cp-rec-seg-none { background: var(--ork-bg-tertiary); color: var(--ork-text); }
 
 /* ---- Given-by chip + rank chip (Task 8) — the row-level controls that open the
@@ -310,7 +310,7 @@ html[data-theme="dark"] .cp-rec-walkon-input::placeholder { color: var(--ork-tex
 
 /* Shared floating popover (giver + rank) — same fixed-position idiom as
    Court_detail.tpl's #cp-note-popup, positioned next to the chip that opened it. */
-.cp-rec-pop { display: none; position: fixed; background: var(--ork-card-bg); border: 1px solid var(--ork-border-dark); border-radius: var(--ork-radius-lg); padding: 12px; width: 270px; max-width: calc(100vw - 20px); box-shadow: var(--ork-shadow-dropdown); z-index: 1150; }
+.cp-rec-pop { display: none; position: fixed; background: var(--ork-card-bg); border: 1px solid var(--ork-border-dark); border-radius: var(--ork-radius-lg); padding: 12px; width: 270px; max-width: calc(100vw - 20px); box-shadow: var(--ork-shadow-dropdown); z-index: var(--z-modal-top); }
 .cp-rec-pop-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
 .cp-rec-pop-title { font-size: var(--ork-font-size-xs); font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: var(--ork-text-muted); }
 .cp-rec-pop-close { background: none; border: none; color: var(--ork-text-muted); cursor: pointer; font-size: var(--ork-font-size-xl); line-height: 1; padding: 10px; margin: -10px; min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
@@ -957,7 +957,7 @@ unset($__i, $aw, $caid, $mark, $rowClass); ?>
               '<div class="cp-modal-body"><p class="cp-modal-lead">' + esc(opts.body || '') + '</p></div>' +
               '<div class="cp-modal-footer">' +
                 '<button class="cp-btn-outline" type="button" data-cp-cancel>' + esc(opts.cancelLabel || 'Cancel') + '</button>' +
-                '<button class="cp-btn-primary" type="button" data-cp-ok' + (opts.danger ? ' style="background:var(--ork-btn-danger-hover-bg)"' : '') + '>' + esc(opts.confirmLabel || 'OK') + '</button>' +
+                '<button class="cp-btn-primary" type="button" data-cp-ok' + (opts.danger ? ' style="background:var(--ork-btn-danger-bg)"' : '') + '>' + esc(opts.confirmLabel || 'OK') + '</button>' +
               '</div>' +
             '</div>';
         function close() { ov.remove(); }

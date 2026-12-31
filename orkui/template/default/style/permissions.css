@@ -36,7 +36,7 @@
 .ap-del.ap-del-confirm { background:var(--ork-red-danger); color:var(--ork-text-on-accent); border-color:var(--ork-red-danger); }
 /* Empty states */
 .ap-empty { padding:28px; text-align:center; color:var(--rp-text-hint); font-size:var(--ork-font-size-base); }
-.ap-empty i { font-size:var(--ork-font-size-3xl); display:block; margin-bottom:8px; opacity:.4; }
+.ap-empty i { font-size:var(--ork-font-size-3xl); display:block; width:auto; margin-bottom:8px; opacity:.4; }
 .kn-ac-results.kn-ac-open { display:block; }
 .kn-ac-item:last-child { border-bottom:none; }
 html[data-theme="dark"] .ap-table td { color:var(--ork-text-secondary); }

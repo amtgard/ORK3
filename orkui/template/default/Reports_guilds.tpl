@@ -122,7 +122,7 @@ html[data-theme="dark"] .rp-guild-pill.rp-guild-pill-active { border-color: var(
 				</div>
 				<div class="rp-filter-card-body">
 <?php if (!empty($guild_names)) : ?>
-					<p style="font-size:var(--ork-font-size-base);color:var(--ork-text-on-ground);margin:0 0 8px;">Filter by guild:</p>
+					<p style="font-size:var(--ork-font-size-base);color:var(--ork-text-muted);margin:0 0 8px;">Filter by guild:</p>
 					<div class="rp-guild-pills">
 						<button class="rp-guild-pill rp-guild-pill-active" data-guild="">All</button>
 <?php foreach ($guild_names as $gname) : ?>
@@ -172,7 +172,7 @@ html[data-theme="dark"] .rp-guild-pill.rp-guild-pill-active { border-color: var(
 		<!-- Table area -->
 		<div class="rp-table-area">
 			<div id="rp-guilds-loading" style="text-align:center;padding:48px 32px;color:var(--ork-text-hint)">
-				<i class="fas fa-spinner fa-spin" style="font-size:var(--ork-font-size-5xl);display:block;margin-bottom:10px"></i>
+				<i class="fas fa-spinner fa-spin ork-empty-icon"></i>
 				Loading report&hellip;
 			</div>
 			<div id="rp-guilds-table-wrap" style="opacity:0">

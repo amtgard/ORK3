@@ -1566,7 +1566,6 @@ html:not([data-theme="dark"]) .al-table-wrap { background:var(--ork-card-bg); bo
 .al-diff-changed  { background:var(--ork-alert-warning-bg); }
 .al-raw-json      { font-size:var(--ork-font-size-xs); background:var(--ork-bg-dark); color:var(--ork-text-light); padding:8px; border-radius:var(--ork-radius-sm);
                     overflow-x:auto; max-height:200px; white-space:pre-wrap; word-break:break-all; }
-.al-note-text     { font-size:var(--ork-font-size-base); line-height:1.6; color:var(--rp-text-body); padding:4px 0; }
 .al-pagination    { display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-top:16px; font-size:var(--ork-font-size-base); }
 .al-page-link     { display:inline-flex; align-items:center; justify-content:center; min-width:32px; height:32px;
                     padding:0 8px; border:1px solid var(--rp-border); border-radius:var(--ork-radius-md); color:var(--rp-accent);
@@ -1574,10 +1573,9 @@ html:not([data-theme="dark"]) .al-table-wrap { background:var(--ork-card-bg); bo
 .al-page-link:hover { background:var(--ork-report-tint); }
 .al-page-link.al-page-active { background:var(--ork-report-fill); color:var(--ork-text-on-accent); border-color:var(--ork-report-fill); font-weight:700; }
 .al-page-link.al-page-disabled { color:var(--rp-text-muted); pointer-events:none; }
-.al-page-info     { color:var(--ork-text-on-ground); font-size:var(--ork-font-size-sm); margin-left:auto; }
-.al-empty         { padding:40px 20px; text-align:center; color:var(--ork-text-on-ground); font-size:var(--ork-font-size-md); }
-.al-empty i       { font-size:var(--ork-font-size-6xl); display:block; margin-bottom:10px; opacity:.4; }
-.al-entity-note   { font-size:var(--ork-font-size-2xs); color:var(--rp-text-hint); display:block; }
+.al-page-info     { color:var(--ork-text-muted); font-size:var(--ork-font-size-sm); margin-left:auto; }
+.al-empty         { padding:40px 20px; text-align:center; color:var(--ork-text-muted); font-size:var(--ork-font-size-md); }
+.al-empty i       { font-size:var(--ork-font-size-6xl); display:block; width:auto; margin-bottom:10px; opacity:.4; }
 
 /* dark mode */
 html[data-theme="dark"] .al-filter-card h3 { color:var(--ork-text-muted); }
@@ -1804,7 +1802,7 @@ html[data-theme="dark"] .al-btn-clear     { border-color:var(--ork-border); colo
 				$_prev = null;
 				foreach ($_showPages as $_pg):
 					if ($_prev !== null && $_pg - $_prev > 1): ?>
-					<span style="color:var(--ork-text-on-ground)">…</span>
+					<span style="color:var(--ork-text-muted)">…</span>
 					<?php endif;
 					$_pUrl = _auditPageUrl($_pg, $StartDate, $EndDate, $MethodFilter, $ByWhomFilter, $EntityFilter, $EntityTypeFilter ?? '');
 				?>

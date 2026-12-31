@@ -1106,7 +1106,7 @@ html {
 }
 .popup_wrapper {
 	background: color-mix(in srgb, var(--ork-bg) 80%, transparent);
-	z-index: 9999;
+	z-index: var(--z-modal);
 	overflow-y: scroll;
 	position: fixed;
 	top: 0;
@@ -1182,7 +1182,7 @@ _:-ms-lang(x),
 }
 .popup_wrapper .popup p {
 	font-size: var(--ork-font-size-xl);
-	color: var(--ork-text-on-ground);
+	color: var(--ork-text-muted);
 	line-height: 32px;
 	padding: 0 20px;
 }
@@ -1190,7 +1190,7 @@ _:-ms-lang(x),
 	font-family: 'Roboto', sans-serif;
 	font-size: var(--ork-font-size-md);
 	font-weight: 700;
-	color: var(--ork-text-on-ground);
+	color: var(--ork-text-muted);
 	line-height: 36px;
 	padding: 0 10px;
 	margin: 20px 20px 20px 0;

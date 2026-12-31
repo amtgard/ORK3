@@ -1079,7 +1079,7 @@
 			?>
 			<?php if (empty($CourtList)): ?>
 			<div class="kn-cp-empty">
-				<i class="fas fa-gavel" style="font-size:var(--ork-font-size-6xl);margin-bottom:12px;display:block;opacity:.3"></i>
+				<i class="fas fa-gavel ork-empty-icon"></i>
 				No courts planned yet. Click <strong>Plan a Court</strong> to get started.
 			</div>
 			<?php else: ?>
@@ -1906,7 +1906,7 @@ var KnBannerConfig = {
 		</div>
 		<div class="pn-modal-body" id="kn-heraldry-step-select">
 			<label class="pn-upload-area" for="kn-heraldry-file-input" style="cursor:pointer;display:block;border:2px dashed var(--ork-input-border);border-radius:var(--ork-radius-lg);padding:28px 20px;text-align:center;color:var(--ork-text-muted)">
-				<i class="fas fa-image" style="font-size:var(--ork-font-size-5xl);margin-bottom:8px;display:block"></i>
+				<i class="fas fa-image ork-empty-icon"></i>
 				Click to select an image<br><small style="color:var(--ork-text-hint)">PNG, JPG, or GIF</small>
 			</label>
 			<input type="file" id="kn-heraldry-file-input" accept="image/png,image/jpeg,image/gif" style="display:none">
@@ -1926,11 +1926,11 @@ var KnBannerConfig = {
 			<?php endif; ?>
 		</div>
 		<div class="pn-modal-body" id="kn-heraldry-step-uploading" style="display:none;text-align:center;padding:32px 20px">
-			<i class="fas fa-spinner fa-spin" style="font-size:var(--ork-font-size-5xl);color:var(--ork-text-muted);margin-bottom:10px;display:block"></i>
+			<i class="fas fa-spinner fa-spin ork-empty-icon"></i>
 			<div style="color:var(--ork-text-muted);font-size:var(--ork-font-size-md)">Uploading…</div>
 		</div>
 		<div class="pn-modal-body" id="kn-heraldry-step-done" style="display:none;text-align:center;padding:32px 20px">
-			<i class="fas fa-check-circle" style="font-size:var(--ork-font-size-5xl);color:var(--ork-success-bright);margin-bottom:10px;display:block"></i>
+			<i class="fas fa-check-circle ork-empty-icon" style="color:var(--ork-success-bright);opacity:1"></i>
 			<div style="color:var(--ork-success-bright);font-size:var(--ork-font-size-md);font-weight:600">Done!</div>
 		</div>
 	</div>
@@ -2359,7 +2359,7 @@ var KnBannerConfig = {
 <div class="kn-ci-overlay" id="kn-ci-overlay">
 	<div class="kn-ci-box">
 		<div class="kn-ci-header">
-			<h3 id="kn-ci-view-title"><i class="fas fa-calendar-day" style="margin-right:8px;color:var(--ork-text-on-ground)"></i>Calendar Item</h3>
+			<h3 id="kn-ci-view-title"><i class="fas fa-calendar-day" style="margin-right:8px;color:var(--ork-text-muted)"></i>Calendar Item</h3>
 			<button class="kn-emod-close" onclick="knCloseCalendarItemOverlay()">&times;</button>
 		</div>
 		<div class="kn-ci-body">
@@ -2588,7 +2588,6 @@ tr:hover .kn-copy-link { opacity: 1; }
 </style>
 <!-- Move Player Modal -->
 <style>
-.kn-btn-sm { padding: 5px 12px; font-size: var(--ork-font-size-base); }
 .kn-tab-toolbar { margin-bottom: 14px; }
 .kn-mp-toggle { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:14px; }
 .kn-mp-toggle-btn {
@@ -2596,7 +2595,7 @@ tr:hover .kn-copy-link { opacity: 1; }
 	cursor:pointer; background:var(--ork-card-bg); color:var(--ork-text-body); transition:background 0.15s,color 0.15s,border-color 0.15s; white-space:nowrap;
 }
 .kn-mp-toggle-btn:hover { border-color:var(--ork-border-strong); }
-.kn-mp-toggle-btn.kn-mp-active { background:var(--ork-btn-bright-hover-bg); color:var(--ork-text-on-accent); border-color:var(--ork-accent); box-shadow:var(--ork-shadow-raised); }
+.kn-mp-toggle-btn.kn-mp-active { background:var(--ork-btn-bright-bg); color:var(--ork-text-on-accent); border-color:var(--ork-accent); box-shadow:var(--ork-shadow-raised); }
 /* Cascade filter dropdowns (Move Player) */
 .kn-mp-cascade { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:6px; }
 .kn-mp-cascade-sel { flex:1 1 140px; min-width:0; font-size:var(--ork-font-size-sm); padding:6px 8px; border:1px solid var(--ork-input-border); border-radius:var(--ork-radius-md); background:var(--ork-input-bg); color:var(--ork-text-secondary); }
@@ -2645,14 +2644,11 @@ html[data-theme="dark"] .kn-acct-field label { color: var(--ork-text-secondary);
 html[data-theme="dark"] .kn-mp-toggle-btn:hover { border-color: var(--ork-text-muted); }
 html[data-theme="dark"] .kn-mp-toggle-btn.kn-mp-active { border-color: var(--ork-btn-primary-bg); }
 html[data-theme="dark"] .kn-filter-toggle { color: var(--ork-text-secondary); }
-html[data-theme="dark"] .kn-filter-toggle.kn-filter-off { color: var(--ork-text-muted); }
-html[data-theme="dark"] .kn-sidebar { background: var(--ork-bg-secondary); border-color: var(--ork-border); }
 /* Inline danger buttons */
-.kn-btn-danger { background: var(--ork-btn-danger-hover-bg); color: var(--ork-text-on-accent); border-color: var(--ork-btn-danger-hover-bg); }
+.kn-btn-danger { background: var(--ork-btn-danger-bg); color: var(--ork-text-on-accent); border-color: var(--ork-btn-danger-bg); }
 
 /* Royal crowns / copy-link / data-tip — dark mode */
 html[data-theme="dark"] [data-tip]::after { box-shadow: 0 0 0 1px var(--ork-border); }
-html[data-theme="dark"] [data-tip]::before { border-top-color: var(--ork-tip-bg); }
 html[data-theme="dark"] .kn-cal-royal-crown.kn-crown-pm { color: #63b3ed; }
 html[data-theme="dark"] .kn-cal-royal-crown.kn-crown-pr { color: #90cdf4; }
 html[data-theme="dark"] .kn-copy-link:hover { color: var(--ork-link); }
@@ -2678,7 +2674,7 @@ html[data-theme="dark"] .kn-copy-link.kn-copied::after { box-shadow: 0 0 0 1px v
 .kn-cfe-mod-hint { display: block; font-size: var(--ork-font-size-xs); color: var(--ork-text-muted); margin-top: 1px; }
 
 #kn-cfe-results .kn-ac-row { display: block; padding: 8px 10px; border-bottom: 1px solid var(--ork-divider); cursor: pointer; }
-#kn-cfe-results .kn-ac-row:hover, #kn-cfe-results .kn-ac-row.kn-ac-active { background: var(--ork-alert-info-bg); }
+#kn-cfe-results .kn-ac-row:hover { background: var(--ork-alert-info-bg); }
 #kn-cfe-results .kn-ac-row:last-child { border-bottom: 0; }
 #kn-cfe-results .kn-ac-row-title { font-size: var(--ork-font-size-base); color: var(--ork-text); font-weight: 500; }
 #kn-cfe-results .kn-ac-row-meta { font-size: var(--ork-font-size-xs); color: var(--ork-text-muted); margin-top: 1px; }
@@ -2688,7 +2684,7 @@ html[data-theme="dark"] .kn-cfe-toggle:hover { background: var(--ork-bg-tertiary
 html[data-theme="dark"] .kn-cfe-chip { background: var(--ork-bg-navy); border-color: var(--ork-line-info); }
 html[data-theme="dark"] .kn-cfe-chip-clear:hover { color: var(--ork-alert-info-text); }
 html[data-theme="dark"] .kn-cfe-mod-title { color: var(--ork-text-secondary); }
-html[data-theme="dark"] #kn-cfe-results .kn-ac-row:hover, html[data-theme="dark"] #kn-cfe-results .kn-ac-row.kn-ac-active { background: var(--ork-bg-tertiary); }
+html[data-theme="dark"] #kn-cfe-results .kn-ac-row:hover { background: var(--ork-bg-tertiary); }
 
 </style>
 <div id="kn-moveplayer-overlay">

@@ -65,7 +65,7 @@ $atKingdomCount = count($atKingdomIds);
 	background:transparent; border:none; padding:0; border-radius:0;
 	text-shadow:none;
 }
-.at-header-sub { font-size:var(--ork-font-size-base); color:var(--ork-text-on-ground); margin-top:1px; }
+.at-header-sub { font-size:var(--ork-font-size-base); color:var(--ork-text-muted); margin-top:1px; }
 
 /* ── Stats bar ── */
 .at-stats-bar {
@@ -115,7 +115,7 @@ $atKingdomCount = count($atKingdomIds);
 }
 .at-map-loading {
 	display:flex; align-items:center; justify-content:center;
-	gap:10px; padding:60px 0; color:var(--ork-text-on-ground); font-size:var(--ork-font-size-md);
+	gap:10px; padding:60px 0; color:var(--ork-text-muted); font-size:var(--ork-font-size-md);
 }
 .at-map-layout {
 	display:flex; gap:14px; align-items:flex-start;
@@ -220,7 +220,7 @@ $atKingdomCount = count($atKingdomIds);
 
 /* ── Empty ── */
 .at-empty {
-	text-align:center; color:var(--ork-text-on-ground); font-style:italic;
+	text-align:center; color:var(--ork-text-muted); font-style:italic;
 	padding:40px 0; font-size:var(--ork-font-size-md);
 }
 

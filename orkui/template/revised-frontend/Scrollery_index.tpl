@@ -79,7 +79,7 @@ $doorPath = static function (string $route, array $scope): string {
 .sc-admin label  { display: block; margin-bottom: 4px; }
 .sc-admin-search { width: 100%; max-width: 420px; box-sizing: border-box; padding: 8px 10px; font: inherit;
                    font-size: var(--ork-font-size-md); border: 1px solid var(--rp-border, #cbd5e0); border-radius: var(--ork-radius-md);
-                   background: var(--rp-surface, #fff); color: var(--rp-text); }
+                   background: var(--ork-input-bg); color: var(--rp-text); }
 .sc-admin-results { list-style: none; margin: 10px 0 0; padding: 0; max-width: 720px; }
 .sc-admin-results li { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 0;
                    border-top: 1px solid var(--rp-border, #e2e8f0); font-size: var(--ork-font-size-base); color: var(--rp-text); }

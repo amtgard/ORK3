@@ -97,7 +97,7 @@ $rfu_fmt_date = static function ($d) {
 	/* defeat orkui.css h1-h6 gray box */
 	background: transparent; border: none; padding: 0; border-radius: 0; text-shadow: none;
 }
-.rfu-release-date { font-size: var(--ork-font-size-sm); color: var(--ork-text-on-ground); font-weight: 600; }
+.rfu-release-date { font-size: var(--ork-font-size-sm); color: var(--ork-text-muted); font-weight: 600; }
 .rfu-release-blurb { width: 100%; font-size: var(--ork-font-size-base); color: var(--rp-text-body); line-height: 1.5; margin-top: 2px; }
 
 /* ── Feature card ── */
@@ -216,8 +216,8 @@ $rfu_fmt_date = static function ($d) {
 	overflow-wrap: anywhere;
 }
 
-.rfu-empty-state { padding: 48px 16px; text-align: center; color: var(--ork-text-on-ground); font-size: var(--ork-font-size-md); }
-.rfu-empty-state i { font-size: var(--ork-font-size-5xl); display: block; margin-bottom: 12px; opacity: .4; }
+.rfu-empty-state { padding: 48px 16px; text-align: center; color: var(--ork-text-muted); font-size: var(--ork-font-size-md); }
+.rfu-empty-state i { font-size: var(--ork-font-size-5xl); display: block; width:auto; margin-bottom: 12px; opacity: .4; }
 
 @media (max-width: 820px) {
 	.rfu-shell { flex-direction: column; }
@@ -235,7 +235,7 @@ $rfu_fmt_date = static function ($d) {
 	.rfu-shell { display: block; }
 	.rfu-main { width: 100%; }
 	.rfu-kpis { grid-template-columns: repeat(3, 1fr); }
-	.rfu-kpi, .rfu-feature, .rfu-total { break-inside: avoid; }
+	.rfu-kpi, .rfu-total { break-inside: avoid; }
 	.rfu-release-head { break-after: avoid; }
 	.rfu-charts > div { max-width: 100% !important; }
 }

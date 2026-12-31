@@ -5,7 +5,7 @@
 	}
 	$typeLabels = ['reeve' => "Reeve's Test", 'corpora' => 'Corpora Test'];
 ?>
-<link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>default/style/reports.css">
+<link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>default/style/reports.css?v=<?= filemtime(DIR_TEMPLATE . 'default/style/reports.css') ?>">
 
 <link rel="stylesheet" href="<?=HTTP_TEMPLATE?>default/style/qualtest.css?v=<?=filemtime(DIR_TEMPLATE.'default/style/qualtest.css')?>">
 <style>
@@ -52,10 +52,8 @@
 .qt-form-row.qt-stack { align-items: flex-start; }
 .qt-form-row.qt-stack > label { padding-top: 6px; }
 .qt-field-grow { flex: 1; min-width: 0; }
-.qt-text-input { width: 100%; padding: 5px 8px; border: 1px solid var(--ork-input-border); background: var(--ork-card-bg); border-radius: var(--ork-radius-sm); font-size: var(--ork-font-size-md); }
 .qt-textarea { width: 100%; padding: 5px 8px; border: 1px solid var(--ork-input-border); background: var(--ork-card-bg); border-radius: var(--ork-radius-sm); font-size: var(--ork-font-size-md); font-family: inherit; resize: vertical; box-sizing: border-box; }
 .qt-help-text { font-size: var(--ork-font-size-sm); color: var(--rp-text-muted); margin-top: 3px; }
-.qt-required { color: var(--ork-red-danger); margin-left: 2px; }
 
 /* ── Validity segmented toggle ─────────────────────────── */
 .qt-validity-row { flex-direction: column; align-items: stretch; gap: 8px; }
@@ -65,7 +63,7 @@
 .qt-segmented label.qt-radio-opt { position: relative; cursor: pointer; padding: 5px 12px; font-size: var(--ork-font-size-base); font-weight: 600; color: var(--rp-text-muted); text-transform: none; letter-spacing: 0; min-width: 0; margin: 0; border-right: 1px solid var(--rp-border); transition: background 0.12s, color 0.12s; }
 .qt-segmented label.qt-radio-opt:last-child { border-right: none; }
 .qt-segmented input[type=radio] { position: absolute; opacity: 0; pointer-events: none; }
-.qt-segmented label.qt-radio-opt.qt-active { background: var(--ork-btn-bright-hover-bg); color: var(--ork-text-on-accent); }
+.qt-segmented label.qt-radio-opt.qt-active { background: var(--ork-btn-bright-bg); color: var(--ork-text-on-accent); }
 .qt-validity-days, .qt-validity-until { padding: 5px 8px; border: 1px solid var(--ork-input-border); background: var(--ork-card-bg); border-radius: var(--ork-radius-sm); font-size: var(--ork-font-size-md); box-sizing: border-box; }
 .qt-validity-days { width: 100px; }
 .qt-validity-until { width: 170px; }
@@ -78,7 +76,7 @@
 .qt-switch-row .qt-switch-label { flex: 0 1 auto; font-size: var(--ork-font-size-md); font-weight: 600; color: var(--ork-text-secondary); cursor: pointer; }
 .qt-switch { appearance: none; -webkit-appearance: none; position: relative; width: 38px; height: 22px; flex-shrink: 0; background: var(--ork-toggle-off); border-radius: var(--ork-radius-pill); cursor: pointer; transition: background 0.18s; border: none; outline: none; margin: 0; padding: 0; }
 .qt-switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; background: var(--ork-toggle-knob); border-radius: 50%; transition: transform 0.18s; box-shadow: var(--ork-shadow-knob); }
-.qt-switch:checked { background: var(--ork-btn-bright-hover-bg); }
+.qt-switch:checked { background: var(--ork-btn-bright-bg); }
 .qt-switch:checked::after { transform: translateX(16px); }
 .qt-switch:focus-visible { box-shadow: 0 0 0 3px color-mix(in srgb, var(--ork-link) 25%, transparent); }
 .qt-switch-help { margin-left: 6px; }
@@ -89,12 +87,12 @@
 
 /* ── Save / actions ────────────────────────────────────── */
 .qt-save-row { display: flex; align-items: center; gap: 10px; margin-top: auto; padding-top: 16px; border-top: 1px solid var(--rp-divider); }
-.qt-save-btn { padding: 7px 20px; background: var(--ork-btn-bright-hover-bg); color: var(--ork-text-on-accent); border: none; border-radius: var(--ork-radius-sm); font-size: var(--ork-font-size-md); font-weight: 600; cursor: pointer; }
+.qt-save-btn { padding: 7px 20px; background: var(--ork-btn-bright-bg); color: var(--ork-text-on-accent); border: none; border-radius: var(--ork-radius-sm); font-size: var(--ork-font-size-md); font-weight: 600; cursor: pointer; }
 .qt-save-btn:hover { background: var(--ork-btn-primary-bg); }
 .qt-saved-msg { font-size: var(--ork-font-size-base); color: var(--ork-status-success); display: none; }
 .qt-link-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--rp-divider); }
 .qt-link-btn { display: inline-block; padding: 6px 14px; border-radius: var(--ork-radius-sm); font-size: var(--ork-font-size-base); font-weight: 600; text-decoration: none; }
-.qt-link-btn-primary { background: var(--ork-btn-bright-hover-bg); color: var(--ork-text-on-accent); }
+.qt-link-btn-primary { background: var(--ork-btn-bright-bg); color: var(--ork-text-on-accent); }
 .qt-link-btn-primary:hover { background: var(--ork-btn-primary-bg); }
 .qt-link-btn-ghost { background: transparent; color: var(--ork-link); border: 1px solid var(--ork-accent); }
 .qt-link-btn-ghost:hover { background: var(--ork-alert-info-bg); }
@@ -135,14 +133,12 @@ html[data-theme="dark"] .qt-segmented { background: var(--ork-input-bg); border-
 html[data-theme="dark"] .qt-segmented label.qt-radio-opt { border-right-color: var(--ork-border); }
 html[data-theme="dark"] .qt-segmented label.qt-radio-opt.qt-active { color: var(--ork-text-on-accent); }
 html[data-theme="dark"] .qt-form-row input,
-html[data-theme="dark"] .qt-text-input,
 html[data-theme="dark"] .qt-textarea,
 html[data-theme="dark"] .qt-validity-days,
 html[data-theme="dark"] .qt-validity-until {
 	background: var(--ork-input-bg);
 }
 html[data-theme="dark"] .qt-form-row input::placeholder,
-html[data-theme="dark"] .qt-text-input::placeholder,
 html[data-theme="dark"] .qt-textarea::placeholder { color: var(--ork-text-muted); }
 html[data-theme="dark"] .qt-hint-inline,
 html[data-theme="dark"] .qt-help-text { color: var(--ork-text-muted); }
@@ -181,7 +177,7 @@ html[data-theme="dark"] #qt-manager-error { color: var(--ork-status-danger) !imp
    On a modal title that reads as a pale box — a glaring white box in dark mode. The config-card
    h3 headers were already stripped for dark above; the confirm dialog title was not. Strip it,
    specific enough to beat the global heading rule. */
-.qt-confirm-title, html[data-theme="dark"] .qt-confirm-title {
+.qt-confirm-title {
 	background:none; border:none; box-shadow:none; text-shadow:none; padding:0; border-radius:0;
 }
 

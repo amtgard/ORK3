@@ -127,8 +127,8 @@ html[data-theme="dark"] .rp-main table.dataTable tbody tr.even > td { background
 	<!-- ── Table ──────────────────────────────────────────────── -->
 	<div class="rp-body">
 		<div class="rp-main" style="flex:1;min-width:0">
-			<div id="ea-table-loading" style="text-align:center;padding:40px 0;color:var(--ork-text-on-ground)">
-				<i class="fas fa-spinner fa-spin" style="font-size:var(--ork-font-size-5xl);display:block;margin-bottom:10px"></i>
+			<div id="ea-table-loading" style="text-align:center;padding:40px 0;color:var(--ork-text-muted)">
+				<i class="fas fa-spinner fa-spin ork-empty-icon"></i>
 				Loading&hellip;
 			</div>
 			<div id="ea-table-wrap" style="opacity:0">

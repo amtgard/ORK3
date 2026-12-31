@@ -110,7 +110,7 @@ if (!empty($Players)) {
 	background: var(--ork-card-bg); border: 1px solid var(--ork-border); border-radius: var(--ork-radius-lg); box-shadow: var(--ork-shadow-card);
 	padding: 40px 32px; text-align: center; color: var(--ork-text-muted); margin: 24px 0;
 }
-.rp-not-supported i { font-size: var(--ork-font-size-6xl); margin-bottom: 12px; display: block; color: var(--ork-text-hint); }
+.rp-not-supported i { font-size: var(--ork-font-size-6xl); margin-bottom: 12px; display: block; width:auto; color: var(--ork-text-hint); }
 .rp-not-supported h3 { margin: 0 0 8px; color: var(--ork-text-secondary); font-size: var(--ork-font-size-2xl); background: none; border: 0; padding: 0; text-shadow: none; }
 .rp-not-supported p  { margin: 0; font-size: var(--ork-font-size-md); }
 </style>

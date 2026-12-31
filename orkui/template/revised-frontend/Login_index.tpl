@@ -190,10 +190,6 @@
 	font-size: var(--ork-font-size-base);
 	color: var(--ork-status-danger);
 }
-.lg-error-detail {
-	font-weight: 600;
-	margin-top: 4px;
-}
 .lg-session-notice {
 	margin-top: 0;
 	margin-bottom: 16px;

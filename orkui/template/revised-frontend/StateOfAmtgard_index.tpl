@@ -686,7 +686,7 @@ html {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  color: var(--ork-text-on-ground);
+  color: var(--ork-text-muted);
   font-size: var(--ork-font-size-base);
   font-weight: 600;
   text-decoration: none;
@@ -859,7 +859,7 @@ html[data-theme="dark"] .sor-cmp-badge { background: var(--ork-card-bg); }
 .sor-btn-generate:active { transform: scale(0.98); }
 .sor-btn-generate:disabled { background: var(--ork-bg-tertiary); color: var(--ork-text-hint); cursor: not-allowed; }
 /* Print / Save as PDF — distinct (blue) from the red Generate; greys out until ready. */
-.sor-btn-print { background: var(--ork-btn-bright-hover-bg); margin-left: 8px; }
+.sor-btn-print { background: var(--ork-btn-bright-bg); margin-left: 8px; }
 .sor-btn-print:hover:not(:disabled) { background: var(--ork-btn-primary-hover-bg); }
 
 .sor-status {
@@ -977,23 +977,10 @@ html[data-theme="dark"] .sor-cmp-badge { background: var(--ork-card-bg); }
   border-bottom: 3px solid var(--ork-soa-accent);
 }
 
-.sor-section-title {
-  font-size: var(--ork-font-size-3xl);
-  font-weight: 700;
-  color: var(--ork-soa-accent);
-  margin: 0;
-  /* Override global orkui.css h-tag styles */
-  background: transparent !important;
-  border: none !important;
-  padding: 0 !important;
-  border-radius: 0 !important;
-  text-shadow: none !important;
-  box-shadow: none !important;
-}
 
 .sor-section-subtitle {
   font-size: var(--ork-font-size-base);
-  color: var(--ork-text-on-ground);
+  color: var(--ork-text-muted);
   font-weight: 400;
 }
 
@@ -1311,7 +1298,7 @@ html[data-theme="dark"] .sor-table tbody tr[class*="sor-rank-"] { --sor-on: var(
 .sor-class-table caption {
   text-align: left;
   font-size: var(--ork-font-size-base);
-  color: var(--ork-text-on-ground);
+  color: var(--ork-text-muted);
   padding: 4px 0 8px 0;
   caption-side: bottom;
 }
@@ -1482,13 +1469,6 @@ html[data-theme="dark"] .sor-table tbody tr[class*="sor-rank-"] { --sor-on: var(
 }
 
 /* ---- Chart wrap ---- */
-.sor-chart-title {
-  font-size: var(--ork-font-size-md);
-  font-weight: 600;
-  color: var(--ork-text-secondary);
-  margin: 0 0 8px 0;
-  text-align: center;
-}
 
 #sor-classes-chart {
   border-radius: var(--ork-radius-md);
@@ -1500,13 +1480,13 @@ html[data-theme="dark"] .sor-table tbody tr[class*="sor-rank-"] { --sor-on: var(
 .sor-note {
   margin: 8px 0 0 0;
   font-size: var(--ork-font-size-sm);
-  color: var(--ork-text-on-ground);
+  color: var(--ork-text-muted);
   line-height: 1.5;
 }
 
 .sor-table-label {
   font-size: var(--ork-font-size-sm);
-  color: var(--ork-text-on-ground);
+  color: var(--ork-text-muted);
   margin: 0 0 6px 0;
 }
 </style>
@@ -1552,7 +1532,7 @@ html[data-theme="dark"] .sor-table tbody tr[class*="sor-rank-"] { --sor-on: var(
 
 .sor-parks-stat-card .sor-parks-stat-label {
   font-size: var(--ork-font-size-sm);
-  color: var(--ork-text-on-ground);
+  color: var(--ork-text-muted);
   margin-top: 4px;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -2286,7 +2266,6 @@ html[data-theme="dark"] .sor-ret-sub { color:var(--ork-text); }
   /* Keep each figure title on the same page as its chart, and keep the
      page-sized charts (parks, funnel, awards) whole. The tall kingdom and
      class charts are deliberately left out: see the note above. */
-  .sor-chart-title,
   .sor-players-chart-title,
   .sor-parks-chart-title,
   .sor-awards-chart-title,
@@ -2331,17 +2310,13 @@ html[data-theme="dark"] .sor-ret-sub { color:var(--ork-text); }
   tfoot { display: table-footer-group; }
 
   /* Section heading reset (safety — no grey box in print) */
-  .sor-section-heading,
-  .sor-section-title {
+  .sor-section-heading {
     background: transparent !important;
     border: none !important;
     padding: 0 !important;
     border-radius: 0 !important;
     text-shadow: none !important;
   }
-}
-html[data-theme="dark"] .sor-filter-heading {
-  border-bottom-color: var(--ork-border) !important;
 }
 html[data-theme="dark"] .sor-filter-group input[type="date"],
 html[data-theme="dark"] .sor-filter-kingdoms select {
@@ -2359,9 +2334,6 @@ html[data-theme="dark"] .sor-btn-sm {
 }
 html[data-theme="dark"] .sor-btn-sm:hover {
   background: var(--ork-bg-secondary);
-}
-html[data-theme="dark"] .sor-help-text {
-  color: var(--ork-text-muted);
 }
 
 /* ---- Section heading colors ---- */
@@ -2510,14 +2482,6 @@ html[data-theme="dark"] .sor-players-tenyear-toggle:hover {
 .sor-awards-table tbody tr:hover {
   background: var(--ork-bg-tertiary);
 }
-.sor-awards-recipient-link {
-  color: var(--ork-link);
-  text-decoration: none;
-  font-weight: 600;
-}
-.sor-awards-recipient-link:hover {
-  text-decoration: underline;
-}
 .sor-awards-peerage-pill {
   display: inline-block;
   padding: 2px 9px;
@@ -2598,9 +2562,6 @@ html[data-theme="dark"] .sor-players-tenyear-toggle:hover {
 html[data-theme="dark"] .sor-awards-data-note {
   background: var(--ork-wash-blue);
   border-color: var(--ork-border);
-}
-html[data-theme="dark"] .sor-awards-recipient-link:hover {
-  color: var(--ork-link-bright);
 }
 
 </style>

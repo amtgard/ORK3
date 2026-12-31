@@ -70,26 +70,6 @@
    All classes prefixed with hm- to avoid collisions
    ======================================== */
 
-/* ---- Downtime info box ---- */
-.hm-infobox {
-	display: flex;
-	align-items: flex-start;
-	gap: 10px;
-	background: var(--ork-alert-info-bg);
-	border: 1px solid var(--ork-line-info);
-	border-radius: var(--ork-radius-lg);
-	padding: 11px 16px;
-	margin: 0 0 14px;
-	color: var(--ork-text-info);
-	font-size: var(--ork-font-size-md);
-	line-height: 1.5;
-}
-.hm-infobox-icon {
-	flex-shrink: 0;
-	font-size: var(--ork-font-size-2xl);
-	margin-top: 1px;
-}
-
 /* ---- Stats bar ---- */
 .hm-stats-bar {
 	display: flex;
@@ -178,13 +158,7 @@
 	color: var(--ork-text);
 }
 .hm-section-title i { margin-right: 7px; color: var(--ork-text-secondary); }
-.hm-section-hint { font-size: var(--ork-font-size-sm); color: var(--ork-text-on-ground); font-style: italic; }
-.hm-view-all {
-	font-size: var(--ork-font-size-base);
-	color: var(--ork-link);
-	text-decoration: none;
-}
-.hm-view-all:hover { text-decoration: underline; }
+.hm-section-hint { font-size: var(--ork-font-size-sm); color: var(--ork-text-muted); font-style: italic; }
 
 /* ---- Kingdom cards grid ---- */
 .hm-kingdoms-grid {
@@ -324,71 +298,6 @@
 	flex-direction: column;
 	gap: 2px;
 }
-.hm-event-row {
-	display: flex;
-	align-items: center;
-	gap: 12px;
-	padding: 9px 10px;
-	border-radius: var(--ork-radius-md);
-	text-decoration: none;
-	color: inherit;
-	transition: background 0.1s;
-}
-.hm-event-row:hover { background: var(--ork-bg-secondary); }
-.hm-event-heraldry {
-	width: 36px;
-	height: 36px;
-	flex-shrink: 0;
-	border-radius: 4px;
-	overflow: hidden;
-	background: transparent;
-	display: flex;
-	align-items: center;
-	justify-content: center;
-}
-.hm-event-heraldry img {
-	width: 100%;
-	height: 100%;
-	object-fit: contain;
-}
-.hm-event-info { flex: 1; min-width: 0; }
-.hm-event-name {
-	font-size: var(--ork-font-size-base);
-	font-weight: 600;
-	color: var(--ork-text);
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
-}
-.hm-event-meta {
-	font-size: var(--ork-font-size-xs);
-	color: var(--ork-text-muted);
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
-}
-.hm-event-right {
-	display: flex;
-	flex-direction: column;
-	align-items: flex-end;
-	gap: 4px;
-	flex-shrink: 0;
-}
-.hm-event-date {
-	font-size: var(--ork-font-size-sm);
-	font-weight: 600;
-	color: var(--ork-text-secondary);
-	background: var(--ork-bg-tertiary);
-	border-radius: var(--ork-radius-sm);
-	padding: 3px 8px;
-	white-space: nowrap;
-}
-.hm-event-rsvp {
-	font-size: var(--ork-font-size-xs);
-	color: var(--ork-link);
-	font-weight: 600;
-	white-space: nowrap;
-}
 
 /* ---- Find sidebar ---- */
 .hm-find-list {
@@ -446,15 +355,6 @@
 	letter-spacing: 0.04em;
 	z-index: 2;
 	pointer-events: none;
-}
-
-/* ---- Empty state ---- */
-.hm-empty {
-	font-size: var(--ork-font-size-base);
-	color: var(--ork-text-muted);
-	font-style: italic;
-	padding: 20px 0;
-	text-align: center;
 }
 
 /* ---- Responsive ---- */

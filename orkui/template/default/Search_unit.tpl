@@ -100,7 +100,7 @@ if ($_su_park_id)    $_su_ajax_params .= '&ParkId='    . $_su_park_id;
 		</div>
 
 		<div id="su-loading" class="su-loading">
-			<i class="fas fa-search" style="font-size:var(--ork-font-size-4xl);display:block;margin-bottom:8px;opacity:0.3;"></i>
+			<i class="fas fa-search ork-empty-icon"></i>
 			Type a name to search companies &amp; households.
 		</div>
 
@@ -224,7 +224,7 @@ if ($_su_park_id)    $_su_ajax_params .= '&ParkId='    . $_su_park_id;
 	}
 
 	function loadData(q) {
-		$('#su-loading').html('<i class="fas fa-spinner fa-spin" style="font-size:var(--ork-font-size-4xl);display:block;margin-bottom:8px;opacity:0.4;"></i>Loading units…').show();
+		$('#su-loading').html('<i class="fas fa-spinner fa-spin ork-empty-icon"></i>Loading units…').show();
 		$('#su-table-wrap').hide();
 		$('#su-retired-section').hide();
 		var url = AJAX_BASE + '&q=' + encodeURIComponent(q || '') + AJAX_PARAMS;
@@ -313,7 +313,7 @@ if ($_su_park_id)    $_su_ajax_params .= '&ParkId='    . $_su_park_id;
 		$('#su-table-wrap').hide();
 		$('#su-stats-row').hide();
 		$('#su-retired-section').hide();
-		$('#su-loading').html('<i class="fas fa-search" style="font-size:var(--ork-font-size-4xl);display:block;margin-bottom:8px;opacity:0.3;"></i>Type a name to search companies &amp; households.').show();
+		$('#su-loading').html('<i class="fas fa-search ork-empty-icon"></i>Type a name to search companies &amp; households.').show();
 		$('#su-search-input').val('');
 		$('#su-search-clear').hide();
 		currentQuery = '';
@@ -330,7 +330,7 @@ if ($_su_park_id)    $_su_ajax_params .= '&ParkId='    . $_su_park_id;
 	$('#su-search-clear').on('click', clearSearch);
 
 	// Initial state — no auto-load
-	$('#su-loading').html('<i class="fas fa-search" style="font-size:var(--ork-font-size-4xl);display:block;margin-bottom:8px;opacity:0.3;"></i>Type a name to search companies &amp; households.').show();
+	$('#su-loading').html('<i class="fas fa-search ork-empty-icon"></i>Type a name to search companies &amp; households.').show();
 }());
 </script>
 

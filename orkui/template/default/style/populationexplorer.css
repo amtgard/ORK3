@@ -521,7 +521,7 @@
     gap          : 8px 12px;
     min-width    : 0;
     padding      : 10px 14px;
-    background   : var(--rp-card-bg, var(--ork-card-bg));
+    background   : var(--ork-card-bg);
     border       : 1px solid var(--rp-border);
     border-radius: var(--ork-radius-lg);
     box-shadow   : var(--ork-shadow-card);
@@ -547,7 +547,7 @@
     gap          : 10px 14px;
     min-width    : 0;
     padding      : 10px 14px;
-    background   : var(--rp-card-bg, var(--ork-card-bg));
+    background   : var(--ork-card-bg);
     border       : 1px solid var(--rp-border);
     border-radius: var(--ork-radius-lg);
     box-shadow   : var(--ork-shadow-card);
@@ -920,8 +920,7 @@ html.pe-help-lock #newmenu { border-right: var(--pe-help-gutter, 0px) solid tran
     color        : var(--ork-text);
     outline      : none; /* focus targets (tabindex -1), not controls */
 }
-.pe-help-overlay h2.pe-help-title,
-html[data-theme="dark"] .pe-help-overlay h2.pe-help-title {
+.pe-help-overlay h2.pe-help-title {
     display    : flex;
     align-items: center;
     gap        : 8px;
@@ -931,15 +930,13 @@ html[data-theme="dark"] .pe-help-overlay h2.pe-help-title {
     line-height: 1.3;
 }
 .pe-help-title i { color: var(--pe-accent); }
-.pe-help-overlay h3.pe-help-h,
-html[data-theme="dark"] .pe-help-overlay h3.pe-help-h {
+.pe-help-overlay h3.pe-help-h {
     margin     : 0 0 8px;
     font-size  : var(--ork-font-size-xl);
     font-weight: 700;
     line-height: 1.3;
 }
-.pe-help-overlay h4.pe-help-h4,
-html[data-theme="dark"] .pe-help-overlay h4.pe-help-h4 {
+.pe-help-overlay h4.pe-help-h4 {
     margin        : 14px 0 6px;
     font-size     : var(--ork-font-size-sm);
     font-weight   : 700;
@@ -1079,7 +1076,6 @@ html[data-theme="dark"] .pe-help-overlay h4.pe-help-h4 {
     .pe-help-box { transition: none; }
 }
 
-html[data-theme="dark"] .pe-help-box { color-scheme: dark; } /* dark scrollbar */
 html[data-theme="dark"] .pe-help-close:hover { background: var(--ork-surface-hover); }
 html[data-theme="dark"] .pe-help-toc { background: var(--ork-bg); }
 html[data-theme="dark"] .pe-help-btn { color: var(--ork-report-accent-mid); }

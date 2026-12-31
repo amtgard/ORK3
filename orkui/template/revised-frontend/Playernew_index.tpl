@@ -399,7 +399,6 @@ if (!in_array($_pnNameFont, $_pnFontAllowed)) $_pnNameFont = '';
    title and must not stretch to the full width. Hover surface + border
    tokens both swap in dark mode, so the pill edge shows on either card. */
 .pna-survey-credit{display:inline-flex;align-self:flex-start;align-items:center;gap:4px;padding:1px 8px;border:1px solid var(--ork-border);border-radius:var(--ork-radius-lg);font-size:var(--ork-font-size-xs);font-weight:600;background:var(--ork-surface-hover);color:var(--ork-text-secondary)}
-.pna-feed-more{font-size:var(--ork-font-size-xs);color:var(--ork-text-muted);padding-top:6px;text-align:center}
 .pna-congrats-banner{background:linear-gradient(90deg,var(--ork-alert-warning-bg),var(--ork-badge-gold-bg));border:1px solid var(--ork-alert-warning-border);border-radius:var(--ork-radius-md);padding:9px 13px;font-size:var(--ork-font-size-base);font-weight:600;color:var(--ork-badge-gold-text);margin-bottom:10px;display:flex;align-items:center;gap:8px}
 .pna-welcome-banner{background:linear-gradient(135deg,var(--ork-hero-bg),var(--ork-btn-success-bg));border-radius:var(--ork-radius-xl);padding:20px 24px;margin-bottom:18px;color:var(--ork-text-on-accent);display:flex;align-items:flex-start;gap:16px}
 .pna-welcome-banner-icon{font-size:var(--ork-font-size-6xl);flex-shrink:0;line-height:1}
@@ -457,7 +456,7 @@ if (!in_array($_pnNameFont, $_pnFontAllowed)) $_pnNameFont = '';
 .required-indicator { color: var(--ork-red-danger); }
 
 /* Inline danger buttons — light default, dark override below */
-.btn-danger-confirm { background: var(--ork-btn-danger-hover-bg); color: var(--ork-text-on-accent); border: none; cursor: pointer; }
+.btn-danger-confirm { background: var(--ork-btn-danger-bg); color: var(--ork-text-on-accent); border: none; cursor: pointer; }
 
 /* ============================================================
    html[data-theme="dark"] overrides
@@ -949,7 +948,6 @@ html[data-theme="dark"] .pn-name-custom-warn i { color: var(--ork-text-warn); }
 
 /* Amtpride Nameplate — dark mode */
 html[data-theme="dark"] .pn-amtpride-swatch[data-tip]:hover::after { background: var(--ork-text); color: var(--ork-card-bg); }
-html[data-theme="dark"] .pn-amtpride-swatch[data-tip]:hover::before { border-top-color: var(--ork-text); }
 
 /* Design modal title icon + About→Beltline toggle */
 
@@ -1011,7 +1009,7 @@ html[data-theme="dark"] .dp-no-restrict-row:hover{background:var(--ork-border)}
 .pna-notif-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; border-bottom: 1px solid var(--ork-divider); }
 .pna-notif-title { font-weight: 700; font-size: var(--ork-font-size-md); color: var(--ork-text); }
 .pna-notif-title i { color: var(--ork-status-warning); margin-right: 5px; }
-.pna-notif-count { display: inline-block; min-width: 18px; height: 18px; line-height: 18px; text-align: center; background: var(--ork-btn-danger-hover-bg); color: var(--ork-text-on-accent); border-radius: var(--ork-radius-pill); font-size: var(--ork-font-size-xs); font-weight: 700; padding: 0 5px; margin-left: 4px; }
+.pna-notif-count { display: inline-block; min-width: 18px; height: 18px; line-height: 18px; text-align: center; background: var(--ork-btn-danger-bg); color: var(--ork-text-on-accent); border-radius: var(--ork-radius-pill); font-size: var(--ork-font-size-xs); font-weight: 700; padding: 0 5px; margin-left: 4px; }
 .pna-notif-clearall { background: none; border: none; color: var(--ork-text-muted); font-size: var(--ork-font-size-sm); cursor: pointer; padding: 2px 4px; }
 .pna-notif-clearall:hover { color: var(--ork-link); text-decoration: underline; }
 .pna-notif-list { list-style: none; margin: 0; padding: 0; }
@@ -2091,7 +2089,7 @@ a.pna-notif-msg:hover { text-decoration: underline; }
 								<?php else: ?>
 								<div class="pn-timeline" id="pn-timeline-empty-target"></div>
 								<div class="pn-tl-empty" id="pn-timeline-empty-state">
-									<i class="fas fa-stream" style="font-size:var(--ork-font-size-4xl);color:var(--ork-text-hint);margin-bottom:8px;display:block"></i>
+									<i class="fas fa-stream ork-empty-icon"></i>
 									<?= $isOwnProfile ? 'No milestones to display yet. As you play, milestones will appear here automatically!' : 'No milestones to display yet.' ?>
 								</div>
 								<?php endif; ?>
@@ -2260,7 +2258,7 @@ a.pna-notif-msg:hover { text-decoration: underline; }
 				<div class="pn-tab-toolbar">
 					<?php if ($hasHistoricalTip): ?>
 					<a href="<?= UIR ?>Player/reconcile/<?= (int)$Player['MundaneId'] ?>"
-					   class="pn-btn pn-btn-sm" style="background:var(--ork-btn-bright-hover-bg);color:var(--ork-text-on-accent)">
+					   class="pn-btn pn-btn-sm" style="background:var(--ork-btn-bright-bg);color:var(--ork-text-on-accent)">
 						<i class="fas fa-history"></i> View Historical Awards
 					</a>
 					<?php endif; ?>
@@ -3167,9 +3165,6 @@ a.pna-notif-msg:hover { text-decoration: underline; }
      ============================================= -->
 <?php if ($canEditAdmin): ?>
 <style>
-/* Dark mode renders the native date picker and its radios as light widgets on
-   the navy form; color-scheme is scoped to this modal rather than set globally. */
-html[data-theme="dark"] #pn-qual-overlay { color-scheme: dark; }
 html[data-theme="dark"] #pn-qual-overlay input[type="radio"],
 html[data-theme="dark"] #pn-qual-overlay input[type="date"] { accent-color: var(--ork-link); }
 @media (max-width: 600px) {
@@ -7618,7 +7613,7 @@ function pnOpenTestChooser() {
 .pn-mp-toggle { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:14px; }
 .pn-mp-toggle-btn { flex:1 1 auto; min-width:130px; padding:7px 10px; border:1px solid var(--ork-border-dark); border-radius:var(--ork-radius-md); font-size:var(--ork-font-size-sm); font-weight:var(--ork-font-weight-semibold); cursor:pointer; background:var(--ork-card-bg); color:var(--ork-text-body); white-space:nowrap; }
 .pn-mp-toggle-btn:hover { border-color:var(--ork-border-strong); }
-.pn-mp-toggle-btn.pn-mp-active { background:var(--ork-btn-bright-hover-bg); color:var(--ork-text-on-accent); border-color:var(--ork-accent); box-shadow:var(--ork-shadow-raised); }
+.pn-mp-toggle-btn.pn-mp-active { background:var(--ork-btn-bright-bg); color:var(--ork-text-on-accent); border-color:var(--ork-accent); box-shadow:var(--ork-shadow-raised); }
 .pn-mp-cascade { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:6px; }
 .pn-mp-cascade-sel { flex:1 1 140px; min-width:0; font-size:var(--ork-font-size-sm); padding:6px 8px; border:1px solid var(--ork-input-border); border-radius:var(--ork-radius-md); background:var(--ork-input-bg); color:var(--ork-text-body); }
 .pn-mp-cascade-sel:focus { background:var(--ork-card-bg); }

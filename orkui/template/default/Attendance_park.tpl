@@ -81,7 +81,7 @@ $show_chart = $total > 0;
 .att-edit-overlay,
 .att-qa-overlay {
 	display: none; position: fixed; inset: 0;
-	background: var(--ork-scrim); z-index: 9990;
+	background: var(--ork-scrim); z-index: var(--z-modal);
 	align-items: center; justify-content: center;
 }
 
@@ -190,7 +190,7 @@ $show_chart = $total > 0;
 	font-weight: 600;
 	text-transform: uppercase;
 	letter-spacing: 0.05em;
-	color: var(--ork-text-on-ground);
+	color: var(--ork-text-muted);
 	border-bottom: 2px solid var(--ork-divider);
 	padding: 0 8px 8px;
 }
@@ -411,7 +411,7 @@ html[data-theme="dark"] .att-qa-table th { color: var(--ork-text-secondary); }
 <?php endif; ?>
 <?php if ($total === 0) : ?>
 			<div style="padding:40px 0;text-align:center;color:var(--ork-text-muted);">
-				<i class="fas fa-calendar-times" style="font-size:var(--ork-font-size-6xl);margin-bottom:8px;display:block;"></i>
+				<i class="fas fa-calendar-times ork-empty-icon"></i>
 				No attendance records for this date.
 			</div>
 <?php else : ?>

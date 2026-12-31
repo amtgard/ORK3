@@ -343,7 +343,7 @@ $_show_claim    = !$_is_retired && $_logged_in && $_mgr_count === 0;
 	/* Hero */
 	.un-hero { margin-bottom: 10px; }
 	.un-hero-content { flex-wrap: wrap; padding: 18px 20px; }
-	.un-hero-actions { flex-direction: row; flex-wrap: wrap; justify-content: flex-start; }
+	.un-hero-actions { flex-basis: 100%; flex-direction: row; flex-wrap: wrap; justify-content: flex-start; }
 	.un-hero-name { font-size: var(--ork-font-size-4xl); }
 	/* Sidebar above roster on mobile (override revised.css order values) */
 	.pn-sidebar { order: 1 !important; }
@@ -429,7 +429,6 @@ html.un-jstip #un-roster-table [data-tip]:hover::after { display: none !importan
 .un-jstip-bubble.un-jstip-above::before { top: 100%; border-top-color: var(--ork-tip-bg); }
 .un-jstip-bubble.un-jstip-below::before { bottom: 100%; border-bottom-color: var(--ork-tip-bg); }
 html[data-theme="dark"] .un-jstip-bubble.un-jstip-above::before { border-top-color: var(--ork-tip-bg); }
-html[data-theme="dark"] .un-jstip-bubble.un-jstip-below::before { border-bottom-color: var(--ork-tip-bg); }
 
 /* Destructive-action color preserved across themes. Inline color:#e53e3e on
    buttons gets stomped by a dark-mode rule in revised.css; this class wins. */
@@ -685,7 +684,7 @@ if ($_can_edit && (count($_auths) > 0 || true)):
 		<div class="un-roster-card">
 <?php if ($_total === 0): ?>
 			<div class="pn-empty">
-				<i class="fas fa-users" style="font-size:var(--ork-font-size-4xl);display:block;margin-bottom:8px;opacity:0.25;"></i>
+				<i class="fas fa-users ork-empty-icon"></i>
 				No members found.
 			</div>
 <?php else: ?>

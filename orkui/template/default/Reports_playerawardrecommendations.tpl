@@ -221,7 +221,7 @@ if (is_array($AwardRecommendations) && count($AwardRecommendations) > 1) {
 		<!-- Table area -->
 		<div class="rp-table-area">
 			<div id="rec-loading" style="text-align:center;padding:48px 32px;color:var(--ork-text-hint)">
-				<i class="fas fa-spinner fa-spin" style="font-size:var(--ork-font-size-5xl);display:block;margin-bottom:10px"></i>
+				<i class="fas fa-spinner fa-spin ork-empty-icon"></i>
 				Loading report&hellip;
 			</div>
 			<div id="rec-table-wrap" style="opacity:0">
@@ -283,7 +283,7 @@ if (is_array($AwardRecommendations) && count($AwardRecommendations) > 1) {
 <?php if ($this->__session->user_id) : ?>
 <style>
 #del-rec-overlay {
-	display: none; position: fixed; inset: 0; z-index: 9999;
+	display: none; position: fixed; inset: 0; z-index: var(--z-modal);
 	background: var(--ork-scrim); align-items: center; justify-content: center;
 }
 #del-rec-box {
@@ -307,9 +307,9 @@ if (is_array($AwardRecommendations) && count($AwardRecommendations) > 1) {
 }
 .del-rec-actions button:hover { background: var(--ork-badge-gray-bg); }
 .del-rec-actions button.del-rec-ok {
-	background: var(--ork-btn-danger-hover-bg); color: var(--ork-text-on-accent); border-color: var(--ork-btn-danger-hover-bg);
+	background: var(--ork-btn-danger-bg); color: var(--ork-text-on-accent); border-color: var(--ork-btn-danger-bg);
 }
-.del-rec-actions button.del-rec-ok:hover { background: var(--ork-btn-danger-strong-hover-bg); border-color: var(--ork-btn-danger-strong-hover-bg); }
+.del-rec-actions button.del-rec-ok:hover { background: var(--ork-btn-danger-hover-bg); border-color: var(--ork-btn-danger-hover-bg); }
 </style>
 <div id="del-rec-overlay">
 	<div id="del-rec-box">

@@ -50,7 +50,6 @@
 .bc-field { display:flex; flex-direction:column; gap:3px; min-width:0; }
 .bc-field label { font-size:var(--ork-font-size-xs); font-weight:600; color:var(--ork-text-muted); text-transform:uppercase; letter-spacing:.03em; }
 .bc-field input[type=text], .bc-field input[type=number], .bc-field select { font:inherit; font-size:var(--ork-font-size-md); padding:7px 10px; border:1px solid var(--ork-input-border); border-radius:var(--ork-radius-md); background:var(--ork-input-bg); color:inherit; min-height:36px; box-sizing:border-box; }
-.bc-amount { min-height:36px; display:flex; align-items:center; padding:7px 10px; border:1px solid transparent; font-size:var(--ork-font-size-md); font-weight:600; }
 .bc-grow { flex:1 1 220px; }
 .bc-sm { flex:0 0 96px; }
 .bc-md { flex:0 0 170px; }

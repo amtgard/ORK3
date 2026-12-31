@@ -70,8 +70,8 @@ if (($report_type ?? null) === 'Park') {
 }
 .psr-bulk-bar button:disabled { opacity: 0.4; cursor: default; }
 .psr-bulk-bar button:not(:disabled):hover { opacity: 0.85; }
-.psr-btn-reactivate { background: var(--ork-btn-bright-hover-bg); }
-.psr-btn-deactivate { background: var(--ork-btn-danger-hover-bg); }
+.psr-btn-reactivate { background: var(--ork-btn-bright-bg); }
+.psr-btn-deactivate { background: var(--ork-btn-danger-bg); }
 .psr-bulk-bar .psr-selected-count { color: var(--ork-text-secondary); min-width: 90px; }
 .psr-bulk-bar .psr-select-all-label { color: var(--ork-text-secondary); cursor: pointer; user-select: none; }
 .psr-bulk-bar .psr-select-all-label input { margin-right: 4px; vertical-align: middle; }
@@ -83,8 +83,8 @@ if (($report_type ?? null) === 'Park') {
 }
 .psr-action-btn:hover { opacity: 0.85; }
 .psr-action-btn:disabled { opacity: 0.4; cursor: default; }
-.psr-action-btn.psr-btn-reactivate { background: var(--ork-btn-bright-hover-bg); }
-.psr-action-btn.psr-btn-deactivate { background: var(--ork-btn-danger-hover-bg); }
+.psr-action-btn.psr-btn-reactivate { background: var(--ork-btn-bright-bg); }
+.psr-action-btn.psr-btn-deactivate { background: var(--ork-btn-danger-bg); }
 
 .psr-done-icon { color: var(--ork-success-bright); font-weight: 600; font-size: var(--ork-font-size-base); }
 .psr-error-msg { color: var(--ork-status-danger); font-size: var(--ork-font-size-sm); }

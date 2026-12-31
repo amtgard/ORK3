@@ -150,7 +150,7 @@ html[data-theme="dark"] .cp-badge { box-shadow: inset 0 0 0 1px rgba(255,255,255
 
     <?php if (empty($courtList)): ?>
         <div class="cp-empty">
-            <i class="fas fa-gavel" style="font-size:var(--ork-font-size-6xl);margin-bottom:12px;display:block;opacity:.3"></i>
+            <i class="fas fa-gavel ork-empty-icon"></i>
             No courts planned yet. Click <strong>Plan a Court</strong> to get started.
         </div>
     <?php else: ?>

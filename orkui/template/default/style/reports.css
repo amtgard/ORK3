@@ -287,16 +287,12 @@
     box-shadow  : var(--ork-shadow-card);
 }
 
-.rp-chart-card-title {
-    font-size     : var(--ork-font-size-xs);
-    font-weight   : 700;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color         : var(--rp-text-muted);
-    margin        : 0 0 10px 0;
-}
 
 /* ── Body layout ─────────────────────────────────────────── */
+
+/* A stats row brings its own gap; without one the body still needs it. */
+.rp-header + .rp-body,
+.rp-context + .rp-body { margin-top: 16px; }
 
 .rp-body {
     display    : flex;
@@ -361,7 +357,7 @@ button.rp-filter-card-header[aria-expanded="false"] .rp-filter-card-chevron {
 }
 
 .rp-filter-card {
-    background   : var(--rp-card-bg, var(--ork-card-bg));
+    background   : var(--ork-card-bg);
     border       : 1px solid var(--rp-border);
     border-radius: var(--ork-radius-lg);
     overflow     : hidden;
@@ -674,6 +670,7 @@ button.rp-filter-card-header[aria-expanded="false"] .rp-filter-card-chevron {
        padding + border spills past the viewport and can never be scrolled to. */
     .rp-table-area {
         box-sizing: border-box;
+        width: 100%;
     }
     .rp-filter-card {
         margin-bottom: 10px;
@@ -792,10 +789,6 @@ html[data-theme="dark"] .rp-content {
   background: var(--ork-bg);
 }
 
-/* rp-header title heading reset (fight orkui.css h1-h6 dark override) */
-html[data-theme="dark"] .rp-header-title {
-  padding: 0 !important;
-}
 
 /* Attendance form card */
 html[data-theme="dark"] .att-form-card {
@@ -820,14 +813,6 @@ html[data-theme="dark"] .att-form-input:focus,
 html[data-theme="dark"] .att-form-select:focus {
   border-color: var(--ork-report-accent);
   box-shadow: var(--ork-shadow-focus-indigo);
-}
-
-/* Attendance main panel / no-records state */
-html[data-theme="dark"] .att-main-panel,
-html[data-theme="dark"] .att-no-records,
-html[data-theme="dark"] .att-records-area {
-  background: var(--ork-card-bg);
-  border-color: var(--ork-border);
 }
 
 /* Report table area */
@@ -883,13 +868,6 @@ html[data-theme="dark"] .rp-table-area table.dataTable tbody tr.rp-row-suspended
 }
 html[data-theme="dark"] .rp-table-area table.dataTable tbody tr.rp-row-suspended:hover > td {
   background-color: var(--rp-row-suspended-hover);
-}
-html[data-theme="dark"] .rp-table-area table.dataTable tbody tr.rp-row-dues > td {
-  background-color: var(--rp-row-dues-bg);
-  color: var(--rp-row-dues-text);
-}
-html[data-theme="dark"] .rp-table-area table.dataTable tbody tr.rp-row-dues:hover > td {
-  background-color: var(--rp-row-dues-hover);
 }
 html[data-theme="dark"] .rp-table-area table.dataTable {
   border-color: var(--ork-border);
@@ -986,17 +964,14 @@ html[data-theme="dark"] .rp-filter-pill:hover:not(.active) {
   color: var(--ork-text);
 }
 html[data-theme="dark"] .rp-filter-pill.active {
-  background: var(--ork-accent);
-  border-color: var(--ork-accent);
+  background: var(--ork-report-fill);
+  border-color: var(--ork-report-fill);
   color: var(--ork-text-on-accent);
 }
 
 /* Chart cards */
 html[data-theme="dark"] .rp-chart-card {
   border-color: var(--ork-border);
-}
-html[data-theme="dark"] .rp-chart-card-title {
-  color: var(--ork-text-muted);
 }
 
 /* Table header hover */
@@ -1141,9 +1116,6 @@ html[data-theme="dark"] .be-badge-womanatarms {
   background: var(--ork-badge-purple-bg);
   color: var(--ork-badge-purple-text);
   border-color: var(--ork-line-purple);
-}
-html[data-theme="dark"] .be-no-lineage {
-  color: var(--ork-text-lighter);
 }
 
 /* =====================================================
@@ -1435,8 +1407,7 @@ html[data-theme="dark"] .lg-sc-tip {
   line-height: 1.4;
   border-bottom: 1px solid var(--ork-report-line);
 }
-.lg-sc-msg.lg-sc-msg-error,
-html[data-theme="dark"] .lg-sc-msg.lg-sc-msg-error {
+.lg-sc-msg.lg-sc-msg-error {
   background: var(--ork-alert-danger-bg);
   color: var(--ork-alert-danger-text);
   border-bottom-color: var(--ork-alert-danger-border);
@@ -1788,7 +1759,7 @@ html[data-theme="dark"] .lg-sc-row:nth-child(even) {
   min-width: 18px;
   padding: 0 5px;
   border-radius: var(--ork-radius-pill);
-  background: var(--ork-btn-danger-hover-bg);
+  background: var(--ork-btn-danger-bg);
   box-sizing: border-box;
   font-size: var(--ork-font-size-xs);
   font-weight: 700;
@@ -2038,8 +2009,7 @@ html[data-theme="dark"] .lg-sc-fp .flatpickr-day.selected {
   .lg-sc-glass {
     display: none !important;
   }
-  .rp-root table.lg-table tbody tr:nth-child(n) td.lg-sc-gray.lg-col-award,
-  html[data-theme="dark"] .rp-root table.lg-table tbody tr:nth-child(n) td.lg-sc-gray.lg-col-award {
+  .rp-root table.lg-table tbody tr:nth-child(n) td.lg-sc-gray.lg-col-award {
     background: none !important;
   }
   .lg-sc-on .lg-table tbody td.lg-col-award:hover {

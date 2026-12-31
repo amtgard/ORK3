@@ -26,7 +26,7 @@ if (($ScopeType ?? '') === 'kingdom' && !empty($ScopeId)) {
 <link rel="stylesheet" href="https://cdn.datatables.net/fixedheader/3.4.0/css/fixedHeader.dataTables.min.css">
 <link rel="stylesheet" href="https://cdn.datatables.net/responsive/2.5.0/css/responsive.dataTables.min.css">
 <link rel="stylesheet" href="https://cdn.datatables.net/fixedcolumns/4.3.0/css/fixedColumns.dataTables.min.css">
-<link rel="stylesheet" href="<?=HTTP_TEMPLATE?>default/style/reports.css">
+<link rel="stylesheet" href="<?=HTTP_TEMPLATE?>default/style/reports.css?v=<?= filemtime(DIR_TEMPLATE . 'default/style/reports.css') ?>">
 
 <style>
 .rp-pass-badge, .rp-fail-badge {
@@ -45,15 +45,6 @@ if (($ScopeType ?? '') === 'kingdom' && !empty($ScopeId)) {
 .rp-fail-badge {
 	background: var(--ork-badge-red-bg);
 	color: var(--ork-badge-red-text);
-}
-.rp-flag-badge {
-	display: inline-block;
-	font-size: var(--ork-font-size-sm);
-	font-weight: 600;
-	padding: 1px 6px;
-	border-radius: var(--ork-radius-sm);
-	background: var(--ork-badge-gold-bg);
-	color: var(--ork-status-warning);
 }
 .rp-expired-row td {
 	color: var(--ork-text-hint) !important;
@@ -117,10 +108,10 @@ html[data-theme="dark"] .rp-rev-q.bad .rp-rev-qh { color: var(--ork-status-dange
 .rp-filter-label { font-size: var(--ork-font-size-base); font-weight: 600; color: var(--ork-text-muted); }
 .rp-filter-pill { padding: 5px 14px; font-size: var(--ork-font-size-base); font-weight: 600; color: var(--ork-text-secondary); background: var(--ork-card-bg); border: 1px solid var(--ork-border-dark); border-radius: var(--ork-radius-pill); cursor: pointer; }
 .rp-filter-pill:hover { background: var(--ork-bg-secondary); }
-.rp-filter-pill.rp-filter-active { background: var(--ork-btn-bright-hover-bg); border-color: var(--ork-accent); color: var(--ork-text-on-accent); }
+.rp-filter-pill.rp-filter-active { background: var(--ork-btn-bright-bg); border-color: var(--ork-accent); color: var(--ork-text-on-accent); }
 html[data-theme="dark"] .rp-filter-pill { background: var(--ork-card-bg); }
 html[data-theme="dark"] .rp-filter-pill:hover { background: var(--ork-bg-tertiary); }
-html[data-theme="dark"] .rp-filter-pill.rp-filter-active { background: var(--ork-btn-bright-hover-bg); border-color: var(--ork-btn-primary-bg); color: var(--ork-text-on-accent); }
+html[data-theme="dark"] .rp-filter-pill.rp-filter-active { background: var(--ork-btn-bright-bg); border-color: var(--ork-btn-primary-bg); color: var(--ork-text-on-accent); }
 /* Info tooltip ("i") on stat labels */
 .rp-info { position: relative; display: inline-block; margin-left: 4px; color: var(--ork-text-hint); cursor: help; font-size: 0.82em; vertical-align: middle; }
 .rp-info:hover, .rp-info:focus { color: var(--ork-link); outline: none; }

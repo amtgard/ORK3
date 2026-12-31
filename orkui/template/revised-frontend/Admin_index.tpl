@@ -357,7 +357,7 @@ function _cp_trend($cur, $prev, $fmt = 'number') {
 <style>
 /* Shared modal overlay */
 .cp-overlay {
-	display: none; position: fixed; inset: 0; z-index: 2000;
+	display: none; position: fixed; inset: 0; z-index: var(--z-modal);
 	background: var(--ork-scrim); align-items: center; justify-content: center;
 }
 .cp-overlay.cp-open { display: flex; }

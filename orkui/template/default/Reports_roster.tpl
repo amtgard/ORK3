@@ -262,7 +262,7 @@ $_canRemoveMap = is_array($RosterCanRemoveMap ?? null) ? $RosterCanRemoveMap : [
 		<!-- Table area -->
 		<div class="rp-table-area">
 			<div id="rp-roster-loading" style="text-align:center;padding:48px 32px;color:var(--ork-text-hint)">
-				<i class="fas fa-spinner fa-spin" style="font-size:var(--ork-font-size-5xl);display:block;margin-bottom:10px"></i>
+				<i class="fas fa-spinner fa-spin ork-empty-icon"></i>
 				Loading report&hellip;
 			</div>
 			<div id="rp-roster-table-wrap" style="opacity:0;overflow-x:auto">
@@ -455,7 +455,7 @@ $(function() {
 
 <?php if ($_canRemoveAny) : ?>
 <!-- Remove suspension overlay -->
-<div id="rm-susp-overlay" style="display:none;position:fixed;inset:0;z-index:9999;background:var(--ork-scrim);align-items:center;justify-content:center;">
+<div id="rm-susp-overlay" style="display:none;position:fixed;inset:0;z-index:var(--z-modal);background:var(--ork-scrim);align-items:center;justify-content:center;">
 	<div id="rm-susp-box" style="background:var(--ork-card-bg);color:var(--ork-text);border-radius:var(--ork-radius-xl);box-shadow:var(--ork-shadow-dialog);max-width:440px;width:90%;padding:28px 28px 22px;">
 		<div style="font-size:1.08em;font-weight:600;color:var(--ork-text);margin-bottom:10px"><i class="fas fa-ban" style="color:var(--ork-red-danger);margin-right:7px"></i>Remove Suspension</div>
 		<div id="rm-susp-body" style="color:var(--ork-text-secondary);font-size:.97em;margin-bottom:20px">You are about to remove a suspension, this cannot be undone. Are you sure you want to proceed?</div>
@@ -508,7 +508,7 @@ $(function() {
 <!-- Edit suspension overlay -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
 <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
-<div id="es-overlay" style="display:none;position:fixed;inset:0;z-index:9999;background:var(--ork-scrim);align-items:center;justify-content:center;">
+<div id="es-overlay" style="display:none;position:fixed;inset:0;z-index:var(--z-modal);background:var(--ork-scrim);align-items:center;justify-content:center;">
 	<div id="es-box" style="background:var(--ork-card-bg);color:var(--ork-text);border-radius:var(--ork-radius-xl);box-shadow:var(--ork-shadow-dialog);max-width:520px;width:95%;padding:28px 28px 22px;max-height:90vh;max-height:90dvh;overflow-y:auto;">
 		<div style="font-size:1.08em;font-weight:600;color:var(--ork-text);margin-bottom:18px"><i class="fas fa-pencil-alt" style="color:var(--ork-text-secondary);margin-right:7px"></i>Edit Suspension</div>
 
@@ -748,7 +748,7 @@ $(function() {
 <!-- Suspend Player overlay -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
 <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
-<div id="sp-overlay" style="display:none;position:fixed;inset:0;z-index:9999;background:var(--ork-scrim);align-items:center;justify-content:center;">
+<div id="sp-overlay" style="display:none;position:fixed;inset:0;z-index:var(--z-modal);background:var(--ork-scrim);align-items:center;justify-content:center;">
 	<div id="sp-box" style="background:var(--ork-card-bg);color:var(--ork-text);border-radius:var(--ork-radius-xl);box-shadow:var(--ork-shadow-dialog);max-width:520px;width:95%;padding:28px 28px 22px;max-height:90vh;max-height:90dvh;overflow-y:auto;">
 		<div style="font-size:1.08em;font-weight:600;color:var(--ork-text);margin-bottom:18px"><i class="fas fa-ban" style="color:var(--ork-red-danger);margin-right:7px"></i>Suspend Player</div>
 
@@ -813,7 +813,7 @@ $(function() {
 
 		<div style="display:flex;justify-content:flex-end;gap:10px">
 			<button id="sp-cancel" style="padding:7px 18px;border:1px solid var(--ork-input-border);background:var(--ork-card-bg);color:var(--ork-text-secondary);border-radius:var(--ork-radius-md);cursor:pointer;font-size:.95em">Cancel</button>
-			<button id="sp-submit" style="padding:7px 18px;background:var(--ork-btn-danger-hover-bg);color:var(--ork-text-on-accent);border:none;border-radius:var(--ork-radius-md);cursor:pointer;font-size:.95em;font-weight:600"><i class="fas fa-ban"></i> Suspend Player</button>
+			<button id="sp-submit" style="padding:7px 18px;background:var(--ork-btn-danger-bg);color:var(--ork-text-on-accent);border:none;border-radius:var(--ork-radius-md);cursor:pointer;font-size:.95em;font-weight:600"><i class="fas fa-ban"></i> Suspend Player</button>
 		</div>
 	</div>
 </div>

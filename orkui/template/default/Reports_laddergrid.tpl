@@ -447,7 +447,6 @@ html[data-theme="dark"] .lg-table tbody tr:nth-child(even) td.lg-col-player { ba
 html[data-theme="dark"] .lg-award-filter { border-color: var(--ork-border); }
 html[data-theme="dark"] .lg-pill { color: var(--ork-text-muted); }
 html[data-theme="dark"] .lg-dual-range-track { background: var(--ork-border); }
-html[data-theme="dark"] .lg-showing-inactive tr[data-recent="0"] td.lg-col-player::after { background: var(--ork-bg-secondary); }
 
 </style>
 
@@ -538,7 +537,7 @@ html[data-theme="dark"] .lg-showing-inactive tr[data-recent="0"] td.lg-col-playe
 
 <?php if (empty($awardList)) : ?>
 	<div class="rp-table-area" style="text-align:center; padding:40px; color:var(--rp-text-hint);">
-		<i class="fas fa-inbox" style="font-size:var(--ork-font-size-6xl); margin-bottom:10px; display:block;"></i>
+		<i class="fas fa-inbox ork-empty-icon"></i>
 		No ladder award data found for this location.
 	</div>
 <?php else : ?>

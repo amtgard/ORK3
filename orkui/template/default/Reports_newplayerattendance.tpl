@@ -36,7 +36,7 @@ $_npa_has_details = isset($player_details) && is_array($player_details) && count
 .rp-table-section-title { font-size: var(--ork-font-size-md); font-weight: 700; color: var(--rp-text); margin: 20px 0 10px; padding-bottom: 6px; border-bottom: 2px solid var(--rp-border); }
 .rp-table-section-title:first-child { margin-top: 0; }
 .rp-empty-state { padding: 32px 16px; text-align: center; color: var(--rp-text-muted); font-size: var(--ork-font-size-md); }
-.rp-empty-state i { font-size: var(--ork-font-size-5xl); display: block; margin-bottom: 10px; opacity: 0.4; }
+.rp-empty-state i { font-size: var(--ork-font-size-5xl); display: block; width:auto; margin-bottom: 10px; opacity: 0.4; }
 details > summary { list-style: none; }
 details > summary::-webkit-details-marker { display: none; }
 </style>

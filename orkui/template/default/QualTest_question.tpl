@@ -13,7 +13,7 @@
 	if (empty($correctIdxs)) { $correctIdxs = [0]; }
 	$answerMode = ($q['AnswerMode'] ?? 'single') === 'multi' ? 'multi' : 'single';
 ?>
-<link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>default/style/reports.css">
+<link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>default/style/reports.css?v=<?= filemtime(DIR_TEMPLATE . 'default/style/reports.css') ?>">
 
 <style>
 .qt-nav-link { display: flex; align-items: center; gap: 8px; padding: 7px 10px; background: var(--ork-bg-secondary); border: 1px solid var(--ork-divider); border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-base); font-weight: 600; color: var(--ork-link); text-decoration: none; transition: background 0.15s; }
@@ -55,7 +55,7 @@ html:not([data-theme="dark"]) .rp-table-area {
 .qt-draft-target-note { display:flex; align-items:flex-start; gap:10px; margin:0 0 18px; padding:10px 14px;
 	background:var(--ork-soft-purple); border:1px solid var(--ork-line-purple); border-radius:var(--ork-radius-md); font-size:var(--ork-font-size-md); color:var(--ork-badge-purple-text); line-height:1.5; }
 .qt-draft-target-note i { margin-top:2px; flex-shrink:0; }
-.qt-submit-btn { padding: 8px 22px; background: var(--ork-btn-bright-hover-bg); color: var(--ork-text-on-accent); border: none; border-radius: var(--ork-radius-sm);
+.qt-submit-btn { padding: 8px 22px; background: var(--ork-btn-bright-bg); color: var(--ork-text-on-accent); border: none; border-radius: var(--ork-radius-sm);
                  font-size: var(--ork-font-size-md); font-weight: 600; cursor: pointer; }
 .qt-submit-btn:hover { background: var(--ork-btn-primary-bg); }
 .qt-submit-btn-ghost { background: transparent; color: var(--ork-link); border: 1px solid var(--ork-accent); }
@@ -99,7 +99,6 @@ html[data-theme="dark"] .qt-quick-pill {
 }
 html[data-theme="dark"] .qt-quick-pill:hover { background: var(--ork-alert-info-bg); color: var(--ork-link-bright); }
 /* Native radios/checkboxes otherwise render as light widgets on the dark card. */
-html[data-theme="dark"] .qt-form-card { color-scheme: dark; }
 html[data-theme="dark"] .qt-form-card input[type=radio],
 html[data-theme="dark"] .qt-form-card input[type=checkbox] { accent-color: var(--ork-link); }
 /* #2b6cb0 is only 2.17:1 on the dark card (and invisible on the blue Save button). */

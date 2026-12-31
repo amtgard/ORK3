@@ -81,7 +81,7 @@ $_fmt = function ($n) {
 .recap-hero { text-align: center; padding: 1.5em 0 1.8em; margin-bottom: 1.5em;
 	border-bottom: 2px solid var(--ork-divider); }
 .recap-hero h1 { font-size: 1.65em; margin: 0; font-weight: 600; color: var(--ork-text-strong); }
-.recap-hero-sub { color: var(--ork-text-on-ground); font-size: 0.82em; margin-top: 0.7em; font-style: italic; }
+.recap-hero-sub { color: var(--ork-text-muted); font-size: 0.82em; margin-top: 0.7em; font-style: italic; }
 .recap-section { background: var(--ork-bg-inset); border: 1px solid var(--ork-border);
 	border-radius: var(--ork-radius-xl); padding: 1.1em 1.4em 1em; margin-bottom: 1em; }
 .recap-section h2 { font-size: 1.08em; margin: 0 0 0.6em 0; color: var(--ork-text-strong);
@@ -92,8 +92,8 @@ $_fmt = function ($n) {
 .trends-table { width: 100%; border-collapse: collapse; font-size: 0.85em; margin-top: 0.5em; }
 .trends-table th, .trends-table td { text-align: right; padding: 3px 8px; border-bottom: 1px solid var(--ork-divider); }
 .trends-table th:first-child, .trends-table td:first-child { text-align: left; }
-.trends-table th { color: var(--ork-text-on-ground); font-weight: 600; }
-.recap-foot { text-align: center; color: var(--ork-text-on-ground); font-size: 0.8em; margin-top: 1.5em; }
+.trends-table th { color: var(--ork-text-muted); font-weight: 600; }
+.recap-foot { text-align: center; color: var(--ork-text-muted); font-size: 0.8em; margin-top: 1.5em; }
 .recap-foot a { color: var(--ork-link); text-decoration: none; }
 .recap-foot a:hover { text-decoration: underline; }
 

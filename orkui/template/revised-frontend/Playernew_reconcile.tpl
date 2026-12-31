@@ -129,7 +129,7 @@ html[data-theme="dark"] .rc-ac-item:hover { background: var(--ork-bg-secondary);
 
 		<?php if (empty($historicalAwards)): ?>
 			<div class="pn-empty" style="padding:60px 20px">
-				<i class="fas fa-check-circle" style="font-size:40px;color:var(--ork-success-bright);display:block;margin-bottom:10px"></i>
+				<i class="fas fa-check-circle ork-empty-icon" style="color:var(--ork-success-bright);opacity:1"></i>
 				No historical awards found — nothing to reconcile.
 			</div>
 		<?php else: ?>

@@ -16,7 +16,7 @@
     --rm-bg: var(--ork-card-bg);
     --rm-bg2: var(--ork-bg-secondary);
     --rm-fg: var(--ork-text);
-    --rm-muted: var(--ork-text-on-ground);
+    --rm-muted: var(--ork-text-muted);
     --rm-accent: var(--ork-link);
     --rm-fill: var(--ork-btn-primary-bg);  /* Behind white text */
     --rm-danger: var(--ork-status-danger);
@@ -253,7 +253,7 @@ a.rm-park:hover { color: var(--rm-accent); border-color: var(--rm-accent); }
     white-space: nowrap;
     vertical-align: bottom;
 }
-.rm-expand-reason, .rm-supp-chip, .rm-expand-members {
+.rm-supp-chip, .rm-expand-members {
     cursor: pointer;
     font-size: var(--ork-font-size-sm);
     padding: 1px 6px;
@@ -263,7 +263,7 @@ a.rm-park:hover { color: var(--rm-accent); border-color: var(--rm-accent); }
     background: var(--rm-bg);
     color: var(--rm-fg);
 }
-.rm-expand-reason:hover, .rm-supp-chip:hover, .rm-expand-members:hover { border-color: var(--rm-accent); }
+.rm-supp-chip:hover, .rm-expand-members:hover { border-color: var(--rm-accent); }
 
 /* Court badge */
 .rm-courtbadge {
@@ -436,7 +436,7 @@ html[data-theme="dark"] .rm-trk-dot { box-shadow: 0 0 0 1.5px color-mix(in srgb,
     position: fixed;
     bottom: 18px;
     right: 18px;
-    z-index: 9999;
+    z-index: var(--z-modal-top);
     display: flex;
     flex-direction: column;
     align-items: flex-end;
@@ -457,7 +457,7 @@ html[data-theme="dark"] .rm-trk-dot { box-shadow: 0 0 0 1.5px color-mix(in srgb,
     transition: opacity 0.4s ease;
 }
 .rm-toast-err {
-    background: var(--ork-btn-danger-strong-hover-bg);
+    background: var(--ork-btn-danger-hover-bg);
     border-left-color: var(--rm-danger);
 }
 .rm-toast-out { opacity: 0; }
@@ -490,7 +490,7 @@ html[data-theme="dark"] .rm-trk-dot { box-shadow: 0 0 0 1.5px color-mix(in srgb,
 .rm-modal-overlay {
     position: fixed;
     inset: 0;
-    z-index: 9998;
+    z-index: var(--z-modal);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -550,11 +550,6 @@ html[data-theme="dark"] .rm-trk-dot { box-shadow: 0 0 0 1.5px color-mix(in srgb,
     gap: 10px;
     margin-top: 4px;
 }
-.rm-modal-actions-stack {
-    flex-direction: column;
-    align-items: stretch;
-}
-.rm-modal-actions-stack .rm-btn { text-align: center; }
 .rm-btn {
     cursor: pointer;
     font-size: var(--ork-font-size-base);

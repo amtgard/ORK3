@@ -85,7 +85,7 @@ $humanize_days = function($days) {
  * and text-shadow to every heading — explicitly reset those for our headings. */
 .recap-hero h1 { font-size: 1.65em; margin: 0; font-weight: 600; color: var(--ork-text-strong);
 	letter-spacing: -0.01em; line-height: 1.25; }
-.recap-hero-sub { color: var(--ork-text-on-ground); font-size: 0.82em; margin-top: 0.7em;
+.recap-hero-sub { color: var(--ork-text-muted); font-size: 0.82em; margin-top: 0.7em;
 	font-style: italic; letter-spacing: 0.01em; }
 
 /* Sections rendered as cards */
@@ -100,13 +100,13 @@ $humanize_days = function($days) {
 .recap-section li:first-child { font-weight: 500; }
 
 .recap-rank { display: inline-block; width: 1.6em; color: var(--ork-status-warning); font-weight: 700; }
-.recap-count { color: var(--ork-text-on-ground); font-size: 0.82em; margin-left: 0.3em; font-weight: 400; }
+.recap-count { color: var(--ork-text-muted); font-size: 0.82em; margin-left: 0.3em; font-weight: 400; }
 
 .recap-digest { margin: 0.2em 0 0.4em; color: var(--ork-text); line-height: 1.55; }
 .recap-digest strong { color: var(--ork-text-strong); }
 .recap-digest a { color: var(--ork-link); text-decoration: none; font-weight: 500; }
 .recap-digest a:hover { text-decoration: underline; }
-.recap-trend { margin: 0.5em 0 0; color: var(--ork-text-on-ground); font-size: 0.9em; }
+.recap-trend { margin: 0.5em 0 0; color: var(--ork-text-muted); font-size: 0.9em; }
 
 .recap-tip { position: relative; display: inline-block; color: var(--ork-text-hint);
 	cursor: help; margin-left: 6px; vertical-align: middle; font-size: 0.85em; }
@@ -134,7 +134,7 @@ $humanize_days = function($days) {
 .recap-section details summary:hover { color: var(--ork-text); }
 .recap-section details ul { margin-top: 0.4em; }
 
-.recap-empty { color: var(--ork-text-on-ground); font-style: italic; padding: 3em 0; text-align: center;
+.recap-empty { color: var(--ork-text-muted); font-style: italic; padding: 3em 0; text-align: center;
 	background: var(--ork-bg-inset); border-radius: var(--ork-radius-xl); border: 1px dashed var(--ork-border); }
 
 /* Navigation strip */
@@ -146,15 +146,15 @@ $humanize_days = function($days) {
 .recap-nav .recap-nav-mid { color: var(--ork-text-lighter); }
 
 .recap-archive { margin-top: 2em; padding: 0.9em 1.1em; background: var(--ork-bg-inset);
-	border: 1px solid var(--ork-border); border-radius: var(--ork-radius-lg); font-size: 0.85em; color: var(--ork-text-on-ground);
+	border: 1px solid var(--ork-border); border-radius: var(--ork-radius-lg); font-size: 0.85em; color: var(--ork-text-muted);
 	line-height: 1.9; }
 .recap-archive a { color: var(--ork-link); text-decoration: none; margin: 0 0.35em;
 	white-space: nowrap; }
 .recap-archive a:hover { text-decoration: underline; }
 .recap-archive a.current { color: var(--ork-status-warning); font-weight: 700; }
 
-.recap-foot { margin-top: 1em; font-size: 0.78em; color: var(--ork-text-on-ground); text-align: center; }
-.recap-foot a { color: var(--ork-text-on-ground); }
+.recap-foot { margin-top: 1em; font-size: 0.78em; color: var(--ork-text-muted); text-align: center; }
+.recap-foot a { color: var(--ork-text-muted); }
 
 .recap-actions { display: flex; justify-content: center; align-items: center;
 	gap: 1.2em; margin: 0 0 1em; font-size: 0.92em; color: var(--ork-text-secondary); flex-wrap: wrap; }

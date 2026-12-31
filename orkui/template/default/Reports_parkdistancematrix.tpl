@@ -13,7 +13,7 @@ $_pdm_count  = count($_pdm_parks);
 .pdm-table td.pdm-rowhead { text-align: left; font-weight: 600; white-space: nowrap; background: var(--ork-bg-secondary); }
 .pdm-table td.pdm-rowhead a { color: var(--rp-accent); text-decoration: none; }
 .pdm-table td.pdm-rowhead a:hover { text-decoration: underline; }
-.pdm-table td.pdm-location { text-align: left; white-space: nowrap; background: var(--ork-bg-secondary); color: var(--ork-text-on-ground); font-size: 0.9em; }
+.pdm-table td.pdm-location { text-align: left; white-space: nowrap; background: var(--ork-bg-secondary); color: var(--ork-text-muted); font-size: 0.9em; }
 .pdm-table th.pdm-colhead { vertical-align: bottom; padding: 4px 2px; background: var(--ork-bg-secondary); }
 .pdm-table th.pdm-colhead > div {
 	writing-mode: vertical-rl; transform: rotate(180deg);
@@ -47,12 +47,12 @@ html[data-theme="dark"] .pdm-table td.pdm-location { color: var(--ork-text-light
 
 <?php if (!empty($error)): ?>
 	<div style="padding:32px 16px;text-align:center;color:var(--rp-text-muted);font-size:var(--ork-font-size-md);">
-		<i class="fas fa-exclamation-circle" style="font-size:var(--ork-font-size-5xl);display:block;margin-bottom:10px;opacity:0.4;"></i>
+		<i class="fas fa-exclamation-circle ork-empty-icon"></i>
 		<?=htmlspecialchars($error)?>
 	</div>
 <?php elseif ($_pdm_count === 0): ?>
 	<div style="padding:32px 16px;text-align:center;color:var(--rp-text-muted);font-size:var(--ork-font-size-md);">
-		<i class="fas fa-map" style="font-size:var(--ork-font-size-5xl);display:block;margin-bottom:10px;opacity:0.3;"></i>
+		<i class="fas fa-map ork-empty-icon"></i>
 		No parks with geocoordinates found for this kingdom.
 	</div>
 <?php else:

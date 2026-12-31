@@ -182,7 +182,7 @@ html[data-theme="dark"] .gp-kd-tile:hover { color:var(--ork-text); }
 		<i class="fas fa-chess-rook"></i>
 		Kingdom Permissions
 	</div>
-	<p style="font-size:var(--ork-font-size-base);color:var(--ork-text-on-ground);margin:0 0 12px">Manage roles &amp; grants for each kingdom and its parks.</p>
+	<p style="font-size:var(--ork-font-size-base);color:var(--ork-text-muted);margin:0 0 12px">Manage roles &amp; grants for each kingdom and its parks.</p>
 
 	<div class="gp-kd-grid">
 		<?php foreach ($kingdoms as $k): ?>

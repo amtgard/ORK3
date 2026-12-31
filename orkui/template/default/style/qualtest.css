@@ -1,7 +1,7 @@
 /* Shared by the qualification test pages: the confirm window. */
 
 /* ── In-product confirm/alert modal (replaces native confirm/alert) ── */
-.qt-confirm-overlay { display:none; position:fixed; inset:0; background:var(--ork-scrim); z-index:9500; align-items:center; justify-content:center; }
+.qt-confirm-overlay { display:none; position:fixed; inset:0; background:var(--ork-scrim); z-index:var(--z-modal-top); align-items:center; justify-content:center; }
 .qt-confirm-overlay.qt-open { display:flex; }
 .qt-confirm-modal { background:var(--ork-card-bg); border-radius:var(--ork-radius-lg); padding:22px 24px; box-sizing:border-box; min-width:0; max-width:420px; width:100%; box-shadow:var(--ork-shadow-dialog); }
 .qt-confirm-title { margin:0 0 10px; font-size:var(--ork-font-size-xl); font-weight:700; color:var(--ork-text); }
@@ -10,7 +10,7 @@
 .qt-confirm-btn { padding:7px 16px; border-radius:var(--ork-radius-md); font-size:var(--ork-font-size-md); font-weight:600; cursor:pointer; border:none; }
 .qt-confirm-cancel { background:var(--ork-btn-neutral-bg); color:var(--ork-text); }
 .qt-confirm-cancel:hover { background:var(--ork-btn-neutral-hover-bg); }
-.qt-confirm-ok { background:var(--ork-btn-bright-hover-bg); color:var(--ork-text-on-accent); }
+.qt-confirm-ok { background:var(--ork-btn-bright-bg); color:var(--ork-text-on-accent); }
 .qt-confirm-ok:hover { background:var(--ork-btn-primary-bg); }
 .qt-confirm-ok.qt-confirm-danger { background:var(--ork-btn-danger-bg); }
 .qt-confirm-ok.qt-confirm-danger:hover { background:var(--ork-btn-danger-hover-bg); }

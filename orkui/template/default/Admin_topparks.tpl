@@ -171,7 +171,7 @@ details > summary::-webkit-details-marker { display: none; }
 		<div class="rp-table-area">
 <?php if (!$_has_data): ?>
 			<div style="padding:32px 16px;text-align:center;color:var(--rp-text-muted);font-size:var(--ork-font-size-md);">
-				<i class="fas fa-search" style="font-size:var(--ork-font-size-5xl);display:block;margin-bottom:10px;opacity:0.4;"></i>
+				<i class="fas fa-search ork-empty-icon"></i>
 				No data available for the selected parameters.
 			</div>
 <?php else: ?>

@@ -34,7 +34,7 @@
     display: block;
     font-size: var(--ork-font-size-sm);
     font-weight: 600;
-    color: var(--ork-text-on-ground);
+    color: var(--ork-text-muted);
     text-transform: uppercase;
     letter-spacing: 0.04em;
     margin-bottom: 3px;
@@ -103,7 +103,7 @@
 .att-edit-field { margin-bottom: 14px; }
 .att-edit-label {
     display: block; font-size: var(--ork-font-size-sm); font-weight: 600;
-    color: var(--ork-text-on-ground); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 4px;
+    color: var(--ork-text-muted); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 4px;
 }
 .att-edit-input:focus,
 .att-edit-select:focus {
@@ -149,7 +149,7 @@
 .att-event-nudge-btn {
     display: inline-flex; align-items: center; gap: 6px;
     padding: 6px 12px; border-radius: var(--ork-radius-md);
-    background: var(--ork-btn-bright-hover-bg); color: var(--ork-text-on-accent);
+    background: var(--ork-btn-bright-bg); color: var(--ork-text-on-accent);
     font-size: var(--ork-font-size-sm); font-weight: 600; text-decoration: none;
     transition: background 0.15s;
 }

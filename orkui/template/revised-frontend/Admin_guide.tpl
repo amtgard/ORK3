@@ -21,7 +21,7 @@ $adgSections = count(array_filter($adgToc, static fn ($t) => (int) $t['level'] =
 /* Layout: sticky contents rail + reading column. */
 .adg-layout { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 28px; align-items: start; }
 .adg-toc { position: sticky; top: 76px; }
-.adg-toc-title { font-size: var(--ork-font-size-xs); font-weight: 700; text-transform: uppercase; letter-spacing: .07em; color: var(--ork-text-on-ground); margin: 0 0 8px; }
+.adg-toc-title { font-size: var(--ork-font-size-xs); font-weight: 700; text-transform: uppercase; letter-spacing: .07em; color: var(--ork-text-muted); margin: 0 0 8px; }
 .adg-toc ol { list-style: none; margin: 0; padding: 0; border-left: 2px solid var(--ork-border); }
 .adg-toc li { margin: 0; }
 .adg-toc a { display: block; padding: 6px 12px; margin-left: -2px; border-left: 2px solid transparent; font-size: var(--ork-font-size-base); line-height: 1.35; color: var(--ork-text-secondary); text-decoration: none; }
@@ -37,9 +37,8 @@ html[data-theme="dark"] .adg-toc a.adg-current { border-left-color: var(--ork-li
 .adg-md { max-width: 76ch; font-size: var(--ork-font-size-lg); line-height: 1.6; color: var(--ork-text); }
 
 /* orkui.css styles every bare heading as a grey pill; the guide wants plain
-   document headings (same reset the survey guide uses), repeated for dark mode. */
-.adg-md h2, .adg-md h3, .adg-md h4,
-html[data-theme="dark"] .adg-md h2, html[data-theme="dark"] .adg-md h3, html[data-theme="dark"] .adg-md h4 {
+   document headings (same reset the survey guide uses). */
+.adg-md h2, .adg-md h3, .adg-md h4 {
     background: none; border: 0; border-radius: 0; padding: 0; box-shadow: none; text-shadow: none;
     color: var(--ork-text); font-family: var(--ork-font-heading); line-height: 1.3; overflow-wrap: anywhere;
     scroll-margin-top: 80px;
@@ -85,7 +84,7 @@ html[data-theme="dark"] .adg-md h2, html[data-theme="dark"] .adg-md h3, html[dat
     .adg-toc summary .adg-toc-chevron { display: none; }
 }
 @media print {
-    .cp-hero-badges, .cp-hero-stats, .adg-toc, .ork-header, .site-header, #wn-overlay { display: none !important; }
+    .cp-hero-badges, .cp-hero-stats, .adg-toc, .ork-header, #wn-overlay { display: none !important; }
     .adg-layout { display: block; }
     .adg-doc { border: 0; box-shadow: none; padding: 0; }
     .adg-md { max-width: none; font-size: 12pt; }

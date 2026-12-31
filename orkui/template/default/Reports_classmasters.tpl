@@ -124,7 +124,7 @@ html[data-theme="dark"] .rp-guild-pill.rp-guild-pill-active {
 				</div>
 				<div class="rp-filter-card-body">
 <?php if (!empty($class_names)) : ?>
-					<p style="font-size:var(--ork-font-size-base);color:var(--ork-text-on-ground);margin:0 0 8px;">Filter by class:</p>
+					<p style="font-size:var(--ork-font-size-base);color:var(--ork-text-muted);margin:0 0 8px;">Filter by class:</p>
 					<div class="rp-guild-pills">
 						<button class="rp-guild-pill rp-guild-pill-active" data-class="">All</button>
 <?php foreach ($class_names as $cname) : ?>
@@ -178,7 +178,7 @@ html[data-theme="dark"] .rp-guild-pill.rp-guild-pill-active {
 		<!-- Table area -->
 		<div class="rp-table-area">
 			<div id="rp-classmasters-loading" style="text-align:center;padding:48px 32px;color:var(--ork-text-hint)">
-				<i class="fas fa-spinner fa-spin" style="font-size:var(--ork-font-size-5xl);display:block;margin-bottom:10px"></i>
+				<i class="fas fa-spinner fa-spin ork-empty-icon"></i>
 				Loading report&hellip;
 			</div>
 			<div id="rp-classmasters-table-wrap" style="opacity:0">

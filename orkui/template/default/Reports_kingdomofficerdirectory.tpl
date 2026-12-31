@@ -34,7 +34,6 @@ foreach ($_od_rows as $_r) {
 <link rel="stylesheet" href="https://cdn.datatables.net/buttons/2.4.2/css/buttons.dataTables.min.css">
 
 <style>
-.od-vacant { color: var(--rp-text-hint); font-style: italic; font-size: var(--ork-font-size-sm); }
 .od-officer-link { color: var(--rp-accent); text-decoration: none; font-weight: 500; }
 .od-officer-link:hover { color: var(--rp-accent-mid); text-decoration: underline; }
 .od-vacant-badge {
@@ -103,7 +102,7 @@ foreach ($_od_rows as $_r) {
 	<div class="rp-table-area">
 <?php if ($_od_total === 0): ?>
 		<div style="padding:32px 16px;text-align:center;color:var(--rp-text-muted);font-size:var(--ork-font-size-md);">
-			<i class="fas fa-crown" style="font-size:var(--ork-font-size-5xl);display:block;margin-bottom:10px;opacity:0.3;"></i>
+			<i class="fas fa-crown ork-empty-icon"></i>
 			No <?=strtolower($_od_label)?>s found.
 		</div>
 <?php else: ?>

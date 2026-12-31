@@ -194,16 +194,11 @@ html[data-theme="dark"] .pn-crumb i {
 .ev-badge-green,
 .en-badge-green { background: var(--ork-badge-green-bg); color: var(--ork-badge-green-text); }
 .pn-badge-red    { background: var(--ork-badge-red-bg); color: var(--ork-badge-red-text); }
-.pn-badge-orange { background: var(--ork-badge-orange-bg); color: var(--ork-badge-orange-text); }
-.pn-badge-blue,
-.kn-badge-blue { background: var(--ork-badge-blue-bg); color: var(--ork-badge-blue-text); }
-.pn-badge-gray,
-.kn-badge-gray { background: var(--ork-badge-gray-bg); color: var(--ork-badge-gray-text); }
+.pn-badge-blue { background: var(--ork-badge-blue-bg); color: var(--ork-badge-blue-text); }
+.pn-badge-gray { background: var(--ork-badge-gray-bg); color: var(--ork-badge-gray-text); }
 .pn-badge-purple,
-.kn-badge-purple,
 .ev-badge-purple { background: var(--ork-badge-purple-bg); color: var(--ork-badge-purple-text); }
-.pn-badge-gold,
-.kn-badge-gold { background: var(--ork-badge-gold-bg); color: var(--ork-badge-gold-text); }
+.pn-badge-gold { background: var(--ork-badge-gold-bg); color: var(--ork-badge-gold-text); }
 .pn-badge-yellow { background: var(--ork-badge-gold-bg); color: var(--ork-badge-gold-text); }
 .pn-badge-sub    { opacity: 0.7; font-weight: 400; margin-left: 4px; text-transform: none; letter-spacing: 0; }
 
@@ -722,8 +717,7 @@ html[data-theme="dark"] .pn-crumb i {
 .pn-ladder-item[role="button"] { cursor: pointer; }
 .pn-ladder-item[role="button"]:hover { border-color: var(--ork-link-bright); }
 .pn-ladder-item[role="button"]:focus-visible { outline: 2px solid var(--ork-link-bright); outline-offset: 1px; }
-.pn-ladder-item[aria-pressed="true"],
-html[data-theme="dark"] .pn-ladder-item[aria-pressed="true"] {
+.pn-ladder-item[aria-pressed="true"] {
     border-color: var(--ork-link);
     box-shadow: inset 0 0 0 1px var(--ork-link);
 }
@@ -916,15 +910,6 @@ html[data-theme="dark"] .pn-ladder-item[aria-pressed="true"] {
 }
 
 /* Delete link + inline confirm */
-.pn-rec-give-link {
-    color: var(--ork-link);
-    text-decoration: none;
-    font-size: var(--ork-font-size-sm);
-    font-weight: 600;
-    margin-right: 10px;
-    white-space: nowrap;
-}
-.pn-rec-give-link:hover { text-decoration: underline; }
 .pn-delete-link {
     color: var(--ork-red-danger);
     text-decoration: none;
@@ -964,10 +949,12 @@ html[data-theme="dark"] .pn-ladder-item[aria-pressed="true"] {
     align-items: center;
     justify-content: center;
     opacity: 0;
+    visibility: hidden;  /* So Tab skips the fields of a closed dialog */
     pointer-events: none;
-    transition: opacity 0.2s ease;
+    transition: opacity 0.2s ease, visibility 0s 0.2s;
     overscroll-behavior: contain;
 }
+.pn-overlay:is(.pn-open, .kn-open, .pk-open) { visibility: visible; transition-delay: 0s; }
 .pn-overlay.pn-open {
     opacity: 1;
     pointer-events: auto;
@@ -1360,8 +1347,6 @@ html[data-theme="dark"] .pn-acct-help-tip:hover { background: var(--ork-surface-
     .pn-acct-two-col { grid-template-columns: 1fr; }
     /* Tab toolbars with multiple buttons wrap on narrow screens */
     .pn-tab-toolbar { flex-wrap: wrap; gap: 6px; }
-    /* Add Note modal: date fields stack vertically */
-    .pn-addnote-date-row { flex-direction: column; gap: 0; }
 }
 
 @media (max-width: 640px) {
@@ -1792,7 +1777,7 @@ html[data-theme="dark"] .ork-award-court-note {
     --pk-accent:     hsl(var(--pk-hue), var(--pk-sat), var(--ork-accent-lightness));
     --pk-accent-mid: hsl(calc(var(--pk-hue) + 35), 65%, var(--ork-accent-mid-lightness));
     --pk-btn-txt:    hsl(var(--pk-hue), var(--pk-sat), var(--ork-btn-txt-lightness));
-    --ev-accent: #0891b2;
+    --ev-accent: var(--ork-teal-accent);
     /* The --z-* scale (dropdown/tooltip/modal layers) lives in tokens.css. */
 }
 
@@ -1982,8 +1967,6 @@ html[data-theme="dark"] .ork-award-court-note {
 }
 .kn-officers-inline a:hover,
 .pk-officers-inline a:hover { text-decoration: underline; }
-.kn-officers-sep,
-.pk-officers-sep { margin: 0 10px; opacity: 0.35; }
 .kn-vacant,
 .pk-vacant { color: var(--ork-on-dark-faint); font-style: italic; }
 
@@ -2040,9 +2023,7 @@ html[data-theme="dark"] .ork-award-court-note {
 .kn-officer-list li:last-child { border-bottom: none; }
 .kn-officer-role,
 .pk-officer-role { font-size: var(--ork-font-size-xs); color: var(--ork-text-muted); display: block; }
-.kn-description-body,
-.pk-description-text,
-.pk-directions-text { font-size: var(--ork-font-size-base); color: var(--ork-text-secondary); line-height: 1.5; }
+.kn-description-body { font-size: var(--ork-font-size-base); color: var(--ork-text-secondary); line-height: 1.5; }
 .kn-description-body p { margin: 0 0 8px; }
 .kn-description-body p:last-child { margin-bottom: 0; }
 .kn-description-body ul, .kn-description-body ol { margin: 0 0 8px; padding-left: 18px; }
@@ -2211,10 +2192,10 @@ html[data-theme="dark"] .kn-md-help-btn:hover { background:var(--ork-bg-tertiary
 .kn-filter-toggle[data-filter="park-event"]:hover:not(.kn-filter-on)    { border-color:var(--ork-mark-purple); color:var(--ork-badge-purple-text); }
 .kn-filter-toggle[data-filter="calendar-item"]:hover:not(.kn-filter-on) { border-color:var(--ork-border-strong); color:var(--ork-text-muted); }
 .kn-filter-toggle[data-filter="park-day"]:hover:not(.kn-filter-on)      { border-color:var(--ork-star); color:var(--ork-badge-gold-text); }
-.pk-filter-toggle[data-filter="event"].pk-filter-on         { background:var(--pk-accent, #0891b2); border-color:var(--pk-accent, #0891b2); }
+.pk-filter-toggle[data-filter="event"].pk-filter-on         { background:var(--pk-accent); border-color:var(--pk-accent); }
 .pk-filter-toggle[data-filter="calendar-item"].pk-filter-on { background:var(--ork-fill-gray); border-color:var(--ork-border-strong); }
 .pk-filter-toggle[data-filter="park-day"].pk-filter-on      { background:var(--ork-fill-gold); border-color:var(--ork-fill-gold); }
-.pk-filter-toggle[data-filter="event"]:hover:not(.pk-filter-on)         { border-color:var(--pk-accent, #0891b2); color:var(--pk-accent, #0891b2); }
+.pk-filter-toggle[data-filter="event"]:hover:not(.pk-filter-on)         { border-color:var(--pk-accent); color:var(--pk-accent); }
 .pk-filter-toggle[data-filter="calendar-item"]:hover:not(.pk-filter-on) { border-color:var(--ork-border-strong); color:var(--ork-text-muted); }
 .pk-filter-toggle[data-filter="park-day"]:hover:not(.pk-filter-on)      { border-color:var(--ork-star); color:var(--ork-badge-gold-text); }
 
@@ -2457,14 +2438,6 @@ html[data-theme="dark"] .kn-events-loadmore .kn-events-loadmore-link:hover {
     gap: 12px;
 }
 .kn-prinz-row:last-child { border-bottom: none; }
-.kn-prinz-heraldry {
-    width: 36px; height: 36px;
-    border-radius: 4px;
-    object-fit: contain;
-    border: 1px solid var(--ork-divider);
-    flex-shrink: 0;
-}
-.kn-prinz-name { font-size: var(--ork-font-size-md); }
 .kn-prinz-name a { color: var(--kn-accent-mid, #276749); text-decoration: none; font-weight: 600; }
 .kn-prinz-name a:hover { text-decoration: underline; }
 
@@ -2493,7 +2466,7 @@ html[data-theme="dark"] .kn-events-loadmore .kn-events-loadmore-link:hover {
     .kn-players-toolbar-right,
     .pk-players-toolbar-right { flex-wrap: wrap; }
     .kn-player-search-wrap { flex: 1 1 100%; }
-    .kn-player-search-input { width: 100%; }
+    .kn-player-search-wrap .kn-player-search-input { width: 100%; }
 }
 @media (max-width: 768px) {
     /* Icon-only tabs: hide text labels, spread icons evenly */
@@ -2539,9 +2512,6 @@ html[data-theme="dark"] .kn-events-loadmore .kn-events-loadmore-link:hover {
     filter: sepia(0.35) saturate(0.85);
     box-shadow: 0 2px 8px rgba(100,60,0,0.25);
 }
-.kn-map-directions-wrap { width: 230px; flex-shrink: 0; }
-.kn-map-directions-wrap .kn-card { margin-bottom: 0; background: #fdf5e6; border-color: #c8a84b; }
-html[data-theme="dark"] .kn-map-directions-wrap .kn-card { background: var(--ork-card-bg); border-color: var(--ork-border); }
 #kn-map-directions { font-size: var(--ork-font-size-base); color: #5c3a00; max-height: 460px; overflow-y: auto; }
 #kn-map-directions h4 { font-size: var(--ork-font-size-sm); font-weight: 700; color: #5c3a00; margin: 10px 0 4px; }
 #kn-map-directions img { max-width: 80px; border-radius: var(--ork-radius-sm); }
@@ -2621,7 +2591,6 @@ html[data-theme="dark"] .kn-map-directions-wrap .kn-card { background: var(--ork
 
 @media (max-width: 768px) {
     .kn-map-layout { flex-direction: column; align-items: stretch; }
-    .kn-map-directions-wrap { width: 100%; }
     .kn-map-sidebar-wrap { width: 100%; }
     .kn-map-sidebar-card { height: auto; min-height: 120px; }
     #kn-map { height: min(320px, 50svh); }
@@ -2656,7 +2625,6 @@ html[data-theme="dark"] .kn-map-directions-wrap .kn-card { background: var(--ork
     transition: border-color 0.15s;
 }
 .kn-player-search-input:focus { border-color: var(--ork-success-bright); background: var(--ork-card-bg); }
-.kn-period-section.kn-search-hidden { display: none; }
 .kn-view-toggle,
 .pk-view-toggle { display: flex; border: 1px solid var(--ork-input-border); border-radius: var(--ork-radius-md); overflow: hidden; flex-shrink: 0; }
 .kn-players-toolbar .kn-view-btn {
@@ -2753,12 +2721,8 @@ html[data-theme="dark"] .kn-map-directions-wrap .kn-card { background: var(--ork
 .kn-player-stats span { display: block; }
 .kn-officer-pill,
 .pk-officer-pill {
-    display: inline-block;
-    font-size: var(--ork-font-size-2xs); font-weight: 600;
-    padding: 1px 6px;
-    border-radius: var(--ork-radius-xl);
-    background: var(--ork-badge-gold-bg); color: var(--ork-badge-gold-text);
-    white-space: nowrap; margin-top: 2px; margin-right: 2px;
+    font-weight: 600;
+    white-space: nowrap;
 }
 /* Year-bucketed players list — collapsible per-year sections.
  * content-visibility:auto lets the browser skip layout/paint for off-screen
@@ -2820,12 +2784,6 @@ html[data-theme="dark"] .kn-award-type-btn.kn-active { background:var(--ork-wash
 .kn-officer-chip { padding:4px 10px; background:var(--ork-bg-tertiary); border:1px solid var(--ork-border); border-radius:var(--ork-radius-pill); font-size:var(--ork-font-size-sm); color:var(--ork-text); cursor:pointer; }
 .kn-officer-chip.kn-selected { background:var(--ork-alert-info-bg); border-color:var(--ork-alert-info-border); color:var(--kn-accent-mid, #276749); font-weight:600; }
 .kn-ac-results { position:absolute; left:0; right:0; z-index:var(--z-dropdown); margin-top:4px; border:1px solid var(--ork-input-border); border-radius:var(--ork-radius-md); background:var(--ork-card-bg); box-shadow:var(--ork-shadow-dropdown); max-height:220px; overflow-y:auto; display:none; }
-#kn-award-overlay .kn-ac-results,
-#kn-rec-overlay .kn-ac-results,
-#kn-moveplayer-overlay .kn-ac-results,
-#kn-mergeplayer-overlay .kn-ac-results {
-    z-index: var(--z-modal-top);
-}
 .kn-ac-item:hover, .kn-ac-item:focus, .kn-ac-item.kn-ac-focused { background:var(--ork-alert-info-bg); color:var(--kn-accent-mid, #276749); outline:none; }
 /* Suspended players in the Move Player search: light-red row tint */
 .kn-ac-item.kn-ac-suspended,
@@ -2976,7 +2934,7 @@ html[data-theme="dark"] .pk-ac-item.pk-ac-suspended:hover, html[data-theme="dark
     position: fixed;
     inset: 0;
     background: var(--ork-scrim);
-    z-index: 10100;
+    z-index: var(--z-modal);
     align-items: center;
     justify-content: center;
     padding: 20px;
@@ -3003,7 +2961,7 @@ html[data-theme="dark"] .pk-ac-item.pk-ac-suspended:hover, html[data-theme="dark
     border-bottom: 1px solid var(--ork-divider);
     background: var(--ork-bg-secondary);
 }
-.kn-emod-header h3 { margin: 0; font-size: var(--ork-font-size-lg); font-weight: 700; color: var(--ork-text); background: transparent; border: none; padding: 0; border-radius: 0; text-shadow: none; }
+.kn-emod-header h3 { margin: 0; font-size: var(--ork-font-size-lg); font-weight: 700; color: var(--ork-text); }
 .kn-emod-close,
 .pk-emod-close,
 .ev-modal-close {
@@ -3014,7 +2972,6 @@ html[data-theme="dark"] .pk-ac-item.pk-ac-suspended:hover, html[data-theme="dark
 .pk-emod-close:hover { background: var(--ork-bg-tertiary); color: var(--ork-text); }
 .kn-emod-body,
 .pk-emod-body { padding: 20px; }
-.kn-emod-hint,
 .pk-emod-hint { font-size: var(--ork-font-size-base); color: var(--ork-text-muted); margin: 0 0 14px 0; }
 .kn-emod-label,
 .pk-emod-label { font-size: var(--ork-font-size-xs); font-weight: 600; color: var(--ork-text-muted); text-transform: uppercase; letter-spacing: 0.04em; display: block; margin-bottom: 5px; }
@@ -3114,7 +3071,7 @@ html[data-theme="dark"] .pk-ac-item.pk-ac-suspended:hover, html[data-theme="dark
     align-items: center;
     gap: 4px;
     background: var(--ork-bg-tertiary);
-    color: var(--ork-text-on-ground);
+    color: var(--ork-text-muted);
     border: 1px solid var(--ork-divider);
     font-size: var(--ork-font-size-2xs);
     font-weight: 700;
@@ -3132,7 +3089,7 @@ html[data-theme="dark"] .pk-ac-item.pk-ac-suspended:hover, html[data-theme="dark
     position: fixed;
     inset: 0;
     background: var(--ork-scrim);
-    z-index: 1100;
+    z-index: var(--z-modal);
     align-items: center;
     justify-content: center;
     padding: 20px;
@@ -3177,11 +3134,11 @@ html[data-theme="dark"] .pk-ac-item.pk-ac-suspended:hover, html[data-theme="dark
 }
 .ork-confirm-cancel:hover { filter: brightness(0.95); }
 .ork-confirm-ok {
-    background: var(--ork-btn-danger-hover-bg); color: var(--ork-text-on-accent);
+    background: var(--ork-btn-danger-bg); color: var(--ork-text-on-accent);
     border: none; border-radius: var(--ork-radius-md); padding: 9px 18px;
     font-size: var(--ork-font-size-base); font-weight: 600; cursor: pointer;
 }
-.ork-confirm-ok:hover { background: var(--ork-btn-danger-strong-hover-bg); }
+.ork-confirm-ok:hover { background: var(--ork-btn-danger-hover-bg); }
 .ork-confirm-ok.ork-confirm-ok-neutral { background: var(--kn-accent, #276749); }
 .ork-confirm-ok.ork-confirm-ok-neutral:hover { background: var(--ork-btn-success-hover-bg); }
 
@@ -3409,7 +3366,7 @@ html[data-theme="dark"] .pk-ac-item.pk-ac-suspended:hover, html[data-theme="dark
 .pk-btn-outline { background: var(--ork-glass); color: var(--ork-text-on-accent) !important; border: 1px solid var(--ork-glass-line-strong); }
 
 /* ---- Stats row ---- */
-.pk-stat-value { font-size: var(--ork-font-size-5xl); font-weight: 700; color: var(--pk-accent, #0891b2); line-height: 1.2; }
+.pk-stat-value { font-size: var(--ork-font-size-5xl); font-weight: 700; color: var(--pk-accent); line-height: 1.2; }
 .pk-stat-sub   { font-size: var(--ork-font-size-xs); font-weight: 600; color: var(--ork-text-secondary); margin-top: 1px; }
 .pk-stat-tip { position: relative; display: inline-block; color: var(--ork-text-hint); cursor: help; margin-left: 3px; vertical-align: middle; }
 .pk-stat-tip:hover { color: var(--ork-text-muted); }
@@ -3449,7 +3406,6 @@ html[data-theme="dark"] .pk-ac-item.pk-ac-suspended:hover, html[data-theme="dark
 }
 .pk-link-list li:last-child { border-bottom: none; }
 .pk-link-icon,
-.ev-link-icon,
 .en-link-icon { width: 18px; text-align: center; color: var(--ork-text-hint); font-size: var(--ork-font-size-sm); flex-shrink: 0; }
 .pk-link-list a,
 .pk-officer-name a { color: var(--pk-accent-mid, #0e7490); text-decoration: none; }
@@ -3472,8 +3428,8 @@ html[data-theme="dark"] .pk-ac-item.pk-ac-suspended:hover, html[data-theme="dark
     gap: 6px;
     flex-shrink: 0;
 }
-.pk-tab-nav li:hover { color: var(--pk-accent, #0891b2); background: var(--ork-bg-tertiary); }
-.pk-tab-nav li.pk-tab-active { color: var(--pk-accent, #0891b2); border-bottom-color: var(--pk-accent, #0891b2); background: var(--ork-card-bg); }
+.pk-tab-nav li:hover { color: var(--pk-accent); background: var(--ork-bg-tertiary); }
+.pk-tab-nav li.pk-tab-active { color: var(--pk-accent); border-bottom-color: var(--pk-accent); background: var(--ork-card-bg); }
 .pk-tab-count,
 .ev-tab-count,
 .en-tab-count { font-size: var(--ork-font-size-xs); color: var(--ork-text-hint); }
@@ -3542,41 +3498,6 @@ html[data-theme="dark"] .pk-ac-item.pk-ac-suspended:hover, html[data-theme="dark
 .pk-page-btn.pk-page-disabled { color: var(--ork-text-hint); cursor: default; pointer-events: none; }
 
 /* ---- Schedule (park days) ---- */
-.pk-schedule-header {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    margin-bottom: 14px;
-    flex-wrap: wrap;
-}
-.pk-map-link {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-size: var(--ork-font-size-base);
-    color: var(--ork-teal-accent);
-    text-decoration: none;
-    padding: 5px 10px;
-    border: 1px solid var(--ork-line-info);
-    border-radius: var(--ork-radius-md);
-    background: var(--ork-alert-info-bg);
-}
-.pk-map-link:hover { background: var(--ork-badge-blue-bg); }
-.pk-directions-panel {
-    background: var(--ork-bg-inset);
-    border: 1px solid var(--ork-border);
-    border-radius: var(--ork-radius-md);
-    padding: 12px 14px;
-    margin-bottom: 14px;
-}
-.pk-directions-panel h5 {
-    font-size: var(--ork-font-size-sm);
-    font-weight: 700;
-    color: var(--ork-text-muted);
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    margin: 0 0 6px 0;
-}
 .pk-schedule-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
@@ -3674,7 +3595,6 @@ html[data-theme="dark"] .pk-ac-item.pk-ac-suspended:hover, html[data-theme="dark
     pointer-events: none;
 }
 .pk-player-search-input:focus { border-color: var(--ork-input-focus); background: var(--ork-card-bg); }
-.pk-hoa-section.pk-search-hidden { display: none; }
 .pk-view-btn {
     padding: 5px 11px;
     font-size: var(--ork-font-size-sm);
@@ -3689,17 +3609,6 @@ html[data-theme="dark"] .pk-ac-item.pk-ac-suspended:hover, html[data-theme="dark
 }
 .pk-view-btn + .pk-view-btn { border-left: 1px solid var(--ork-divider); }
 .pk-view-btn.pk-view-active { background: var(--ork-teal-accent); color: var(--ork-text-on-accent); }
-.pk-alpha-group { margin-bottom: 14px; }
-.pk-alpha-header {
-    font-size: var(--ork-font-size-xs);
-    font-weight: 700;
-    letter-spacing: 0.1em;
-    color: var(--ork-text-hint);
-    text-transform: uppercase;
-    border-bottom: 1px solid var(--ork-divider);
-    padding-bottom: 4px;
-    margin-bottom: 8px;
-}
 .pk-players-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
@@ -3779,7 +3688,6 @@ html[data-theme="dark"] .pk-ac-item.pk-ac-suspended:hover, html[data-theme="dark
     .pk-park-name { font-size: var(--ork-font-size-4xl); }
     .pk-schedule-grid { grid-template-columns: 1fr; }
     .pk-players-grid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
-    .pk-hoa-grid { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); }
 }
 @media (max-width: 600px) {
     /* Players search — expand to full width */
@@ -3985,7 +3893,7 @@ html[data-theme="dark"] .pk-ac-item.pk-ac-suspended:hover, html[data-theme="dark
     position: fixed;
     inset: 0;
     background: var(--ork-scrim);
-    z-index: 10100;
+    z-index: var(--z-modal);
     align-items: center;
     justify-content: center;
     padding: 20px;
@@ -4457,6 +4365,7 @@ html[data-theme="dark"] .ev-badge-blue { background: var(--ork-wash-strong-blue)
     letter-spacing: 0.06em;
     color: var(--ork-text-muted);
     margin: 0 0 10px 0;
+    padding: 0; background: none; border: none;
 }
 .ev-link-list li {
     display: flex;
@@ -4530,7 +4439,7 @@ html[data-theme="dark"] .ev-buy-tickets-btn { background: var(--ork-wash-strong-
     border-bottom: 2px solid transparent;
 }
 .ev-tab-nav li:hover { color: var(--ev-accent); background: var(--ork-bg-tertiary); }
-.ev-tab-active { color: var(--ev-accent); border-bottom-color: var(--ev-accent); font-weight: 600; }
+.ev-tab-nav li.ev-tab-active { color: var(--ev-accent); border-bottom-color: var(--ev-accent); font-weight: 600; }
 .ev-tab-panel { padding: 16px; display: none; }
 .ev-tab-panel.ev-tab-visible { display: block; }
 
@@ -4823,7 +4732,7 @@ html[data-theme="dark"] .ev-buy-tickets-btn { background: var(--ork-wash-strong-
 }
 .ev-modal-btn-cancel:hover { background: var(--ork-btn-secondary-hover-bg); }
 .ev-modal-btn-save {
-    background: var(--ev-accent);
+    background: var(--ork-btn-teal-bg);
     color: var(--ork-text-on-accent);
     border: none;
     border-radius: var(--ork-radius-md);
@@ -4837,7 +4746,6 @@ html[data-theme="dark"] .ev-buy-tickets-btn { background: var(--ork-wash-strong-
 
 /* ---- Event page mobile ---- */
 @media (max-width: 768px) {
-    .ev-hero { margin-bottom: 10px; }
     .ev-hero-content {
         display: grid;
         grid-template-columns: auto 1fr;
@@ -4882,7 +4790,7 @@ html[data-theme="dark"] .ev-buy-tickets-btn { background: var(--ork-wash-strong-
     .ev-stat-card { flex: unset; padding: 8px 6px; }
     .ev-tab-panel { padding: 8px 6px; overflow-x: auto; }
     .ev-tab-nav { margin-bottom: 4px; }
-    .ev-tab-nav li { flex: 1; justify-content: center; padding: 10px 4px; font-size: var(--ork-font-size-lg); }
+    .ev-tab-nav li { flex: 1; justify-content: center; font-size: var(--ork-font-size-lg); }
     .ev-card { padding: 8px; margin-bottom: 4px; }
     .ev-card h4 { margin-bottom: 6px; }
     .ev-detail-row { padding: 3px 0; }
@@ -5506,7 +5414,6 @@ html[data-theme="dark"] .ev-buy-tickets-btn { background: var(--ork-wash-strong-
 .pk-att-toggle:hover { background:var(--ork-bg-tertiary); }
 .pk-att-chevron { transition:transform 0.2s; font-size:var(--ork-font-size-xs); color:var(--ork-text-hint); }
 .pk-att-chevron.pk-att-open { transform:rotate(180deg); }
-.pk-att-qa-wrap { padding:0 0 4px; }
 .pk-att-qa-table { width:100%; border-collapse:collapse; font-size:var(--ork-font-size-base); }
 .pk-att-qa-table th { padding:6px 10px; font-size:var(--ork-font-size-xs); font-weight:600; color:var(--ork-text-muted); text-transform:uppercase; border-bottom:1px solid var(--ork-divider); background:var(--ork-bg-secondary); text-align:left; }
 .pk-att-qa-table td { padding:6px 10px; border-bottom:1px solid var(--ork-divider); vertical-align:middle; }
@@ -5525,7 +5432,6 @@ html[data-theme="dark"] .ev-buy-tickets-btn { background: var(--ork-wash-strong-
     .pk-att-qa-credits { width: 28px; padding: 3px 4px; }
     .pk-att-qa-add { padding: 4px 10px; font-size: var(--ork-font-size-lg); font-weight: 700; }
 }
-.pk-att-search-section { border:1px solid var(--ork-border); border-radius:var(--ork-radius-lg); padding:12px 14px; margin-bottom:12px; }
 .pk-att-section-label { font-size:var(--ork-font-size-xs); font-weight:700; color:var(--ork-text-muted); text-transform:uppercase; letter-spacing:0.05em; margin-bottom:10px; }
 .pk-att-search-row,
 .kn-admin-award-row-fields,
@@ -5536,7 +5442,6 @@ html[data-theme="dark"] .ev-buy-tickets-btn { background: var(--ork-wash-strong-
 .pk-att-field-class select { min-width:130px; }
 .pk-att-field-sm input { width:68px; }
 .pk-att-field-btn { flex-shrink:0; }
-.pk-att-added-section { margin-top:4px; }
 .pk-att-added-list { list-style:none; padding:0; margin:6px 0 0; display:flex; flex-direction:column; gap:4px; }
 .pk-att-added-list li { font-size:var(--ork-font-size-sm); color:var(--ork-status-success); display:flex; align-items:center; gap:6px; }
 .pk-att-added-list li::before { content:'\f058'; font-family:'Font Awesome 7 Free'; font-weight:900; color:var(--ork-success-bright); }
@@ -5570,8 +5475,7 @@ html[data-theme="dark"] .ev-buy-tickets-btn { background: var(--ork-wash-strong-
 .pk-att-save-btn:disabled { opacity:0.4; cursor:default; }
 .pk-att-cancel-btn,
 .kn-edit-officers-btn,
-.pk-edit-officers-btn,
-.pk-edit-details-btn { background:none; border:none; color:var(--ork-text-hint); cursor:pointer; padding:2px 6px; border-radius:var(--ork-radius-sm); font-size:var(--ork-font-size-base); line-height:1; }
+.pk-edit-officers-btn { background:none; border:none; color:var(--ork-text-hint); cursor:pointer; padding:2px 6px; border-radius:var(--ork-radius-sm); font-size:var(--ork-font-size-base); line-height:1; }
 .pk-att-cancel-btn:hover { background:var(--ork-surface-hover); color:var(--ork-text-secondary); }
 .pk-att-inline-select { font-size:var(--ork-font-size-sm); padding:2px 4px; border:1px solid var(--ork-input-border); border-radius:var(--ork-radius-sm); max-width:120px; }
 .pk-att-inline-credits { font-size:var(--ork-font-size-sm); padding:2px 4px; border:1px solid var(--ork-input-border); border-radius:var(--ork-radius-sm); width:52px; }
@@ -5754,7 +5658,7 @@ html:not([data-theme="dark"]) #kn-addpark-overlay .kn-acct-field select:focus { 
 .kn-toggle-btn { padding:5px 14px; font-size:var(--ork-font-size-base); font-weight:600; border:none; cursor:pointer; background:var(--ork-bg-secondary); color:var(--ork-text-muted); transition:all 0.15s; }
 .kn-toggle-btn:first-child { border-right:1px solid var(--ork-divider); }
 .kn-toggle-btn-yes.kn-toggle-active { background:var(--ork-btn-success-bg); color:var(--ork-text-on-accent); }
-.kn-toggle-btn-no.kn-toggle-active { background:var(--ork-btn-danger-hover-bg); color:var(--ork-text-on-accent); }
+.kn-toggle-btn-no.kn-toggle-active { background:var(--ork-btn-danger-bg); color:var(--ork-text-on-accent); }
 .kn-admin-add-award-wrap { margin-top:12px; padding:14px; background:var(--ork-bg-inset); border:1px solid var(--ork-border); border-radius:var(--ork-radius-lg); }
 .kn-admin-add-award-wrap input[type="text"], .kn-admin-add-award-wrap input[type="number"] { background:var(--ork-card-bg); }
 .kn-admin-add-award-title { font-size:var(--ork-font-size-sm); font-weight:700; color:var(--ork-text-secondary); text-transform:uppercase; letter-spacing:0.04em; margin-bottom:10px; }
@@ -5926,7 +5830,6 @@ html[data-theme="dark"] .plr-merge-scope-note { background:var(--ork-wash-blue);
 .pn-award-action-btn.pn-award-print-btn:hover { color:var(--ork-status-warning); }
 .pn-award-action-btn.pn-award-view-btn:hover { color:var(--ork-link); }
 .pn-award-action-btn.pn-award-customize-btn:hover { color:var(--ork-badge-purple-text); }
-.pn-awards-action-col { white-space:nowrap; text-align:right; }
 .pn-award-actions-cell { white-space:nowrap; text-align:right; }
 /* .pn-tabs is overflow:hidden for its rounded corners and this is the last column
    of a right-aligned cell, so the generic centred [data-tip] tooltip loses its
@@ -5990,8 +5893,7 @@ html[data-theme="dark"] .pn-award-action-btn:hover { background:var(--ork-bg-ter
 .pk-schedule-card-edit { position:absolute; top:6px; right:6px; width:22px; height:22px; background:var(--ork-glass-solid); border:1px solid var(--ork-divider); border-radius:50%; display:flex; align-items:center; justify-content:center; cursor:pointer; font-size:var(--ork-font-size-xs); color:var(--ork-text-hint); line-height:1; transition:background 0.15s, color 0.15s, border-color 0.15s; padding:0; }
 .pk-schedule-card-edit:hover { background:var(--ork-alert-info-bg); border-color:var(--ork-input-focus); color:var(--ork-text-info); }
 /* Danger button for delete actions */
-.pk-btn-danger { background:var(--ork-btn-danger-bg); color:var(--ork-text-on-accent); border:none; border-radius:var(--ork-radius-sm); padding:8px 14px; font-size:var(--ork-font-size-base); font-weight:600; cursor:pointer; }
-.pk-btn-danger:hover { background:var(--ork-btn-danger-hover-bg); }
+.pk-btn-danger { border:none; border-radius:var(--ork-radius-sm); padding:8px 14px; font-size:var(--ork-font-size-base); font-weight:600; cursor:pointer; }
 
 /* ============================================================
    Batch 2 Admin Features
@@ -6005,6 +5907,7 @@ html[data-theme="dark"] .pn-award-action-btn:hover { background:var(--ork-bg-ter
 /* ---- Add Note modal (Playernew) ---- */
 #pn-addnote-overlay .pn-modal-box { width:480px; max-width:calc(100vw - 40px); }
 .pn-addnote-date-row { display:flex; gap:12px; }
+@media (max-width: 600px) { .pn-addnote-date-row { flex-direction:column; gap:0; } }
 .pn-notes-infobox { display:flex; gap:12px; align-items:flex-start; background:var(--ork-alert-info-bg); border:1px solid var(--ork-line-info); border-radius:var(--ork-radius-lg); padding:14px 16px; margin-bottom:16px; font-size:var(--ork-font-size-base); color:var(--ork-blue-primary); line-height:1.5; }
 .pn-notes-infobox-icon { color:var(--ork-blue-link); font-size:var(--ork-font-size-xl); flex-shrink:0; margin-top:1px; }
 .pn-notes-infobox a { color:var(--ork-link); font-weight:600; }
@@ -6032,7 +5935,6 @@ html[data-theme="dark"] .pn-award-action-btn:hover { background:var(--ork-bg-ter
 #pn-reconcile-table th, #pn-reconcile-table td { padding:8px 12px; }
 
 /* ---- Edit Park Details button + modal (Parknew) ---- */
-.pk-edit-details-btn:hover { color:var(--ork-teal-accent); background:var(--ork-alert-info-bg); }
 #pk-admin-overlay .kn-modal-close-btn,
 #kn-moveplayer-overlay .kn-modal-close-btn,
 #kn-claimpark-overlay .kn-modal-close-btn,
@@ -6258,9 +6160,6 @@ html[data-theme="dark"] .pn-award-action-btn:hover { background:var(--ork-bg-ter
 
 /* ---- Modal responsive rules ---- */
 @media (max-width: 480px) {
-    /* Attendance modal: stack date + credits vertically */
-    .pk-att-header-fields { flex-direction: column; gap: 8px; }
-    .pk-att-hfield-sm input { width: 100%; }
     /* Add Player modal: stack side-by-side field rows */
     .plr-field-row { flex-direction: column; }
     /* Park admin modal: stack two-col fields */
@@ -6322,7 +6221,6 @@ table.dataTable.pk-recs-table { width: 100% !important; }
 .pk-rec-row[data-snoozed="1"] .pk-rec-snoozed { display: inline-block; }
 .pk-rec-snoozed[data-tip] { position: relative; }
 .pk-rec-snoozed[data-tip]:hover::after { content: attr(data-tip); position: absolute; left: 0; top: calc(100% + 4px); white-space: normal; width: 240px; background: var(--ork-bg-dark); color: var(--ork-text-on-accent); font-size: var(--ork-font-size-xs); padding: 6px 8px; border-radius: var(--ork-radius-sm); z-index: 50; }
-.kn-rec-header-row { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:10px; }
 .kn-rec-header-left { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
 .kn-rec-header-action { flex-shrink:0; }
 .kn-bulk-actions-row { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px; }
@@ -6336,8 +6234,6 @@ table.dataTable.pk-recs-table { width: 100% !important; }
 .kn-bulk-btn.kn-bulk-confirm { background:var(--ork-badge-gold-bg); border-color:var(--ork-text-warn); color:var(--ork-badge-gold-text); }
 .kn-rec-filter-bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; } /* legacy — kept for park page */
 .pk-rec-addcourt-btn:hover { background:var(--ork-alert-info-bg); border-color:var(--ork-alert-info-border); color:var(--ork-status-info); }
-.pk-rec-addcourt-btn.pk-rec-oncourt { background:var(--ork-alert-info-bg); border-color:var(--ork-link); color:var(--ork-badge-blue-text); font-weight:600; }
-.pk-rec-addcourt-btn.pk-rec-oncourt:hover { background:var(--ork-badge-blue-bg); border-color:var(--ork-link); color:var(--ork-badge-blue-text); }
 
 .kn-rec-export-btns { display:flex; gap:6px; margin-left:auto; }
 .kn-rec-export-btn { padding:4px 10px; border-radius:var(--ork-radius-md); border:1.5px solid var(--ork-input-border); background:var(--ork-card-bg); color:var(--ork-text-secondary); font-size:var(--ork-font-size-sm); font-weight:600; cursor:pointer; transition:background 0.15s,color 0.15s,border-color 0.15s; white-space:nowrap; }
@@ -6390,8 +6286,6 @@ table.dataTable.pk-recs-table { width: 100% !important; }
 }
 .pk-deleted-recs-body { padding: 4px 14px 14px; border-top: 1px solid var(--ork-divider); }
 .pk-deleted-recs-loading, .pk-deleted-recs-empty, .pk-deleted-recs-no-match { padding: 14px; text-align: center; color: var(--ork-text-muted); font-size: var(--ork-font-size-base); }
-.pk-deleted-recs-search-wrap { position: relative; max-width: 320px; margin: 10px 0; }
-.pk-deleted-recs-search-wrap i { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--ork-text-muted); font-size: var(--ork-font-size-base); pointer-events: none; }
 .pk-deleted-recs-search { width: 100%; padding: 7px 10px 7px 32px; border: 1px solid var(--ork-border); border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-base); color: var(--ork-text); background: var(--ork-card-bg); box-sizing: border-box; outline: none; transition: border-color 0.15s; }
 .pk-deleted-recs-search:focus { border-color: var(--ork-input-focus); }
 .pk-deleted-recs-table-wrap { overflow-x: auto; }
@@ -6437,10 +6331,6 @@ html[data-theme="dark"] .pk-deleted-recs-table .pk-closed-act:hover { color: var
 }
 
 /* ---- Tournament table delete button ---- */
-.kn-tournament-del-btn { background:none; border:none; color:var(--ork-text-hint); font-size:var(--ork-font-size-xl); line-height:1; cursor:pointer; padding:2px 6px; border-radius:var(--ork-radius-sm); transition:color 0.15s,background 0.15s; }
-.kn-tournament-del-btn:hover { color:var(--ork-status-danger); background:var(--ork-bg-danger-soft); }
-.kn-tournament-del-btn.kn-del-confirm { color:var(--ork-status-danger); font-size:var(--ork-font-size-xs); font-weight:700; background:var(--ork-bg-danger-soft); border:1px solid var(--ork-alert-danger-border); padding:2px 6px; white-space:nowrap; }
-#kn-tournaments-table .kn-col-actions { width:36px; text-align:center; padding:4px 2px; }
 #kn-addtournament-overlay .kn-modal-close-btn:hover,
 #pk-addtournament-overlay .pk-modal-close-btn:hover { color:var(--ork-text); }
 #kn-addtournament-overlay .kn-modal-body,
@@ -6473,18 +6363,13 @@ html[data-theme="dark"] .pk-deleted-recs-table .pk-closed-act:hover { color: var
 .adm-wrap { max-width: 960px; margin: 0 auto; padding: 20px 16px; }
 
 /* Page header */
-.adm-page-header { margin-bottom: 20px; }
 .adm-breadcrumb { font-size: var(--ork-font-size-base); color: var(--ork-text-muted); margin-bottom: 8px; }
 .adm-breadcrumb a { color: var(--ork-link-bright); text-decoration: none; }
 .adm-breadcrumb a:hover { text-decoration: underline; }
 .adm-sep { margin: 0 6px; opacity: 0.5; }
-.adm-page-title { font-size: var(--ork-font-size-4xl); font-weight: 700; color: var(--ork-text-strong); margin: 0; display: flex; align-items: center; gap: 10px; }
-.adm-page-title i { color: var(--ork-text-muted); font-size: var(--ork-font-size-2xl); }
 
 /* Alerts */
 .adm-alert { padding: 12px 16px; border-radius: var(--ork-radius-lg); font-size: var(--ork-font-size-md); margin-bottom: 18px; font-weight: 500; }
-.adm-alert-error { background: var(--ork-badge-red-bg); color: var(--ork-badge-red-text); border: 1px solid var(--ork-alert-danger-border); }
-.adm-alert-success { background: var(--ork-badge-green-bg); color: var(--ork-badge-green-text); border: 1px solid var(--ork-badge-green-text); }
 
 /* Card */
 .adm-card { background: var(--ork-card-bg); border: 1px solid var(--ork-border); border-radius: var(--ork-radius-xl); box-shadow: var(--ork-shadow-card); overflow: hidden; margin-bottom: 24px; }
@@ -6505,12 +6390,9 @@ html[data-theme="dark"] .pk-deleted-recs-table .pk-closed-act:hover { color: var
 .adm-table tbody tr:hover { background: var(--ork-bg-secondary); }
 .adm-table tbody td { padding: 8px 14px; vertical-align: middle; }
 .adm-th-center, .adm-td-center { text-align: center !important; }
-.adm-row-retired { opacity: 0.55; }
-.adm-row-retired td:first-child::after { content: ' (Retired)'; font-size: var(--ork-font-size-xs); color: var(--ork-text-hint); }
 
 /* Form inputs */
 .adm-input { padding: 6px 10px; border: 1.5px solid var(--ork-input-border); border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-base); color: var(--ork-text); background: var(--ork-input-bg); width: 100%; box-sizing: border-box; }
-.adm-input-abbr { width: 60px; text-align: center; text-transform: uppercase; }
 .adm-select { padding: 6px 10px; border: 1.5px solid var(--ork-input-border); border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-base); color: var(--ork-text); background: var(--ork-input-bg); cursor: pointer; width: 100%; box-sizing: border-box; }
 .adm-select:focus { outline: none; border-color: var(--ork-alert-info-border); }
 /* The third member of the .adm-input / .adm-select pair. Written here rather than
@@ -6520,17 +6402,8 @@ html[data-theme="dark"] .pk-deleted-recs-table .pk-closed-act:hover { color: var
 .adm-textarea { padding: 6px 10px; border: 1.5px solid var(--ork-input-border); border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-base); color: var(--ork-text); background: var(--ork-input-bg); width: 100%; box-sizing: border-box; font-family: inherit; line-height: 1.5; resize: vertical; }
 .adm-textarea:focus { outline: none; border-color: var(--ork-alert-info-border); box-shadow: var(--ork-shadow-focus-wide); }
 .adm-toggle input[type=checkbox] { position: absolute; opacity: 0; width: 0; height: 0; }
-.adm-toggle-track { display: inline-block; width: 34px; height: 18px; border-radius: var(--ork-radius-pill); background: var(--ork-bg-tertiary); transition: background 0.2s; flex-shrink: 0; position: relative; }
-.adm-toggle-track::after { content: ''; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--ork-toggle-knob); box-shadow: var(--ork-shadow-knob); transition: transform 0.2s; }
-.adm-toggle input:checked + .adm-toggle-track { background: var(--ork-toggle-on); }
-.adm-toggle input:checked + .adm-toggle-track::after { transform: translateX(16px); }
-
-/* Icon button */
-.adm-icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: var(--ork-radius-md); color: var(--ork-text-muted); text-decoration: none; transition: background 0.15s, color 0.15s; }
-.adm-icon-btn:hover { background: var(--ork-btn-secondary-hover-bg); color: var(--ork-text); }
 
 /* Footer / buttons */
-.adm-form-footer { padding: 14px 20px; border-top: 1px solid var(--ork-divider); display: flex; align-items: center; justify-content: space-between; background: var(--ork-bg-secondary); }
 .adm-btn { display: inline-flex; align-items: center; gap: 7px; padding: 8px 18px; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-base); font-weight: 600; text-decoration: none; cursor: pointer; border: none; transition: opacity 0.15s; white-space: nowrap; }
 /* An author `display` rule beats the UA's `[hidden] { display: none }`, so setting the
    hidden attribute on an .adm-btn did nothing at all — the button stayed on screen.
@@ -6660,13 +6533,13 @@ html[data-theme="dark"] .cp-guide-callout-icon { background: var(--ork-wash-stro
 .cp-guide-callout-btn {
     flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px;
     padding: 8px 14px; border-radius: var(--ork-radius-lg); font-size: var(--ork-font-size-base); font-weight: 700;
-    background: var(--ork-btn-bright-hover-bg); color: var(--ork-text-on-accent); white-space: nowrap;
+    background: var(--ork-btn-bright-bg); color: var(--ork-text-on-accent); white-space: nowrap;
 }
 .cp-guide-callout:hover .cp-guide-callout-btn { background: var(--ork-btn-primary-hover-bg); }
 @media (max-width: 600px) {
     .cp-guide-callout { flex-wrap: wrap; padding: 14px; }
     .cp-guide-callout-text { flex-basis: calc(100% - 60px); }
-    .cp-guide-callout-btn { width: 100%; justify-content: center; min-height: 44px; }
+    .cp-guide-callout-btn { width: 100%; box-sizing: border-box; justify-content: center; min-height: 44px; }
 }
 
 /* Dashboard layout */
@@ -6676,7 +6549,7 @@ html[data-theme="dark"] .cp-guide-callout-icon { background: var(--ork-wash-stro
 .cp-section { margin-bottom: 24px; }
 .cp-section-title {
     font-size: var(--ork-font-size-xs); font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em;
-    color: var(--ork-text-on-ground); margin-bottom: 10px; display: flex; align-items: center; gap: 8px;
+    color: var(--ork-text-muted); margin-bottom: 10px; display: flex; align-items: center; gap: 8px;
 }
 .cp-section-title::after { content: ''; flex: 1; height: 1px; background: var(--ork-border); }
 .cp-action-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
@@ -6697,10 +6570,8 @@ html[data-theme="dark"] .cp-guide-callout-icon { background: var(--ork-wash-stro
 }
 .cp-action-icon-blue  { background: var(--ork-alert-info-bg); color: var(--ork-blue-link); }
 .cp-action-icon-green { background: var(--ork-alert-success-bg); color: var(--ork-status-success); }
-.cp-action-icon-orange { background: var(--ork-alert-warning-bg); color: var(--ork-text-warn); }
 .cp-action-icon-purple { background: var(--ork-badge-purple-bg); color: var(--ork-badge-purple-text); }
 .cp-action-icon-red { background: var(--ork-bg-danger-soft); color: var(--ork-status-danger); }
-.cp-action-icon-gray { background: var(--ork-bg-tertiary); color: var(--ork-text-secondary); }
 .cp-action-label { font-size: var(--ork-font-size-base); font-weight: 600; color: var(--ork-text); line-height: 1.3; width: 100%; text-align: left; }
 .cp-action-desc { font-size: var(--ork-font-size-xs); color: var(--ork-text-muted); margin-top: 3px; line-height: 1.4; width: 100%; text-align: left; }
 
@@ -6744,9 +6615,9 @@ html[data-theme="dark"] .cp-guide-callout-icon { background: var(--ork-wash-stro
     .pn-card { margin-bottom: 4px; }
     .pn-layout { gap: 10px; }
     .award-btn-prefix { display: none; }
-    .cp-layout { grid-template-columns: 1fr; }
-    .cp-hero-stats { width: 100%; justify-content: flex-start; border-top: 1px solid var(--ork-glass-line); padding-top: 14px; margin-top: 4px; }
-    .cp-action-grid { grid-template-columns: repeat(2, 1fr); }
+    .cp-layout { grid-template-columns: minmax(0, 1fr); }
+    .cp-hero-stats { width: 100%; flex-wrap: wrap; justify-content: flex-start; border-top: 1px solid var(--ork-glass-line); padding-top: 14px; margin-top: 4px; }
+    .cp-action-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 /* =============================================
@@ -6928,9 +6799,6 @@ html[data-theme="dark"] .aw-pick-item.aw-active {
    Fixes for hardcoded colors missed in initial pass
    ===================================================== */
 
-/* Stat card number colors (unreadable dark blue on dark bg) */
-html[data-theme="dark"] .pk-stat-number { color: var(--ork-link-bright); }
-
 /* Award type toggle (Awards / Officer Titles) */
 html[data-theme="dark"] .pk-award-type-btn,
 html[data-theme="dark"] .pk-officer-chip,
@@ -7048,15 +6916,13 @@ html[data-theme="dark"] .pk-emod-feedback { background: var(--ork-wash-red); }
 
 /* Editable modal inputs (kn-emod-input) */
 html[data-theme="dark"] .kn-emod-input,
-html[data-theme="dark"] .pk-emod-input,
-html[data-theme="dark"] .pn-emod-input {
+html[data-theme="dark"] .pk-emod-input {
   background: var(--ork-input-bg);
   border-color: var(--ork-input-border);
 }
 
 /* Dues/life badge */
-html[data-theme="dark"] .pn-dues-life,
-html[data-theme="dark"] .pn-dues-current {
+html[data-theme="dark"] .pn-dues-life {
   background: var(--ork-badge-green-bg);
   color: var(--ork-badge-green-text);
 }
@@ -7183,9 +7049,6 @@ html[data-theme="dark"] .fc-button-primary.fc-button-active {
 /* =====================================================
    DARK MODE — Reports group cards
    ===================================================== */
-html[data-theme="dark"] .kn-report-group h5 {
-  padding: 0 0 6px 0 !important;
-}
 html[data-theme="dark"] .kn-rec-filter-btn:hover,
 html[data-theme="dark"] .pk-closed-filter-btn:hover {
   border-color: var(--ork-link-bright);
@@ -7227,6 +7090,12 @@ html[data-theme="dark"] .pk-btn-white {
   background: var(--ork-glass-solid);
   color: hsl(var(--kn-hue, 145), var(--kn-sat, 40%), 16%);
   border: none;
+}
+/* In the banner of a player or event the white button stays white, or it melts into the band. */
+html[data-theme="dark"] .pn-hero:not(.pn-hero-has-banner) .pn-hero-actions .pn-btn-white,
+html[data-theme="dark"] .ev-hero:not(.ev-hero-has-banner) .ev-hero-actions .ev-btn-white {
+  background: var(--ork-glass-solid);
+  color: var(--ork-tip-text);
 }
 
 /* =====================================================
@@ -7286,10 +7155,6 @@ html[data-theme="dark"] .kn-tab-nav li:hover {
 html[data-theme="dark"] .kn-tab-nav li.kn-tab-active {
   color: hsl(var(--kn-hue), var(--kn-sat), var(--ork-accent-lightness));
   border-bottom-color: hsl(var(--kn-hue), var(--kn-sat), var(--ork-accent-lightness));
-}
-html[data-theme="dark"] .kn-filter-toggle,
-html[data-theme="dark"] .pk-filter-toggle {
-  color: var(--ork-text-muted);
 }
 html[data-theme="dark"] .kn-view-btn.kn-view-active,
 html[data-theme="dark"] .kn-players-toolbar .kn-view-btn.kn-view-active,
@@ -7559,8 +7424,6 @@ html[data-theme="dark"] .kn-admin-alias-item:hover { background: var(--ork-bg-te
 /* =====================================================
    DARK MODE — Park About / Directions / Schedule cards
    ===================================================== */
-html[data-theme="dark"] .pk-directions-panel { background: var(--ork-bg-tertiary); }
-html[data-theme="dark"] .pk-directions-panel h5 { background: transparent; border: none; padding: 0; border-radius: 0; }
 html[data-theme="dark"] .pk-schedule-icon,
 html[data-theme="dark"] .pk-schedule-purpose,
 html[data-theme="dark"] .pk-player-avatar,
@@ -7577,8 +7440,6 @@ html[data-theme="dark"] .pk-schedule-online-badge { border-color: var(--ork-line
 html[data-theme="dark"] .pk-schedule-map-link { color: var(--ork-link); }
 html[data-theme="dark"] .pk-schedule-card-del { background: var(--ork-bg-secondary); border-color: var(--ork-border); color: var(--ork-text-muted); }
 html[data-theme="dark"] .pk-schedule-card-del:hover { background: var(--ork-wash-red); border-color: var(--ork-alert-danger-border); color: var(--ork-status-danger); }
-html[data-theme="dark"] .pk-map-link { color: var(--ork-link); }
-html[data-theme="dark"] .pk-map-link:hover { background: var(--ork-bg-secondary); }
 
 /* =====================================================
    DARK MODE — Park Player Cards (pk-player-card)
@@ -7763,7 +7624,7 @@ html[data-theme="dark"] #ev-attendance-table_wrapper .dataTables_paginate .pagin
 html[data-theme="dark"] .pn-tab-panel .dataTables_paginate .paginate_button.current {
   background: var(--ork-btn-primary-bg) !important;
   color: var(--ork-text-on-accent) !important;
-  border-color: var(--ork-btn-bright-hover-bg) !important;
+  border-color: var(--ork-btn-bright-bg) !important;
 }
 
 /* ── Player-profile DataTables controls (unified sort/length/search/CSV) ── */
@@ -7790,7 +7651,7 @@ html[data-theme="dark"] .pn-tab-panel .dataTables_paginate .paginate_button.curr
   border-radius: var(--ork-radius-md);
   padding: 4px 8px;
 }
-.pn-tab-panel .pn-dt-csv-btn {
+.pn-tab-panel div.dt-buttons > .pn-dt-csv-btn {
   background: var(--ork-bg-navy);
   color: var(--ork-text-on-accent);
   border: 1px solid var(--ork-bg-navy);
@@ -7800,7 +7661,7 @@ html[data-theme="dark"] .pn-tab-panel .dataTables_paginate .paginate_button.curr
   font-weight: 600;
   cursor: pointer;
 }
-.pn-tab-panel .pn-dt-csv-btn:hover { background: var(--ork-btn-primary-bg); border-color: var(--ork-btn-primary-bg); }
+.pn-tab-panel div.dt-buttons > .pn-dt-csv-btn:hover { background: var(--ork-btn-primary-bg); border-color: var(--ork-btn-primary-bg); }
 .pn-tab-panel .pn-dt-csv-btn i { margin-right: 5px; }
 html[data-theme="dark"] .pn-tab-panel .dataTables_info,
 html[data-theme="dark"] .pn-tab-panel .dataTables_filter label,
@@ -7827,15 +7688,9 @@ html[data-theme="dark"] .ev-icon-btn:hover {
   background: var(--ork-bg-tertiary);
   border-color: var(--ork-text-muted);
 }
-html[data-theme="dark"] .ev-btn-outline {
-  background: var(--ork-glass);
-  color: var(--ork-text-on-accent);
-  border: 1px solid var(--ork-glass-line-strong);
-}
 html[data-theme="dark"] .ev-checkin-btn.ev-checkin-done,
 html[data-theme="dark"] .ev-checkin-btn:disabled,
-html[data-theme="dark"] .adm-count,
-html[data-theme="dark"] .cp-action-icon-gray {
+html[data-theme="dark"] .adm-count {
   background: var(--ork-bg-tertiary);
   color: var(--ork-text-muted);
 }
@@ -7925,10 +7780,6 @@ html[data-theme="dark"] .ev-modal-btn-delete:hover:not(:disabled) {
 }
 
 /* Image upload modal */
-html[data-theme="dark"] .ev-img-modal {
-  background: var(--ork-card-bg);
-}
-html[data-theme="dark"] .ev-img-close-btn { color: var(--ork-text-muted); }
 html[data-theme="dark"] .ev-upload-area {
   border-color: var(--ork-border);
   color: var(--ork-text-secondary);
@@ -7937,8 +7788,6 @@ html[data-theme="dark"] .ev-upload-area:hover {
   border-color: var(--ork-link);
   background: var(--ork-wash-blue);
 }
-html[data-theme="dark"] .ev-upload-area small { color: var(--ork-text-muted); }
-html[data-theme="dark"] .ev-upload-icon { color: var(--ork-text-muted); }
 html[data-theme="dark"] .ev-img-form-error {
   background: var(--ork-alert-danger-bg);
   border-color: var(--ork-alert-danger-border);
@@ -8221,10 +8070,6 @@ html[data-theme="dark"] .flatpickr-time .numInputWrapper span.arrowDown:after {
   border-bottom-color: var(--ork-text-secondary);
   border-top-color: var(--ork-text-secondary);
 }
-html[data-theme="dark"] .ev-fp-title {
-  background: var(--ork-btn-primary-bg);
-  color: var(--ork-text-on-accent);
-}
 
 /* =====================================================
    DARK MODE — Event mobile breakpoint fixes
@@ -8343,7 +8188,6 @@ html[data-theme="dark"] .cp-section-title { color: var(--ork-text-secondary); }
 
 /* Action cards */
 html[data-theme="dark"] .cp-action-card:hover { background: var(--ork-bg-tertiary); border-color: var(--ork-alert-info-border); }
-html[data-theme="dark"] .cp-action-icon-orange { background: var(--ork-wash-orange); color: var(--ork-badge-orange-text); }
 html[data-theme="dark"] .cp-action-icon-purple { background: var(--ork-wash-purple); }
 
 /* Kingdom overview table */
@@ -8491,10 +8335,6 @@ a.kn-prinz-head:hover .kn-prinz-extlink {
 }
 
 /* ---------- DARK MODE ---------- */
-html[data-theme="dark"] #kn-prinz-tile-sections::before,
-html[data-theme="dark"] #kn-prinz-tables::before {
-    color: var(--ork-text-muted);
-}
 html[data-theme="dark"] .kn-prinz-heraldry {
     background: var(--ork-bg-tertiary);
 }
@@ -8572,7 +8412,7 @@ html[data-theme="dark"] .ev-draft-banner { border-color: var(--ork-alert-warning
 .ev-rsvp-rsvp-interested { background: var(--ork-badge-gold-bg); border-color: var(--ork-alert-warning-border); color: var(--ork-badge-gold-text); }
 .ev-rsvp-rsvp-interested:hover { background: color-mix(in srgb, var(--ork-star) 18%, var(--ork-badge-gold-bg)); }
 .ev-rsvp-counts {
-    display: inline-block; font-size: var(--ork-font-size-2xs); color: var(--ork-text-hint); margin-left: 6px;
+    margin-left: 6px;
     vertical-align: middle;
 }
 .ev-rsvp-count-going { color: var(--ork-badge-green-text); font-weight: 600; }
@@ -8602,8 +8442,6 @@ html[data-theme="dark"] .ev-rsvp-menu-item:hover:not([disabled]) { background: v
 /* Map view popover */
 .ev-map-popover { font-family: inherit; font-size: var(--ork-font-size-sm); line-height: 1.45; min-width: 232px; max-width: 280px; padding: 14px 16px 12px; color: var(--ork-text); }
 .ev-map-popover-name { display: block; margin-bottom: 4px; flex: 0 1 auto; font-size: var(--ork-font-size-lg); font-weight: 700; color: var(--ork-blue-primary); text-decoration: none; letter-spacing: -0.01em; line-height: 1.25; overflow-wrap: anywhere; }
-.ev-map-popover-name:hover { text-decoration: underline; }
-.ev-map-popover-meta { color: var(--ork-text-muted); font-size: var(--ork-font-size-xs); margin-bottom: 6px; }
 .ev-map-popover-rsvp { margin-top: 6px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 28px; }
 
 /* Generic data-tip CSS tooltip (light, dark-mode aware) */
@@ -9048,7 +8886,7 @@ html[data-theme="dark"] .pk-emod-input::placeholder {
     position: fixed;
     inset: 0;
     background: var(--ork-scrim);
-    z-index: 1100;
+    z-index: var(--z-modal);
     align-items: center;
     justify-content: center;
     padding: 20px;
@@ -9343,20 +9181,13 @@ html[data-theme="dark"] .un-banner-position-wrap { border-color: var(--ork-borde
 .pk-upload-area small,
 .kn-upload-area small,
 .un-upload-area small { font-size: var(--ork-font-size-sm); color: var(--ork-text-hint); }
-.pk-img-step-actions,
-.kn-img-step-actions,
 .ev-img-step-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px; }
-.pk-crop-wrap,
-.kn-crop-wrap,
 .ev-crop-wrap { overflow: auto; max-height: 360px; display: flex; justify-content: center; }
 .pk-img-form-error,
 .kn-img-form-error,
 .pn-img-form-error,
 .un-img-form-error,
 .ev-img-form-error { background: var(--ork-alert-danger-bg); border: 1px solid var(--ork-line-danger); color: var(--ork-status-danger); padding: 8px 12px; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-base); margin-top: 8px; }
-.pk-fp-title,
-.kn-fp-title,
-.pn-fp-title,
 .ev-fp-title { background: var(--ork-accent); color: var(--ork-text-on-accent); font-size: var(--ork-font-size-sm); font-weight: 700; padding: 6px 12px; text-align: center; letter-spacing: .04em; }
 /* I1 fix: .pk-btn-outline inside modal gets light-bg override so white text is visible */
 .pk-img-modal .pk-btn-outline,
@@ -9373,9 +9204,6 @@ html[data-theme="dark"] .un-upload-area { background: var(--ork-bg-secondary); }
 html[data-theme="dark"] .pk-upload-area:hover,
 html[data-theme="dark"] .kn-upload-area:hover,
 html[data-theme="dark"] .un-upload-area:hover { border-color: var(--ork-link); background: var(--ork-bg-tertiary); }
-html[data-theme="dark"] .pk-fp-title,
-html[data-theme="dark"] .kn-fp-title,
-html[data-theme="dark"] .pn-fp-title { background: var(--ork-bg-navy); color: var(--ork-link-bright); }
 html[data-theme="dark"] .pk-img-modal .pk-btn-outline,
 html[data-theme="dark"] .kn-img-modal .kn-btn-outline,
 html[data-theme="dark"] .pn-img-modal .pn-btn-outline,
@@ -9508,9 +9336,9 @@ html[data-theme="dark"] .un-btn-danger:hover {
 .banner-confirm-ok {
     background: var(--ork-btn-danger-bg);
     color: var(--ork-text-on-accent);
-    border-color: var(--ork-btn-danger-hover-bg);
+    border-color: var(--ork-btn-danger-bg);
 }
-.banner-confirm-ok:hover { background: var(--ork-btn-danger-hover-bg); border-color: var(--ork-btn-danger-strong-hover-bg); }
+.banner-confirm-ok:hover { background: var(--ork-btn-danger-hover-bg); border-color: var(--ork-btn-danger-hover-bg); }
 .banner-confirm-ok:focus,
 .banner-confirm-cancel:focus { outline: 2px solid var(--ork-focus-ring); outline-offset: 2px; }
 
@@ -10259,7 +10087,7 @@ html[data-theme="dark"] #pn-recovery-overlay .pn-recovery-qr { border-color: #ff
 html[data-theme="dark"] .ev-fp-title { background: var(--ork-bg-navy); color: var(--ork-link-bright); }
 .ev-img-overlay {
     display: none; position: fixed; inset: 0; background: var(--ork-scrim);
-    z-index: 1500; align-items: center; justify-content: center;
+    z-index: var(--z-modal); align-items: center; justify-content: center;
 }
 .ev-img-overlay.ev-open { display: flex; }
 .ev-img-modal {

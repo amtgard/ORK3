@@ -25,8 +25,6 @@ html[data-theme="dark"] .pk-btn-secondary,
 html[data-theme="dark"] .ev-btn-secondary,
 html[data-theme="dark"] .en-btn-secondary,
 html[data-theme="dark"] .pn-btn-white,
-html[data-theme="dark"] .kn-btn-white,
-html[data-theme="dark"] .pk-btn-white,
 html[data-theme="dark"] .ev-btn-white,
 html[data-theme="dark"] .en-btn-white {
   background: var(--ork-bg-secondary);
@@ -641,14 +639,6 @@ html {
     height: 100%;
 }
 body {
-    /* min-height, NOT height: overflow-x:hidden above forces overflow-y from
-       visible to auto, so a body capped at 100% becomes its own scroll
-       container and the page shows two scrollbars (body's plus the html
-       element's). Letting the body grow with its content keeps the single
-       viewport scrollbar. */
-    min-height: 100%;
-}
-body {
     min-height: 100%;
     max-width: 100%;
     /* clip (NOT hidden): clips sideways overflow without turning body into a
@@ -664,7 +654,7 @@ body {
     */
     font-family: "Open Sans", Helvetica, Arial, sans-serif;
     font-size: var(--ork-font-size-lg);
-    color: var(--ork-text-on-ground);
+    color: var(--ork-text-muted);
     background-color: var(--ork-bg);
     padding-top: 48px; /* clear the fixed navbar (#newmenu height: 48px) */
     scrollbar-gutter: stable;
@@ -678,7 +668,7 @@ body {
 h1,h2,h3,h4,h5,h6 {
     font-family: "Open Sans", Helvetica, Arial, sans-serif;
     font-weight: bold;
-    color: var(--ork-text-on-ground);
+    color: var(--ork-text-muted);
     text-shadow: 0px 2px 3px var(--ork-card-bg);
     padding: 3px;
     border-radius: var(--ork-radius-xs);
@@ -686,6 +676,18 @@ h1,h2,h3,h4,h5,h6 {
     margin: 0px 0px 12px 0px;
     border: 1px solid var(--ork-input-border);
 }
+/* Icon above the text of an empty or loading panel. width: Font Awesome gives icons
+   a fixed one, which leaves them at the left edge. */
+i.ork-empty-icon {
+    display: block;
+    width: auto;
+    margin-bottom: 10px;
+    font-size: var(--ork-font-size-5xl);
+    text-align: center;
+    opacity: 0.4;
+}
+/* The browser's own placeholder grey is too dark to read on a dark field. */
+:where(html[data-theme="dark"]) ::placeholder { color: var(--ork-text-muted); opacity: 1; }
 p {
     margin: 0px 0px 12px 0px;
     text-align: justify;
@@ -1016,7 +1018,7 @@ a:hover {
     /* 25bc */
     float: right;
     padding-left: 30px;
-    color: var(--ork-text-on-ground);
+    color: var(--ork-text-muted);
 }
 .info-container h3:hover:after {
     color: var(--ork-text-strong);
@@ -1031,7 +1033,7 @@ a:hover {
 .information-table th {
     text-align: left;
     padding: 2px 10px 2px 2px;
-    color: var(--ork-text-on-ground);
+    color: var(--ork-text-muted);
     text-shadow: 0px 2px 3px var(--ork-card-bg);
     background-color: var(--ork-bg-tertiary);
     font-family: "Open Sans", Helvetica, Arial, sans-serif;
@@ -1230,7 +1232,7 @@ html[data-theme="dark"] .unimplemented .information-table th {
     overflow: auto;
 }
 .gm-style-iw b a {
-    color: var(--ork-btn-bright-hover-bg);
+    color: var(--ork-btn-bright-bg);
 }
 #directions-container img, .gm-style-iw img {
     max-width: 64px;
@@ -1514,7 +1516,7 @@ table.tablesorter tbody tr.normal-row td {
     position: fixed;
     inset: 0;
     background: var(--ork-scrim-strong);
-    z-index: 9999;
+    z-index: var(--z-modal);
     cursor: zoom-out;
 }
 #ork-lightbox img {
@@ -1943,7 +1945,6 @@ html[data-theme="dark"] .sr-results-title i {
 }
 html[data-theme="dark"] .sr-results-count,
 html[data-theme="dark"] .sr-badge-inactive,
-html[data-theme="dark"] .rn-tag,
 html[data-theme="dark"] .se-date-past {
   background: var(--ork-bg-tertiary);
   color: var(--ork-text-muted);

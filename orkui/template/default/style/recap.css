@@ -17,9 +17,9 @@
 .recap-section h2 .recap-section-icon { width: 1.6em; height: 1.6em; display: inline-flex;
     align-items: center; justify-content: center; border-radius: 50%; background: var(--ork-badge-gold-bg);
     color: var(--ork-badge-gold-text); font-size: 0.78em; flex-shrink: 0; }
-.recap-root .recap-muted { color: var(--ork-text-on-ground); font-size: 0.9em; }
+.recap-root .recap-muted { color: var(--ork-text-muted); font-size: 0.9em; }
 .recap-section details { margin-top: 0.7em; padding-top: 0.4em; border-top: 1px dashed var(--ork-divider); }
-.recap-section details summary { cursor: pointer; color: var(--ork-text-on-ground); font-size: 0.88em;
+.recap-section details summary { cursor: pointer; color: var(--ork-text-muted); font-size: 0.88em;
     padding: 0.2em 0; user-select: none; list-style: none; }
 .recap-section details summary::-webkit-details-marker { display: none; }
 .recap-section details summary::before { content: '▸ '; color: var(--ork-star); font-size: 0.9em; }

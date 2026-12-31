@@ -84,7 +84,7 @@ if ($kingdom_id && !empty($knights)) {
 .be-empty-state {
 	text-align: center;
 	padding: 60px 20px;
-	color: var(--ork-text-on-ground);
+	color: var(--ork-text-muted);
 }
 .be-empty-state i {
 	font-size: 48px;
@@ -98,7 +98,7 @@ if ($kingdom_id && !empty($knights)) {
 	padding: 0 !important;
 	border-radius: 0 !important;
 	text-shadow: none !important;
-	color: var(--ork-text-on-ground);
+	color: var(--ork-text-muted);
 	margin-bottom: 8px;
 }
 
@@ -219,13 +219,6 @@ if ($kingdom_id && !empty($knights)) {
 	color: var(--ork-text-hint);
 }
 
-/* ── No-lineage notice ───────────────────────────────────── */
-.be-no-lineage {
-	text-align: center;
-	padding: 30px;
-	color: var(--ork-text-muted);
-	font-style: italic;
-}
 </style>
 
 <div class="rp-root be-root">

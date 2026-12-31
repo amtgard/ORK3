@@ -88,7 +88,6 @@ html[data-theme="dark"] {
     --sv-accent-soft:     rgba(44, 82, 130, 0.10);
     --sv-header-wash:     rgba(44, 82, 130, 0.05);   /* lighter than accent-soft: a 10% wash on white reads as a disabled panel */
 
-    --sv-bg:              var(--ork-bg);
     --sv-card-bg:         var(--ork-card-bg);
     --sv-border:          var(--ork-border);
     --sv-border-strong:   var(--ork-border-dark);
@@ -98,7 +97,7 @@ html[data-theme="dark"] {
        #f7fafc builder rail — under AA for the 11-13px meta text this module
        uses. Surveys carry their own darker muted so every caption passes; the
        dark-mode value below hands the job back to the global token. */
-    --sv-text-muted:      var(--ork-text-on-ground);
+    --sv-text-muted:      var(--ork-text-muted);
     --sv-danger:          var(--ork-red-danger);
     --sv-danger-bg:       var(--ork-alert-danger-bg);
     --sv-input-bg:        var(--ork-input-bg);
@@ -117,7 +116,6 @@ html[data-theme="dark"] {
        dark-mode fill and vanished as the respondent advanced. Ink at .55 keeps
        ≥2.5:1 on every light fill and 3.6:1 on the unfilled track. */
     --sv-pw-tick:         rgba(26, 32, 44, 0.55);
-    --sv-radius:          var(--ork-radius-lg);
     --sv-gap:             16px;
 
     font-family: var(--ork-font-body);
@@ -148,12 +146,6 @@ html[data-theme="dark"] .sv-scope {
        across it. Ahead of the fill it reads as part of the track. */
     --sv-pw-tick:     rgba(26, 32, 44, 0.7);
 }
-
-/* Native controls (the radios and checkboxes that ARE the answer surface on a
-   phone) keep the browser's LIGHT chrome unless the page says otherwise — an
-   unchecked radio painted as a solid white disc that reads as selected, on the
-   screen where the choice decides data sharing. */
-html[data-theme="dark"] :where(.sv-root, .sv-scope, .sv-modal) { color-scheme: dark; }
 
 /* orkui.css carries a global `p { text-align: justify }` (orkui.css:786). That
    is the documented global-element-selector trap: it leaks into every survey
@@ -1296,10 +1288,7 @@ body:has(#sv-root) { background: var(--sv-l0); }
    dark mode, with more type selectors than a bare class — so the reset is
    repeated for both themes), and nothing in the codebase styles a bare
    <table>. Any surface that shows a guide adds .sv-md to the container. */
-.sv-md h1, .sv-md h2, .sv-md h3, .sv-md h4, .sv-md h5, .sv-md h6,
-html[data-theme="dark"] .sv-md h1, html[data-theme="dark"] .sv-md h2,
-html[data-theme="dark"] .sv-md h3, html[data-theme="dark"] .sv-md h4,
-html[data-theme="dark"] .sv-md h5, html[data-theme="dark"] .sv-md h6 {
+.sv-md h1, .sv-md h2, .sv-md h3, .sv-md h4, .sv-md h5, .sv-md h6 {
     background: none;
     border: 0;
     border-radius: 0;
@@ -1569,11 +1558,11 @@ html[data-theme="dark"] .sv-preview-strip {
 .sv-modal-btn:focus-visible { outline: 2px solid var(--sv-accent); outline-offset: 2px; }
 .sv-modal-cancel { background: var(--ork-btn-neutral-bg); color: var(--sv-text); }
 .sv-modal-cancel:hover { background: var(--ork-btn-neutral-hover-bg); }
-.sv-modal-ok { background: var(--ork-btn-bright-hover-bg); color: var(--ork-text-on-accent); }
+.sv-modal-ok { background: var(--ork-btn-bright-bg); color: var(--ork-text-on-accent); }
 .sv-modal-ok:hover { background: var(--ork-btn-primary-bg); }
 /* White 13px/600 text on #e53e3e is ~4.1:1, under AA; #c53030 is 5.9:1. */
-.sv-modal-ok.sv-modal-danger { background: var(--ork-btn-danger-hover-bg); }
-.sv-modal-ok.sv-modal-danger:hover { background: var(--ork-btn-danger-strong-hover-bg); }
+.sv-modal-ok.sv-modal-danger { background: var(--ork-btn-danger-bg); }
+.sv-modal-ok.sv-modal-danger:hover { background: var(--ork-btn-danger-hover-bg); }
 .sv-modal-error { color: var(--ork-status-danger); font-size: var(--ork-font-size-sm); margin-top: 4px; display: none; }
 /* Touch and phone width: the modal buttons go back to a 44px tap target
    (same breakpoint as the list page's other touch rules). */
@@ -1597,24 +1586,13 @@ html[data-theme="dark"] .sv-preview-strip {
 /* A status message holds focus only so a re-render never drops it behind the
    dialog (survey-credit.js keepFocusInside); it is not a control, so no ring. */
 .sv-credit-modal .sv-notice[tabindex="-1"]:focus { outline: none; }
-.sv-credit-modes { border: 0; margin: 8px 0; padding: 0; min-width: 0; }
-.sv-credit-modes legend { font-size: var(--ork-font-size-base); margin-bottom: 6px; padding: 0; }
 /* The module's radio card (.sv-consent-opt): hover firms the edge, and the
    picked mode takes the accent edge and soft fill, so an irreversible choice
    never rests on a 16px radio dot alone. */
-.sv-credit-mode { display: flex; gap: 8px; align-items: flex-start; min-height: 32px; padding: 6px 8px; border: 1px solid var(--sv-line-3); border-radius: var(--sv-radius-l3); margin-bottom: 6px; background: var(--sv-l3); cursor: pointer; font-size: var(--ork-font-size-base); box-sizing: border-box; transition: var(--ork-transition-base); }
-.sv-credit-mode:hover { border-color: var(--sv-border-strong); background: var(--sv-l3-hover); }
 .sv-credit-mode:has(input:checked) { border-color: var(--sv-accent); background: var(--sv-accent-soft); }
-.sv-credit-mode input { margin-top: 2px; flex: 0 0 auto; accent-color: var(--sv-accent); }
-.sv-credit-mode span { min-width: 0; }
 .sv-credit-warning { margin: 8px 0; padding: 8px 10px; border-left: 3px solid var(--ork-alert-warning-border); background: var(--ork-alert-warning-bg); font-size: var(--ork-font-size-sm); line-height: 1.5; }
 html[data-theme="dark"] .sv-credit-warning { background: var(--ork-wash-gold); }
-@media (max-width: 700px), (pointer: coarse) {
-    .sv-credit-mode { min-height: 44px; align-items: center; }
-    .sv-credit-mode input { margin-top: 0; width: 20px; height: 20px; }
-    .sv-credit-confirm { min-height: 44px; align-items: center; }
-    .sv-credit-confirm .sv-check-input { width: 22px; height: 22px; min-width: 22px; }
-}
+
 
 /* ---- Attendance credit (runner: data gate, consent card, thank-you — spec §3.7) ----
    --sv-l2 and --sv-accent already swap under html[data-theme="dark"] (see the
@@ -1752,8 +1730,8 @@ html[data-theme="dark"] .flatpickr-time .numInputWrapper span.arrowDown:after { 
 @media (min-width: 900px) {
     .sv-root {
         max-width: 864px;
-        --ork-font-size-base: 15px;
-        --ork-font-size-sm:   14px;
+        --ork-font-size-base: 0.9375rem;
+        --ork-font-size-sm:   0.875rem;
     }
 
     .sv-root .sv-title          { font-size: var(--ork-font-size-5xl); }

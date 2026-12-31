@@ -55,7 +55,7 @@
 
 <style>
 #vacate-confirm-overlay {
-	display: none; position: fixed; inset: 0; z-index: 9999;
+	display: none; position: fixed; inset: 0; z-index: var(--z-modal);
 	background: var(--ork-scrim); align-items: center; justify-content: center;
 }
 #vacate-confirm-box {
@@ -70,7 +70,7 @@
 	font-size: var(--ork-font-size-md); cursor: pointer; background: var(--ork-card-bg); color: var(--ork-text);
 }
 .vacate-confirm-actions button.vacate-ok {
-	background: var(--ork-btn-danger-hover-bg); color: var(--ork-text-on-accent); border-color: var(--ork-btn-danger-hover-bg);
+	background: var(--ork-btn-danger-bg); color: var(--ork-text-on-accent); border-color: var(--ork-btn-danger-bg);
 }
 </style>
 

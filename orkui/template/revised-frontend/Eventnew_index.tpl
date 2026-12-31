@@ -283,7 +283,7 @@
 }
 .ev-credits-pulse { animation: ev-credits-pulse 1s ease-out; }
 /* Sign-in link modal */
-#ev-signin-link-overlay { display:none; position:fixed; inset:0; background:var(--ork-scrim); z-index:9050; align-items:center; justify-content:center; }
+#ev-signin-link-overlay { display:none; position:fixed; inset:0; background:var(--ork-scrim); z-index:var(--z-modal); align-items:center; justify-content:center; }
 #ev-signin-link-overlay.ev-open { display:flex; }
 .ev-signin-link-modal { background:var(--ork-card-bg); border-radius:var(--ork-radius-2xl); box-shadow:var(--ork-shadow-dialog); width:min(520px, calc(100vw - 32px)); max-height:calc(100vh - 40px); max-height:calc(100dvh - 40px); overflow:auto; }
 .ev-signin-link-modal-header { display:flex; align-items:center; justify-content:space-between; padding:14px 18px; border-bottom:1px solid var(--ork-divider); background:var(--ork-bg-secondary); font-size:var(--ork-font-size-lg); font-weight:700; color:var(--ork-text); }
@@ -294,7 +294,6 @@
 .ev-signin-link-field { display:flex; flex-direction:column; }
 .ev-signin-link-field label { font-size:var(--ork-font-size-xs); font-weight:700; color:var(--ork-text-muted); text-transform:uppercase; letter-spacing:.04em; margin-bottom:4px; }
 .ev-signin-link-field input { padding:6px 9px; border:1px solid var(--ork-input-border); border-radius:var(--ork-radius-md); font-size:var(--ork-font-size-base); width:120px; background:var(--ork-input-bg); }
-.ev-signin-link-hint { margin-top:8px; font-size:var(--ork-font-size-xs); color:var(--ork-text-muted); }
 .ev-signin-link-url-row { display:flex; gap:6px; align-items:center; margin-top:12px; }
 .ev-signin-link-url-row input { flex:1; min-width:0; font-size:var(--ork-font-size-sm); padding:6px 8px; border:1px solid var(--ork-input-border); border-radius:var(--ork-radius-sm); background:var(--ork-input-bg); }
 .ev-signin-link-field input:focus, .ev-signin-link-url-row input:focus { background:var(--ork-card-bg); }
@@ -362,7 +361,7 @@
 .ev-modal-footer .ev-btn-outline:hover { background: var(--ork-bg-inset); }
 .ev-modal-footer .ev-sched-delete-btn { color: var(--ork-status-danger); border-color: var(--ork-status-danger); margin-right: 8px; }
 .ev-modal-footer .ev-sched-delete-btn:hover { background: var(--ork-wash-red); }
-.ev-img-modal .ev-btn-white { background: var(--ork-btn-bright-hover-bg); color: var(--ork-text-on-accent); border: 1px solid var(--ork-accent); }
+.ev-img-modal .ev-btn-white { background: var(--ork-btn-bright-bg); color: var(--ork-text-on-accent); border: 1px solid var(--ork-accent); }
 .ev-img-modal .ev-btn-white:hover { background: var(--ork-blue-primary); border-color: var(--ork-btn-primary-bg); }
 html[data-theme="dark"] .ev-img-modal .ev-btn-outline,
 html[data-theme="dark"] .ev-modal-footer .ev-btn-outline { background: var(--ork-bg-secondary); color: var(--ork-text); border-color: var(--ork-border); }
@@ -376,7 +375,7 @@ html[data-theme="dark"] .ev-img-modal .ev-btn-white:hover { background: var(--or
 .ev-modal-error { background: var(--ork-alert-danger-bg); border: 1px solid var(--ork-line-danger); color: var(--ork-status-danger); padding: 8px 12px; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-base); margin-top: 8px; font-weight: 600; }
 .ev-modal-error i { margin-right: 6px; }
 /* ── Edit Attendance Modal ─────────────────────── */
-.att-edit-overlay { display:none; position:fixed; inset:0; background:var(--ork-scrim); z-index:9990; align-items:center; justify-content:center; }
+.att-edit-overlay { display:none; position:fixed; inset:0; background:var(--ork-scrim); z-index:var(--z-modal); align-items:center; justify-content:center; }
 .att-edit-overlay.att-edit-open { display:flex; }
 .att-edit-modal { background:var(--ork-card-bg); border-radius:var(--ork-radius-xl); box-shadow:var(--ork-shadow-modal); width:360px; max-width:96vw; }
 .att-edit-modal-header { background:var(--ork-bg-navy); color:var(--ork-text-on-accent); padding:14px 18px; border-radius:var(--ork-radius-xl) var(--ork-radius-xl) 0 0; display:flex; align-items:center; justify-content:space-between; }
@@ -385,7 +384,7 @@ html[data-theme="dark"] .ev-img-modal .ev-btn-white:hover { background: var(--or
 .att-edit-modal-close:hover { color:var(--ork-text-on-accent); }
 .att-edit-modal-body { padding:18px 18px 10px; }
 .att-edit-field { margin-bottom:14px; }
-.att-edit-label { display:block; font-size:var(--ork-font-size-sm); font-weight:600; color:var(--ork-text-on-ground); text-transform:uppercase; letter-spacing:.04em; margin-bottom:4px; }
+.att-edit-label { display:block; font-size:var(--ork-font-size-sm); font-weight:600; color:var(--ork-text-muted); text-transform:uppercase; letter-spacing:.04em; margin-bottom:4px; }
 .att-edit-input, .att-edit-select { width:100%; padding:7px 10px; border:1px solid var(--ork-input-border); border-radius:var(--ork-radius-md); font-size:var(--ork-font-size-md); color:var(--ork-text); background:var(--ork-input-bg); box-sizing:border-box; }
 .att-edit-input:focus, .att-edit-select:focus { outline:none; border-color:var(--ork-input-focus); box-shadow:var(--ork-shadow-focus); background:var(--ork-card-bg); }
 .att-edit-row { display:flex; gap:12px; }
@@ -637,7 +636,7 @@ html[data-theme="dark"] .ev-ds-pill.ev-ds-pill-severe{background:var(--ork-badge
 <?php // ---- DRAFT BLOCKED ---- ?>
 <?php if (!empty($DraftBlocked ?? false)): ?>
 <div style="margin:30px auto;max-width:520px;background:var(--ork-card-bg);border:1px solid var(--ork-border);border-radius:var(--ork-radius-2xl);padding:32px;text-align:center;color:var(--ork-text-secondary);box-shadow:var(--ork-shadow-card);">
-	<i class="fas fa-eye-slash" style="font-size:var(--ork-font-size-6xl);color:var(--ork-text-hint);margin-bottom:14px;display:block"></i>
+	<i class="fas fa-eye-slash ork-empty-icon"></i>
 	<h2 style="margin:0 0 6px;font-size:var(--ork-font-size-2xl);background:transparent;border:none;padding:0;border-radius:0;color:var(--ork-text);text-shadow:none;">This event isn't visible</h2>
 	<p style="margin:0;font-size:var(--ork-font-size-base);color:var(--ork-text-muted)">It's currently a draft, accessible only to the creator and people authorized to edit it.</p>
 </div>

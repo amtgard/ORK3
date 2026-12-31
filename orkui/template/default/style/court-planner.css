@@ -40,7 +40,6 @@
 .cp-hero-meta { display: flex; gap: 14px; flex-wrap: wrap; font-size: var(--ork-font-size-base); color: var(--ork-on-dark-soft); }
 .cp-hero-meta span { display: flex; align-items: center; gap: 5px; }
 .cp-hero-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; flex-direction: column; align-items: flex-end; }
-.cp-hero-back-row { padding: 10px 24px 0; }
 
 /* ---- Badges ---- */
 .cp-badge { display: inline-block; padding: 4px 11px; border-radius: var(--ork-radius-2xl); font-size: var(--ork-font-size-sm); font-weight: 700; }
@@ -66,7 +65,7 @@
 .cp-btn-danger-sm { background: none; border: none; color: var(--ork-red-danger); cursor: pointer; font-size: var(--ork-font-size-md); padding: 2px 4px; }
 
 /* ---- Modals ---- */
-.cp-overlay { display: none; position: fixed; inset: 0; background: var(--ork-scrim); z-index: 1000; align-items: center; justify-content: center; }
+.cp-overlay { display: none; position: fixed; inset: 0; background: var(--ork-scrim); z-index: var(--z-modal); align-items: center; justify-content: center; }
 .cp-modal { background: var(--ork-card-bg); border-radius: var(--ork-radius-xl); width: 100%; max-width: 600px; max-height: 90vh; display: flex; flex-direction: column; box-shadow: var(--ork-shadow-dialog); }
 .cp-modal-sm { max-width: 420px; }
 .cp-modal-header { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; border-bottom: 1px solid var(--ork-divider); flex-shrink: 0; }
@@ -114,16 +113,16 @@ html[data-theme="dark"] .cp-fieldbox.cp-fieldbox-internal > textarea:not([readon
 .cp-rm-qualified[data-tip]:hover::after, .cp-rm-snooze-chip[data-tip]:hover::after, .cp-rm-onother[data-tip]:hover::after, .cp-rm-seconds[data-tip]:hover::after, .cp-rm-age-badge[data-tip]:hover::after, .cp-btn-undo[data-tip]:hover::after { left: auto; right: 0; }
 
 /* ---- Toast surface for network/AJAX failures ---- */
-.cp-toast { position: fixed; top: 20px; right: 20px; z-index: 9999; background: var(--ork-btn-danger-hover-bg); color: var(--ork-text-on-accent); padding: 12px 16px; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-base); line-height: 1.4; max-width: 320px; box-shadow: var(--ork-shadow-float); }
+.cp-toast { position: fixed; top: 20px; right: 20px; z-index: var(--z-modal-top); background: var(--ork-btn-danger-bg); color: var(--ork-text-on-accent); padding: 12px 16px; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-base); line-height: 1.4; max-width: 320px; box-shadow: var(--ork-shadow-float); }
 /* cp-toast-info (S5 stale-reload notice) — calm navy, never the red error look */
 .cp-toast-info { background: var(--ork-blue-primary); }
 
 /* ---- Autocomplete ---- */
 .cp-ac-wrap { position: relative; }
-.cp-ac-dropdown { position: fixed; top: 0; left: 0; width: 0; background: var(--ork-card-bg); border: 1px solid var(--ork-border-dark); border-radius: var(--ork-radius-md); box-shadow: var(--ork-shadow-dropdown); z-index: 1100; max-height: 200px; overflow-y: auto; display: none; }
+.cp-ac-dropdown { position: fixed; top: 0; left: 0; width: 0; background: var(--ork-card-bg); border: 1px solid var(--ork-border-dark); border-radius: var(--ork-radius-md); box-shadow: var(--ork-shadow-dropdown); z-index: var(--z-modal-top); max-height: 200px; overflow-y: auto; display: none; }
 /* The one tooltip node, positioned by cpTipShow(). z-index clears the modals
    (.cp-overlay is 1000) so it stays readable over a dialog too. */
-.cp-jstip { position: fixed; display: none; max-width: 240px; white-space: normal; background: var(--ork-tip-bg); color: var(--ork-tip-text); padding: 6px 8px; border-radius: var(--ork-radius-sm); font-size: var(--ork-font-size-xs); line-height: 1.35; text-align: left; box-shadow: var(--ork-shadow-tooltip); z-index: 2000; pointer-events: none; }
+.cp-jstip { position: fixed; display: none; max-width: 240px; white-space: normal; background: var(--ork-tip-bg); color: var(--ork-tip-text); padding: 6px 8px; border-radius: var(--ork-radius-sm); font-size: var(--ork-font-size-xs); line-height: 1.35; text-align: left; box-shadow: var(--ork-shadow-tooltip); z-index: var(--z-modal-top); pointer-events: none; }
 .cp-ac-item { padding: 8px 12px; cursor: pointer; font-size: var(--ork-font-size-base); }
 /* .cp-ac-active mirrors :hover so the keyboard-highlighted row and the
    mouse-hovered row look the same. Arrow keys move it; Enter picks it. */
@@ -316,10 +315,6 @@ html[data-theme="dark"] .cp-toast-info { background: var(--ork-btn-primary-bg); 
                     background: none; border: none; padding: 0; border-radius: 0; text-shadow: 0 1px 4px rgba(0,0,0,.4); }
     .cp-hero-actions { flex-direction: row; flex-wrap: wrap; flex-shrink: 1; width: 100%; align-items: stretch; }
     .cp-hero-actions > button { flex: 1 1 auto; min-height: 44px; margin-top: 0 !important; justify-content: center; }
-    /* Fix: the back-to-planner link had no mobile hit-area override anywhere —
-       ~18px tall unmodified. House rule is padding, not a bigger glyph. */
-    .cp-hero-back-row .cp-back { display: inline-flex; align-items: center; min-height: 44px; padding: 6px 4px; box-sizing: border-box; }
-
     /* --- Overlays: below 600px max-width never engages, so every modal was bezel-to-bezel
        with its corners off-screen. Give it gutters, and size to the DYNAMIC viewport so a
        mobile browser toolbar can't sit on top of the modal footer buttons. The 90vh

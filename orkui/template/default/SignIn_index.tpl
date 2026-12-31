@@ -163,7 +163,7 @@
 	padding: 40px 32px;
 	color: var(--ork-text-muted);
 }
-.si-invalid i { font-size: 40px; color: var(--ork-red-danger); margin-bottom: 16px; display: block; }
+.si-invalid i { font-size: 40px; color: var(--ork-red-danger); margin-bottom: 16px; display: block; width:auto; }
 /* orkui.css sets `p { text-align: justify }` globally, which overrides the
    container's center-align for the invalid-link body copy. Force it back. */
 .si-invalid p { text-align: center; }

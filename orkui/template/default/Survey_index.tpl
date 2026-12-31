@@ -90,7 +90,7 @@ html[data-theme="dark"] .sv-status-pill-archived { background: var(--ork-card-bg
 button.rp-filter-pill { font: inherit; font-size: var(--ork-font-size-xs); font-weight: 600; line-height: 1.4; text-align: center; }
 
 .sv-empty-state { padding: 32px 16px; text-align: center; color: var(--rp-text-muted); font-size: var(--ork-font-size-base); }
-.sv-empty-state i { font-size: var(--ork-font-size-4xl); display: block; margin-bottom: 12px; opacity: 0.4; }
+.sv-empty-state i { font-size: var(--ork-font-size-4xl); display: block; width:auto; margin-bottom: 12px; opacity: 0.4; }
 
 /* The list is a DataTable: header, row, toolbar, paging and dark-mode styling
    all come from reports.css's .rp-table-area table.dataTable rules. Only the

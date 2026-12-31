@@ -1461,7 +1461,7 @@
 			?>
 			<?php if (empty($CourtList)): ?>
 			<div class="pk-cp-empty">
-				<i class="fas fa-gavel" style="font-size:var(--ork-font-size-6xl);margin-bottom:12px;display:block;opacity:.3"></i>
+				<i class="fas fa-gavel ork-empty-icon"></i>
 				No courts planned yet. Click <strong>Plan a Court</strong> to get started.
 			</div>
 			<?php else: ?>
@@ -2670,7 +2670,7 @@ var PkBannerConfig = {
 <div class="pk-ci-overlay" id="pk-ci-overlay">
 	<div class="pk-ci-box">
 		<div class="pk-ci-header">
-			<h3><i class="fas fa-calendar-day" style="margin-right:8px;color:var(--ork-text-on-ground)"></i>Calendar Item</h3>
+			<h3><i class="fas fa-calendar-day" style="margin-right:8px;color:var(--ork-text-muted)"></i>Calendar Item</h3>
 			<button class="pk-emod-close" onclick="pkCloseCalendarItemOverlay()">&times;</button>
 		</div>
 		<div class="pk-ci-body">
@@ -3229,7 +3229,7 @@ tr:hover .pk-copy-link { opacity: 1; }
 	cursor:pointer; background:var(--ork-card-bg); color:var(--ork-text-body); transition:background 0.15s,color 0.15s,border-color 0.15s; white-space:nowrap;
 }
 .pk-mp-toggle-btn:hover { border-color:var(--ork-border-strong); }
-.pk-mp-toggle-btn.pk-mp-active { background:var(--ork-btn-bright-hover-bg); color:var(--ork-text-on-accent); border-color:var(--ork-accent); box-shadow:var(--ork-shadow-raised); }
+.pk-mp-toggle-btn.pk-mp-active { background:var(--ork-btn-bright-bg); color:var(--ork-text-on-accent); border-color:var(--ork-accent); box-shadow:var(--ork-shadow-raised); }
 .pk-mp-cascade { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:6px; }
 .pk-mp-cascade-sel { flex:1 1 140px; min-width:0; font-size:var(--ork-font-size-sm); padding:6px 8px; border:1px solid var(--ork-input-border); border-radius:var(--ork-radius-md); background:var(--ork-input-bg); color:var(--ork-text-secondary); }
 .pk-mp-cascade-sel:disabled { background:var(--ork-bg-tertiary); color:var(--ork-text-muted); cursor:not-allowed; }
@@ -3238,11 +3238,9 @@ tr:hover .pk-copy-link { opacity: 1; }
    DARK MODE OVERRIDES — Parknew profile
    Activated by: html[data-theme="dark"]
    =================================================================== */
-html[data-theme="dark"] .pk-stat-number { color: hsl(var(--pk-hue), var(--pk-sat), var(--ork-accent-lightness)); }
 html[data-theme="dark"] .pk-stat-label { color: var(--ork-text-secondary); }
 html[data-theme="dark"] .pk-card { background: var(--ork-card-bg) !important; border-color: var(--ork-border) !important; }
 html[data-theme="dark"] .pk-card-header { border-color: var(--ork-border); }
-html[data-theme="dark"] .pk-sidebar { background: var(--ork-bg-secondary); border-color: var(--ork-border); }
 html[data-theme="dark"] .pk-tab-nav { border-color: var(--ork-border); }
 html[data-theme="dark"] .pk-tab-nav li { color: var(--ork-text-secondary); }
 html[data-theme="dark"] .pk-tab-nav li.pk-tab-active { color: hsl(var(--pk-hue), var(--pk-sat), var(--ork-accent-lightness)); border-color: var(--ork-border); border-bottom-color: hsl(var(--pk-hue), var(--pk-sat), var(--ork-accent-lightness)); }
@@ -3250,9 +3248,6 @@ html[data-theme="dark"] .pk-tab-nav li:hover:not(.pk-tab-active) { color: var(--
 html[data-theme="dark"] .pk-table th { border-color: var(--ork-border); }
 html[data-theme="dark"] .pk-table td { border-color: var(--ork-border); }
 html[data-theme="dark"] .pk-table tbody tr:hover { background: var(--ork-bg-tertiary); }
-html[data-theme="dark"] .pk-day-card { background: var(--ork-card-bg); border-color: var(--ork-border); }
-html[data-theme="dark"] .pk-day-time { color: var(--ork-text-muted); }
-html[data-theme="dark"] .pk-day-addr { color: var(--ork-text-secondary); }
 html[data-theme="dark"] .pk-modal-box { background: var(--ork-card-bg); border-color: var(--ork-border); }
 html[data-theme="dark"] .pk-modal-header { border-color: var(--ork-border); background: var(--ork-bg-secondary); }
 html[data-theme="dark"] .pk-modal-title { color: var(--ork-text); }
@@ -3313,7 +3308,6 @@ html[data-theme="dark"] #pk-att-links-count { color: var(--ork-text-muted) !impo
 
 /* Copy-link / data-tip — dark mode */
 html[data-theme="dark"] [data-tip]::after { box-shadow: 0 0 0 1px var(--ork-border); }
-html[data-theme="dark"] [data-tip]::before { border-top-color: var(--ork-tip-bg); }
 html[data-theme="dark"] .pk-copy-link:hover { color: var(--ork-link); }
 html[data-theme="dark"] .pk-copy-link.pk-copied::after { box-shadow: 0 0 0 1px var(--ork-border); }
 
@@ -3337,7 +3331,7 @@ html[data-theme="dark"] .pk-copy-link.pk-copied::after { box-shadow: 0 0 0 1px v
 .pk-cfe-mod-hint { display: block; font-size: var(--ork-font-size-xs); color: var(--ork-text-muted); margin-top: 1px; }
 
 #pk-cfe-results .kn-ac-row { display: block; padding: 8px 10px; border-bottom: 1px solid var(--ork-divider); cursor: pointer; }
-#pk-cfe-results .kn-ac-row:hover, #pk-cfe-results .kn-ac-row.kn-ac-active { background: var(--ork-alert-info-bg); }
+#pk-cfe-results .kn-ac-row:hover { background: var(--ork-alert-info-bg); }
 #pk-cfe-results .kn-ac-row:last-child { border-bottom: 0; }
 #pk-cfe-results .kn-ac-row-title { font-size: var(--ork-font-size-base); color: var(--ork-text); font-weight: 500; }
 #pk-cfe-results .kn-ac-row-meta { font-size: var(--ork-font-size-xs); color: var(--ork-text-muted); margin-top: 1px; }
@@ -3347,7 +3341,7 @@ html[data-theme="dark"] .pk-cfe-toggle:hover { background: var(--ork-bg-tertiary
 html[data-theme="dark"] .pk-cfe-chip { background: var(--ork-bg-navy); border-color: var(--ork-line-info); }
 html[data-theme="dark"] .pk-cfe-chip-clear:hover { color: var(--ork-alert-info-text); }
 html[data-theme="dark"] .pk-cfe-mod-title { color: var(--ork-text-secondary); }
-html[data-theme="dark"] #pk-cfe-results .kn-ac-row:hover, html[data-theme="dark"] #pk-cfe-results .kn-ac-row.kn-ac-active { background: var(--ork-bg-tertiary); }
+html[data-theme="dark"] #pk-cfe-results .kn-ac-row:hover { background: var(--ork-bg-tertiary); }
 
 /* ---- Park Day modal: "Every X Weeks" interval + start-date fields ---- */
 /* The shared .pk-addday-field rule in revised.css covers input[type=text|time]
@@ -3356,7 +3350,6 @@ html[data-theme="dark"] #pk-cfe-results .kn-ac-row:hover, html[data-theme="dark"
 #pk-addday-startdate:focus { outline:none; border-color:var(--ork-input-focus); box-shadow:var(--ork-shadow-focus-wide); background:var(--ork-card-bg); }
 html[data-theme="dark"] #pk-addday-startdate,
 html[data-theme="dark"] #pk-addday-interval { background:var(--ork-input-bg); border-color:var(--ork-input-border); }
-html[data-theme="dark"] #pk-addday-startdate { color-scheme:dark; }
 </style>
 <div id="pk-moveplayer-overlay">
 	<div class="pk-modal-box" style="width:480px;max-width:calc(100vw - 40px)">
@@ -3447,7 +3440,7 @@ html[data-theme="dark"] #pk-addday-startdate { color-scheme:dark; }
 		</div>
 		<div class="pk-modal-footer">
 			<button class="pk-btn-ghost" id="pk-mergeplayer-cancel">Cancel</button>
-			<button class="pk-btn" id="pk-mergeplayer-submit" disabled style="background:var(--ork-btn-danger-hover-bg);color:var(--ork-text-on-accent);border-color:var(--ork-btn-danger-hover-bg)"><i class="fas fa-compress-arrows-alt"></i> Merge Players</button>
+			<button class="pk-btn" id="pk-mergeplayer-submit" disabled style="background:var(--ork-btn-danger-bg);color:var(--ork-text-on-accent);border-color:var(--ork-btn-danger-bg)"><i class="fas fa-compress-arrows-alt"></i> Merge Players</button>
 		</div>
 	</div>
 </div>

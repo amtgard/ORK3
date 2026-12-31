@@ -102,7 +102,7 @@ $pageQuery = static function (string $cursor) use ($base, $EventId, $From, $To):
    this class exists to avoid; the fix belongs to the shared chip (revised.js's kn-ac
    renderer and its twin in scrollery.js), and is reported rather than made in one
    table. */
-.sc-chip-suspended { margin-left: 6px; background: var(--ork-btn-danger-hover-bg); color: var(--ork-text-on-accent); font-size: var(--ork-font-size-2xs);
+.sc-chip-suspended { margin-left: 6px; background: var(--ork-btn-danger-bg); color: var(--ork-text-on-accent); font-size: var(--ork-font-size-2xs);
                      font-weight: 600; padding: 1px 5px; border-radius: var(--ork-radius-xs); }
 .sc-chip-inactive  { margin-left: 6px; color: var(--ork-red-danger); font-size: var(--ork-font-size-2xs); font-weight: 600; }
 
