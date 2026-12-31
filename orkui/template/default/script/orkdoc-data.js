@@ -3938,6 +3938,7 @@ window.ORKDOC_DATA = {
                 '<p>Shows awards that do not fall into standard ladder categories, such as kingdom-specific honors or special recognitions.</p>' +
                 '<h3>Award Recommendations</h3>' +
                 '<p>Lists the award recommendations that players and officers have submitted for the kingdom or park, to help monarchs prepare their award lists. You must be signed in. A kingdom can keep this report to its officers: the <strong>Recommendations</strong> link appears for everyone signed in only when the kingdom has made recommendations visible, and otherwise only for those who manage the kingdom (and ORK administrators). Recommendations are a list of requests, not a calculation of who has earned what.</p>' +
+                '<p>The <strong>Last Seconded On</strong> column shows the date of the newest second on each recommendation, or <strong>N/A</strong> if nobody is seconding it. Click the heading to sort: recent dates show where support is still active, and N/A rows always stay at the bottom. A withdrawn second does not count, and editing the note on a second does not change its date. A new second can take up to five minutes to show. The column is included when you export or print the report.</p>' +
                 '<h3>Beltline Explorer</h3>' +
                 '<p>Visualizes mentorship and peerage chains within a kingdom. See which knights have belted which squires, and trace the lineage across generations of players.</p>' +
                 '<h3>Reeve &amp; Corpora Qualified</h3>' +
@@ -4680,6 +4681,7 @@ window.ORKDOC_TASKS = [
     {label: 'Run a court', article: 'court-planner', audience: 'officer'},
     {label: 'Move an award to a different court', article: 'court-planner', audience: 'officer'},
     {label: 'Work the recommendations queue', article: 'recommendations-manager', audience: 'officer'},
+    {label: 'See which recommendations were seconded recently', article: 'award-specialty-reports', audience: 'officer'},
     {label: 'Print scrolls for a court or event', article: 'officer-scroll-printing', audience: 'officer'},
     {label: 'Create an event', article: 'creating-events', audience: 'officer'},
     {label: 'Build an event schedule', article: 'event-schedule-board', audience: 'officer'},
