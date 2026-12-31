@@ -1070,7 +1070,7 @@ html[data-theme="dark"] .cp-print-bar-note { color: var(--ork-text-strong); bord
     content: ''; position: absolute; left: -12px; top: 0; bottom: 0; width: 3px;
 }
 .cp-award-row.cp-aw-type-title  .cp-cell-order::before { background: var(--ork-star); }
-.cp-award-row.cp-aw-type-ladder .cp-cell-order::before { background: var(--ork-badge-purple-bg); }
+.cp-award-row.cp-aw-type-ladder .cp-cell-order::before { background: var(--ork-mark-purple); }
 .cp-award-row.cp-aw-type-award  .cp-cell-order::before { background: var(--ork-success-bright); }
 
 /* Grant / Skip in published mode — sized to fit status column */

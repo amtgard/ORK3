@@ -106,9 +106,9 @@ html[data-theme="dark"] #theme_container a.cp-btn-primary { color: var(--ork-tex
 /* #theme_container is named to outrank orkui.css's dark textarea rule; the shorter
    selector covers anything rendered outside it. */
 html[data-theme="dark"] .cp-fieldbox.cp-fieldbox-public > textarea:not([readonly]):not(:disabled),
-html[data-theme="dark"] #theme_container .cp-fieldbox.cp-fieldbox-public > textarea:not([readonly]):not(:disabled) { background-color: var(--ork-alert-success-bg); }
+html[data-theme="dark"] #theme_container .cp-fieldbox.cp-fieldbox-public > textarea:not([readonly]):not(:disabled) { background-color: var(--ork-wash-green); }
 html[data-theme="dark"] .cp-fieldbox.cp-fieldbox-internal > textarea:not([readonly]):not(:disabled),
-html[data-theme="dark"] #theme_container .cp-fieldbox.cp-fieldbox-internal > textarea:not([readonly]):not(:disabled) { background-color: var(--ork-alert-warning-bg); }
+html[data-theme="dark"] #theme_container .cp-fieldbox.cp-fieldbox-internal > textarea:not([readonly]):not(:disabled) { background-color: var(--ork-wash-gold); }
 html[data-theme="dark"] .cp-fieldbox-public > .cp-fieldbox-icon { color: var(--ork-success-bright); }
 html[data-theme="dark"] .cp-fieldbox-internal > .cp-fieldbox-icon { color: var(--ork-badge-gold-text); }
 

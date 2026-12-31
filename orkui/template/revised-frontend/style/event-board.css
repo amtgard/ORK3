@@ -313,7 +313,7 @@ html[data-theme="dark"] .evb-edit-head { box-shadow: 0 4px 12px -6px rgba(0, 0, 
 .evb-save[data-state="offline"] .evb-save-state { color: var(--ork-alert-danger-text); font-weight: 600; }
 html[data-theme="dark"] .evb-save-dot { background: var(--ork-success-bright); }
 html[data-theme="dark"] .evb-save[data-state="saving"] .evb-save-dot { background: var(--ork-star); }
-html[data-theme="dark"] .evb-save[data-state="offline"] .evb-save-dot { background: var(--ork-badge-red-bg); }
+html[data-theme="dark"] .evb-save[data-state="offline"] .evb-save-dot { background: var(--ork-red-danger); }
 html[data-theme="dark"] .evb-save[data-state="offline"] .evb-save-state { color: var(--ork-badge-red-text); }
 @keyframes evb-pulse { 50% { opacity: 0.35; } }
 .evb-modebar .evb-save-retry,
