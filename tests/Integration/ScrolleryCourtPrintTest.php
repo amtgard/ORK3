@@ -137,6 +137,25 @@ final class ScrolleryCourtPrintTest extends TestCase
         $this->assertArrayNotHasKey($a, $run['Scrolls']);
     }
 
+    /** The scroll is signed by the award's planned grantor, else the court's. */
+    public function testScrollsNameThePlannedGrantor(): void
+    {
+        $ka    = $this->printableKa();
+        $plain = $this->scrolleryLine($ka, ['sort_order' => 10]);
+        $own   = $this->scrolleryLine($ka, ['sort_order' => 20]);
+        $crown = $this->fixture->createPlayer('scp-court', $this->kid);
+        $other = $this->fixture->createPlayer('scp-line', $this->kid);
+        $court = new Court();
+        $this->assertTrue($court->updateCourt($this->courtId, ['Grantor' => 'other:' . $crown['mundane_id']]));
+        $this->assertTrue($court->updateAward($own, ['Grantor' => 'other:' . $other['mundane_id']]));
+
+        $run = $this->model->scrolls_for_court_awards($this->courtId, [], $this->playerId);
+
+        $this->assertStringContainsString($crown['persona'], (string) json_encode($run['Scrolls'][$plain]));
+        $this->assertStringContainsString($other['persona'], (string) json_encode($run['Scrolls'][$own]));
+        $this->assertStringNotContainsString($crown['persona'], (string) json_encode($run['Scrolls'][$own]));
+    }
+
     /** Review focus 4: foreign ids and lines no longer at Scrollery Print never print. */
     public function testForeignAndNonScrolleryLinesAreNotPrinted(): void
     {
