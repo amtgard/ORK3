@@ -108,6 +108,7 @@
 ?>
 
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>revised-frontend/style/revised.css?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/style/revised.css') ?>">
+<link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>revised-frontend/style/kingdom-colors.css?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/style/kingdom-colors.css') ?>">
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>revised-frontend/style/rank-pill.css?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/style/rank-pill.css') ?>">
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>revised-frontend/style/rank-filter.css?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/style/rank-filter.css') ?>">
 <link rel="stylesheet" href="https://cdn.datatables.net/1.13.8/css/jquery.dataTables.min.css">
@@ -122,6 +123,9 @@
 	if ($bannerUrl)                    $_heroClasses .= ' kn-hero-has-banner';
 	if ($bannerUrl && $bannerVignette) $_heroClasses .= ' kn-hero-vignette';
 	if ($knCanManageBanner)            $_heroClasses .= ' kn-hero-editable';
+	// Kingdoms with their own colours in kingdom-colors.css (17: Crystal Groves)
+	$_knColorIds = [17];
+	if (in_array((int)$kingdom_id, $_knColorIds, true)) $_heroClasses .= ' kn-hero-kingdom';
 	$_knShowLogo = !$bannerUrl || $bannerShowLogo;
 	$_bgStyle = '';
 	if ($_heroBgUrl) {
@@ -131,7 +135,7 @@
 		}
 	}
 ?>
-<div class="<?= $_heroClasses ?>" id="kn-hero">
+<div class="<?= $_heroClasses ?>" id="kn-hero" data-kingdom="<?= (int)$kingdom_id ?>">
 	<div class="kn-hero-bg"<?php if ($_bgStyle): ?> style="<?= $_bgStyle ?>"<?php endif; ?>></div>
 	<?php if ($knCanManageBanner): ?>
 	<button type="button" class="kn-banner-edit-btn"
@@ -2621,8 +2625,8 @@ html[data-theme="dark"] .kn-card { background: var(--ork-card-bg) !important; bo
 html[data-theme="dark"] .kn-card-header { border-color: var(--ork-border); }
 html[data-theme="dark"] .kn-officer-item { border-color: var(--ork-border); }
 html[data-theme="dark"] .kn-officer-label { color: var(--ork-text-muted); }
-html[data-theme="dark"] .kn-officer-name a { color: hsl(calc(var(--kn-hue) + 35), 65%, var(--ork-accent-mid-lightness)); }
-html[data-theme="dark"] .kn-link-list a { color: hsl(calc(var(--kn-hue) + 35), 65%, var(--ork-accent-mid-lightness)); }
+html[data-theme="dark"] .kn-officer-name a { color: hsl(calc(var(--kn-hue) + var(--kn-mid-shift, 35)), 65%, var(--ork-accent-mid-lightness)); }
+html[data-theme="dark"] .kn-link-list a { color: hsl(calc(var(--kn-hue) + var(--kn-mid-shift, 35)), 65%, var(--ork-accent-mid-lightness)); }
 html[data-theme="dark"] .kn-tab-nav { border-color: var(--ork-border); }
 html[data-theme="dark"] .kn-tab-nav li { color: var(--ork-text-secondary); }
 html[data-theme="dark"] .kn-tab-nav li.kn-tab-active { color: hsl(var(--kn-hue), var(--kn-sat), var(--ork-accent-lightness)); border-color: var(--ork-border); border-bottom-color: hsl(var(--kn-hue), var(--kn-sat), var(--ork-accent-lightness)); }

@@ -1766,7 +1766,7 @@ html[data-theme="dark"] .ork-award-court-note {
     --kn-hue: 153;
     --kn-sat: 45%;
     --kn-accent:     hsl(var(--kn-hue), var(--kn-sat), var(--ork-accent-lightness));
-    --kn-accent-mid: hsl(calc(var(--kn-hue) + 35), 65%, var(--ork-accent-mid-lightness));
+    --kn-accent-mid: hsl(calc(var(--kn-hue) + var(--kn-mid-shift, 35)), 65%, var(--ork-accent-mid-lightness));
     --kn-btn-txt:    hsl(var(--kn-hue), var(--kn-sat), var(--ork-btn-txt-lightness));
     --pk-hue: 153;
     --pk-sat: 45%;
@@ -7071,7 +7071,7 @@ html[data-theme="dark"] .kn-report-group a,
 html[data-theme="dark"] .kn-prinz-name a,
 html[data-theme="dark"] .kn-award-success,
 html[data-theme="dark"] #kn-events-cal .fc .fc-list-event-title a {
-  color: hsl(calc(var(--kn-hue) + 35), 65%, var(--ork-accent-mid-lightness));
+  color: hsl(calc(var(--kn-hue) + var(--kn-mid-shift, 35)), 65%, var(--ork-accent-mid-lightness));
 }
 html[data-theme="dark"] .kn-description-body,
 html[data-theme="dark"] .kn-description-card {
@@ -7126,7 +7126,7 @@ html[data-theme="dark"] .kn-thumb.kn-evt-kingdom {
   border-color: hsl(var(--kn-hue), var(--kn-sat), var(--ork-accent-lightness));
 }
 html[data-theme="dark"] .kn-thumb.kn-evt-park {
-  border-color: hsl(calc(var(--kn-hue) + 35), 65%, var(--ork-accent-mid-lightness));
+  border-color: hsl(calc(var(--kn-hue) + var(--kn-mid-shift, 35)), 65%, var(--ork-accent-mid-lightness));
 }
 /* Event list links use consistent blue instead of heraldry-derived color
    which can produce warm/low-contrast tones for some kingdoms */
@@ -7158,8 +7158,8 @@ html[data-theme="dark"] .kn-filter-toggle[data-filter="calendar-item"].kn-filter
   color: var(--ork-text-on-accent) !important;
 }
 html[data-theme="dark"] .kn-filter-toggle[data-filter="kingdom-event"]:hover:not(.kn-filter-on) {
-  border-color: hsl(calc(var(--kn-hue) + 35), 65%, var(--ork-accent-mid-lightness));
-  color: hsl(calc(var(--kn-hue) + 35), 65%, var(--ork-accent-mid-lightness));
+  border-color: hsl(calc(var(--kn-hue) + var(--kn-mid-shift, 35)), 65%, var(--ork-accent-mid-lightness));
+  color: hsl(calc(var(--kn-hue) + var(--kn-mid-shift, 35)), 65%, var(--ork-accent-mid-lightness));
 }
 html[data-theme="dark"] #kn-events-cal .fc .fc-button-primary {
   background-color: hsl(var(--kn-hue), var(--kn-sat), 45%) !important;
@@ -7208,7 +7208,7 @@ html[data-theme="dark"] .kn-ac-item:hover,
 html[data-theme="dark"] .kn-ac-item:focus,
 html[data-theme="dark"] .kn-ac-item.kn-ac-focused {
   background: var(--ork-bg-tertiary);
-  color: hsl(calc(var(--kn-hue) + 35), 65%, var(--ork-accent-mid-lightness));
+  color: hsl(calc(var(--kn-hue) + var(--kn-mid-shift, 35)), 65%, var(--ork-accent-mid-lightness));
 }
 
 /* ---- Park (pk-) text/link accents ---- */

@@ -3305,6 +3305,8 @@ function knLazyLoadRecs() {
 // Samples the heraldry image via Canvas to find its dominant non-white, non-black
 // color and applies a darkened version as the hero background.
 function knApplyHeroColor(img) {
+    // This kingdom has its own colours in kingdom-colors.css
+    if (document.querySelector('.kn-hero-kingdom')) return;
     var canvas = document.createElement('canvas');
     canvas.width = 60; canvas.height = 60;
     var ctx = canvas.getContext('2d');

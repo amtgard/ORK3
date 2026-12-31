@@ -1,0 +1,41 @@
+/* ==========================================================================
+   Kingdom colours: a hint of a kingdom's own colours on its profile page.
+
+   Without an entry here, the page picks its colour from the kingdom's heraldry
+   (knApplyHeroColor in revised.js). To add a kingdom, copy the Crystal Groves
+   block, change the id and the colours, and add the id to $_knColorIds in
+   Kingdomnew_index.tpl.
+
+     --kn-hue, --kn-sat   main colour: numbers, links, current tab, banner
+     --kn-mid-shift       how far links move from the main hue (0: same colour)
+     --kingdom-shade      what the banner fades into
+     --kingdom-trim       thin lines and the crown
+   ========================================================================== */
+
+/* Crystal Groves: blue, black and gold */
+:root:has(.kn-hero-kingdom[data-kingdom="17"]) {
+    --kn-hue: 218;
+    --kn-sat: 65%;
+    --kn-mid-shift: 0;
+    --kingdom-shade: #0b0d12;
+    --kingdom-trim: #d4a017;
+}
+
+/* ---- Where the colours show ---- */
+.kn-hero-kingdom {
+    background-color: hsl(var(--kn-hue), var(--kn-sat), 24%);
+    background-image: linear-gradient(100deg, transparent 45%, var(--kingdom-shade));
+    border-bottom: 3px solid var(--kingdom-trim);
+}
+.kn-hero-kingdom .kn-officers-inline .fa-crown {
+    color: var(--kingdom-trim);
+    opacity: 1 !important; /* the icon is dimmed inline */
+}
+:root:has(.kn-hero-kingdom) .kn-tab-nav li.kn-tab-active {
+    /* Not the border: the tab bar clips it */
+    box-shadow: inset 0 -3px 0 var(--kingdom-trim);
+}
+/* Phones: the name of the current tab */
+:root:has(.kn-hero-kingdom) .kn-active-tab-label {
+    color: var(--kn-accent);
+}
