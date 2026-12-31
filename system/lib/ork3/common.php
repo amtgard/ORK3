@@ -889,6 +889,62 @@ class Common
         return $cropped;
     }
 
+    /** The country a map-picked address ends with; address_lines() takes it off. */
+    private const TRAILING_COUNTRY = '/(^|,)\s*(USA|US|United States( of America)?|Canada)\s*$/i';
+
+    /**
+     * An event's address as display lines: the street, then "City, State Zip". No country. A
+     * map-picked street field usually holds the whole address, so it is split rather than repeated.
+     *
+     * @return list<string>
+     */
+    public static function address_lines(string $address, string $city, string $province, string $postalCode): array
+    {
+        $street = trim((string)preg_replace(self::TRAILING_COUNTRY, '', trim($address)));
+        $city = trim($city);
+        $tail = '';
+        $at = $city === '' ? false : strripos($street, $city);
+        $before = $at === false ? '' : rtrim(substr($street, 0, $at));
+        if ($at !== false && ($before === '' || str_ends_with($before, ',')) && preg_match('/^\s*(,|$)/', substr($street, $at + strlen($city)))) {
+            $tail = substr($street, $at);
+            $street = rtrim($before, ', ');
+        } elseif ($city === '' && preg_match('/(^|,)\s*([^,]+,\s*[A-Z]{2}\s+\d{5}(-\d{4})?)$/', $street, $m)) {
+            $tail = $m[2];
+            $street = rtrim(substr($street, 0, -strlen($m[2])), ', ');
+        }
+
+        // Fill in what the tail does not already say.
+        $postalCode = trim($postalCode);
+        if ($tail === '' || strcasecmp($tail, $city) === 0) {
+            $state = trim($province);
+            $tail = implode(', ', array_filter([$city, $state !== '' && stripos($street, $state) === false ? $state : '']));
+        }
+        if ($tail !== '' && $postalCode !== '' && !preg_match('/\d{5}/', $tail) && stripos($street . $tail, $postalCode) === false) {
+            $tail .= ' ' . $postalCode;
+        }
+
+        return array_values(array_filter([$street, $tail], static fn ($l) => $l !== ''));
+    }
+
+    /**
+     * The address to ask Google Maps for: address_lines() plus the country, each part once. A
+     * country written in the street field wins, because the form fills in Country by itself.
+     * '' when there is no address, whatever the country.
+     */
+    public static function map_query_address(string $address, string $city, string $province, string $postalCode, string $country = ''): string
+    {
+        $query = implode(', ', self::address_lines($address, $city, $province, $postalCode));
+        if ($query === '') {
+            return '';
+        }
+        $country = preg_match(self::TRAILING_COUNTRY, trim($address), $m) ? $m[2] : trim($country);
+        if ($country === '' || preg_match('/(^|,)\s*' . preg_quote($country, '/') . '$/i', $query)) {
+            return $query;
+        }
+
+        return $query . ', ' . $country;
+    }
+
     /** Google Maps link from an event's stored geocode JSON (first point), or ''. */
     public static function event_map_link(?string $locationJson): string
     {

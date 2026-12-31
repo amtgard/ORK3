@@ -5,6 +5,7 @@ declare(strict_types=1);
 use PHPUnit\Framework\TestCase;
 
 require_once DIR_UI . 'model/model.EventMode.php';
+require_once __DIR__ . '/../Support/EventSiteMapImages.php';
 
 /** In-memory stand-in for the Memcached client (the host bootstrap stub stores nothing). */
 class EventModeArrayMemcache
@@ -102,6 +103,22 @@ final class EventModeCacheTest extends TestCase
         $this->assertSame('refused', $this->model->get_shared($ctx['event_id'], $ctx['detail_id'], '')['Result']);
     }
 
+    /** The event search copy is shared for five minutes, so a save must be able to drop it. */
+    public function testBustingAnEventDropsItsCachedSearchRow(): void
+    {
+        $ctx = $this->fixture->createPublishedEventOn('evm-srch', date('Y-m-d'));
+        $search = static fn (): array => (new SearchService())->Event(null, null, null, null, null, null, $ctx['event_id'], null, null, 1, 0, false);
+        $this->assertCount(1, $search());
+        (new PDO(
+            sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8', DB_HOSTNAME, DB_PORT, DB_DATABASE),
+            DB_USERNAME,
+            DB_PASSWORD
+        ))->exec('UPDATE ' . DB_PREFIX . 'event SET status = \'draft\' WHERE event_id = ' . (int) $ctx['event_id']);
+        $this->assertCount(1, $search(), 'served from the cache');
+        Ork3::$Lib->ghettocache->bust_event_search($ctx['event_id']);
+        $this->assertSame([], $search());
+    }
+
     public function testMissWhileLockedServesTheStaleCopy(): void
     {
         $ctx = $this->fixture->createPublishedEventOn('evm-c3', date('Y-m-d'));
@@ -157,11 +174,60 @@ final class EventModeCacheTest extends TestCase
         $this->assertSame(['Vegan'], $fresh['Payload']['Me']['Dietary']['Labels']);
     }
 
+    /** A dietary save reaches an open Event Mode tab on its next poll, however often it polls. */
+    public function testDietarySaveDropsThePersonalMemo(): void
+    {
+        $ctx = $this->fixture->createPublishedEventOn('evm-c7', date('Y-m-d'));
+        $v = $this->fixture->createGrantorWithoutAuth('evm-c7-v');
+        $this->fixture->insertDietary($v['mundane_id'], []);
+        $rev = $this->model->get_snapshot($ctx['event_id'], $ctx['detail_id'], $v['mundane_id'], $v['token'], '')['Rev'];
+        (new Player())->SaveDietaryPreferences($v['mundane_id'], ['AllergenPeanuts' => 2]);
+        $delta = $this->model->get_snapshot($ctx['event_id'], $ctx['detail_id'], $v['mundane_id'], $v['token'], $rev);
+        $this->assertFalse($delta['Full']);
+        $this->assertSame(['Peanuts (severe)'], $delta['Me']['Dietary']['Labels']);
+    }
+
+    /** Every site map write drops both shared copies, so nobody is sent a deleted picture's URL. */
+    public function testSiteMapWritesDropTheSharedCopies(): void
+    {
+        $ctx = $this->fixture->createPublishedEventOn('evm-c8', date('Y-m-d'));
+        $src = $this->fixture->createPublishedEventOn('evm-c8-src', date('Y-m-d', strtotime('-40 days')));
+        $owner = $this->fixture->createGrantorWithAuth(AUTH_EVENT, $ctx['event_id'], AUTH_EDIT, 'evm-c8-o');
+        $srcOwner = $this->fixture->createGrantorWithAuth(AUTH_EVENT, $src['event_id'], AUTH_EDIT, 'evm-c8-so');
+        $map = new EventSiteMap();
+        $write = function (string $method, array $extra = [], bool $ok = true) use ($map, $ctx, $owner): array {
+            $keys = [];
+            foreach (['shared', 'sharedStale'] as $k) {
+                $keys[] = $key = Ork3::$Lib->ghettocache->prefix . '.EventMode.' . $k . '.' . $this->keyOf($ctx);
+                $this->mem->store[$key] = ['seeded' => true];
+            }
+            $r = $map->$method(['Token' => $owner['token'], 'EventId' => $ctx['event_id'], 'EventCalendarDetailId' => $ctx['detail_id']] + $extra);
+            foreach ($keys as $key) {
+                $ok ? $this->assertArrayNotHasKey($key, $this->mem->store, $method) : $this->assertArrayHasKey($key, $this->mem->store, $method);
+            }
+            return $r;
+        };
+        $image = ['Image' => base64_encode(EventSiteMapImages::jpeg(200, 100)), 'Markers' => 'keep'];
+        try {
+            $write('SetImage', ['Image' => 'x'], false);
+            $write('SetImage', $image);
+            $poi = $write('SavePoi', ['ClientKey' => str_repeat('k', 20), 'Label' => 'Gate', 'X' => 1, 'Y' => 1])['Poi'];
+            $write('SavePoi', ['Id' => $poi['Id'], 'Seen' => 'stale', 'X' => 2], false);
+            $write('SavePoi', ['Id' => $poi['Id'], 'X' => 2]);
+            $write('RemovePoi', ['Id' => $poi['Id']]);
+            $write('RemoveMap');
+            $map->SetImage(['Token' => $srcOwner['token'], 'EventId' => $src['event_id'], 'EventCalendarDetailId' => $src['detail_id']] + $image);
+            $this->assertArrayHasKey('SiteMap', $write('CopyMapFrom', ['SourceDetailId' => $src['detail_id']]));
+        } finally {
+            $map->unlinkFilesForDetails([$ctx['detail_id'], $src['detail_id']]);
+        }
+    }
+
     /** A refused memcached set is logged, not silently ignored (review #24). */
     public function testFailedSetIsLogged(): void
     {
         $ctx = $this->fixture->createPublishedEventOn('evm-c6', date('Y-m-d'));
-        $refusing = new class extends EventModeArrayMemcache {
+        $refusing = new class () extends EventModeArrayMemcache {
             public function set(string $key, mixed $value, int $expiration = 0): bool
             {
                 return false;

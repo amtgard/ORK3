@@ -1061,6 +1061,12 @@
             }
         };
     }
+    // The page's shared copy of the schedule; the site map redraws its counts on 'ev:schedule'.
+    function shareSchedule(items) {
+        if (win.EvConfig) win.EvConfig.schedule = items;
+        win.document.dispatchEvent(new win.CustomEvent('ev:schedule'));
+    }
+
     // Swap in the List and Feast tabs, their counts and the board's schedule
     // from a fresh copy of the page. Returns the schedule, or false when the copy
     // is not the event page.
@@ -1068,7 +1074,7 @@
         var fresh = parsePage(html);
         if (!fresh) return false;
         fresh.swap();
-        if (win.EvConfig) win.EvConfig.schedule = fresh.items;
+        shareSchedule(fresh.items);
         return fresh.items;
     }
 
@@ -1098,7 +1104,7 @@
                 return E && typeof E.fetchList === 'function' ? E.fetchList() : null;
             },
             take: function (items) {
-                if (win.EvConfig) win.EvConfig.schedule = items;
+                shareSchedule(items);
                 if (!state.editing) setItems(items);
             },
             items: function () { return state.items; },

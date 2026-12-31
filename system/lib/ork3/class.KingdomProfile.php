@@ -246,7 +246,7 @@ class KingdomProfile extends Ork3
             : 'NULL';
 
         $evtSql = '
-            SELECT e.event_id, e.name, e.park_id, e.status, e.mundane_id AS event_creator,
+            SELECT e.event_id, e.name, e.park_id, e.status,
                    p.name AS park_name, p.abbreviation AS park_abbr,
                    cd.event_start, cd.event_calendardetail_id AS next_detail_id, e.has_heraldry,
                    COALESCE(rsvp.rsvp_going, 0) AS rsvp_going,
@@ -279,9 +279,6 @@ class KingdomProfile extends Ork3
                 continue;
             }
             $rowStatus = (string) ($evtResult->status ?? 'published');
-            if (!$this->canSeeDraftEventRow($rowStatus, $mundaneId, $isAdmin, (int) $evtResult->event_creator, $eid)) {
-                continue;
-            }
             $eventSummary[] = [
                 'EventId' => $eid,
                 'Name' => $evtResult->name,
@@ -300,6 +297,8 @@ class KingdomProfile extends Ork3
             ];
         }
 
+        $eventSummary = (new EventPlanning())->drop_hidden_drafts($eventSummary, $mundaneId, $isAdmin);
+
         if ($includeCalendarItems) {
             $eventSummary = array_merge($eventSummary, $this->calendarItemsForProfile($kid, $mundaneId));
             usort($eventSummary, static fn ($a, $b) => strcmp($a['NextDate'] ?? '', $b['NextDate'] ?? ''));
@@ -311,29 +310,18 @@ class KingdomProfile extends Ork3
             [$knEventMapLocs, $knMapNoLocCount] = $this->buildMapLocations($eventSummary);
         }
 
-        $this->db->Clear();
-        $moreRes = $this->db->DataSet(
-            'SELECT 1 FROM ' . DB_PREFIX . 'event_calendardetail cd
-             JOIN ' . DB_PREFIX . 'event e ON e.event_id = cd.event_id
-             WHERE e.kingdom_id IN (' . $statsEvtKids . ')
-               AND cd.event_start >  DATE_ADD(NOW(), INTERVAL 12 MONTH)
-               AND cd.event_start <= DATE_ADD(NOW(), INTERVAL 120 MONTH)
-             LIMIT 1'
-        );
-        $hasMore = (bool) ($moreRes && $moreRes->Size() > 0);
-
         return [
             'event_summary' => $eventSummary,
             'knEventMapLocations' => $knEventMapLocs,
             'knEventMapNoLocCount' => $knMapNoLocCount,
-            'HasMoreEvents' => $hasMore,
+            'HasMoreEvents' => $this->hasEventsAfter($statsEvtKids, 12, $mundaneId, $isAdmin),
         ];
     }
 
     /**
      * @return array{Window: int, StartMonths: int, EndMonths: int, Count: int, HasMore: bool, FallbackHeraldry: string, Uir: string, Events: list<array<string, mixed>>}
      */
-    public function GetPaginatedKingdomEvents(int $kingdomId, int $window): array
+    public function GetPaginatedKingdomEvents(int $kingdomId, int $window, int $mundaneId = 0, bool $isAdmin = false): array
     {
         $kid = (int) $kingdomId;
         if ($window < 1) {
@@ -347,7 +335,7 @@ class KingdomProfile extends Ork3
         $statsEvtKids = implode(',', array_map('intval', $this->statsKingdom()->GetStatsKingdomIds($kid)));
         $fallbackHeraldry = HTTP_EVENT_HERALDRY . '00000.jpg';
 
-        $evtSql = 'SELECT e.event_id, e.name, e.park_id, p.name AS park_name, p.abbreviation AS park_abbr,
+        $evtSql = 'SELECT e.event_id, e.name, e.park_id, e.status, p.name AS park_name, p.abbreviation AS park_abbr,
                    cd.event_start, cd.event_calendardetail_id AS next_detail_id, e.has_heraldry,
                    (SELECT COUNT(*) FROM ' . DB_PREFIX . 'event_rsvp WHERE event_calendardetail_id = cd.event_calendardetail_id AND status = \'going\') AS rsvp_going,
                    (SELECT COUNT(*) FROM ' . DB_PREFIX . 'event_rsvp WHERE event_calendardetail_id = cd.event_calendardetail_id AND status = \'interested\') AS rsvp_interested
@@ -357,6 +345,7 @@ class KingdomProfile extends Ork3
                 AND cd.event_start >  DATE_ADD(NOW(), INTERVAL ' . $startMonths . ' MONTH)
                 AND cd.event_start <= DATE_ADD(NOW(), INTERVAL ' . $endMonths . ' MONTH)
             WHERE e.kingdom_id IN (' . $statsEvtKids . ')
+              ' . $this->draftClause($mundaneId, $isAdmin) . '
             ORDER BY cd.event_start, p.name, e.name';
 
         $this->db->Clear();
@@ -384,23 +373,13 @@ class KingdomProfile extends Ork3
                 'RsvpGoing' => (int) $evtResult->rsvp_going,
                 'RsvpInterested' => (int) $evtResult->rsvp_interested,
                 'IsParkEvent' => (int) $evtResult->park_id > 0,
+                'Status' => (string) ($evtResult->status ?? 'published'),
+                'IsDraft' => $evtResult->status === 'draft',
             ];
         }
+        $events = (new EventPlanning())->drop_hidden_drafts($events, $mundaneId, $isAdmin);
 
-        $hasMore = false;
-        if ($window < 10) {
-            $_nextStart = $endMonths;
-            $this->db->Clear();
-            $_more = $this->db->DataSet(
-                'SELECT 1 FROM ' . DB_PREFIX . 'event_calendardetail cd
-                 JOIN ' . DB_PREFIX . 'event e ON e.event_id = cd.event_id
-                 WHERE e.kingdom_id IN (' . $statsEvtKids . ')
-                   AND cd.event_start >  DATE_ADD(NOW(), INTERVAL ' . $_nextStart . ' MONTH)
-                   AND cd.event_start <= DATE_ADD(NOW(), INTERVAL 120 MONTH)
-                 LIMIT 1'
-            );
-            $hasMore = (bool) ($_more && $_more->Size() > 0);
-        }
+        $hasMore = $window < 10 && $this->hasEventsAfter($statsEvtKids, $endMonths, $mundaneId, $isAdmin);
 
         return [
             'Window' => $window,
@@ -414,6 +393,7 @@ class KingdomProfile extends Ork3
         ];
     }
 
+    /** The public subscription file: it has no viewer, so it never holds a draft. */
     public function ExportKingdomEventsIcs(int $kingdomId, string $kingdomName = ''): string
     {
         $kid = (int) $kingdomId;
@@ -435,8 +415,9 @@ class KingdomProfile extends Ork3
             JOIN ' . DB_PREFIX . 'event_calendardetail cd ON cd.event_id = e.event_id
                 AND cd.event_start >= CURDATE()
                 AND cd.event_start <= DATE_ADD(NOW(), INTERVAL 12 MONTH)
-            WHERE e.kingdom_id IN (' . $statsEvtKids . ')
-            ORDER BY cd.event_start ASC';
+            WHERE e.kingdom_id IN (' . $statsEvtKids . ")
+              AND e.status = 'published'
+            ORDER BY cd.event_start ASC";
 
         $this->db->Clear();
         $result = $this->db->DataSet($sql);
@@ -607,9 +588,7 @@ class KingdomProfile extends Ork3
             $royalJoinSql = '';
         }
 
-        $kn_draftClause = $isAdmin ? '' : ($mundaneId > 0 ? "AND (e.status = 'published' OR e.mundane_id = {$mundaneId})" : "AND e.status = 'published'");
-
-        $evtSql = 'SELECT e.event_id, e.name, e.park_id, e.kingdom_id, e.status, e.mundane_id AS event_creator,
+        $evtSql = 'SELECT e.event_id, e.name, e.park_id, e.kingdom_id, e.status,
                    p.abbreviation AS park_abbr,
                    cd.event_start, cd.event_end, cd.event_calendardetail_id AS detail_id,
                    ' . $royalSelectCols . '
@@ -620,19 +599,14 @@ class KingdomProfile extends Ork3
             WHERE e.kingdom_id IN (' . $statsEvtKids . ')
               AND cd.event_start >= \'' . $start . '\'
               AND cd.event_start < \'' . $end . '\'
-              ' . $kn_draftClause . '
+              ' . $this->draftClause($mundaneId, $isAdmin) . '
             ORDER BY cd.event_start';
 
         $this->db->Clear();
         $evtResult = $this->db->DataSet($evtSql);
+        $rows = [];
         while ($evtResult && $evtResult->Next()) {
             $evStatus = (string) ($evtResult->status ?? 'published');
-            if ($evStatus !== 'published' && !$isAdmin && (int) $evtResult->event_creator !== $mundaneId) {
-                $canEditRow = ($mundaneId > 0) && Ork3::$Lib->authorization->HasAuthority($mundaneId, AUTH_EVENT, (int) $evtResult->event_id, AUTH_EDIT);
-                if (!$canEditRow) {
-                    continue;
-                }
-            }
             $isPark = (int) $evtResult->park_id > 0;
             $abbr = ($isPark && $evtResult->park_abbr) ? $evtResult->park_abbr . ': ' : '';
             $eid = (int) $evtResult->event_id;
@@ -680,9 +654,10 @@ class KingdomProfile extends Ork3
                 $endDt->modify('+1 day');
                 $ev['end'] = $endDt->format('Y-m-d');
             }
-            $events[] = $ev;
+            $rows[] = ['NextDetailId' => $did, 'Status' => $evStatus, 'Event' => $ev];
         }
 
+        $events = array_column((new EventPlanning())->drop_hidden_drafts($rows, $mundaneId, $isAdmin), 'Event');
         $events = array_merge($events, $this->calendarItemsForFeed($kid, $start, $end, $mundaneId));
         $events = array_merge($events, $this->expandParkDaysForFeed($kid, $start, $end));
 
@@ -699,35 +674,36 @@ class KingdomProfile extends Ork3
         return (bool) ($royRes && $royRes->Next());
     }
 
+    /** Drafts are read for signed-in viewers only; EventPlanning::drop_hidden_drafts then decides row by row. */
     private function draftClause(int $mundaneId, bool $isAdmin): string
     {
-        if ($isAdmin || $mundaneId === 0) {
-            return $isAdmin ? '' : "AND e.status = 'published'";
-        }
-
-        return "AND (e.status = 'published' OR e.mundane_id = {$mundaneId} OR EXISTS (SELECT 1 FROM "
-            . DB_PREFIX . 'event_staff es JOIN ' . DB_PREFIX
-            . 'event_calendardetail cds ON cds.event_calendardetail_id = es.event_calendardetail_id WHERE cds.event_id = e.event_id AND es.mundane_id = '
-            . $mundaneId . '))';
+        return $isAdmin || $mundaneId > 0 ? '' : "AND e.status = 'published'";
     }
 
-    private function canSeeDraftEventRow(string $rowStatus, int $mundaneId, bool $isAdmin, int $creatorId, int $eventId): bool
+    /** Whether there is an event to show this viewer more than $months months (and at most ten years) from now. */
+    private function hasEventsAfter(string $kingdomIds, int $months, int $mundaneId, bool $isAdmin): bool
     {
-        if ($rowStatus === 'published' || $isAdmin || $creatorId === $mundaneId) {
+        $from = ' FROM ' . DB_PREFIX . 'event_calendardetail cd
+             JOIN ' . DB_PREFIX . 'event e ON e.event_id = cd.event_id
+             WHERE e.kingdom_id IN (' . $kingdomIds . ')
+               AND cd.event_start >  DATE_ADD(NOW(), INTERVAL ' . $months . ' MONTH)
+               AND cd.event_start <= DATE_ADD(NOW(), INTERVAL 120 MONTH)';
+        $this->db->Clear();
+        $published = $this->db->DataSet('SELECT 1' . $from . " AND e.status = 'published' LIMIT 1");
+        if ($published && $published->Size() > 0) {
             return true;
         }
-        $canEditRow = $mundaneId > 0 && Ork3::$Lib->authorization->HasAuthority($mundaneId, AUTH_EVENT, $eventId, AUTH_EDIT);
-        if (!$canEditRow && $mundaneId > 0) {
-            $this->db->Clear();
-            $_staffRow = $this->db->DataSet(
-                'SELECT 1 FROM ' . DB_PREFIX . 'event_staff es JOIN ' . DB_PREFIX
-                . 'event_calendardetail cds ON cds.event_calendardetail_id = es.event_calendardetail_id WHERE cds.event_id = '
-                . $eventId . ' AND es.mundane_id = ' . $mundaneId . ' LIMIT 1'
-            );
-            $canEditRow = (bool) ($_staffRow && $_staffRow->Next());
+        if ($mundaneId <= 0 && !$isAdmin) {
+            return false;
+        }
+        $this->db->Clear();
+        $rs = $this->db->DataSet('SELECT cd.event_calendardetail_id, e.status' . $from . " AND e.status <> 'published'");
+        $drafts = [];
+        while ($rs && $rs->Next()) {
+            $drafts[] = ['NextDetailId' => (int) $rs->event_calendardetail_id, 'Status' => (string) $rs->status];
         }
 
-        return $canEditRow;
+        return (new EventPlanning())->drop_hidden_drafts($drafts, $mundaneId, $isAdmin) !== [];
     }
 
     /**

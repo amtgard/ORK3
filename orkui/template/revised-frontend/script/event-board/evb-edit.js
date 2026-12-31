@@ -213,7 +213,7 @@
 
     // Locations already used, most used first, each spelled as first written.
     function locationsOf(items) {
-        var seen = {}, out = [];
+        var seen = Object.create(null), out = [];
         items.forEach(function (it) {
             var loc = String(it.Location || '').trim();
             if (!loc) return;

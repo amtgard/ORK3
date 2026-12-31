@@ -66,7 +66,7 @@ class SearchService extends Ork3
 						left join " . DB_PREFIX . "park p on p.park_id = e.park_id
 						left join " . DB_PREFIX . "mundane m on m.mundane_id = e.mundane_id
 						left join " . DB_PREFIX . "event_calendardetail cd on e.event_id = cd.event_id
-					where e.name like '%" . mysql_real_escape_string($name) . "%' and date(cd.event_start) <= date('" . mysql_real_escape_string($date) . "') and date(cd.event_end) >= date('" . mysql_real_escape_string($date) . "') limit 4)
+					where e.name like '%" . mysql_real_escape_string($name) . "%' and date(cd.event_start) <= date('" . mysql_real_escape_string($date) . "') and date(cd.event_end) >= date('" . mysql_real_escape_string($date) . "') and (e.status is null or e.status = 'published') limit 4)
 				union
 				(select 
 						k.name as kingdom_name, k.kingdom_id, 
@@ -108,9 +108,13 @@ class SearchService extends Ork3
         return Ork3::$Lib->ghettocache->cache(__CLASS__ . '.' . __FUNCTION__, $key, $r);
     }
 
-    public function CalendarDetail($event_calendardetail_id)
+    /** Null for an unknown occurrence, and for one of a draft $token's owner may not see. */
+    public function CalendarDetail($event_calendardetail_id, $token = null)
     {
-        $key = Ork3::$Lib->ghettocache->key(func_get_args());
+        if ((new EventPlanning())->hidden_detail_ids([(int)$event_calendardetail_id], is_string($token) ? $token : '') !== []) {
+            return null;
+        }
+        $key = Ork3::$Lib->ghettocache->key([$event_calendardetail_id]);
         if (($cache = Ork3::$Lib->ghettocache->get(__CLASS__ . '.' . __FUNCTION__, $key, 30)) !== false) {
             return $cache;
         }
@@ -145,13 +149,25 @@ class SearchService extends Ork3
         }
     }
 
-    public function Event($name = null, $kingdom_id = null, $park_id = null, $mundane_id = null, $unit_id = null, $limit = 10, $event_id = null, $date_order = null, $date_start = null, $current = 1, $multi = 0, $include_drafts = false)
+    public function Event($name = null, $kingdom_id = null, $park_id = null, $mundane_id = null, $unit_id = null, $limit = 10, $event_id = null, $date_order = null, $date_start = null, $current = 1, $multi = 0, $include_drafts = false, $token = null)
+    {
+        $rows = $this->eventRows(...array_slice(func_get_args(), 0, 12));
+        if (!$include_drafts || !is_array($rows) || $rows === []) {
+            return $rows;
+        }
+        // After the cache, which is shared between viewers: only drafts $token's owner may see.
+        $hidden = (new EventPlanning())->hidden_event_ids(array_column($rows, 'EventId'), is_string($token) ? $token : '');
+        return array_values(array_filter($rows, static fn (array $row): bool => !isset($hidden[(int)$row['EventId']])));
+    }
+
+    private function eventRows($name = null, $kingdom_id = null, $park_id = null, $mundane_id = null, $unit_id = null, $limit = 10, $event_id = null, $date_order = null, $date_start = null, $current = 1, $multi = 0, $include_drafts = false)
     {
         // Cache key must reflect the FULL search term — historically this truncated
         // the name to the first 4 chars, so "iron" and "ironclad" collided and the
         // longer search would return the shorter search's results.
         $key = Ork3::$Lib->ghettocache->key(func_get_args());
-        if (($cache = Ork3::$Lib->ghettocache->get(__CLASS__ . '.' . __FUNCTION__, $key, 300)) !== false) {
+        // Named, not __FUNCTION__: Ghettocache::bust_event_search drops these copies by this name.
+        if (($cache = Ork3::$Lib->ghettocache->get('SearchService.Event', $key, 300)) !== false) {
             return $cache;
         }
 
@@ -265,7 +281,7 @@ class SearchService extends Ork3
                 }
             }
         }
-        return Ork3::$Lib->ghettocache->cache(__CLASS__ . '.' . __FUNCTION__, $key, $r);
+        return Ork3::$Lib->ghettocache->cache('SearchService.Event', $key, $r);
     }
 
     public function Kingdom($name, $limit = null)

@@ -55,7 +55,7 @@ final class EventModePayloadTest extends TestCase
         $p = $r['Payload'];
         $keys = array_keys($p);
         sort($keys);
-        $want = ['Rev', 'Event', 'Venue', 'Schedule', 'Categories', 'Staff', 'Fees', 'Links', 'Counts', 'Roster', 'RosterHidden', 'RosterRev', 'Weather', 'Me', 'Others'];
+        $want = ['Rev', 'Event', 'Venue', 'Schedule', 'Categories', 'Staff', 'Fees', 'Links', 'Counts', 'Roster', 'RosterHidden', 'RosterRev', 'SiteMap', 'Weather', 'Me', 'Others'];
         sort($want);
         $this->assertSame($want, $keys);
 
@@ -81,6 +81,115 @@ final class EventModePayloadTest extends TestCase
         foreach (['Dietary', 'Allergens'] as $f) {
             $this->assertArrayHasKey($f, $it);
         }
+    }
+
+    public function testNoSiteMapGivesNullAndNoPlaces(): void
+    {
+        [$ctx, $v] = $this->live('evm-m1');
+        $this->fixture->insertScheduleAt($ctx['detail_id'], 'Court', 'Court', date('Y-m-d') . ' 18:00:00', date('Y-m-d') . ' 19:00:00');
+        $p = $this->get($ctx, $v)['Payload'];
+        $this->assertNull($p['SiteMap']);
+        $this->assertSame('', $p['Schedule'][0]['Place']);
+    }
+
+    /** The server matches a schedule location to its map place, by any of the place's names. */
+    public function testSiteMapMarkersAndScheduleItemPlaces(): void
+    {
+        [$ctx, $v] = $this->live('evm-m2');
+        $pdo = new PDO(
+            sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8mb4', DB_HOSTNAME, DB_PORT, DB_DATABASE),
+            DB_USERNAME,
+            DB_PASSWORD,
+            [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
+        );
+        $detail = (int)$ctx['detail_id'];
+        $pdo->exec('INSERT INTO ' . DB_PREFIX . "event_sitemap (event_calendardetail_id, ext, token, width, height, uploaded_by)
+            VALUES ($detail, 'jpg', 'abcdefabcdefabcd', 800, 600, 1)");
+        $pdo->exec('INSERT INTO ' . DB_PREFIX . "event_sitemap_poi (event_calendardetail_id, label, aliases, icon, color, x_pct, y_pct)
+            VALUES ($detail, 'Main Field', 'Ditch Field', 'shape-pin', 'slate', 25.5, 60)");
+        $a = $this->fixture->insertScheduleAt($detail, 'Ditch', 'Battlegame', date('Y-m-d') . ' 10:00:00', date('Y-m-d') . ' 11:00:00');
+        $b = $this->fixture->insertScheduleAt($detail, 'Court', 'Court', date('Y-m-d') . ' 18:00:00', date('Y-m-d') . ' 19:00:00');
+        $pdo->exec('UPDATE ' . DB_PREFIX . "event_schedule SET location = 'the ditch field' WHERE event_schedule_id = $a");
+        $pdo->exec('UPDATE ' . DB_PREFIX . "event_schedule SET location = 'Somewhere else' WHERE event_schedule_id = $b");
+
+        $p = $this->get($ctx, $v)['Payload'];
+        $map = $p['SiteMap'];
+        $this->assertSame(['Url', 'SmallUrl', 'Width', 'Height', 'Markers'], array_keys($map));
+        $this->assertSame([800, 600], [$map['Width'], $map['Height']]);
+        $this->assertSame('', $map['SmallUrl'], 'a small picture has no 1200px rendition');
+        $this->assertStringContainsString('abcdefabcdefabcd', $map['Url']);
+        $this->assertSame(
+            ['Label' => 'Main Field', 'Place' => 'Main Field', 'X' => 25.5, 'Y' => 60.0, 'Fa' => 'fa-location-dot', 'Style' => 'glyph', 'Anchor' => 'bottom', 'Color' => '#546e7a'],
+            array_diff_key($map['Markers'][0], ['Id' => 1])
+        );
+        $places = array_column($p['Schedule'], 'Place', 'EventScheduleId');
+        $this->assertSame('Main Field', $places[$a]);
+        $this->assertSame('', $places[$b]);
+    }
+
+    public function testLargeSiteMapCarriesItsSmallRendition(): void
+    {
+        [$ctx, $v] = $this->live('evm-m3');
+        $this->exec('INSERT INTO ' . DB_PREFIX . "event_sitemap (event_calendardetail_id, ext, token, width, height, uploaded_by)
+            VALUES ({$ctx['detail_id']}, 'jpg', 'abcdefabcdefabcd', 2400, 1600, 1)");
+        $map = $this->get($ctx, $v)['Payload']['SiteMap'];
+        $this->assertStringEndsWith('-abcdefabcdefabcd.jpg', $map['Url']);
+        $this->assertStringEndsWith('-abcdefabcdefabcd-s.jpg', $map['SmallUrl']);
+    }
+
+    private function exec(string $sql): void
+    {
+        (new PDO(
+            sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8mb4', DB_HOSTNAME, DB_PORT, DB_DATABASE),
+            DB_USERNAME,
+            DB_PASSWORD,
+            [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
+        ))->exec($sql);
+    }
+
+    private function setDetail(array $ctx, string $set): void
+    {
+        $this->exec('UPDATE ' . DB_PREFIX . "event_calendardetail SET $set WHERE event_calendardetail_id = " . (int) $ctx['detail_id']);
+    }
+
+    /** Blank address: the "Held At" park's address, else the event's own park's (as on the event page). */
+    public function testVenueUsesTheParkAddressWhenTheOccurrenceHasNone(): void
+    {
+        [$ctx, $v] = $this->live('evm-v1');
+        $this->setDetail($ctx, "at_park_id = 1000002, address = '', city = '', province = '', country = 'United States', location = 'null'");
+        $venue = $this->get($ctx, $v)['Payload']['Venue'];
+        $this->assertSame(
+            ['Iron Vale', '1 Test Lane', 'Testville', 'TS', '00000'],
+            [$venue['AtParkName'], $venue['Address'], $venue['City'], $venue['Province'], $venue['PostalCode']]
+        );
+
+        [$ctx, $v] = $this->live('evm-v2');
+        $this->setDetail($ctx, "at_park_id = NULL, address = '', city = '', province = ''");
+        $venue = $this->get($ctx, $v)['Payload']['Venue'];
+        $this->assertNotSame('', $venue['AtParkName']);
+        $this->assertSame('1 Test Lane', $venue['Address']);
+    }
+
+    public function testVenueKeepsItsOwnAddressAndDoesNotNameTheHostParkAsTheSite(): void
+    {
+        [$ctx, $v] = $this->live('evm-v3');
+        $this->setDetail($ctx, "at_park_id = NULL, address = '9 Camp Rd', city = 'Campton', province = 'KY'");
+        $venue = $this->get($ctx, $v)['Payload']['Venue'];
+        $this->assertSame(['', '9 Camp Rd', 'Campton'], [$venue['AtParkName'], $venue['Address'], $venue['City']]);
+
+        [$ctx, $v] = $this->live('evm-v4');
+        $this->setDetail($ctx, "at_park_id = 1000002, address = '9 Camp Rd', city = 'Campton', province = 'KY'");
+        $venue = $this->get($ctx, $v)['Payload']['Venue'];
+        $this->assertSame(['Iron Vale', '9 Camp Rd'], [$venue['AtParkName'], $venue['Address']]);
+    }
+
+    /** A link with no occurrence opens the running one, even when a later date exists. */
+    public function testDefaultOccurrencePrefersTheRunningOne(): void
+    {
+        [$ctx] = $this->live('evm-o1');
+        $this->fixture->createDetailOnEvent($ctx['event_id'], date('Y-m-d H:i:s', strtotime('+30 days')), date('Y-m-d H:i:s', strtotime('+31 days')));
+        $this->assertSame($ctx['detail_id'], $this->model->default_occurrence_id($ctx['event_id']));
+        $this->assertSame(0, $this->model->default_occurrence_id(999999999));
     }
 
     public function testDraftRefusedForStrangerOkForCreator(): void
@@ -161,7 +270,7 @@ final class EventModePayloadTest extends TestCase
         $this->assertSame('ok', $shared['Result']);
         unset($shared['Result']);
         $this->assertSame(
-            ['Rev', 'Event', 'Venue', 'Schedule', 'Categories', 'Staff', 'Fees', 'Links', 'Counts', 'Weather'],
+            ['Rev', 'Event', 'Venue', 'Schedule', 'Categories', 'Staff', 'Fees', 'Links', 'Counts', 'SiteMap', 'Weather'],
             array_keys($shared),
             'the roster is per-viewer, never in the shared part'
         );

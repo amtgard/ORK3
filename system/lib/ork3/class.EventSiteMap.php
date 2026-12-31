@@ -374,7 +374,10 @@ class EventSiteMap extends Ork3
 
     /**
      * Store (or replace) the occurrence's map picture.
-     * Request: Token, EventId, EventCalendarDetailId, Image (base64), Markers 'keep'|'clear'.
+     * Request: Token, EventId, EventCalendarDetailId, Image (base64), Markers 'keep'|'clear', and
+     * optionally what the caller saw: Seen (the map's Version, '' for no map) and SeenMarkers
+     * (marker ids; read with 'clear' only). When another picture, or a marker the caller never
+     * saw, is there now, nothing is saved and the reply is Conflict with the current SiteMap.
      */
     public function SetImage($request): array
     {
@@ -386,6 +389,9 @@ class EventSiteMap extends Ork3
         if ($markers !== 'keep' && $markers !== 'clear') {
             return InvalidParameter('Markers must be keep or clear');
         }
+        $this->seenVersion = is_string($request['Seen'] ?? null) ? trim($request['Seen']) : null;
+        $this->seenMarkers = $markers === 'clear' && is_array($request['SeenMarkers'] ?? null)
+            ? array_map('intval', array_filter($request['SeenMarkers'], 'is_numeric')) : null;
 
         // 1. Bytes present and at most 2 MB (checked on the base64 text first, so a huge body is never decoded).
         $b64 = is_string($request['Image'] ?? null) ? $request['Image'] : '';
@@ -497,14 +503,27 @@ class EventSiteMap extends Ork3
 
             // 7. One transaction: the row, and the markers when asked.
             if (!$this->writeMapRow($detailId, $ext, $token, $w, $h, $uid, $markers === 'clear')) {
+                if ($this->staleReplace) {
+                    return ['Status' => Success(), 'Conflict' => true, 'SiteMap' => $this->forOccurrence($detailId)];
+                }
                 return ProcessingError(self::SAVE_FAULT);
             }
             $written = [];
+            $this->bustEventMode($detailId); // before the old files go, so no fresh load is sent their URL
 
             // 8. After the commit, the files of the token the row held inside the write transaction
             //    (read FOR UPDATE, so two racing replaces each remove the other's token, never leaving an orphan).
             if ($this->replacedToken !== null && $this->replacedToken !== $token) {
                 $this->unlinkToken($detailId, $this->replacedToken);
+                // 'picture', not 'token': the audit log blanks any key of that name.
+                Ork3::$Lib->dangeraudit->audit(
+                    'EventSiteMap::SetImage',
+                    ['EventCalendarDetailId' => $detailId, 'by_whom_id' => $uid, 'Markers' => $markers],
+                    'Event',
+                    $eventId,
+                    ['picture' => $this->replacedToken, 'markers' => $this->replacedMarkers],
+                    ['picture' => $token, 'markers' => $markers === 'clear' ? 0 : $this->replacedMarkers]
+                );
             }
 
             return ['Status' => Success(), 'SiteMap' => $this->forOccurrence($detailId)];
@@ -534,23 +553,31 @@ class EventSiteMap extends Ork3
         if ($old === null) {
             return ['Status' => Success()];
         }
+        // The picture to unlink is the one held under the lock: a replace may have landed since the read above.
+        $this->beginTrans();
+        $held = $this->lockMapToken($detailId);
+        $markerIds = $held === false ? null : $this->markerIds($detailId);
         $this->db->Clear();
-        $cnt = $this->db->DataSet(
-            'SELECT COUNT(*) AS n FROM ' . DB_PREFIX . 'event_sitemap_poi WHERE event_calendardetail_id = ' . $detailId
-        );
-        $markerCount = ($cnt && $cnt->Next()) ? (int) $cnt->n : 0;
+        if ($markerIds === null
+            || !$this->db->ExecuteChecked('DELETE FROM ' . DB_PREFIX . 'event_sitemap WHERE event_calendardetail_id = ' . $detailId)) {
+            $this->db->RollbackTrans();
 
-        $this->db->Clear();
-        if (!$this->db->ExecuteChecked('DELETE FROM ' . DB_PREFIX . 'event_sitemap WHERE event_calendardetail_id = ' . $detailId)) {
             return ProcessingError('The site map could not be removed.');
         }
-        $this->unlinkToken($detailId, $old['token']);
+        if (!$this->db->CommitTrans()) {
+            return ProcessingError('The site map could not be removed.');
+        }
+        if ($held === null) {
+            return ['Status' => Success()]; // someone else removed it first
+        }
+        $this->bustEventMode($detailId);
+        $this->unlinkToken($detailId, $held);
         Ork3::$Lib->dangeraudit->audit(
             'EventSiteMap::RemoveMap',
-            ['EventCalendarDetailId' => $detailId],
+            ['EventCalendarDetailId' => $detailId, 'by_whom_id' => $uid],
             'Event',
             $eventId,
-            ['token' => $old['token'], 'markers' => $markerCount],
+            ['picture' => $held, 'markers' => count($markerIds)],
             null
         );
 
@@ -668,6 +695,7 @@ class EventSiteMap extends Ork3
         if (!$this->db->CommitTrans()) {
             return ProcessingError('The marker could not be saved.');
         }
+        $this->bustEventMode($detailId);
 
         return $result;
     }
@@ -694,6 +722,7 @@ class EventSiteMap extends Ork3
         )) {
             return ProcessingError('The marker could not be removed.');
         }
+        $this->bustEventMode($detailId);
         $labelKey = self::placeKey($poi['Label']);
         $others = $this->labelsOfOthers($detailId, $id);
         if ($others === null) {
@@ -1010,9 +1039,10 @@ class EventSiteMap extends Ork3
         } catch (RuntimeException $e) {
             return ProcessingError('The site map could not be copied.');
         }
+        $this->bustEventMode($detailId);
         Ork3::$Lib->dangeraudit->audit(
             'EventSiteMap::CopyMapFrom',
-            ['EventCalendarDetailId' => $detailId, 'SourceDetailId' => $sourceId],
+            ['EventCalendarDetailId' => $detailId, 'by_whom_id' => $uid, 'SourceDetailId' => $sourceId],
             'Event',
             $eventId,
             null,
@@ -1200,22 +1230,85 @@ class EventSiteMap extends Ork3
 
     /** The token the row held when the last writeMapRow replaced it (read under lock); null when there was no row. */
     protected ?string $replacedToken = null;
+    /** Markers the map had when the last writeMapRow replaced its picture. */
+    private int $replacedMarkers = 0;
+    /** What SetImage's caller saw (see its doc); null when it did not say. */
+    private ?string $seenVersion = null;
+    private ?array $seenMarkers = null;
+    /** The last writeMapRow saved nothing because the map had moved on from what the caller saw. */
+    private bool $staleReplace = false;
+
+    /** Event Mode's cached copies carry the picture's URL and the markers. */
+    private function bustEventMode(int $detailId): void
+    {
+        (new EventMode())->bust_shared_for_detail($detailId);
+    }
+
+    /**
+     * Lock the occurrence's map for this transaction. The parent row is locked first: two first
+     * uploads have no map row to queue on, and the loser would never learn whose file it replaced.
+     *
+     * @return string|false|null the picture's token; null when there is no map; false when the read failed
+     */
+    private function lockMapToken(int $detailId): string|false|null
+    {
+        foreach (['event_calendardetail_id' => 'event_calendardetail', 'token' => 'event_sitemap'] as $col => $table) {
+            $this->db->Clear();
+            $rs = $this->db->DataSet(
+                'SELECT ' . $col . ' FROM ' . DB_PREFIX . $table . ' WHERE event_calendardetail_id = ' . $detailId . ' FOR UPDATE'
+            );
+            if (!$rs || (isset($rs->__ERROR[0][1]) && $rs->__ERROR[0][1] !== '00000')) {
+                return false;
+            }
+        }
+
+        return $rs->Next() ? (string) $rs->token : null;
+    }
+
+    /** @return ?list<int> the occurrence's marker ids; null when they could not be read */
+    private function markerIds(int $detailId): ?array
+    {
+        $this->db->Clear();
+        $rs = $this->db->DataSet(
+            'SELECT event_sitemap_poi_id FROM ' . DB_PREFIX . 'event_sitemap_poi WHERE event_calendardetail_id = ' . $detailId
+        );
+        if (!$rs || (isset($rs->__ERROR[0][1]) && $rs->__ERROR[0][1] !== '00000')) {
+            return null;
+        }
+        $ids = [];
+        while ($rs->Next()) {
+            $ids[] = (int) $rs->event_sitemap_poi_id;
+        }
+
+        return $ids;
+    }
 
     /** Insert or update the map row (and clear markers) in one transaction. Test seam. */
     protected function writeMapRow(int $detailId, string $ext, string $token, int $w, int $h, int $uid, bool $clearMarkers): bool
     {
         $this->replacedToken = null;
+        $this->staleReplace = false;
         $this->beginTrans();
-        $this->db->Clear();
-        $cur = $this->db->DataSet(
-            'SELECT token FROM ' . DB_PREFIX . 'event_sitemap WHERE event_calendardetail_id = ' . $detailId . ' FOR UPDATE'
-        );
-        if (!$cur || (isset($cur->__ERROR[0][1]) && $cur->__ERROR[0][1] !== '00000')) {
+        $held = $this->lockMapToken($detailId);
+        $markerIds = $held === false ? null : $this->markerIds($detailId);
+        if ($markerIds === null) {
             $this->db->RollbackTrans();
 
             return false;
         }
-        $held = $cur->Next() ? (string) $cur->token : null;
+        try {
+            $this->staleReplace = ($this->seenVersion !== null && $this->seenVersion !== (string) ($this->readRow($detailId)['modified'] ?? ''))
+                || ($this->seenMarkers !== null && array_diff($markerIds, $this->seenMarkers) !== []);
+        } catch (RuntimeException $e) {
+            $this->db->RollbackTrans();
+
+            return false;
+        }
+        if ($this->staleReplace) {
+            $this->db->RollbackTrans();
+
+            return false;
+        }
         $this->db->Clear();
         $this->db->ext = $ext;
         $this->db->token = $token;
@@ -1242,6 +1335,7 @@ class EventSiteMap extends Ork3
             return false;
         }
         $this->replacedToken = $held;
+        $this->replacedMarkers = count($markerIds);
 
         return true;
     }

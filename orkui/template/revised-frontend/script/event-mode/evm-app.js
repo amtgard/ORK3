@@ -9,8 +9,8 @@
 (function (root) {
     'use strict';
 
-    var TABS = ['today', 'agenda', 'feast', 'people', 'info'];
-    var TAB_TITLES = { today: 'Today', agenda: 'Agenda', feast: 'Feast', people: 'People', info: 'Info' };
+    var TABS = ['today', 'agenda', 'map', 'feast', 'people', 'info'];
+    var TAB_TITLES = { today: 'Today', agenda: 'Agenda', map: 'Map', feast: 'Feast', people: 'People', info: 'Info' };
 
     // ------------------------------------------------------------------ pure helpers
 
@@ -76,8 +76,37 @@
         return [g1, g2];
     }
 
-    var pure = { parseHash: parseHash, pollDelay: pollDelay, shouldPoll: shouldPoll, jitter: jitter,
-        jumpDir: jumpDir, dragOutcome: dragOutcome, menuModel: menuModel };
+    // A server reply. Only status 5 means logged out: HTML (a proxy error, a campsite Wi-Fi
+    // sign-in page) or an HTTP error is a failed request, retried like any other.
+    function readReply(ok, text) {
+        var j;
+        try { j = JSON.parse(text); } catch (e) { j = null; }
+        if (j && j.status === 5) return { kind: 'auth' };
+        if (j && j.status === 3) return { kind: 'gone' };
+        return ok && j && j.status === 0 ? { kind: 'ok', data: j } : { kind: 'fail' };
+    }
+
+    // No answer yet presses nothing. 'Not going' ('') only withdraws, so it is never pressed.
+    function rsvpPressed(rsvp, option) { return !!option && rsvp === option; }
+
+    // A selector for the same control after a rebuild, from its data-act + data-*; null without an action.
+    var FOCUS_DATA = ['id', 'status', 'tab', 'day', 'cat', 'mode', 'sub', 'place', 'dir', 'src'];
+    function focusSelector(attr) {
+        if (!attr('data-act')) return null;
+        return ['act'].concat(FOCUS_DATA).map(function (k) {
+            var v = attr('data-' + k);
+            return v === null ? '' : '[data-' + k + '="' + String(v).replace(/["\\]/g, '\\$&') + '"]';
+        }).join('');
+    }
+
+    // The first two lines of a meal's menu. Menus are stored with CRLF line breaks.
+    function menuPreview(menu) {
+        return String(menu || '').split('\n').map(function (x) { return x.trim(); }).filter(Boolean).slice(0, 2).join(', ');
+    }
+
+    var pure = { menuPreview: menuPreview, parseHash: parseHash, pollDelay: pollDelay, shouldPoll: shouldPoll, jitter: jitter,
+        jumpDir: jumpDir, dragOutcome: dragOutcome, menuModel: menuModel,
+        readReply: readReply, rsvpPressed: rsvpPressed, focusSelector: focusSelector };
 
     if (typeof document === 'undefined') {
         if (typeof module === 'object' && module.exports) module.exports = { _pure: pure };
@@ -94,7 +123,9 @@
         peopleQ: '', peopleMode: 'all',
         failures: 0, lastOk: 0, offline: false, auth: false, errored: false, refreshing: false,
         pollTimer: null, tickTimer: null, tickKey: '',
-        sheet: null, sheetPushed: false, toastTimer: null,
+        sheet: null, sheetPushed: false, toastTimer: null, pollAgain: false,
+        // Map: chosen place, zoom step, scroll position, the kept picture, finished items unfolded.
+        mapSel: null, mapReveal: false, mapZoom: 1, mapAt: null, mapImg: null, mapEarlier: false,
         scroll: {}, lastTab: null, mealOpen: {}, aboutOpen: false, menuOpen: false,
         uid: 0, inflight: false, rsvpSeq: 0, rsvpPending: false, snapSig: '', viewSig: '',
         timeSig: '', noPersist: false, snapWarned: false, statusSig: '', afterPop: null,
@@ -225,7 +256,9 @@
         } catch (x) {}
         purgeStorage();
         S.pins = [];
+        resetFilters();
         S.noPersist = true;
+        S.agSig = ''; // the wide detail pane is keyed on the item alone: redraw it without the pin
         render('all');
         toast('Saved event data and the dismissed Event Mode banner cleared.');
     }
@@ -251,12 +284,14 @@
         return l[0].slice(0, 3) + ' ' + md[1] + ' ' + (md[0] || '').slice(0, 3);
     }
 
-    function dateRange() {
-        var s = EB.parseNaive(ev().Start), e = EB.parseNaive(ev().End);
+    function rangeShort(start, end) {
+        var s = EB.parseNaive(start), e = EB.parseNaive(end);
         if (!s) return '';
         if (!e || e.day === s.day) return dateShort(s.day);
         return dateShort(s.day) + ' – ' + dateShort(e.day);
     }
+
+    function dateRange() { return rangeShort(ev().Start, ev().End); }
 
     function rowOf(item) {
         var sg = EB.segments(item)[0];
@@ -559,6 +594,12 @@
         }
         open.appendChild(meta);
         d.appendChild(open);
+        if (it.Place && siteMap()) {
+            var at = btn('evm-item-map', '', 'map-place', { place: it.Place, id: it.EventScheduleId });
+            at.setAttribute('aria-label', 'Show ' + it.Place + ' on the map');
+            at.appendChild(icon('fa-location-dot'));
+            d.appendChild(at);
+        }
         var pinned = S.pins.indexOf(+it.EventScheduleId) >= 0;
         var pin = btn('evm-item-pin', '', 'pin', { id: it.EventScheduleId });
         pin.setAttribute('aria-pressed', pinned ? 'true' : 'false');
@@ -728,7 +769,7 @@
         g.setAttribute('role', 'group');
         g.setAttribute('aria-labelledby', 'evm-rsvp-label');
         RSVP_OPTS.forEach(function (o) {
-            var on = (me.Rsvp || '') === o[0];
+            var on = rsvpPressed(me.Rsvp, o[0]);
             var b = btn('evm-seg-opt evm-rsvp-opt', '', 'rsvp', { status: o[0] });
             if (on) b.appendChild(icon('fa-check', 'evm-seg-check'));
             b.appendChild(document.createTextNode(o[1]));
@@ -781,10 +822,10 @@
     function firstUp(b) {
         var days = Core.days(S.payload);
         if (!days.length) return;
-        var d = Core.agendaDay(S.payload.Schedule, days[0], {});
+        var first = Core.firstDay(S.payload), d = Core.agendaDay(S.payload.Schedule, first, {});
         var rows = d.allDay.concat([].concat.apply([], d.groups.map(function (g) { return g.rows; }))).slice(0, 3);
         if (!rows.length) return;
-        var g = listCard('First up', rows, 'See full agenda', 'goto');
+        var g = listCard('First up', rows, 'See full agenda', 'goto', { day: first !== days[0] });
         g.list.lastChild.setAttribute('data-tab', 'agenda');
         b.appendChild(g);
     }
@@ -828,7 +869,7 @@
         body.appendChild(t);
         var bits = [row ? (row.start.day !== boardToday() ? EB.dayLabel(row.start.day).slice(0, 3) + ' ' : '') + row.span : '', m.Location, costText(m)].filter(Boolean);
         body.appendChild(el('span', 'evm-item-meta', bits.join(' \u00b7 ')));
-        var menu = (m.Menu || '').split('\n').filter(function (x) { return x.trim(); }).slice(0, 2).join(', ');
+        var menu = menuPreview(m.Menu);
         if (menu) body.appendChild(el('span', 'evm-item-meta evm-trow-menu', menu));
         r.appendChild(body);
         r.appendChild(icon('fa-chevron-right', 'evm-tgroup-chev'));
@@ -877,7 +918,12 @@
             S.searchOpen = !!S.q;
         }
     }
+    function resetFilters() {
+        S.day = ''; S.cats = []; S.pinned = false; S.mine = false; S.q = ''; S.searchOpen = false;
+        S.peopleQ = ''; S.peopleMode = 'all';
+    }
     function saveFilters() {
+        if (S.auth) return; // logged out: nothing more is stored on this phone
         sset('s', ukey('filters', detailKey()), { day: S.day, cats: S.cats, pinned: S.pinned, mine: S.mine, q: S.q });
     }
 
@@ -885,10 +931,13 @@
         var days = Core.days(S.payload), st = state();
         if (!days.length) return '';
         if (st === 'live') { var t = boardToday(); return days.indexOf(t) >= 0 ? t : days[0]; }
-        return st === 'ended' ? days[days.length - 1] : days[0];
+        return st === 'ended' ? days[days.length - 1] : Core.firstDay(S.payload);
     }
 
     function renderAgenda() {
+        // Read before bodyOf() empties the tab.
+        var oldChips = document.querySelector('#evm-sec-agenda .evm-ag-head .evm-chips');
+        var chipScroll = oldChips ? oldChips.scrollLeft : 0;
         var b = bodyOf('agenda');
         if (!b) return;
         var p = S.payload, days = Core.days(p);
@@ -900,8 +949,6 @@
             return;
         }
         if (!S.day || days.indexOf(S.day) < 0) S.day = defaultDay();
-        var oldChips = document.querySelector('#evm-sec-agenda .evm-ag-head .evm-chips');
-        var chipScroll = oldChips ? oldChips.scrollLeft : 0;
         // One sticky header block: search + Pinned, the day control, the category chips.
         var head = el('div', 'evm-ag-head');
         var row1 = el('div', 'evm-ag-row');
@@ -954,6 +1001,8 @@
         if (chipScroll) chips.scrollLeft = chipScroll;
         var list = el('div', 'evm-agenda-list');
         list.id = 'evm-ag-list';
+        list.tabIndex = -1; // takes focus when the last pinned row goes
+        list.setAttribute('role', 'group'); list.setAttribute('aria-label', 'Agenda items');
         b.appendChild(list);
         var jump = btn('evm-jump-now', '', 'jump-now');
         jump.id = 'evm-jump-now'; jump.hidden = true;
@@ -1148,6 +1197,7 @@
         if (!list) return;
         clear(list);
         S.agRows = fillAgendaList(list);
+        watchNowRule(); // also for an empty list or search results: no rule, no Now button
         if (S.agSplit) syncAgendaSel();
     }
 
@@ -1199,7 +1249,6 @@
             list.appendChild(gel);
         });
         if (!ruleDone) list.appendChild(nowRule(now));
-        watchNowRule();
         return d.allDay.concat([].concat.apply([], d.groups.map(function (g) { return g.rows; })));
     }
 
@@ -1798,6 +1847,10 @@
         if (!c) return;
         clear(c);
         var p = S.payload, st = state(), me = p.Me;
+        if (S.auth) {
+            c.appendChild(emptyState('fa-right-from-bracket', 'You\u2019ve been logged out.', 'Log in again to see who\u2019s here.'));
+            return;
+        }
         if (st === 'upcoming') {
             c.appendChild(emptyState('fa-clock', 'Sign-in opens at the event.', (p.Counts.Going || 0) + ' going · ' + (p.Counts.Interested || 0) + ' interested.'));
             return;
@@ -1823,7 +1876,9 @@
         }
         var rows = Core.rosterFilter(p.Roster, { q: S.peopleQ, mode: S.peopleMode, today: boardToday(), park: me ? { ParkAbbr: me.ParkAbbr, KingdomAbbr: me.KingdomAbbr } : null });
         if (!rows.length) {
-            c.appendChild(emptyState('fa-magnifying-glass', 'No one matches \u201C' + S.peopleQ + '\u201D.', '', 'Clear', 'people-clear'));
+            var searched = !!S.peopleQ.trim();
+            c.appendChild(emptyState(searched ? 'fa-magnifying-glass' : 'fa-users', Core.peopleEmptyTitle(S.peopleQ, S.peopleMode, st), '',
+                searched ? 'Clear' : 'Show everyone', 'people-clear'));
             return;
         }
         var last = '';
@@ -2002,22 +2057,270 @@
 
     // ---- render + route
 
-    var RENDERERS = { today: renderToday, agenda: renderAgenda, feast: renderFeast, people: renderPeople, info: renderInfo };
+    // ---- Map (the organisers' picture of the site; the tab only exists when there is one)
 
-    var FOCUS_DATA = ['id', 'status', 'tab', 'day', 'cat', 'mode', 'sub'];
+    var MapCore = root.EvSiteMapCore;
+    function siteMap() { return (S.payload && S.payload.SiteMap) || null; }
+
+    function syncMapTab() {
+        var tab = document.querySelector('.evm-tab[href="#map"]');
+        if (!tab || tab.hidden === !siteMap()) return;
+        tab.hidden = !siteMap();
+        placeTabInk(false); // the other tabs just changed width
+    }
+
+    function countLabel(n) { return n ? n + ' schedule item' + (n === 1 ? '' : 's') : 'Nothing scheduled here'; }
+
+    function mapMarker(m) {
+        var li = el('li', 'esm-poi');
+        li.style.left = m.X + '%';
+        li.style.top = m.Y + '%';
+        li.style.zIndex = String(Math.round(m.Y * 10));
+        li.setAttribute('data-place', m.Place);
+        var b = btn('evm-map-marker', '', 'map-select', { place: m.Place, id: m.Id });
+        b.setAttribute('data-anchor', m.Anchor);
+        b.setAttribute('aria-label', m.Label);
+        var pin = el('span', 'esm-pin esm-pin--' + m.Style);
+        pin.style.setProperty('--esm-fill', m.Color);
+        pin.appendChild(icon(m.Fa));
+        b.appendChild(pin);
+        var label = el('span', 'esm-label', m.Label);
+        label.setAttribute('aria-hidden', 'true');
+        b.appendChild(label);
+        li.appendChild(b);
+        return li;
+    }
+
+    // Zoom 1 shows the whole picture: as wide as the box, or narrower when its height would not
+    // fit (62vh in event-mode.css, less the box's 1px borders).
+    function stageWidth(sm, z) { return 'calc(min(100%, (62vh - 2px) * ' + (sm.Width / sm.Height).toFixed(4) + ') * ' + z + ')'; }
+
+    // The picture is one <img> kept across renders, so a map that has loaded stays on screen
+    // with no connection. S.mapImg: { node, key: the full picture's URL, failed }.
+    function mapImage(sm) {
+        if (S.mapImg && S.mapImg.key === sm.Url) return S.mapImg.node;
+        var img = el('img', 'evm-map-img'), rec = { node: img, key: sm.Url, failed: false };
+        img.alt = 'Site map';
+        img.width = sm.Width;
+        img.height = sm.Height;
+        img.addEventListener('load', function () {
+            rec.failed = false;
+            if (S.mapImg === rec) { mapError(false); layoutMap(true); }
+        });
+        img.addEventListener('error', function () {
+            if (img.getAttribute('src') !== sm.Url) { img.src = sm.Url; return; } // no small copy: try the full one
+            rec.failed = true;
+            if (S.mapImg === rec) mapError(true);
+        });
+        S.mapImg = rec;
+        img.src = Core.mapPicture(sm, S.mapZoom);
+        return img;
+    }
+
+    // Zoomed in: fetch the full picture, and swap it in only once it has loaded.
+    function sharpenMap(sm) {
+        var rec = S.mapImg, want = Core.mapPicture(sm, S.mapZoom);
+        if (!rec || rec.failed || want !== sm.Url || rec.node.getAttribute('src') === want) return;
+        var full = new root.Image();
+        full.onload = function () { rec.node.src = want; };
+        full.src = want;
+    }
+
+    function mapError(on) {
+        var box = $('evm-map-error');
+        if (!box) return;
+        // A Retry that worked removes its own button: keep the keyboard on this tab.
+        if (!on && box.contains(document.activeElement)) $('evm-h-map').focus({ preventScroll: true });
+        clear(box);
+        if (!on) return;
+        box.appendChild(el('span', '', 'The map picture could not load. Check your connection.'));
+        box.appendChild(btn('evm-card-more', 'Retry', 'map-retry'));
+    }
+
+    function retryMap() {
+        var rec = S.mapImg, sm = siteMap();
+        if (!rec || !sm) return;
+        rec.failed = false;
+        rec.node.src = Core.mapPicture(sm, S.mapZoom);
+    }
+
+    // Built only while its tab is showing (route() renders it on entry): a hidden map has no
+    // scroll position to keep, and the picture is not fetched until someone looks at it.
+    function renderMap() {
+        if (S.tab !== 'map') return;
+        var b = bodyOf('map');
+        var sm = siteMap();
+        if (!b || !sm) return;
+        var places = Core.mapPlaces(S.payload);
+
+        var bar = el('div', 'evm-map-bar');
+        [['-1', 'fa-minus', 'Zoom out'], ['1', 'fa-plus', 'Zoom in'], ['0', 'fa-expand', 'Fit the whole map']].forEach(function (z) {
+            var zb = btn('evm-map-zoom', '', 'map-zoom', { dir: z[0] });
+            zb.setAttribute('aria-label', z[2]);
+            zb.appendChild(icon(z[1]));
+            bar.appendChild(zb);
+        });
+        b.appendChild(bar);
+        var err = el('div', 'evm-map-error');
+        err.id = 'evm-map-error';
+        err.setAttribute('role', 'status');
+        b.appendChild(err);
+
+        var view = el('div', 'evm-map-view');
+        view.id = 'evm-map-view';
+        var stage = el('div', 'evm-map-stage');
+        stage.style.width = stageWidth(sm, S.mapZoom);
+        stage.style.aspectRatio = sm.Width + ' / ' + sm.Height; // markers keep their places without the picture
+        stage.appendChild(mapImage(sm));
+        var list = el('ul', 'evm-map-markers');
+        sm.Markers.forEach(function (m) { list.appendChild(mapMarker(m)); });
+        stage.appendChild(list);
+        view.appendChild(stage);
+        b.appendChild(view);
+
+        var here = el('div', 'evm-map-here');
+        here.id = 'evm-map-here';
+        b.appendChild(here);
+
+        if (places.length) {
+            var pg = group('Places', 'evm-map-places');
+            places.forEach(function (p) {
+                pg.list.appendChild(irow(p.markers[0].Fa, p.name, { act: 'map-select', data: { place: p.name, src: 'list' }, sub: countLabel(p.items.length) }));
+            });
+            b.appendChild(pg);
+        }
+        paintMapSelection();
+        if (S.mapImg.failed) retryMap();
+        else sharpenMap(sm);
+        view.addEventListener('scroll', function () {
+            if (view.offsetWidth) S.mapAt = { x: view.scrollLeft, y: view.scrollTop };
+        }, { passive: true });
+        root.requestAnimationFrame(function () {
+            if (S.mapAt) { view.scrollLeft = S.mapAt.x; view.scrollTop = S.mapAt.y; }
+            layoutMap(true);
+        });
+    }
+
+    // Ring the selected place's markers and list what is on there.
+    function paintMapSelection() {
+        var here = $('evm-map-here');
+        if (!here) return;
+        clear(here);
+        var place = Core.mapPlaces(S.payload).filter(function (p) { return p.name === S.mapSel; })[0];
+        Array.prototype.forEach.call(document.querySelectorAll('.evm-map-markers .esm-poi'), function (li) {
+            li.classList.toggle('esm-ring', !!place && li.getAttribute('data-place') === place.name);
+        });
+        Array.prototype.forEach.call(document.querySelectorAll('#evm-sec-map [data-act="map-select"]'), function (b) {
+            b.setAttribute('aria-pressed', place && b.getAttribute('data-place') === place.name ? 'true' : 'false');
+        });
+        if (!place) return;
+        var g = group(place.name, 'evm-map-here-group');
+        if (!place.items.length) g.list.appendChild(el('p', 'evm-empty-text', countLabel(0)));
+        function itemLine(it, isNow, done) {
+            var s = EB.parseNaive(it.StartTime);
+            var r = irow(catIcon(it.Category), it.Title, {
+                act: 'open', data: { id: it.EventScheduleId }, sub: (s ? Core.dayTime(s.day, EB.fmtTime(s.min)) : '') + (done ? ' \u00b7 done' : '')
+            });
+            if (isNow) {
+                var lb = r.querySelector('.evm-irow-label');
+                lb.appendChild(document.createTextNode(' '));
+                lb.appendChild(el('span', 'evm-badge evm-badge-now', 'NOW'));
+            }
+            if (done) r.classList.add('evm-is-past');
+            g.list.appendChild(r);
+        }
+        // Finished items fold away under the ones that still matter.
+        var split = Core.splitItems(place.items, nowN(), state() === 'live'), n = split.earlier.length;
+        split.current.forEach(function (x) { itemLine(x.item, x.now, false); });
+        if (n) {
+            var more = irow('fa-clock-rotate-left', (S.mapEarlier ? 'Hide ' : 'Show ') + n + ' earlier item' + (n === 1 ? '' : 's'), { act: 'map-earlier', tone: 'neutral' });
+            more.setAttribute('aria-expanded', S.mapEarlier ? 'true' : 'false');
+            g.list.appendChild(more);
+            if (S.mapEarlier) split.earlier.forEach(function (it) { itemLine(it, false, true); });
+        }
+        here.appendChild(g);
+    }
+
+    // Repaint the selected place's list without losing the keyboard's place in it.
+    function repaintMapSelection() {
+        var fk = focusKey();
+        paintMapSelection();
+        restoreFocus(fk);
+    }
+
+    // Keep each label inside the picture and clear of the others (Core.placeLabels hides the ones
+    // with no room; zooming in or choosing the place shows them), and (once) bring a newly chosen
+    // place into view.
+    // Measures the laid-out page, so it does nothing while the Map tab is hidden.
+    function layoutMap(mayReveal) {
+        var view = $('evm-map-view');
+        if (!view || !view.offsetWidth || !MapCore) return;
+        var list = view.querySelector('.evm-map-markers');
+        var W = list.clientWidth, H = list.clientHeight;
+        if (!W || !H) return;
+        var marks = Array.prototype.map.call(list.children, function (li) {
+            var b = li.firstChild, pin = b.firstChild, label = b.lastChild;
+            var m = {
+                W: W, H: H, ax: li.offsetLeft, ay: li.offsetTop, iw: pin.offsetWidth, ih: pin.offsetHeight,
+                lw: label.offsetWidth, lh: label.offsetHeight, anchor: b.getAttribute('data-anchor')
+            };
+            m.at = MapCore.placeLabel(m);
+            m.selected = li.classList.contains('esm-ring');
+            m.label = label;
+            return m;
+        });
+        Core.placeLabels(marks, W, H).forEach(function (at, i) {
+            var m = marks[i];
+            m.label.style.transform = 'translate(' + (at.left - m.ax) + 'px,' + (at.top - m.ay) + 'px)';
+            m.label.classList.toggle('evm-label-off', at.hidden);
+        });
+        var sel = mayReveal && S.mapReveal && list.querySelector('.esm-ring');
+        if (sel) {
+            S.mapReveal = false;
+            view.scrollLeft = sel.offsetLeft - view.clientWidth / 2;
+            view.scrollTop = sel.offsetTop - view.clientHeight / 2;
+        }
+    }
+
+    function zoomMap(dir) {
+        var view = $('evm-map-view');
+        if (!view || !MapCore) return;
+        var next = dir === 0 ? 1 : MapCore.nextZoom(S.mapZoom, dir), stage = view.firstChild;
+        var was = { x: view.scrollLeft, y: view.scrollTop, w: stage.offsetWidth, h: stage.offsetHeight, l: stage.offsetLeft, t: stage.offsetTop };
+        if (!was.w || !was.h) return;
+        S.mapZoom = next;
+        stage.style.width = stageWidth(siteMap(), next);
+        layoutMap(false);
+        view.scrollLeft = Core.zoomScroll(was.x, view.clientWidth, was.w, was.l, stage.offsetWidth, stage.offsetLeft);
+        view.scrollTop = Core.zoomScroll(was.y, view.clientHeight, was.h, was.t, stage.offsetHeight, stage.offsetTop);
+        sharpenMap(siteMap());
+    }
+
+    // From a schedule item or the Places list: select the place and show it on the map.
+    function showPlace(name) {
+        // From an item sheet on this very tab: the sheet covers the map, so it goes first.
+        if (S.tab === 'map' && S.sheet) { closeSheet(function () { showPlace(name); }); return; }
+        if (name !== S.mapSel) S.mapEarlier = false;
+        S.mapSel = name;
+        S.mapReveal = true;
+        var place = Core.mapPlaces(S.payload).filter(function (p) { return p.name === name; })[0];
+        if (place) announce(name + ', ' + countLabel(place.items.length));
+        if (S.tab !== 'map') { S.scroll.map = 0; root.location.hash = '#map'; return; }
+        repaintMapSelection();
+        layoutMap(true);
+        var view = $('evm-map-view');
+        if (view) view.scrollIntoView({ block: 'nearest' });
+    }
+
+    var RENDERERS = { map: renderMap, today: renderToday, agenda: renderAgenda, feast: renderFeast, people: renderPeople, info: renderInfo };
 
     // A selector that finds the same control after a rebuild (id, else data-act + data-*).
     function focusKey() {
         var a = document.activeElement;
         if (!a || a === document.body) return null;
         if (a.id) return { sel: '#' + a.id, caret: a.selectionStart, node: a };
-        var act = a.getAttribute && a.getAttribute('data-act');
-        if (!act) return null;
-        var sel = '[data-act="' + act + '"]';
-        FOCUS_DATA.forEach(function (k) {
-            var v = a.getAttribute('data-' + k);
-            if (v !== null) sel += '[data-' + k + '="' + String(v).replace(/["\\]/g, '\\$&') + '"]';
-        });
+        var sel = a.getAttribute && focusSelector(function (k) { return a.getAttribute(k); });
+        if (!sel) return null;
         // The wide Agenda's detail pane repeats data-act/data-id of a list row (the pin): scope to it.
         var sec = a.closest && (a.closest('#evm-ag-detail') || a.closest('.evm-section'));
         return { sel: (sec && sec.id ? '#' + sec.id + ' ' : '') + sel, node: a };
@@ -2035,6 +2338,12 @@
     function render(which) {
         if (!S.payload) return;
         var list = !which || which === 'all' ? TABS : Array.isArray(which) ? which : [which];
+        syncMapTab();
+        // The map was removed while it was open: replace its history entry, so Back is not a dead press.
+        if (S.tab === 'map' && !siteMap()) {
+            try { root.history.replaceState(null, '', '#today'); } catch (e) { /* route() falls back to Today */ }
+            route();
+        }
         var y = root.pageYOffset;
         var fk = focusKey();
         renderAppBar();
@@ -2080,7 +2389,7 @@
         var idx = -1;
         opts.forEach(function (o, i) { if (idx < 0 && (o.getAttribute('aria-pressed') === 'true' || o.getAttribute('aria-selected') === 'true')) idx = i; });
         var prev = S.ink[key]; // last PLACED position (a build that is replaced before it paints never counts)
-        if (idx < 0) return;
+        if (idx < 0) { S.ink[key] = null; return; }
         root.requestAnimationFrame(function () {
             if (!seg.isConnected) return;
             var to = opts[idx];
@@ -2118,6 +2427,10 @@
         var raw = root.location.hash.replace(/^#/, '').toLowerCase();
         if (raw === '' || raw === 'me' || TABS.indexOf(raw.split('/')[0]) < 0) {
             try { root.history.replaceState(null, '', '#' + h.tab + (h.sub ? '/' + h.sub : '')); } catch (e) { /* ignore */ }
+        }
+        if (h.tab === 'map' && !siteMap()) {
+            h = { tab: 'today' };
+            try { root.history.replaceState(null, '', '#today'); } catch (e) { /* ignore */ }
         }
         var changed = S.tab !== h.tab || S.lastTab === null;
         var oldTab = S.tab;
@@ -2173,6 +2486,12 @@
             if (it) { S.sheetPushed = S.sheetPushed || !!opts.pushed; showItemSheet(it); }
             else { try { root.history.replaceState(null, '', '#' + h.tab); } catch (e) { /* ignore */ } closeSheetDom(); }
         } else if (S.sheet && S.sheet.kind === 'item') closeSheetDom();
+        // A pushed item sheet has just popped: run what closeSheet(then) was asked to do.
+        if (S.afterPop && !S.sheet) {
+            var then = S.afterPop;
+            S.afterPop = null;
+            then();
+        }
     }
 
     // ---- sheet
@@ -2208,7 +2527,7 @@
         }
     }
 
-    // Close the sheet; `then` runs once it is gone (after the menu's history entry pops).
+    // Close the sheet; `then` runs once it is gone (after its pushed history entry pops).
     function closeSheet(then) {
         if (!S.sheet) { if (then) then(); return; }
         if (S.sheet.kind === 'menu' && S.menuPushed) {
@@ -2217,7 +2536,7 @@
             return;
         }
         if (S.sheet.kind === 'item' && /\/item-\d+/.test(root.location.hash)) {
-            if (S.sheetPushed) { root.history.back(); return; }
+            if (S.sheetPushed) { S.afterPop = then || null; root.history.back(); return; }
             try { root.history.replaceState(null, '', '#' + S.tab); } catch (e) { /* ignore */ }
         }
         closeSheetDom();
@@ -2352,7 +2671,12 @@
             line('fa-clock').appendChild(document.createTextNode(' ' + dateShort(row.start.day) + ' · ' + row.span));
         }
         if (it.Location) {
-            line('fa-location-dot').appendChild(document.createTextNode(' ' + it.Location));
+            var at = line('fa-location-dot');
+            at.appendChild(document.createTextNode(' ' + it.Location));
+            if (it.Place && siteMap()) {
+                at.appendChild(document.createTextNode(' '));
+                at.appendChild(btn('evm-inline-link evm-map-link', 'Show on map', 'map-place', { place: it.Place, id: it.EventScheduleId }));
+            }
         }
         if ((it.Leads || []).length) {
             var ld = line('fa-user');
@@ -2502,10 +2826,9 @@
             panel.appendChild(h);
             var list = el('div', 'evm-tgroup-list evm-ilist');
             (S.payload.Others || []).forEach(function (o) {
-                var st = EB.parseNaive(o.Start);
                 list.appendChild(irow('fa-calendar-days', o.Name, {
                     href: S.uir + 'EventMode/index/' + o.EventId + '/' + o.DetailId,
-                    sub: (st ? dateShort(st.day) : '') + ' \u00b7 ' + (o.Reason === 'signed_in' ? 'signed in' : 'RSVP\u2019d')
+                    sub: rangeShort(o.Start, o.End) +' \u00b7 ' + (o.Reason === 'signed_in' ? 'signed in' : 'RSVP\u2019d')
                 }));
             });
             panel.appendChild(list);
@@ -2531,7 +2854,7 @@
         var i = S.pins.indexOf(id);
         var first = !S.pins.length && i < 0;
         if (i >= 0) S.pins.splice(i, 1); else S.pins.push(id);
-        sset('l', ukey('pins', detailKey()), S.pins);
+        if (!S.auth) sset('l', ukey('pins', detailKey()), S.pins);
         if (first) toast('Pinned on this phone.');
         document.querySelectorAll('[data-act="pin"][data-id="' + id + '"]').forEach(function (b) {
             var on = S.pins.indexOf(id) >= 0;
@@ -2542,8 +2865,23 @@
             if (lb) lb.textContent = on ? 'Pinned' : 'Pin';
         });
         render(['today']);
-        if (S.pinned) renderAgendaList();
+        if (S.pinned) {
+            var at = agendaPins().indexOf(document.activeElement);
+            renderAgendaList();
+            if (at >= 0) focusAgendaPin(id, at);
+        }
         pinFx(id, S.pins.indexOf(id) >= 0);
+    }
+
+    function agendaPins() { return Array.prototype.slice.call(document.querySelectorAll('#evm-ag-list .evm-item-pin')); }
+
+    // The Pinned list was rebuilt under a focused star: stay on it if it is still there, else
+    // take the row that moved into its place, else the (now empty) list.
+    function focusAgendaPin(id, at) {
+        var pins = agendaPins();
+        var to = pins.filter(function (b) { return +b.getAttribute('data-id') === id; })[0] || pins[Math.min(at, pins.length - 1)] || $('evm-ag-list');
+        if (!to) return;
+        try { to.focus({ preventScroll: true }); } catch (e) { to.focus(); }
     }
 
     // Confirmation motion on the star (every copy of it: Agenda row, Today row, item sheet).
@@ -2570,7 +2908,7 @@
         if (!me || S.offline || S.auth) return;
         status = status || '';
         var prev = me.Rsvp || '', prevCounts = { g: S.payload.Counts.Going, i: S.payload.Counts.Interested };
-        if (prev === status) return;
+        if (prev === status) { if (!status) toast('You haven\u2019t RSVP\u2019d, so there\u2019s nothing to withdraw.'); return; }
         var seq = ++S.rsvpSeq;
         S.rsvpPending = true;
         me.Rsvp = status;
@@ -2590,14 +2928,12 @@
             toast('Couldn\u2019t save your RSVP. Try again.');
         }
         root.fetch(url, { method: 'POST', body: fd, credentials: 'same-origin' })
-            .then(function (r) { return r.text(); })
-            .then(function (t) {
-                var j;
-                try { j = JSON.parse(t); } catch (e) { j = null; }
-                if (!j) { goAuth(); revert(); return; }
-                if (j.status === 5) { goAuth(true); revert(); return; }
-                if (j.status !== 0) { revert(); return; }
+            .then(function (r) { return r.text().then(function (t) { return readReply(r.ok, t); }); })
+            .then(function (reply) {
+                if (reply.kind === 'auth') { S.rsvpPending = false; goAuth(); return; }
+                if (reply.kind !== 'ok') { revert(); return; }
                 if (seq !== S.rsvpSeq) return;
+                var j = reply.data;
                 S.rsvpPending = false;
                 var p = S.payload, c = Object.assign({}, p.Counts);
                 if (typeof j.going_count === 'number') c.Going = j.going_count;
@@ -2605,19 +2941,27 @@
                 p.Counts = c;
                 if (p.Me) p.Me.Rsvp = j.my_status || '';
                 render(['today']);
-                var saved = RSVP_OPTS.filter(function (o) { return o[0] === (j.my_status || ''); })[0];
-                announce('RSVP saved: ' + (saved ? saved[1] : 'Not going'));
+                var saved = RSVP_OPTS.filter(function (o) { return o[0] && o[0] === j.my_status; })[0];
+                if (saved) announce('RSVP saved: ' + saved[1]); else toast('RSVP withdrawn.');
                 saveSnapshot();
+                pollNow(); // an RSVP opens the People list, withdrawing can close it
             })
             .catch(revert);
     }
 
-    // purge: the server said logged out (status 5), so nothing of this player stays on the phone.
-    function goAuth(purge) {
+    // The server said logged out (status 5): nothing of this player stays on the phone, in
+    // storage or on screen.
+    function goAuth() {
         S.auth = true;
         clearTimeout(S.pollTimer);
-        if (purge) { purgeStorage(); S.noPersist = true; }
-        refreshStatusLine();
+        purgeStorage();
+        S.noPersist = true;
+        S.pins = [];
+        resetFilters();
+        S.payload = Core.signedOut(S.payload);
+        var dataEl = $('evm-data');
+        if (dataEl) dataEl.textContent = '';
+        render('all');
     }
 
     // ---- polling
@@ -2628,6 +2972,13 @@
         var d = jitter(pollDelay(state(), S.failures), Math.random());
         if (d === null) return;
         S.pollTimer = setTimeout(function () { poll(false); }, d);
+    }
+
+    // Ask now, whatever the timer says. A poll already under way may predate what just changed,
+    // so it is followed by another.
+    function pollNow() { if (S.inflight) S.pollAgain = true; else poll(false); }
+    function afterPoll() {
+        if (S.pollAgain) { S.pollAgain = false; poll(false); } else schedulePoll();
     }
 
     // opts.visible: a visibility-triggered poll, skipped within VIS_GAP of the last success.
@@ -2649,19 +3000,17 @@
         S.inflight = true;
         function done() { clearTimeout(timer); S.inflight = false; S.refreshing = false; }
         root.fetch(url, ctl ? { credentials: 'same-origin', signal: ctl.signal } : { credentials: 'same-origin' })
-            .then(function (r) { return r.text(); })
-            .then(function (t) {
-                var j;
-                try { j = JSON.parse(t); } catch (x) { j = null; }
+            .then(function (r) { return r.text().then(function (t) { return readReply(r.ok, t); }); })
+            .then(function (reply) {
                 done();
-                if (!j) { goAuth(); return; }
-                if (j.status === 5) { goAuth(true); return; }
-                if (j.status === 3) { S.gone = true; clearTimeout(S.pollTimer); refreshStatusLine(); return; }
-                if (j.status !== 0) throw new Error('status ' + j.status);
+                if (reply.kind === 'auth') { goAuth(); return; }
+                if (reply.kind === 'gone') { S.gone = true; clearTimeout(S.pollTimer); refreshStatusLine(); return; }
+                if (reply.kind !== 'ok') throw new Error('snapshot failed');
+                var j = reply.data;
                 var wasOffline = S.offline || S.errored;
                 S.failures = 0; S.errored = false; S.offline = false; S.lastOk = Date.now();
                 var merged = Core.mergeSnapshot(S.payload, j);
-                if (!merged) { schedulePoll(); return; }
+                if (!merged) { afterPoll(); return; }
                 // A different player is now signed in on this browser: wipe and reload.
                 if (merged.Me && S.uid && +merged.Me.MundaneId !== +S.uid) { purgeStorage(); S.noPersist = true; root.location.reload(); return; }
                 // Keep the optimistic RSVP while a save is pending or finished after this poll began.
@@ -2681,10 +3030,11 @@
                 else refreshStatusLine();
                 if (changedIds.length) { S.pendingFlash = { ids: changedIds, at: Date.now() }; flashPending(); }
                 saveSnapshot();
-                schedulePoll();
+                afterPoll();
             })
             .catch(function () {
                 done();
+                S.pollAgain = false;
                 S.failures++;
                 if (root.navigator && root.navigator.onLine === false) S.offline = true; else S.errored = true;
                 refreshStatusLine();
@@ -2708,6 +3058,8 @@
             var fk = focusKey(), y = root.pageYOffset;
             if (S.tab === 'today') renderToday();
             if (S.tab === 'agenda') renderAgendaList();
+            if (S.tab === 'feast') renderFeast();
+            if (S.tab === 'map') paintMapSelection();
             restoreFocus(fk);
             root.scrollTo(0, y);
             if (!firstTick) popNewNow(nowBefore);
@@ -2717,7 +3069,7 @@
         }
     }
 
-    // Everything the Today and Agenda views read from the clock, as one string.
+    // Everything the views read from the clock, as one string.
     function timeSig(now) {
         var on = [], past = [], started = 0;
         (S.payload.Schedule || []).forEach(function (it) {
@@ -2792,6 +3144,10 @@
         if (!t) return;
         var act = t.getAttribute('data-act'), id = t.getAttribute('data-id');
         switch (act) {
+            case 'map-place': case 'map-select': showPlace(t.getAttribute('data-place')); break;
+            case 'map-earlier': S.mapEarlier = !S.mapEarlier; repaintMapSelection(); break;
+            case 'map-retry': retryMap(); break;
+            case 'map-zoom': zoomMap(+t.getAttribute('data-dir')); break;
             case 'open':
                 // Wide Agenda: a row selects into the detail pane; elsewhere (and on phones) the sheet.
                 if (S.agSplit && isWide() && t.closest('#evm-ag-list')) selectAgItem(id);
@@ -2879,7 +3235,7 @@
         }
         updateStuck();
         placeTabInk(false);
-        root.addEventListener('resize', function () { placeTabInk(false); positionJump(); });
+        root.addEventListener('resize', function () { placeTabInk(false); positionJump(); layoutMap(false); });
         applyWide();
         if (wideMql) {
             if (wideMql.addEventListener) wideMql.addEventListener('change', onWideChange); else if (wideMql.addListener) wideMql.addListener(onWideChange);

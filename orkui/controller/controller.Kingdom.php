@@ -101,7 +101,9 @@ class Controller_Kingdom extends Controller
         $kingdom_id = preg_replace('/[^0-9]/', '', $kingdom_id);
         $window = isset($_GET['window']) ? (int)$_GET['window'] : 1;
         $this->load_model('KingdomProfile');
-        $payload = $this->KingdomProfile->paginated_events((int)$kingdom_id, $window);
+        $uid = (int)($this->session->user_id ?? 0);
+        $isAdmin = $uid > 0 && $this->Authorization->has_authority($uid, AUTH_ADMIN, 0, AUTH_CREATE);
+        $payload = $this->KingdomProfile->paginated_events((int)$kingdom_id, $window, $uid, $isAdmin);
         header('Content-Type: application/json');
         echo json_encode($payload);
         exit();

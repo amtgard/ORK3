@@ -14,14 +14,14 @@
 .lr-head { display: flex; align-items: center; gap: 16px; padding: 24px 24px 16px; }
 .lr-head img { width: 72px; height: 72px; object-fit: contain; border-radius: 8px; flex: none; background: #f7fafc; }
 .lr-kicker { font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: #718096; margin: 0 0 4px; }
-.lr-heading { font-size: 22px; font-weight: 700; color: #1a202c; margin: 0; line-height: 1.2; }
+.lr-heading { font-size: 22px; font-weight: 700; color: #1a202c; margin: 0; padding: 0; line-height: 1.2; background: none; border: 0; border-radius: 0; text-shadow: none; }
 .lr-body { padding: 0 24px 28px; }
 .lr-line { margin: 0 0 8px; color: #4a5568; font-size: 15px; line-height: 1.4; }
 .lr-btn { display: block; text-align: center; margin-top: 20px; padding: 14px; border-radius: 8px; background: #3182ce; color: #fff !important; font-weight: 600; font-size: 16px; text-decoration: none; }
 .lr-btn:hover { background: #2b6cb0; }
 @media (max-width: 520px) { .lr-wrap { margin: 0; border-radius: 0; box-shadow: none; min-height: 100vh; } }
 html[data-theme="dark"] .lr-wrap { background: var(--ork-card-bg, #2d3748); }
-html[data-theme="dark"] .lr-heading { color: var(--ork-text, #e2e8f0); }
+html[data-theme="dark"] .lr-heading { color: var(--ork-text, #e2e8f0); background: none; }
 html[data-theme="dark"] .lr-line { color: var(--ork-text-secondary, #cbd5e0); }
 html[data-theme="dark"] .lr-head img { background: var(--ork-bg-tertiary, #4a5568); }
 </style>

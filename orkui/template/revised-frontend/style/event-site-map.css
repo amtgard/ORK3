@@ -11,7 +11,10 @@
     margin: 0 0 8px; padding: 0; font-size: 16px; font-weight: 700;
     color: var(--ork-text); background: none; border: 0; text-shadow: none;
 }
-.esm-h-gettingthere { margin: 18px 0 8px; font-size: 16px; font-weight: 700; color: var(--ork-text); }
+.esm-h-gettingthere {
+    margin: 18px 0 8px; padding: 0; font-size: 16px; font-weight: 700;
+    color: var(--ork-text); background: none; border: 0; text-shadow: none;
+}
 
 /* ---- Toolbar ---- */
 .esm-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
@@ -24,6 +27,7 @@
     border: 1px solid var(--ork-border); border-radius: 6px; cursor: pointer; box-shadow: none;
 }
 #esm-root .esm-btn:hover { background: var(--ork-bg-secondary); border-color: var(--ork-text-muted); }
+#esm-root .esm-toolbar .esm-btn:disabled { opacity: .5; cursor: default; }
 #esm-root .esm-btn:focus-visible,
 #esm-root .esm-place-row:focus-visible,
 #esm-root .esm-pop-item:focus-visible,
@@ -122,6 +126,7 @@
     padding: 10px 12px; border: 1px solid var(--ork-border); border-radius: 8px;
     background: var(--ork-card-bg); color: var(--ork-text); box-shadow: 0 6px 20px rgba(0, 0, 0, .25); font-size: 13px;
 }
+.esm-popover p { text-align: left; }   /* the site justifies every <p> */
 .esm-pop-title { margin: 0 0 6px; font-size: 14px; font-weight: 700; overflow-wrap: anywhere; }
 .esm-pop-sub { margin: 0 0 4px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--ork-text-muted); }
 .esm-pop-list { margin: 0; padding: 0; list-style: none; }
@@ -141,6 +146,7 @@ html[data-theme="dark"] .esm-popover { box-shadow: 0 6px 20px rgba(0, 0, 0, .6);
 html[data-theme="dark"] .esm-places > summary,
 html[data-theme="dark"] #esm-root .esm-h,
 html[data-theme="dark"] .esm-h-gettingthere { color: #e2e8f0; }
+html[data-theme="dark"] .esm-h-gettingthere { background: none; }   /* orkui.css's dark h3 rule outranks a lone class */
 html[data-theme="dark"] #esm-root .esm-btn,
 html[data-theme="dark"] #esm-root .esm-place-row,
 html[data-theme="dark"] #esm-root .esm-pop-item { color: #e2e8f0; }

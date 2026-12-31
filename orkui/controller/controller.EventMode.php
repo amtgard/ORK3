@@ -16,7 +16,6 @@ class Controller_EventMode extends Controller
 
     public function index($p = null)
     {
-        $this->load_model('Event');
         $this->load_model('EventMode');
 
         $params   = explode('/', (string)($p ?? ''));
@@ -32,7 +31,7 @@ class Controller_EventMode extends Controller
         // Event Mode theme is only switched in below, after login succeeds).
         $return = 'EventMode/index/' . $eventId . ($detailId > 0 ? '/' . $detailId : '');
         if (!$this->require_login($return, function () use ($eventId, $detailId) {
-            $d = $detailId > 0 ? $detailId : (int)$this->Event->get_default_occurrence_id($eventId);
+            $d = $detailId > 0 ? $detailId : $this->EventMode->default_occurrence_id($eventId);
             return $this->EventMode->link_preview($eventId, $d);
         })) {
             return;
@@ -43,8 +42,8 @@ class Controller_EventMode extends Controller
         $r = $this->EventMode->get_payload($eventId, $detailId, $uid, $token);
         $result = (string)($r['Result'] ?? '');
         if ($result === 'wrong_detail') {
-            // Missing or foreign detail id: canonical URL (same rule as Event/detail).
-            $picked = (int)$this->Event->get_default_occurrence_id($eventId);
+            // Missing or foreign detail id: the occurrence running now, else the next, else the last.
+            $picked = $this->EventMode->default_occurrence_id($eventId);
             if ($picked > 0) {
                 header('Location: ' . UIR . 'EventMode/index/' . $eventId . '/' . $picked);
             } else {

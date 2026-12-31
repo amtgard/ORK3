@@ -17,9 +17,9 @@ class Model_KingdomProfile extends Model
         ]);
     }
 
-    public function paginated_events(int $kingdomId, int $window): array
+    public function paginated_events(int $kingdomId, int $window, int $mundaneId, bool $isAdmin): array
     {
-        return $this->_profile()->GetPaginatedKingdomEvents($kingdomId, $window);
+        return $this->_profile()->GetPaginatedKingdomEvents($kingdomId, $window, $mundaneId, $isAdmin);
     }
 
     public function players_roster(int $kingdomId): array

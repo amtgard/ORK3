@@ -63,6 +63,12 @@ class Event extends Ork3
         return ($posted >= $first && $posted <= $last) ? $posted : $fallback;
     }
 
+    /** Whether the occurrence is of a draft the request's token may not see (EventPlanning's rule). */
+    private function _detailHidden(int $detailId, $request): bool
+    {
+        return (new EventPlanning())->hidden_detail_ids([$detailId], EventPlanning::request_token($request)) !== [];
+    }
+
     private function _normalizeRsvpStatus($status, $coerceInvalid = false)
     {
         $status = (string)$status;
@@ -133,6 +139,9 @@ class Event extends Ork3
         if (!valid_id($detailId) || !valid_id($mundaneId)) {
             return InvalidParameter('EventCalendarDetailId and MundaneId are required.');
         }
+        if ($this->_detailHidden($detailId, $request)) {
+            return $this->_rsvpOkResponse(['RsvpStatus' => '']);
+        }
         $this->rsvp->clear();
         $this->rsvp->event_calendardetail_id = $detailId;
         $this->rsvp->mundane_id = $mundaneId;
@@ -163,6 +172,9 @@ class Event extends Ork3
         $auth = $this->_authorizeRsvpActor($request, $detailId, $mundaneId);
         if ($auth !== null) {
             return $auth;
+        }
+        if ($this->_detailHidden($detailId, $request)) {
+            return InvalidParameter('Event not found.');
         }
 
         $gateMode = (string)($request['EndDateGate'] ?? 'none');
@@ -261,7 +273,10 @@ class Event extends Ork3
             $this->rsvp->delete();
         }
 
-        $counts = $this->_getRsvpCountsInternal($detailId);
+        // Taking back an RSVP always works; the counts of a draft the player cannot see stay private.
+        $counts = $this->_detailHidden($detailId, $request)
+            ? ['Going' => 0, 'Interested' => 0, 'Total' => 0]
+            : $this->_getRsvpCountsInternal($detailId);
         return $this->_rsvpOkResponse([
             'MyStatus' => '',
             'Going' => $counts['Going'],
@@ -360,7 +375,9 @@ class Event extends Ork3
         if (!valid_id($detailId)) {
             return InvalidParameter('EventCalendarDetailId is required.');
         }
-        $counts = $this->_getRsvpCountsInternal($detailId);
+        $counts = $this->_detailHidden($detailId, $request)
+            ? ['Going' => 0, 'Interested' => 0, 'Total' => 0]
+            : $this->_getRsvpCountsInternal($detailId);
         return $this->_rsvpOkResponse($counts);
     }
 
@@ -390,6 +407,10 @@ class Event extends Ork3
                 $rsvpCounts[$did]['Total'] += (int)$countResult->cnt;
             }
         }
+        $rsvpCounts = array_diff_key(
+            $rsvpCounts,
+            (new EventPlanning())->hidden_detail_ids(array_keys($rsvpCounts), EventPlanning::request_token($request))
+        );
         $items = [];
         foreach ($detailIds as $rawId) {
             $did = (int)$rawId;
@@ -418,6 +439,10 @@ class Event extends Ork3
                 $userRsvp[(int)$userResult->event_calendardetail_id] = (string)$userResult->status;
             }
         }
+        $userRsvp = array_diff_key(
+            $userRsvp,
+            (new EventPlanning())->hidden_detail_ids(array_keys($userRsvp), EventPlanning::request_token($request))
+        );
         $items = [];
         foreach ($detailIds as $rawId) {
             $did = (int)$rawId;
@@ -433,7 +458,7 @@ class Event extends Ork3
     {
         $detailIds = $request['EventCalendarDetailIds'] ?? [];
         $mundaneId = (int)($request['MundaneId'] ?? 0);
-        $countsResponse = $this->GetRsvpCountsBatch(['EventCalendarDetailIds' => $detailIds]);
+        $countsResponse = $this->GetRsvpCountsBatch(['EventCalendarDetailIds' => $detailIds, 'Token' => EventPlanning::request_token($request)]);
         if ($countsResponse['Status']['Status'] != 0) {
             return $countsResponse;
         }
@@ -442,6 +467,7 @@ class Event extends Ork3
             $userResponse = $this->GetUserRsvpStatusesBatch([
                 'EventCalendarDetailIds' => $detailIds,
                 'MundaneId' => $mundaneId,
+                'Token' => EventPlanning::request_token($request),
             ]);
             if ($userResponse['Status']['Status'] == 0) {
                 foreach ($userResponse['Items'] as $item) {
@@ -553,6 +579,8 @@ class Event extends Ork3
                 ];
             }
         }
+        $hidden = (new EventPlanning())->hidden_detail_ids(array_column($list, 'EventCalendarDetailId'), EventPlanning::request_token($request));
+        $list = array_values(array_filter($list, static fn (array $row): bool => !isset($hidden[$row['EventCalendarDetailId']])));
         return $this->_rsvpOkResponse(['UpcomingRsvps' => $list]);
     }
 
@@ -714,11 +742,14 @@ class Event extends Ork3
                 );
             } while ($this->event->next());
         }
-        return $events;
+        $hidden = (new EventPlanning())->hidden_event_ids(array_column($events, 'EventId'), EventPlanning::request_token($request));
+        return array_values(array_filter($events, static fn (array $row): bool => !isset($hidden[(int)$row['EventId']])));
     }
 
     /**
-     * Slim event lookup for legacy Event/index redirect (T-INF-02).
+     * Slim event lookup for legacy Event/index redirect (T-INF-02). Published events only:
+     * the redirect puts the name in the URL, so a draft reads as not found here and
+     * Controller_Event::index decides who may see it.
      *
      * @return array{Name: string, KingdomId: int}
      */
@@ -729,7 +760,8 @@ class Event extends Ork3
         }
         $this->db->Clear();
         $rs = $this->db->query(
-            'SELECT name, kingdom_id FROM ' . DB_PREFIX . 'event WHERE event_id = ' . (int) $eventId . ' LIMIT 1'
+            'SELECT name, kingdom_id FROM ' . DB_PREFIX . 'event WHERE event_id = ' . (int) $eventId
+            . " AND (status IS NULL OR status = 'published') LIMIT 1"
         );
         if ($rs && $rs->size() > 0 && $rs->next()) {
             return [
@@ -773,8 +805,22 @@ class Event extends Ork3
         return $templates;
     }
 
+    /** A draft the request's Token may not see answers like an event that does not exist. */
     public function GetEvent($request)
     {
+        if ((new EventPlanning())->hidden_event_ids([(int)($request['EventId'] ?? 0)], EventPlanning::request_token($request)) !== []) {
+            return ['Status' => InvalidParameter()];
+        }
+        return $this->read_event($request['EventId']);
+    }
+
+    /**
+     * GetEvent past the draft gate, for trusted code that has already decided who may ask
+     * (attendance, sign-in links). Lower case keeps it off the service gateway.
+     */
+    public function read_event($event_id): array
+    {
+        $request = ['EventId' => $event_id];
         $this->event->clear();
         $this->event->event_id = $request['EventId'];
         $response = array();
@@ -811,9 +857,20 @@ class Event extends Ork3
         return $response;
     }
 
+    /** A draft's occurrence the request's Token may not see answers like one that does not exist. */
     public function GetEventDetail($request)
     {
         logtrace("GetEventDetail()", $request);
+        if ($this->_detailHidden((int)($request['EventCalendarDetailId'] ?? 0), $request)) {
+            return ['Status' => InvalidParameter()];
+        }
+        return $this->read_event_detail($request['EventCalendarDetailId']);
+    }
+
+    /** GetEventDetail past the draft gate, for trusted code only (see read_event). */
+    public function read_event_detail($detail_id): array
+    {
+        $request = ['EventCalendarDetailId' => $detail_id];
         $this->detail->clear();
         $this->detail->event_calendardetail_id = $request['EventCalendarDetailId'];
         $response = array();
@@ -851,6 +908,9 @@ class Event extends Ork3
 
     public function GetEventDetails($request)
     {
+        if ((new EventPlanning())->hidden_event_ids([(int)($request['EventId'] ?? 0)], EventPlanning::request_token($request)) !== []) {
+            return ['Status' => InvalidParameter()];
+        }
         $this->detail->clear();
         $this->detail->event_id = $request['EventId'];
         if ($request['Current']) {
@@ -1188,6 +1248,7 @@ class Event extends Ork3
                   left join ork_unit u on e.unit_id = u.unit_id
             WHERE
               event_start between '$start' and '$end' and current = 1 
+              and (e.status is null or e.status = 'published')
             HAVING distance < $distance
             ORDER BY starts_about asc, distance asc LIMIT $limit";
 

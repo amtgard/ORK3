@@ -222,23 +222,34 @@
         });
     }
 
-    // Map places first (the name or an alias begins or holds the typed words, by
-    // placeKey), each inserting the place's name; then schedule locations whose
-    // key is not a place's name or alias.
-    function locationOptions(query, locations, places) {
-        var q = squash(query), qk = C.placeKey(query);
-        var pStarts = [], pContains = [], taken = {};
+    function placeKeys(pl) {
+        return [C.placeKey(pl.name)].concat((pl.aliases || []).map(C.placeKey)).filter(function (k) { return k; });
+    }
+
+    // The places whose name or an alias begins (starts) or holds (inside) the key.
+    function matchPlaces(qk, places) {
+        var starts = [], inside = [];
         (places || []).forEach(function (pl) {
-            var keys = [C.placeKey(pl.name)].concat((pl.aliases || []).map(C.placeKey)).filter(function (k) { return k; });
-            keys.forEach(function (k) { taken[k] = true; });
             var rank = -1;
-            keys.forEach(function (k) {
+            placeKeys(pl).forEach(function (k) {
                 if (!qk || k.indexOf(qk) === 0) rank = 0;
                 else if (k.indexOf(qk) > 0 && rank !== 0) rank = 1;
             });
-            if (rank < 0) return;
-            var o = { label: pl.name, insert: pl.name, exact: C.placeKey(pl.name) === qk, icon: pl.icon, color: pl.color, place: true };
-            (rank === 0 ? pStarts : pContains).push(o);
+            if (rank === 0) starts.push(pl);
+            else if (rank === 1) inside.push(pl);
+        });
+        return { starts: starts, inside: inside };
+    }
+
+    // Map places first (matchPlaces), each inserting the place's name; then schedule
+    // locations whose key is not a place's name or alias.
+    function locationOptions(query, locations, places) {
+        var q = squash(query), qk = C.placeKey(query);
+        var taken = {};
+        (places || []).forEach(function (pl) { placeKeys(pl).forEach(function (k) { taken[k] = true; }); });
+        var found = matchPlaces(qk, places);
+        var placeOpts = found.starts.concat(found.inside).map(function (pl) {
+            return { label: pl.name, insert: pl.name, exact: C.placeKey(pl.name) === qk, icon: pl.icon, color: pl.color, place: true };
         });
         var starts = [], contains = [];
         (locations || []).forEach(function (loc) {
@@ -248,7 +259,7 @@
             if (!q || l.indexOf(q) === 0) starts.push(loc);
             else if (l.indexOf(q) > 0) contains.push(loc);
         });
-        return pStarts.concat(pContains, starts.concat(contains).map(function (loc) {
+        return placeOpts.concat(starts.concat(contains).map(function (loc) {
             return { label: loc, insert: loc, exact: squash(loc) === q };
         }));
     }
@@ -265,12 +276,15 @@
         return text;
     }
 
-    // The map places whose name key begins with the '@' query's key.
+    // The map places an '@' query offers, matched as in the location list. inside:
+    // the words are only held within a name; the menu lists those after the people,
+    // so Enter does not take one over a person.
     function placeLeadOptions(query, places) {
         var qk = C.placeKey(query);
         if (!qk) return [];
-        return (places || []).filter(function (pl) { return C.placeKey(pl.name).indexOf(qk) === 0; })
-            .map(function (pl) { return { kind: 'place', place: pl }; });
+        var found = matchPlaces(qk, places);
+        var option = function (inside) { return function (pl) { return { kind: 'place', place: pl, inside: inside }; }; };
+        return found.starts.map(option(false)).concat(found.inside.map(option(true)));
     }
 
     function create(hostEl, opts) {
@@ -496,13 +510,15 @@
         function showLeadMenu(sug) {
             var found = leadOptions(sug);
             var placeOpts = placeLeadOptions(sug.query, (opts.getContext ? opts.getContext() : {}).places);
-            var options = placeOpts.concat(found.staff, found.players);
+            var lead = placeOpts.filter(function (o) { return !o.inside; });
+            var trail = placeOpts.filter(function (o) { return o.inside; });
+            var options = lead.concat(found.staff, found.players, trail);
             var keep = menu && menu.sug.kind === 'lead' && menu.sug.from === sug.from ? menu.active : 0;
             menu = { sug: sug, options: options, active: 0 };
             var h = '', i = 0;
-            if (placeOpts.length) {
+            if (lead.length) {
                 h += '<div class="evb-entry-menu-head" aria-hidden="true">Places</div>';
-                placeOpts.forEach(function (o) { h += leadOptionHtml(o, i++); });
+                lead.forEach(function (o) { h += leadOptionHtml(o, i++); });
             }
             if (found.staff.length) {
                 h += '<div class="evb-entry-menu-head" aria-hidden="true">Event staff</div>';
@@ -511,6 +527,10 @@
             if (found.players.length) {
                 h += '<div class="evb-entry-menu-head" aria-hidden="true">Players</div>';
                 found.players.forEach(function (o) { h += leadOptionHtml(o, i++); });
+            }
+            if (trail.length) {
+                h += '<div class="evb-entry-menu-head" aria-hidden="true">' + (lead.length ? 'More places' : 'Places') + '</div>';
+                trail.forEach(function (o) { h += leadOptionHtml(o, i++); });
             }
             if (found.pending) h += '<div class="evb-entry-menu-note" role="status">Searching…</div>';
             else if (!found.staff.length && !found.players.length) h += '<div class="evb-entry-menu-note" role="status">No one found</div>';

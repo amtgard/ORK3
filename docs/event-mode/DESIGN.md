@@ -300,7 +300,7 @@ The prompt partial carries its own `<style>` block (as the survey banner does in
 | Refreshing (user tapped) | "Updating…" | muted |
 | Offline | "Offline · showing info from 2:32p" + `fa-wifi` slash | warn colours |
 | Poll failed (online) | "Couldn't update · **Retry**" | warn colours; Retry is a 44px-tall button |
-| Session gone (`status:5` or non-JSON) | "You've been logged out · **Log in**" | danger text; polling stops; link `Login/login` with return to this route |
+| Session gone (`status:5`; non-JSON or an HTTP error is a failed poll) | "You've been logged out · **Log in**" | danger text; polling stops; link `Login/login` with return to this route |
 | Draft event (staff viewer) | "Draft — only staff can see this event" | warn; always shown, above others |
 
 `aria-live="polite"` on the line; only changes of state are announced (do not
@@ -804,9 +804,8 @@ States:
 
 ## 11. Entry points besides the prompt
 
-- `Event/detail/{e}/{d}` (event page): a button **"Enter Event Mode"** (`fa-mobile-screen`)
-  in the hero actions (`.ev-hero-actions`, `.ev-btn-white`) when the occurrence is
-  running (`EventMode::IsRunning`) — for anyone logged in (D3), BUILD_PLAN T10.
+- `Event/detail/{e}/{d}` (event page): no button of its own. The banner shows there too, and
+  the page's **RSVP** menu (Going / Interested) is what earns it.
 - After an **event** self sign-in (`SignIn/index/{token}` POST success,
   `ScopeType === 'event'`): redirect to `EventMode/index/{EventId}/{DetailId}#today`
   with a one-time toast "You're signed in as {Class}. Welcome to {Event}!" (passed by

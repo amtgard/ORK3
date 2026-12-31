@@ -28,8 +28,7 @@ class Controller_Login extends Controller
         $this->session->location = null;
         $this->clear_event_mode_prompt_state();
         $this->Login->logout($userid);
-        header('Location: ' . UIR);
-        exit;
+        $this->finish_logout();
     }
 
     // "Log out everywhere" — destroys all of the account's sessions (all
@@ -39,7 +38,15 @@ class Controller_Login extends Controller
         $this->session->location = null;
         $this->clear_event_mode_prompt_state();
         $this->Login->logout_all($userid);
-        header('Location: ' . UIR);
+        $this->finish_logout();
+    }
+
+    // A small page rather than a redirect: it removes Event Mode's offline copy from the
+    // browser, then goes home.
+    private function finish_logout(): void
+    {
+        header('Cache-Control: no-store');
+        include DIR_TEMPLATE . 'revised-frontend/Login_logout.tpl';
         exit;
     }
 

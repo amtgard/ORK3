@@ -2,6 +2,9 @@
 
 class Controller_Event extends Controller
 {
+    /** @var array{status: string, creator_id: int, blocked: bool} who may see the event in the URL */
+    private array $draftAccess = ['status' => '', 'creator_id' => 0, 'blocked' => false];
+
     public function __construct($call = null, $id = null)
     {
         parent::__construct($call, $id);
@@ -9,8 +12,19 @@ class Controller_Event extends Controller
         $this->load_model('Park');
         $this->load_model('Kingdom');
 
-        $params = explode('/', $id);
-        $event_id = (int) $params[0];
+        // Every action reads the ids through path_id, so the gate checks the event the action shows.
+        $params = explode('/', (string) $id);
+        $event_id = self::path_id($params[0]);
+        $this->draftAccess = $this->Event->get_draft_access(
+            $event_id,
+            $call === 'detail' ? self::path_id($params[1] ?? '') : 0,
+            (string) ($this->session->token ?? '')
+        );
+        if ($this->draftAccess['blocked']) {
+            // Nothing about the event is loaded: no title, menu entry, preview card or details.
+            $this->data['page_title'] = 'Event';
+            return;
+        }
 
         $this->data['EventDetails'] = $this->Event->get_event_details($event_id);
         if ($this->data['EventDetails']['Status']['Status'] != 0) {
@@ -34,6 +48,19 @@ class Controller_Event extends Controller
         }
     }
 
+    private static function path_id(string $part): int
+    {
+        return (int) preg_replace('/[^0-9]/', '', $part);
+    }
+
+    /** The "This event isn't visible" card, for a viewer who may not see the draft. */
+    private function show_draft_blocked(): void
+    {
+        $this->template = '../revised-frontend/Eventnew_index.tpl';
+        $this->data['DraftBlocked'] = true;
+        $this->data['no_index'] = true;
+    }
+
     /** Entry alias: Event/mode/{e}[/{d}] -> EventMode/index/{e}[/{d}]. */
     public function mode($p = null)
     {
@@ -46,7 +73,11 @@ class Controller_Event extends Controller
 
     public function index($event_id = null)
     {
-        $event_id = (int) $event_id;
+        if ($this->draftAccess['blocked']) {
+            $this->show_draft_blocked();
+            return;
+        }
+        $event_id = self::path_id(explode('/', (string) $event_id)[0]);
         $this->data['EventDetails'] = $this->Event->get_event_details($event_id);
         if ($this->data['EventDetails']['Status']['Status'] != 0) {
             header('Location: ' . UIR . 'Event/list');
@@ -62,6 +93,7 @@ class Controller_Event extends Controller
             $detail_id = (int)$this->request->rsvp_detail_id;
             if ($this->Event->detail_belongs_to_event($event_id, $detail_id)) {
                 $this->Event->toggle_rsvp($detail_id, $uid, (string)($this->session->token ?? ''));
+                $this->bust_event_mode_prompt_cache($detail_id);
             }
             header('Location: ' . UIR . 'Event/index/' . $event_id);
             exit;
@@ -94,8 +126,12 @@ class Controller_Event extends Controller
 
     public function template($event_id = null)
     {
+        if ($this->draftAccess['blocked']) {
+            $this->show_draft_blocked();
+            return;
+        }
         $this->template = '../revised-frontend/Eventtemplatenew_index.tpl';
-        $event_id = (int)preg_replace('/[^0-9]/', '', $event_id);
+        $event_id = self::path_id(explode('/', (string) $event_id)[0]);
         $details  = $this->data['EventDetails'];
         $info     = $details['EventInfo'][0] ?? [];
 
@@ -185,10 +221,16 @@ class Controller_Event extends Controller
         $this->load_model('Reports');
 
         $params    = explode('/', $p ?? '');
-        $event_id  = (int)preg_replace('/[^0-9]/', '', $params[0] ?? '');
-        $detail_id = (int)preg_replace('/[^0-9]/', '', $params[1] ?? '');
+        $event_id  = self::path_id($params[0]);
+        $detail_id = self::path_id($params[1] ?? '');
         $action    = $params[2] ?? '';
         $del_id    = (int)preg_replace('/[^0-9]/', '', $params[3] ?? '');
+
+        // First, before any redirect or action: a blocked viewer reads nothing and writes nothing.
+        if ($this->draftAccess['blocked']) {
+            $this->show_draft_blocked();
+            return;
+        }
 
         $eventInfo = $this->Attendance->get_event_info($event_id, true); // include drafts (consistent with Event/index)
         $info      = $eventInfo[0] ?? [];
@@ -394,8 +436,15 @@ class Controller_Event extends Controller
                 header('Location: ' . UIR . 'Event/detail/' . $event_id . '/' . $detail_id);
                 exit;
             }
-            $status = isset($_POST['status']) && $_POST['status'] === 'interested' ? 'interested' : 'going';
-            $this->Event->set_rsvp($detail_id, $uid, $status, (string)($this->session->token ?? ''));
+            $status = (string)($_POST['status'] ?? '');
+            $token = (string)($this->session->token ?? '');
+            if ($status === 'clear') {
+                $this->Event->withdraw_rsvp_self($detail_id, $uid, $token);
+            } else {
+                $this->Event->set_rsvp($detail_id, $uid, $status === 'interested' ? 'interested' : 'going', $token);
+            }
+            // The banner is the way into Event Mode, so it has to follow this RSVP at once.
+            $this->bust_event_mode_prompt_cache($detail_id);
             header('Location: ' . UIR . 'Event/detail/' . $event_id . '/' . $detail_id);
             exit;
         }
@@ -582,19 +631,9 @@ class Controller_Event extends Controller
         $this->data['AtParkPostalCode'] = $atPark['PostalCode'] ?? '';
         $this->data['AtParkLocation']   = $atPark['Location'] ?? '';
 
-        $_evtStatus = (string)($occurrencePage['EventStatus'] ?? 'published');
-        $_evtCreator = (int)($occurrencePage['CreatorId'] ?? 0);
-        $this->data['EventStatus']        = $_evtStatus;
+        // From the gate, not the occurrence data: that call can be refused, and a refusal is not "published".
+        $this->data['EventStatus']        = $this->draftAccess['status'];
         $this->data['EventCanEditStatus'] = $this->data['CanManageEvent'];
-        if ($this->Event->is_draft_blocked_for_viewer(
-            $_evtStatus,
-            $_evtCreator,
-            $uid,
-            $this->data['CanManageEvent'],
-            $staffCaps
-        )) {
-            $this->data['DraftBlocked'] = true;
-        }
 
         $this->data['RsvpCount']     = $this->Event->get_rsvp_count($detail_id);
         $this->data['UserAttending'] = $uid > 0 ? $this->Event->get_rsvp($detail_id, $uid) : false;

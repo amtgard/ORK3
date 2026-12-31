@@ -101,17 +101,9 @@
 	$province   = $cd['Province']   ?? '';
 	$postalCode = $cd['PostalCode'] ?? '';
 	$country    = $cd['Country']    ?? '';
-	// Trimmed substring dedupe: include each component only if it isn't already contained
-	// (case-insensitive) within $address. Handles map-picker addresses that already embed
-	// city/province/country without relying on a fragile comma-count heuristic.
-	$_parts = [];
-	if (trim($address) !== '') $_parts[] = trim($address);
-	$_addrLower = strtolower((string)$address);
-	if (trim($city) !== '' && stripos($_addrLower, strtolower(trim($city))) === false) $_parts[] = trim($city);
-	if (trim($province) !== '' && stripos($_addrLower, strtolower(trim($province))) === false) $_parts[] = trim($province);
-	if (trim($country) !== '' && stripos($_addrLower, strtolower(trim($country))) === false) $_parts[] = trim($country);
-	$locationDisplay = implode(', ', $_parts);
-	$mapQueryAddress = implode(', ', array_filter([$address, $city, $province, $postalCode, $country]));
+	$_addressLines = Common::address_lines((string)$address, (string)$city, (string)$province, (string)$postalCode);
+	$locationDisplay = implode(', ', $_addressLines);
+	$mapQueryAddress = Common::map_query_address((string)$address, (string)$city, (string)$province, (string)$postalCode, (string)$country);
 
 	$eventType = $cd['EventType'] ?? '';
 	$externalLinks = $ExternalLinks ?? [];
@@ -127,16 +119,9 @@
 	// The occurrence form defaults Country to "United States", so a country alone is not a real location.
 	$_countryOnly = (trim($address) === '' && trim($city) === '' && trim($province) === '');
 	if ((!$locationDisplay || $_countryOnly) && ($atParkAddress || $atParkCity || $atParkProvince)) {
-		$_fbParts = [];
-		$_fbLower = strtolower($atParkAddress);
-		if ($atParkAddress !== '') $_fbParts[] = $atParkAddress;
-		if ($atParkCity !== '' && ($atParkAddress === '' || stripos($_fbLower, strtolower($atParkCity)) === false)) $_fbParts[] = $atParkCity;
-		// A map-picker address that already names the city also carries the state ("WA 98662, USA"), so
-		// don't append the spelled-out province after it.
-		$_fbHasCity = ($atParkAddress !== '' && $atParkCity !== '' && stripos($_fbLower, strtolower($atParkCity)) !== false);
-		if ($atParkProvince !== '' && ($atParkAddress === '' || (!$_fbHasCity && stripos($_fbLower, strtolower($atParkProvince)) === false))) $_fbParts[] = $atParkProvince;
-		$locationFallback = implode(', ', $_fbParts);
-		if (!$mapQueryAddress || $_countryOnly) $mapQueryAddress = implode(', ', array_filter([$atParkAddress, $atParkCity, $atParkProvince, $atParkPostalCode]));
+		$_fbLines = Common::address_lines($atParkAddress, $atParkCity, $atParkProvince, $atParkPostalCode);
+		$locationFallback = implode(', ', $_fbLines);
+		if (!$mapQueryAddress || $_countryOnly) $mapQueryAddress = Common::map_query_address($atParkAddress, $atParkCity, $atParkProvince, $atParkPostalCode);
 	}
 
 	// Park map link fallback: parse park location JSON when event has no map link
@@ -714,7 +699,7 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 <div style="margin:30px auto;max-width:520px;background:var(--ork-card-bg);border:1px solid var(--ork-border);border-radius:12px;padding:32px;text-align:center;color:var(--ork-text-secondary);box-shadow:var(--ork-shadow-card);">
 	<i class="fas fa-eye-slash" style="font-size:32px;color:#a0aec0;margin-bottom:14px;display:block"></i>
 	<h2 style="margin:0 0 6px;font-size:18px;background:transparent;border:none;padding:0;border-radius:0;color:var(--ork-text);text-shadow:none;">This event isn't visible</h2>
-	<p style="margin:0;font-size:13px;color:var(--ork-text-muted)">It's currently a draft, accessible only to the creator and people authorized to edit it.</p>
+	<p style="margin:0;font-size:13px;color:var(--ork-text-muted)">It's currently a draft, accessible only to the creator, event staff who have been given permissions, and people authorized to edit it.</p>
 </div>
 <?php else: ?>
 
@@ -812,25 +797,27 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 				<i class="fas fa-pencil-alt"></i><span class="ev-edit-details-label"> Edit Details</span>
 			</button>
 			<?php endif; ?>
-			<?php if ($evtCanEditStat && !$evtIsDraft): ?>
-			<button class="ev-btn ev-btn-outline ev-hide-draft-btn" type="button" onclick="evSetEventStatus(<?= $eventId ?>, 'draft', this)" data-tip="Hide this event from members. Only editors and admins will see it." aria-label="Hide as draft">
-				<i class="fas fa-eye-slash"></i><span class="ev-hide-draft-label"> Hide as draft</span>
-			</button>
-			<?php endif; ?>
 			<?php if ($loggedIn && !$isPastEvent): ?>
-			<form method="post" action="<?= UIR ?>Event/detail/<?= $eventId ?>/<?= $detailId ?>/rsvp" style="margin:0;display:inline-flex;gap:6px">
-				<button type="submit" name="status" value="going"
-					class="ev-btn <?= $userAttending === 'going' ? 'ev-btn-primary' : 'ev-btn-outline' ?>">
-					<i class="fas fa-check-circle"></i> <?= $userAttending === 'going' ? 'Going ✓' : 'Going' ?>
-				</button>
-				<button type="submit" name="status" value="interested"
-					class="ev-btn <?= $userAttending === 'interested' ? 'ev-btn-secondary' : 'ev-btn-outline' ?>">
-					<i class="fas fa-star"></i> <?= $userAttending === 'interested' ? 'Interested ✓' : 'Interested' ?>
-				</button>
-			</form>
-			<?php endif; ?>
-			<?php if ($loggedIn && $detailId > 0 && EventMode::IsRunning($cd['EventStart'] ?? null, $cd['EventEnd'] ?? null, date('Y-m-d H:i'))): ?>
-			<span style="display:inline-flex;align-items:center;gap:6px"><a class="ev-btn ev-btn-white" href="<?= UIR ?>EventMode/index/<?= (int)$eventId ?>/<?= $detailId ?>"><i class="fas fa-mobile-screen"></i> Enter Event Mode</a> <button type="button" class="orkdoc-help-btn" data-tip="Learn more about Event Mode in the ORK help library." aria-label="Learn more about Event Mode in the ORK help library." onclick="if(window.orkDocOpen)orkDocOpen('event-mode')"><i class="fa-brands fa-readme" aria-hidden="true"></i></button></span>
+			<?php
+				$_rsvpChoices = ['going' => ['Going', 'fa-check-circle'], 'interested' => ['Interested', 'fa-star']];
+				[$_rsvpLabel, $_rsvpIcon] = $_rsvpChoices[$userAttending] ?? ['RSVP', 'fa-calendar-check'];
+				$_rsvpClass = isset($_rsvpChoices[$userAttending]) ? 'ev-hero-rsvp-on' : 'ev-btn-outline';
+			?>
+			<details class="ev-hero-rsvp" id="ev-hero-rsvp">
+				<summary class="ev-btn <?= $_rsvpClass ?>" aria-label="<?= $userAttending ? 'Your RSVP: ' . $_rsvpLabel . '. Change it' : 'RSVP' ?>">
+					<i class="fas <?= $_rsvpIcon ?>"></i> <?= $_rsvpLabel ?> <i class="fas fa-caret-down" aria-hidden="true"></i>
+				</summary>
+				<form method="post" action="<?= UIR ?>Event/detail/<?= $eventId ?>/<?= $detailId ?>/rsvp" class="ev-hero-rsvp-list">
+					<?php foreach ($_rsvpChoices as $_value => [$_label, $_icon]): ?>
+					<button type="submit" name="status" value="<?= $_value ?>"<?= $userAttending === $_value ? ' aria-current="true"' : '' ?>>
+						<i class="fas <?= $_icon ?>"></i> <?= $_label ?><?= $userAttending === $_value ? ' <i class="fas fa-check ev-hero-rsvp-current"></i>' : '' ?>
+					</button>
+					<?php endforeach; ?>
+					<?php if ($userAttending): ?>
+					<button type="submit" name="status" value="clear"><i class="fas fa-xmark"></i> Clear RSVP</button>
+					<?php endif; ?>
+				</form>
+			</details>
 			<?php endif; ?>
 
 		</div>
@@ -843,7 +830,7 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 <div class="ev-draft-banner">
 	<div class="ev-draft-banner-text">
 		<i class="fas fa-eye-slash"></i>
-		<strong>Draft</strong> — this event is hidden from members. Publish to make it visible.
+		<strong>Draft</strong> — this event is hidden from members.<?php if ($evtCanEditStat): ?> Publish to make it visible.<?php endif; ?>
 	</div>
 	<?php if ($evtCanEditStat): ?>
 	<button type="button" class="ev-draft-publish-btn" onclick="evSetEventStatus(<?= $eventId ?>, 'published', this)">
@@ -878,34 +865,20 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 	</div>
 	<?php $hasMapTab = (bool)($locationDisplay ?: $locationFallback); ?>
 	<?php $showMapTab = $hasMapTab || !empty($SiteMap['Map']) || !empty($CanManageSiteMap); ?>
-	<?php $_dispLoc = ($_countryOnly && $locationFallback) ? $locationFallback : ($locationDisplay ?: $locationFallback); ?>
+	<?php $_dispLines = ($_countryOnly && $locationFallback) ? $_fbLines : ($_addressLines ?: ($_fbLines ?? [])); ?>
+	<?php $_dispLoc = implode('<br>', array_map('htmlspecialchars', $_dispLines)); ?>
+	<?php // Prefer the street address: Google Maps shows a named place for it, a bare pin for coordinates. ?>
+	<?php $_mapHref = $mapQueryAddress ? 'https://maps.google.com/maps?q=' . urlencode($mapQueryAddress) : $mapLink; ?>
 	<div class="ev-stat-card ev-stat-card-location">
 		<div class="ev-stat-icon"><i class="fas fa-map-marker-alt"></i></div>
 		<div class="ev-stat-value" style="font-size:14px;padding-top:3px">
-			<?= $_dispLoc ? htmlspecialchars($_dispLoc) : '<span style="color:#a0aec0">TBD</span>' ?>
+			<?php if ($_mapHref): ?>
+			<a href="<?= htmlspecialchars($_mapHref) ?>" target="_blank" rel="noopener" style="text-decoration:underline" data-tip="Open in Google Maps"><?= $_dispLoc ?: 'View on map' ?>&nbsp;<i class="fas fa-arrow-up-right-from-square" style="font-size:11px" aria-hidden="true"></i><span style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)">(opens in a new tab)</span></a>
+			<?php else: ?>
+			<?= $_dispLoc ?: '<span style="color:#a0aec0">TBD</span>' ?>
+			<?php endif; ?>
 		</div>
 		<div class="ev-stat-label">Location</div>
-		<?php if ($hasMapTab || $mapLink || ($mapUrl && $mapUrlName)): ?>
-		<div class="ev-stat-actions">
-			<?php if ($hasMapTab): ?>
-			<button type="button" class="ev-stat-action" onclick="evShowTab(document.querySelector('[data-tab=ev-tab-map]'),'ev-tab-map')" data-tip="View the embedded map">
-				<i class="fas fa-map-marked-alt"></i> Map
-			</button>
-			<?php endif; ?>
-			<?php // Prefer the street address: Google Maps shows a named place for it, a bare pin for coordinates. ?>
-			<?php $_mapHref = $mapQueryAddress ? 'https://maps.google.com/maps?q=' . urlencode($mapQueryAddress) : $mapLink; ?>
-			<?php if ($_mapHref): ?>
-			<a href="<?= htmlspecialchars($_mapHref) ?>" target="_blank" rel="noopener" class="ev-stat-action" data-tip="Open in Google Maps">
-				<i class="fas fa-map"></i> Google Maps
-			</a>
-			<?php endif; ?>
-			<?php if ($mapUrl && $mapUrlName): ?>
-			<a href="<?= htmlspecialchars($mapUrl) ?>" target="_blank" rel="noopener" class="ev-stat-action" data-tip="<?= htmlspecialchars($mapUrlName) ?>">
-				<i class="fas fa-map-signs"></i> <?= htmlspecialchars($mapUrlName) ?>
-			</a>
-			<?php endif; ?>
-		</div>
-		<?php endif; ?>
 	</div>
 	<div class="ev-stat-card">
 		<div class="ev-stat-icon"><i class="fas fa-users"></i></div>
@@ -2007,6 +1980,21 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 				</div>
 				<?php endif; ?>
 
+				<?php if ($evtCanEditStat): ?>
+				<div class="ev-modal-section">
+					<h4>Status</h4>
+					<div class="ev-status-bar">
+						<?php if ($evtIsDraft): ?>
+						<span><i class="fas fa-eye-slash"></i> <strong>Draft</strong>: hidden from members.</span>
+						<button type="button" class="ev-modal-btn-cancel" onclick="evChangeStatusFromEdit(<?= $eventId ?>, 'published', this)"><i class="fas fa-paper-plane"></i> Publish</button>
+						<?php else: ?>
+						<span><i class="fas fa-eye"></i> <strong>Published</strong>: visible to members.</span>
+						<button type="button" class="ev-modal-btn-cancel" onclick="evChangeStatusFromEdit(<?= $eventId ?>, 'draft', this)"><i class="fas fa-eye-slash"></i> Hide as draft</button>
+						<?php endif; ?>
+					</div>
+				</div>
+				<?php endif; ?>
+
 				<div class="ev-modal-section">
 					<h4>Event Name &amp; Type</h4>
 					<div class="ev-modal-row">
@@ -2963,7 +2951,7 @@ html[data-theme="dark"] #ev-attendance-table_wrapper .dataTables_paginate .pagin
 
 <!-- Confirmation Modal (shared knConfirm — see revised.js) -->
 <div id="kn-confirm-overlay">
-	<div class="kn-modal-box kn-confirm-box">
+	<div class="kn-modal-box kn-confirm-box" role="dialog" aria-modal="true" aria-labelledby="kn-confirm-title" aria-describedby="kn-confirm-message">
 		<div class="kn-modal-header">
 			<h3 class="kn-modal-title" id="kn-confirm-title"><i class="fas fa-exclamation-triangle" style="margin-right:8px;color:#e53e3e"></i>Confirm</h3>
 			<button class="kn-modal-close-btn" id="kn-confirm-close-btn" aria-label="Close">&times;</button>
@@ -3986,22 +3974,20 @@ var _fpEnd = flatpickr('#ev-fp-end', Object.assign({}, _fpOpts, {
 			return new Date(Math.ceil(d.getTime() / ms) * ms);
 		}
 
-		// Sync picker display after the base open-modal functions assign .value directly,
-		// and round any initial value to a 5-minute increment so the displayed time stays
-		// aligned with the ±5 minute carat stepping.
+		// Sync picker display after the base open-modal functions assign .value directly.
+		// A new item's default times are rounded to a 5-minute increment to match the
+		// carat stepping. A saved item's times are shown as stored, so that saving an
+		// edit to something else does not move them.
 		function _schedFpSyncFromValue() {
-			var s = document.getElementById('ev-sched-start');
-			var e = document.getElementById('ev-sched-end');
-			if (s && s._flatpickr) {
-				s._flatpickr.setDate(s.value || null, false);
-				var sd = s._flatpickr.selectedDates[0];
-				if (sd) s._flatpickr.setDate(_snap5(sd), false);
-			}
-			if (e && e._flatpickr) {
-				e._flatpickr.setDate(e.value || null, false);
-				var ed = e._flatpickr.selectedDates[0];
-				if (ed) e._flatpickr.setDate(_snap5(ed), false);
-			}
+			var mode = document.getElementById('ev-sched-mode');
+			var isEdit = !!mode && mode.value === 'edit';
+			['ev-sched-start', 'ev-sched-end'].forEach(function(id) {
+				var el = document.getElementById(id);
+				if (!el || !el._flatpickr) return;
+				el._flatpickr.setDate(el.value || null, false);
+				var d = el._flatpickr.selectedDates[0];
+				if (d && !isEdit) el._flatpickr.setDate(_snap5(d), false);
+			});
 		}
 		// Expose for any other open paths (e.g. evOpenFeastEditModal) that assign
 		// startEl.value / endEl.value directly and need to re-sync the picker.

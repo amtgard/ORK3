@@ -83,7 +83,7 @@ class Controller_EventAjax extends Controller
         }
         $uid = isset($this->session->user_id) ? (int)$this->session->user_id : 0;
         $this->load_model('EventPlanning');
-        $r = $this->EventPlanning->get_preview($eventId, $detailId, $uid);
+        $r = $this->EventPlanning->get_preview($eventId, $detailId, $uid, (string)($this->session->token ?? ''));
         $statusCode = is_array($r['Status'] ?? null) ? (int)($r['Status']['Status'] ?? 1) : (int)($r['Status'] ?? 1);
         if ($statusCode !== 0 || !isset($r['Preview'])) {
             if ($statusCode === ServiceErrorIds::NoAuthorization) {
@@ -227,6 +227,9 @@ class Controller_EventAjax extends Controller
         }
 
         $this->EventPlanning->remove_rsvp($detail_id, $mundane_id, $this->session->token);
+        $this->bust_event_mode_prompt_cache($detail_id);
+        // The player whose RSVP it was, too: their open Event Mode shows it on the next poll.
+        $this->EventMode->bust_personal($mundane_id);
         echo json_encode(['status' => 0]);
         exit;
     }
@@ -1066,7 +1069,7 @@ class Controller_EventAjax extends Controller
         $file = $_FILES['Image'] ?? null;
         $err = is_array($file) ? (int)($file['error'] ?? UPLOAD_ERR_OK) : UPLOAD_ERR_NO_FILE;
         if ($err === UPLOAD_ERR_INI_SIZE || $err === UPLOAD_ERR_FORM_SIZE) {
-            echo json_encode(['status' => 1, 'error' => 'That picture is too large to upload.']);
+            echo json_encode(['status' => 1, 'error' => 'That image is too large (max 2 MB).']);
             exit;
         }
         if ($err !== UPLOAD_ERR_OK && $err !== UPLOAD_ERR_NO_FILE) {
@@ -1081,7 +1084,7 @@ class Controller_EventAjax extends Controller
         $maxBytes = $this->EventSiteMap->image_max_bytes();
         $upSize = (int)($file['size'] ?? 0);
         if ($upSize > $maxBytes || (int)@filesize((string)$file['tmp_name']) > $maxBytes) {
-            echo json_encode(['status' => 1, 'error' => 'That picture is too large to upload.']);
+            echo json_encode(['status' => 1, 'error' => 'That image is too large (max 2 MB).']);
             exit;
         }
         $bytes = file_get_contents((string)$file['tmp_name']);
@@ -1092,12 +1095,27 @@ class Controller_EventAjax extends Controller
 
         $request['Image'] = base64_encode($bytes);
         $request['Markers'] = ($_POST['Markers'] ?? '') === 'clear' ? 'clear' : 'keep';
+        // What the organiser had on screen (optional): the map's version and, JSON, its marker ids.
+        if (is_string($_POST['Seen'] ?? null)) {
+            $request['Seen'] = $_POST['Seen'];
+        }
+        if (isset($_POST['SeenMarkers'])) {
+            $request['SeenMarkers'] = is_string($_POST['SeenMarkers']) ? json_decode($_POST['SeenMarkers'], true) : null;
+            if (!is_array($request['SeenMarkers'])) {
+                echo json_encode(['status' => 1, 'error' => 'Bad request.']);
+                exit;
+            }
+        }
         $r = $this->EventSiteMap->set_image($request);
         $this->sitemap_fail_or_continue($r);
 
         $siteMap = is_array($r['SiteMap'] ?? null) ? $r['SiteMap'] : $this->EventSiteMap->empty_site_map();
         $client = $this->EventSiteMap->client_data($siteMap, true);
-        echo json_encode(['status' => 0, 'siteMap' => ['map' => $client['map'], 'pois' => $client['pois']]]);
+        $reply = ['status' => 0, 'siteMap' => ['map' => $client['map'], 'pois' => $client['pois']]];
+        if (!empty($r['Conflict'])) {
+            $reply['conflict'] = true; // nothing was saved; siteMap is what is stored now
+        }
+        echo json_encode($reply);
         exit;
     }
 

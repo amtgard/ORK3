@@ -271,6 +271,120 @@ final class EventSiteMapTest extends TestCase
         $this->assertNotSame([], $this->files());
     }
 
+    /** Two first uploads at once: the second waits, then replaces the first and removes its file. */
+    public function testConcurrentFirstUploadsLeaveNoOrphanFiles(): void
+    {
+        $detail = (int) $this->event['detail_id'];
+        $rival = 'aaaabbbbccccdddd';
+        $rivalFile = DIR_EVENT_SITEMAP . sprintf('%06d-%s.jpg', $detail, $rival);
+        file_put_contents($rivalFile, 'x');
+        $other = $this->fixture->beginConcurrentWrite([
+            'SELECT event_calendardetail_id FROM ' . DB_PREFIX . 'event_calendardetail WHERE event_calendardetail_id = ' . $detail . ' FOR UPDATE',
+            'INSERT INTO ' . DB_PREFIX . "event_sitemap (event_calendardetail_id, ext, token, width, height) VALUES ($detail, 'jpg', '$rival', 10, 10)",
+        ], '%' . DB_PREFIX . 'event_calendardetail%FOR UPDATE%');
+        $r = $this->map->SetImage($this->req($this->owner, EventSiteMapImages::jpeg(200, 100)));
+        $this->assertNull($this->fixture->endConcurrentWrite($other));
+        $this->assertSame(0, $this->code($r), json_encode($r));
+        $this->assertFileDoesNotExist($rivalFile);
+        $this->assertCount(1, $this->files());
+    }
+
+    /** A replace that commits while the map is being removed: its picture goes too. */
+    public function testRemoveUnlinksAPictureThatReplacedTheOneItRead(): void
+    {
+        $this->upload();
+        $racing = new class ($this->pdo) extends EventSiteMap {
+            public function __construct(private PDO $pdo)
+            {
+                parent::__construct();
+            }
+
+            protected function readRow(int $detailId): ?array
+            {
+                $row = parent::readRow($detailId);
+                foreach (glob($this->imageDir() . sprintf('%06d-*', $detailId)) ?: [] as $f) {
+                    rename($f, str_replace($row['token'], 'aaaabbbbccccdddd', $f));
+                }
+                $this->pdo->exec('UPDATE ' . DB_PREFIX . "event_sitemap SET token = 'aaaabbbbccccdddd' WHERE event_calendardetail_id = " . $detailId);
+
+                return $row;
+            }
+        };
+        $this->assertSame(0, $this->code($racing->RemoveMap($this->req($this->owner, ''))));
+        $this->assertNull($this->row());
+        $this->assertSame([], $this->files());
+    }
+
+    private function auditRows(string $call): array
+    {
+        $st = $this->pdo->prepare('SELECT * FROM ' . DB_PREFIX . "danger_audit WHERE method_call = ? AND entity = 'Event' AND entity_id = ?");
+        $st->execute([$call, $this->event['event_id']]);
+
+        return $st->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /** Who replaced a picture, which one it was, and how many markers went with it. */
+    public function testReplacingAPictureIsAuditedAndAFirstUploadIsNot(): void
+    {
+        $this->upload();
+        $old = $this->row()['token'];
+        $this->assertSame([], $this->auditRows('EventSiteMap::SetImage'));
+        $this->insertPois(3);
+        $r = $this->map->SetImage($this->req($this->owner, EventSiteMapImages::png(500, 400), 'clear'));
+        $this->assertSame(0, $this->code($r), json_encode($r));
+        $rows = $this->auditRows('EventSiteMap::SetImage');
+        $this->assertCount(1, $rows);
+        $this->assertSame((int) $this->owner['mundane_id'], (int) $rows[0]['by_whom_id']);
+        $this->assertSame(['picture' => $old, 'markers' => 3], json_decode($rows[0]['prior_state'], true));
+        $this->assertSame(['picture' => $this->row()['token'], 'markers' => 0], json_decode($rows[0]['post_state'], true));
+    }
+
+    /** Clearing markers the organiser never saw, or replacing a picture they never saw, is refused. */
+    public function testStaleReplaceConflictsAndChangesNothing(): void
+    {
+        $this->upload();
+        $this->insertPois(2);
+        $seen = $this->map->forOccurrence($this->event['detail_id']);
+        $guard = ['Seen' => $seen['Map']['Version'], 'SeenMarkers' => array_column($seen['Pois'], 'Id')];
+        $this->insertPois(1);
+        $before = [$this->row(), $this->files()];
+
+        $req = $this->req($this->owner, EventSiteMapImages::png(500, 400), 'clear');
+        $r = $this->map->SetImage($req + $guard);
+        $this->assertTrue($r['Conflict'] ?? false, json_encode($r));
+        $this->assertCount(3, $r['SiteMap']['Pois']);
+        $this->assertSame(3, $this->countPois());
+        $this->assertSame($before, [$this->row(), $this->files()]);
+        $this->assertSame([], $this->auditRows('EventSiteMap::SetImage'));
+
+        $r = $this->map->SetImage($this->req($this->owner, EventSiteMapImages::png(500, 400)) + ['Seen' => '2001-01-01 00:00:00']);
+        $this->assertTrue($r['Conflict'] ?? false);
+        $this->assertSame($before, [$this->row(), $this->files()]);
+
+        // Unseen markers do not matter when they are kept.
+        $r = $this->map->SetImage($this->req($this->owner, EventSiteMapImages::png(500, 400)) + $guard);
+        $this->assertSame(0, $this->code($r));
+        $this->assertArrayNotHasKey('Conflict', $r);
+        $this->assertSame(3, $this->countPois());
+    }
+
+    /** A schedule save in flight wins over a marker rename that read the item's old place. */
+    public function testRenameDoesNotOverwriteAConcurrentScheduleEdit(): void
+    {
+        $this->upload();
+        $poi = $this->addPoi('Main Hall', str_repeat('h', 20));
+        $moved = $this->scheduleAt('Main Hall');
+        $stays = $this->scheduleAt('Main Hall');
+        $other = $this->fixture->beginConcurrentWrite([
+            'UPDATE ' . DB_PREFIX . "event_schedule SET location = 'Field 3' WHERE event_schedule_id = " . $moved,
+        ]);
+        $r = $this->map->SavePoi($this->poiReq($this->owner, ['Id' => $poi['Id'], 'Label' => 'Great Hall']));
+        $this->assertNull($this->fixture->endConcurrentWrite($other));
+        $this->assertSame(1, $r['Relabeled'] ?? null, json_encode($r));
+        $this->assertSame('Field 3', $this->location($moved));
+        $this->assertSame('Great Hall', $this->location($stays));
+    }
+
     public function testFailedReplaceKeepsOldMapAndNoStrayFiles(): void
     {
         $a = $this->map->SetImage($this->req($this->owner, EventSiteMapImages::jpeg(3000, 1500)));

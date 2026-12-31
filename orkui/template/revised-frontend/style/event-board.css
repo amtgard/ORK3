@@ -150,14 +150,14 @@ html[data-theme="dark"] .evb-now::before { background: #fc8181; }
    Two labelled groups of buttons; each opens the item's popover. Hidden in Edit mode. */
 .evb-nownext {
     display: flex; flex-wrap: wrap; gap: 8px 16px; margin-bottom: 12px; padding: 8px 10px;
-    background: var(--ork-card-bg); color: var(--ork-text);
-    border: 1px solid var(--ork-border); border-radius: 8px;
+    background: var(--ork-alert-info-bg); color: var(--ork-text);
+    border: 1px solid var(--ork-alert-info-border); border-radius: 8px;
 }
 .evb-nownext[hidden], #ev-tab-schedule.evb-edit-mode .evb-nownext { display: none; }
 .evb-nownext-group { display: flex; align-items: flex-start; gap: 8px; min-width: 0; max-width: 100%; }
 .evb-nownext-label {
     flex-shrink: 0; min-width: 34px; padding-top: 6px;
-    font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ork-text-muted);
+    font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ork-alert-info-text);
 }
 /* "Now" carries the board's now-line red as a dot; the words stay in the text colour. */
 .evb-nownext-now .evb-nownext-label { color: var(--ork-text); }
@@ -172,7 +172,7 @@ html[data-theme="dark"] .evb-nownext-now .evb-nownext-label::before { background
     display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; max-width: 100%; min-height: 0;
     box-sizing: border-box; margin: 0; padding: 4px 10px; text-align: left;
     border: 1px solid var(--ork-border); border-radius: 999px; box-shadow: none;
-    background: var(--ork-bg-secondary); color: var(--ork-text);
+    background: var(--ork-card-bg); color: var(--ork-text);
     font-size: 12px; font-weight: 400; line-height: 1.35; cursor: pointer;
 }
 .evb-nownext .evb-nownext-item:focus-visible { outline: 2px solid var(--ork-text); outline-offset: 2px; }
@@ -925,6 +925,8 @@ html[data-theme="dark"] .evb-chip-location.evb-chip-guess { border-color: #a0aec
     display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px;
 }
 .ev-sched-loc-mark[hidden] { display: none; }
+/* The mark has a data-tip, and revised.css's [data-tip] rule (position: relative) outranks a class. */
+#ev-sched-location-mark { position: absolute; }
 .ev-sched-loc-ac .ev-sched-loc-head {
     padding: 6px 12px 3px; font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase;
     color: var(--ork-text-muted);

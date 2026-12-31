@@ -9,6 +9,8 @@ class EventMode extends Ork3
 {
     public const PROMPT_CACHE_KEY     = 'event_mode_prompt_cache';
     public const PROMPT_TTL           = 120;   // seconds
+    public const PROMPT_FAILED_KEY    = 'event_mode_prompt_failed'; // ['uid'=>int,'at'=>int] in the PHP session: the last lookup failed
+    public const PROMPT_BACKOFF       = 20;    // seconds a failed lookup is not retried
     public const PROMPT_DISMISSED_KEY = 'event_mode_prompt_dismissed'; // ['uid'=>int,'keys'=>list<string>] (max 20 keys), held in the PHP session, read only for the same uid
     public const PROMPT_DISMISSED_MAX = 20;
     public const SHARED_CACHE_TTL     = 30;    // seconds, Ghettocache
@@ -89,6 +91,61 @@ class EventMode extends Ork3
             return 'live';
         }
         return 'ended';
+    }
+
+    /**
+     * The occurrence an Event Mode link without one opens: the running one (latest start
+     * when several run), else the next upcoming, else the latest past; 0 for none.
+     *
+     * @param list<array{DetailId: int, Start: string, End: string}> $occurrences
+     */
+    public static function PickOccurrence(array $occurrences, string $now): int
+    {
+        $best = null;
+        foreach ($occurrences as $o) {
+            $state = self::State($o['Start'], $o['End'], $now);
+            $rank = ['live' => 0, 'upcoming' => 1, 'ended' => 2][$state];
+            // Soonest first for upcoming, latest first otherwise; ties go to the higher id.
+            $cmp = $best === null ? -1 : ($rank <=> $best['rank']);
+            if ($cmp === 0) {
+                $byStart = strcmp($o['Start'], $best['Start']);
+                $cmp = $state === 'upcoming' ? $byStart : -$byStart;
+            }
+            if ($cmp < 0 || ($cmp === 0 && $o['DetailId'] > $best['DetailId'])) {
+                $best = $o + ['rank' => $rank];
+            }
+        }
+        return $best === null ? 0 : (int)$best['DetailId'];
+    }
+
+    /** PickOccurrence over the event's occurrences; 0 when it has none or they cannot be read. */
+    public function default_occurrence_id(int $eventId): int
+    {
+        if ($eventId <= 0) {
+            return 0;
+        }
+        $this->db->Clear();
+        $rs = $this->db->DataSet(
+            'SELECT event_calendardetail_id, event_start, event_end FROM ' . DB_PREFIX . 'event_calendardetail
+             WHERE event_id = ' . $eventId
+        );
+        $list = [];
+        while ($rs && $rs->Next()) {
+            $list[] = [
+                'DetailId' => (int)$rs->event_calendardetail_id,
+                'Start' => (string)$rs->event_start,
+                'End' => (string)$rs->event_end,
+            ];
+        }
+        return self::PickOccurrence($list, date('Y-m-d H:i'));
+    }
+
+    /** True while the uid's last failed prompt lookup is too recent to try again. $failed is PROMPT_FAILED_KEY's value. */
+    public static function PromptBackingOff($failed, int $uid, int $now): bool
+    {
+        return is_array($failed)
+            && (int)($failed['uid'] ?? 0) === $uid
+            && $now - (int)($failed['at'] ?? 0) < self::PROMPT_BACKOFF;
     }
 
     /**
@@ -261,7 +318,7 @@ class EventMode extends Ork3
     /** Append $key, de-duplicate, keep the newest PROMPT_DISMISSED_MAX. */
     public static function AddDismissedKey(array $list, string $key): array
     {
-        $list = array_values(array_filter($list, fn($k) => $k !== $key));
+        $list = array_values(array_filter($list, fn ($k) => $k !== $key));
         $list[] = $key;
         if (count($list) > self::PROMPT_DISMISSED_MAX) {
             $list = array_slice($list, -self::PROMPT_DISMISSED_MAX);
@@ -620,7 +677,9 @@ class EventMode extends Ork3
     /** Uncached build of the shared entry (see sharedEntry). */
     private function buildShared(int $eventId, int $detailId, string $token): array
     {
-        $occ = $this->occurrencePageData($eventId, $detailId, 0, $token);
+        $cd = (new SearchService())->CalendarDetail($detailId, $token);
+        $atParkId = is_array($cd) ? (int)($cd['AtParkId'] ?? 0) : 0;
+        $occ = $this->occurrencePageData($eventId, $detailId, 0, $token, $atParkId);
         if (!is_array($occ)) {
             $status = $this->GetEventStatus($eventId);
             if ($status === null) {
@@ -629,8 +688,7 @@ class EventMode extends Ork3
             return ['Result' => $status === 'published' ? 'not_found' : 'refused'];
         }
 
-        $cd = (new SearchService())->CalendarDetail($detailId);
-        $infoRows = (new SearchService())->Event(null, null, null, null, null, null, $eventId, null, null, 1, 0, true);
+        $infoRows = (new SearchService())->Event(null, null, null, null, null, null, $eventId, null, null, 1, 0, true, $token);
         $info = is_array($infoRows) ? ($infoRows[0] ?? []) : [];
         if (!is_array($cd) || (int)($cd['EventId'] ?? 0) !== $eventId || empty($info['EventId'])) {
             return ['Result' => 'not_found'];
@@ -654,6 +712,7 @@ class EventMode extends Ork3
             ];
         }
 
+        $siteMap = (new EventSiteMap())->forOccurrence($detailId);
         $allCats = EventPlanning::ScheduleCategories();
         $usedCats = [];
         $schedule = [];
@@ -675,6 +734,8 @@ class EventMode extends Ork3
                 'StartTime' => self::NaiveDateTime($it['StartTime'] ?? ''),
                 'EndTime' => self::NaiveDateTime($it['EndTime'] ?? ''),
                 'Location' => (string)($it['Location'] ?? ''),
+                // The site-map place this location names (by any of its names), else ''.
+                'Place' => (string)($siteMap['PlaceKeys'][EventSiteMap::placeKey((string)($it['Location'] ?? ''))] ?? ''),
                 'Description' => (string)($it['Description'] ?? ''),
                 'Category' => $cat,
                 'SecondaryCategory' => $cat2,
@@ -716,7 +777,7 @@ class EventMode extends Ork3
             ];
         }
 
-        $rsvp = $this->rsvpCounts($detailId);
+        $rsvp = $this->rsvpCounts($detailId, $token);
         $roster = [];
         $onSite = 0;
         foreach ($this->get_roster(['EventCalendarDetailId' => $detailId]) as $r) {
@@ -738,7 +799,6 @@ class EventMode extends Ork3
             ];
         }
 
-        $atPark = is_array($occ['AtPark'] ?? null) ? $occ['AtPark'] : [];
         $description = rawurldecode((string)($cd['Description'] ?? ''));
 
         $shared = [
@@ -767,17 +827,7 @@ class EventMode extends Ork3
                 'DetailUrl' => UIR . 'Event/detail/' . $eventId . '/' . $detailId,
                 'ModeUrl' => UIR . 'EventMode/index/' . $eventId . '/' . $detailId,
             ],
-            'Venue' => [
-                'AtParkName' => (string)($atPark['Name'] ?? ''),
-                'Address' => (string)($cd['Address'] ?? ''),
-                'City' => (string)($cd['City'] ?? ''),
-                'Province' => (string)($cd['Province'] ?? ''),
-                'PostalCode' => (string)($cd['PostalCode'] ?? ''),
-                'Country' => (string)($cd['Country'] ?? ''),
-                'MapLink' => Common::event_map_link($cd['Location'] ?? null),
-                'MapUrl' => self::httpUrl($cd['MapUrl'] ?? ''),
-                'MapUrlName' => (string)($cd['MapUrlName'] ?? ''),
-            ],
+            'Venue' => self::venuePart($cd, (array)($occ['AtPark'] ?? [])),
             'Schedule' => $schedule,
             'Categories' => $categories === [] ? new stdClass() : $categories,
             'Staff' => $staff,
@@ -791,6 +841,7 @@ class EventMode extends Ork3
                 'Here' => $onSite,
                 'Online' => count($roster) - $onSite,
             ],
+            'SiteMap' => self::siteMapPart($siteMap),
             'Weather' => null,
         ];
         // Rev covers the structural part only (not Counts, not the roster), so a check-in
@@ -805,6 +856,72 @@ class EventMode extends Ork3
             'Roster' => $roster,
             'RosterRev' => self::revOf($roster),
             'Managers' => array_values(array_unique($managers)),
+        ];
+    }
+
+    /**
+     * Where the occurrence is. With no address of its own it is at $park (its "Held At" park,
+     * else the event's own), as on the event page; a country alone is the form's default, not
+     * an address. The park is named only when it is the site.
+     */
+    private static function venuePart(array $cd, array $park): array
+    {
+        $own = trim(($cd['Address'] ?? '') . ($cd['City'] ?? '') . ($cd['Province'] ?? '')) !== '';
+        $parkHasAddress = trim(($park['Address'] ?? '') . ($park['City'] ?? '') . ($park['Province'] ?? '')) !== '';
+        $src = !$own && $parkHasAddress ? $park : $cd;
+        $mapLink = Common::event_map_link($cd['Location'] ?? null);
+        if ($mapLink === '' && !$own && $parkHasAddress) {
+            $mapLink = Common::event_map_link($park['Location'] ?? null);
+        }
+        return [
+            'AtParkName' => !$own || (int)($cd['AtParkId'] ?? 0) > 0 ? (string)($park['Name'] ?? '') : '',
+            'Address' => (string)($src['Address'] ?? ''),
+            'City' => (string)($src['City'] ?? ''),
+            'Province' => (string)($src['Province'] ?? ''),
+            'PostalCode' => (string)($src['PostalCode'] ?? ''),
+            'Country' => (string)($cd['Country'] ?? ''),
+            'MapLink' => $mapLink,
+            'MapUrl' => self::httpUrl($cd['MapUrl'] ?? ''),
+            'MapUrlName' => (string)($cd['MapUrlName'] ?? ''),
+        ];
+    }
+
+    /** The occurrence's site map as Event Mode draws it, or null when it has none. */
+    private static function siteMapPart(array $siteMap): ?array
+    {
+        $map = $siteMap['Map'] ?? null;
+        if (empty($map)) {
+            return null;
+        }
+        $placeOf = [];
+        foreach ($siteMap['Places'] as $place) {
+            foreach ($place['PoiIds'] as $id) {
+                $placeOf[$id] = (string)$place['Name'];
+            }
+        }
+        $markers = [];
+        foreach ($siteMap['Pois'] as $poi) {
+            $icon = EventSiteMap::iconFor((string)$poi['Icon']);
+            $hex = EventSiteMap::colorHex((string)$poi['Color']);
+            $markers[] = [
+                'Id' => (int)$poi['Id'],
+                'Label' => (string)$poi['Label'],
+                'Place' => $placeOf[(int)$poi['Id']] ?? (string)$poi['Label'],
+                'X' => (float)$poi['X'],
+                'Y' => (float)$poi['Y'],
+                'Fa' => (string)$icon['fa'],
+                'Style' => (string)$icon['style'],
+                'Anchor' => (string)$icon['anchor'],
+                'Color' => $hex !== '' ? $hex : (string)$icon['color'],
+            ];
+        }
+
+        return [
+            'Url' => (string)$map['Url'],
+            'SmallUrl' => (string)($map['SmallUrl'] ?? ''), // 1200px rendition; '' when the picture is no bigger
+            'Width' => (int)$map['Width'],
+            'Height' => (int)$map['Height'],
+            'Markers' => $markers,
         ];
     }
 
@@ -940,7 +1057,7 @@ class EventMode extends Ork3
         }
 
         $vs = $this->get_viewer_status(['MundaneId' => $uid, 'EventCalendarDetailId' => $detailId]);
-        $rsvp = $this->rsvpStatus($detailId, $uid);
+        $rsvp = $this->rsvpStatus($detailId, $uid, $token);
 
         $others = [];
         $othersOk = true;
@@ -1019,24 +1136,23 @@ class EventMode extends Ork3
     }
 
     /** Occurrence page data from EventPlanning, or null when it refuses. */
-    private function occurrencePageData(int $eventId, int $detailId, int $uid, string $token): ?array
+    private function occurrencePageData(int $eventId, int $detailId, int $uid, string $token, int $atParkId): ?array
     {
         $r = (new EventPlanning())->GetOccurrencePageData([
             'Token' => $token,
             'EventId' => $eventId,
             'EventCalendarDetailId' => $detailId,
             'MundaneId' => $uid,
-            'AtParkId' => 0,
-            'FallbackParkId' => 0,
+            'AtParkId' => $atParkId,
             'IncludeDietary' => 0,
         ]);
         return $this->apiOk($r) ? $r : null;
     }
 
     /** @return array{going:int,interested:int,total:int} */
-    private function rsvpCounts(int $detailId): array
+    private function rsvpCounts(int $detailId, string $token): array
     {
-        $r = (new Event())->GetRsvpCounts(['EventCalendarDetailId' => $detailId]);
+        $r = (new Event())->GetRsvpCounts(['EventCalendarDetailId' => $detailId, 'Token' => $token]);
         if (!$this->apiOk($r)) {
             return ['going' => 0, 'interested' => 0, 'total' => 0];
         }
@@ -1048,9 +1164,9 @@ class EventMode extends Ork3
     }
 
     /** @return string|false the viewer's RSVP status */
-    private function rsvpStatus(int $detailId, int $uid)
+    private function rsvpStatus(int $detailId, int $uid, string $token)
     {
-        $r = (new Event())->GetRsvpStatus(['EventCalendarDetailId' => $detailId, 'MundaneId' => $uid]);
+        $r = (new Event())->GetRsvpStatus(['EventCalendarDetailId' => $detailId, 'MundaneId' => $uid, 'Token' => $token]);
         if (!$this->apiOk($r)) {
             return false;
         }

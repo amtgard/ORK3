@@ -142,3 +142,30 @@ test('without places, an at with too many free words gives no location', () => {
 test('placesFromPois result is frozen', () => {
   assert.ok(Object.isFrozen(C.placesFromPois([{ id: 1, label: 'X', aliases: [] }])));
 });
+
+test('a number or a single letter after a known name belongs to the location', () => {
+  const locations = ['Pavilion', 'Camp', 'Main Field'];
+  const mapped = C.placesFromPois([{ id: 1, label: 'Camp', aliases: ['Tents'] }, { id: 2, label: 'Pavilion', aliases: [] }]);
+  [[], mapped].forEach(pl => {
+    const p = text => pick(C.parseEntry(text, ctx({ places: pl, locations })), ['title', 'location', 'startMin']);
+    assert.deepEqual(p('Meeting at Pavilion B 3pm'), ['Meeting', 'Pavilion B', 900]);
+    assert.deepEqual(p('Class at Camp 12 9am'), ['Class', 'Camp 12', 540]);
+    // A number that is a time or a length is not a site number.
+    assert.deepEqual(p('Court at Camp 6 pm bring chairs'), ['Court bring chairs', 'Camp', 1080]);
+    assert.deepEqual(p('Court at Camp 6 to 8'), ['Court', 'Camp', 1080]);
+    assert.deepEqual(p('Court at Camp 3 hours'), ['Court', 'Camp', 540]);
+    assert.deepEqual(p('Meeting at Pavilion A 3pm'), ['Meeting', 'Pavilion A', 900]);
+    assert.deepEqual(p('Meeting at Pavilion b 3pm'), ['Meeting', 'Pavilion b', 900]);
+    // Any other word still ends the name, and 'a' is one.
+    assert.deepEqual(p('Court at Camp a bit late 4pm'), ['Court a bit late', 'Camp', 960]);
+    assert.deepEqual(p('Court at Camp bring chairs 4pm'), ['Court bring chairs', 'Camp', 960]);
+  });
+});
+
+test('names that are words of the language itself are ordinary places', () => {
+  const ps = C.placesFromPois([{ id: 1, label: 'Constructor', aliases: ['toString'] }]);
+  assert.equal(ps[0].name, 'Constructor');
+  assert.deepEqual(C.placeIndex(ps, []).map.tostring, { name: 'Constructor', onMap: true });
+  const r = C.parseEntry('Court at Constructor 6pm', ctx({ places: [], locations: [] }));
+  assert.deepEqual(pick(r, ['location', 'place']), ['Constructor', false]);
+});

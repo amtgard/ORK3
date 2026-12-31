@@ -31,9 +31,10 @@ class Model_EventPlanning extends Model
         ]);
     }
 
-    public function get_preview(int $eventId, int $detailId, int $mundaneId = 0): array
+    public function get_preview(int $eventId, int $detailId, int $mundaneId = 0, string $token = ''): array
     {
         return $this->_planning()->GetEventPreview([
+            'Token' => $token,
             'EventId' => $eventId,
             'EventCalendarDetailId' => $detailId,
             'MundaneId' => $mundaneId,

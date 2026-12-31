@@ -57,6 +57,7 @@ class Controller
     protected function bust_event_mode_prompt_cache(int $detailId = 0): void
     {
         unset($this->session->{EventMode::PROMPT_CACHE_KEY});
+        unset($this->session->{EventMode::PROMPT_FAILED_KEY});
         $uid = (int)($this->session->user_id ?? 0);
         if ($uid > 0 || $detailId > 0) {
             $this->load_model('EventMode');
@@ -82,10 +83,14 @@ class Controller
     /**
      * The viewer's prompt candidates, memoised in the session for EventMode::PROMPT_TTL
      * seconds (keyed by uid); the model loads only on a miss. Null when the lookup
-     * fails: a failure is logged and NOT memoised, so the next page load retries.
+     * fails: a failure is logged and not retried for EventMode::PROMPT_BACKOFF seconds, so
+     * a struggling database is not asked again on every page load.
      */
     protected function event_mode_prompt_candidates(int $uid): ?array
     {
+        if (EventMode::PromptBackingOff($this->session->{EventMode::PROMPT_FAILED_KEY}, $uid, time())) {
+            return null;
+        }
         $t0 = microtime(true);
         try {
             $memo = EventMode::MemoPrompt(
@@ -99,9 +104,11 @@ class Controller
             );
         } catch (Throwable $e) {
             error_log('Event Mode prompt: candidate lookup failed: ' . $e->getMessage());
+            $this->session->{EventMode::PROMPT_FAILED_KEY} = ['uid' => $uid, 'at' => time()];
             return null;
         }
         if (!$memo['hit']) {
+            unset($this->session->{EventMode::PROMPT_FAILED_KEY});
             $this->session->{EventMode::PROMPT_CACHE_KEY} = $memo['cache'];
             $ms = (microtime(true) - $t0) * 1000;
             if ($ms > 250) {
@@ -344,11 +351,12 @@ class Controller
         }
 
         // Event Mode prompt strip (default.theme). Not on Ajax controllers or on
-        // Event Mode itself. When it shows, the survey banner steps aside (D7).
+        // Event Mode itself. When it shows, the survey banner steps aside (D7); a prompt
+        // that is only waiting for its day (Visible false) leaves the banner alone.
         $this->data['EventModePrompt'] = null;
         if ($_uid > 0 && substr(get_class($this), -4) !== 'Ajax' && !in_array(get_class($this), ['Controller_EventMode'], true)) {
             $this->data['EventModePrompt'] = $this->event_mode_prompt($_uid);
-            if ($this->data['EventModePrompt'] !== null) {
+            if (!empty($this->data['EventModePrompt']['Visible'])) {
                 $this->data['SurveyBanner'] = null;
             }
         }

@@ -1608,7 +1608,7 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 					<?php foreach ($UpcomingRsvps as $rsvp): ?>
 					<tr>
 						<td><a href="<?= UIR ?>Event/detail/<?= $rsvp['EventId'] ?>/<?= $rsvp['EventCalendarDetailId'] ?>"><?= htmlspecialchars($rsvp['EventName']) ?></a></td>
-						<td><?= date('Y-m-d', strtotime($rsvp['EventStart'])) ?></td>
+						<td><?= date('M j, Y', strtotime($rsvp['EventStart'])) ?></td>
 						<?php if (!empty($IsOwnProfile)): ?>
 						<td>
 							<form method="post" action="<?= UIR ?>Player/profile/<?= $Player['MundaneId'] ?>" style="margin:0">

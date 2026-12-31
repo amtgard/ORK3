@@ -4484,11 +4484,9 @@ html[data-theme="dark"] .ev-banner-position-hint i { color: var(--ork-link-brigh
     .ev-fees-card.ev-open .ev-fees-chevron { transform: rotate(180deg); }
     html[data-theme="dark"] .ev-fees-chevron { color: var(--ork-text-muted); }
 
-    /* Edit Details + Hide-as-draft: icon only on mobile. */
-    .ev-edit-details-btn .ev-edit-details-label,
-    .ev-hide-draft-btn .ev-hide-draft-label { display: none; }
-    .ev-edit-details-btn,
-    .ev-hide-draft-btn { padding-left: 10px; padding-right: 10px; }
+    /* Edit Details: icon only on mobile. */
+    .ev-edit-details-btn .ev-edit-details-label { display: none; }
+    .ev-edit-details-btn { padding-left: 10px; padding-right: 10px; }
 
     /* Banner edit pill: top-right, icon-only on mobile. */
     .ev-banner-edit-btn {
@@ -4585,6 +4583,48 @@ html[data-theme="dark"] .ev-badge-blue { background: rgba(66,153,225,0.20); colo
     flex-direction: column;
     gap: 8px;
     align-items: flex-end;
+}
+.ev-hero-rsvp > summary.ev-hero-rsvp-on { background: #fff; color: #1a202c; }
+.ev-hero-rsvp > summary { list-style: none; }
+.ev-hero-rsvp > summary::-webkit-details-marker { display: none; }
+/* Fixed, placed by revised.js: the hero clips anything that hangs below it. */
+.ev-hero-rsvp-list {
+    position: fixed;
+    z-index: 1200;
+    min-width: 170px;
+    margin: 0;
+    padding: 4px;
+    display: flex;
+    flex-direction: column;
+    background: var(--ork-card-bg, #fff);
+    border: 1px solid var(--ork-border, #e2e8f0);
+    border-radius: 8px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, .18);
+}
+.ev-hero-rsvp-list button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 12px;
+    background: none;
+    border: 0;
+    border-radius: 5px;
+    color: var(--ork-text, #2d3748);
+    font-size: 13px;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+}
+.ev-hero-rsvp-list button:hover,
+.ev-hero-rsvp-list button:focus-visible { background: var(--ork-bg-secondary, #edf2f7); }
+.ev-hero-rsvp-current { margin-left: auto; }
+.ev-status-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    color: var(--ork-text, #2d3748);
 }
 .ev-btn {
     display: inline-block;
@@ -8870,6 +8910,11 @@ html[data-theme="dark"] .ev-modal-btn-cancel {
 }
 html[data-theme="dark"] .ev-modal-btn-cancel:hover {
   background: var(--ork-bg-tertiary);
+}
+/* In the form body, where the button's background is the dialog's own. */
+html[data-theme="dark"] .ev-status-bar .ev-modal-btn-cancel {
+  border: 1px solid var(--ork-text-muted);
+  color: var(--ork-text);
 }
 html[data-theme="dark"] .ev-modal-btn-save {
   background: #2b6cb0;

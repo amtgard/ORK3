@@ -6111,6 +6111,7 @@ class Player extends Ork3
 			 `allergen_cocoa`       = {$a('AllergenCocoa')},   `allergen_nightshades`= {$a('AllergenNightshades')}";
         $this->db->Clear();
         $this->db->Execute($sql);
+        (new EventMode())->bust_personal($mundane_id); // an open Event Mode shows the new dietary card
         return true;
     }
 

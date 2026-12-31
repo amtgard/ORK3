@@ -44,6 +44,8 @@
     var observedStage = null;           // the nodes the observer is attached to
     var observedViewport = null;
     var firstRenderDone = false;
+    var resizeRaf = 0;
+    var TOP_BAR = 48;                   // the site's fixed menu, in px
 
     function cfg() { return win.EvConfig.siteMap || {}; }
     function pois() { return Array.isArray(cfg().pois) ? cfg().pois : []; }
@@ -107,7 +109,7 @@
     function places() { return Board.placesFromPois(pois()); }
 
     function placeIdx() {
-        var seen = {}, locs = [];
+        var seen = Object.create(null), locs = [];
         schedule().forEach(function (it) {
             var l = String(it.Location || '').trim();
             if (l && !seen[l]) { seen[l] = true; locs.push(l); }
@@ -321,8 +323,21 @@
         els.stage.style.width = Math.abs(z - 1) < 1e-6 ? '' : Math.round(z * vw) + 'px';
         els.viewport.scrollLeft = Math.max(0, sl);
         els.viewport.scrollTop = Math.max(0, st);
+        syncZoomButtons();
         placeLabels();
         positionPopover();
+    }
+
+    // Zoom in and out are off when they would do nothing. A focused button that goes off passes focus to the map.
+    function syncZoomButtons() {
+        var lo = Math.min(fitValue(), 1);
+        [['in', 1], ['out', -1]].forEach(function (d) {
+            var b = doc.querySelector('#esm-toolbar [data-esm-zoom="' + d[0] + '"]');
+            if (!b) return;
+            var off = !Core.canStep(curZ, d[1], lo), had = doc.activeElement === b;
+            b.disabled = off;
+            if (off && had) els.viewport.focus({ preventScroll: true });
+        });
     }
 
     function zoomTo(z, fx, fy) { setZoom(z, fx, fy, false); }
@@ -345,6 +360,7 @@
             var w = Math.abs(target - 1) < 1e-6 ? '' : Math.round(target * vw) + 'px';
             if (els.stage.style.width !== w) els.stage.style.width = w;
             if (fitMode) curZ = target;
+            syncZoomButtons();
         }
         placeLabels();
         positionPopover();
@@ -487,7 +503,7 @@
         var left = pr.right - rr.left + 8;
         if (left + w > rr.width - 4) left = pr.left - rr.left - w - 8;
         left = Math.max(4, Math.min(left, rr.width - w - 4));
-        var top = Math.max(4, Math.min(pr.top - rr.top, rr.height - h - 4));
+        var top = Core.popoverTop({ pinTop: pr.top, rootTop: rr.top, rootH: rr.height, h: h, winTop: TOP_BAR, winH: win.innerHeight });
         pop.style.left = left + 'px';
         pop.style.top = top + 'px';
     }
@@ -620,6 +636,18 @@
         });
     }
 
+    // The schedule changed: redraw what counts or lists its items. The markers stay put (one may be being dragged).
+    function onSchedule() {
+        if (!lookup().root || !cfg().map || !els.list) return;
+        renderPlaces();
+        pois().forEach(function (p) {
+            var li = markerEl(p.id), pl = li && placeOfPoi(p);
+            if (li) li.querySelector('.esm-sr').textContent = countText(pl ? itemsFor(pl).length : 0);
+        });
+        var open = openPoiId != null && poiById(openPoiId);
+        if (open) openPopover(open, false);
+    }
+
     function ensureViewport() {
         var m = cfg().map;
         lookup();
@@ -711,6 +739,7 @@
 
     function unobserve() {
         if (observer) observer.disconnect();
+        if (resizeRaf) { win.cancelAnimationFrame(resizeRaf); resizeRaf = 0; }
         observer = null;
         observedStage = observedViewport = null;
     }
@@ -720,7 +749,10 @@
         if (!els.stage || !els.viewport || !win.ResizeObserver) return;
         if (observer && observedStage === els.stage && observedViewport === els.viewport) return;
         unobserve();
-        observer = new win.ResizeObserver(function () { onResize(); });
+        // In the next frame: onResize sizes the stage this observer watches, which the browser reports as a loop error.
+        observer = new win.ResizeObserver(function () {
+            if (!resizeRaf) resizeRaf = win.requestAnimationFrame(function () { resizeRaf = 0; onResize(); });
+        });
         observer.observe(els.stage);
         observer.observe(els.viewport);
         observedStage = els.stage;
@@ -803,6 +835,7 @@
     win.addEventListener('afterprint', function () { if (reopen) { reopen.open = false; reopen = null; } });
 
     doc.addEventListener('esm:changed', function () { if (!suppressChanged) render(); });
+    doc.addEventListener('ev:schedule', onSchedule);          // evb-view.js, whenever EvConfig.schedule is replaced
 
     doc.addEventListener('keydown', function (e) {
         if (e.key === 'Escape' && openPoiId != null) { e.preventDefault(); closePopover(true); }

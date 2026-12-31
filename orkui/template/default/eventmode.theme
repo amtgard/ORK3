@@ -49,6 +49,7 @@ if (($_SERVER['HTTP_HOST'] ?? '') === 'staging.amtgard.com') {
 		body.ork-dyslexia-font *:not(i):not([class*="fa-"]) { font-family: 'Lexend', sans-serif !important; }
 		</style>
 <?php endif; ?>
+		<link type="text/css" href="<?=HTTP_TEMPLATE;?>revised-frontend/style/event-site-map.css?v=<?=filemtime(DIR_TEMPLATE.'revised-frontend/style/event-site-map.css')?>" rel="stylesheet" />
 		<link type="text/css" href="<?=HTTP_TEMPLATE;?>revised-frontend/style/event-mode.css?v=<?=filemtime(DIR_TEMPLATE.'revised-frontend/style/event-mode.css')?>" rel="stylesheet" />
 		<!-- Google tag (gtag.js) -->
 		<script async src="https://www.googletagmanager.com/gtag/js?id=G-PVQCKENY0M"></script>

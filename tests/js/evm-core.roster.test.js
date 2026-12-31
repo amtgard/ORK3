@@ -31,3 +31,24 @@ test('online-only rows are not here today', () => {
   assert.deepEqual(C.rosterFilter(rows, { mode: 'today', today: '2026-11-21' }).map(r => r.Persona), ['A']);
   assert.equal(C.rosterFilter(rows, { mode: 'all' }).length, 3);
 });
+test('search finds a park by name or abbreviation, and a kingdom by abbreviation', () => {
+  const rows = [
+    { Persona: 'Aldric', ParkName: 'Crystal Groves', ParkAbbr: 'CG', KingdomAbbr: 'EH' },
+    { Persona: 'Bran', ParkName: 'Stonegate', ParkAbbr: 'SG', KingdomAbbr: 'BL' },
+    { Persona: 'Cass' }
+  ];
+  const find = (q) => C.rosterFilter(rows, { q }).map((r) => r.Persona);
+  assert.deepEqual(find('stonegate'), ['Bran']);
+  assert.deepEqual(find('cg'), ['Aldric']);
+  assert.deepEqual(find('bl'), ['Bran']);
+  assert.deepEqual(find('cas'), ['Cass']);
+  assert.deepEqual(find('nowhere'), []);
+});
+test('peopleEmptyTitle: quotes a search, otherwise explains the chip', () => {
+  assert.equal(C.peopleEmptyTitle('zed', 'park', 'live'), 'No one matches \u201Czed\u201D.');
+  assert.equal(C.peopleEmptyTitle('', 'park', 'live'), 'No one from your park is signed in yet.');
+  assert.equal(C.peopleEmptyTitle('  ', 'park', 'ended'), 'No one from your park signed in.');
+  assert.equal(C.peopleEmptyTitle('', 'today', 'live'), 'No one has signed in today yet.');
+  assert.equal(C.peopleEmptyTitle('', 'staff', 'live'), 'No staff are signed in yet.');
+  ['today', 'park', 'staff', 'all'].forEach((m) => ['live', 'ended'].forEach((s) => assert.ok(!/\u201C/.test(C.peopleEmptyTitle('', m, s)))));
+});

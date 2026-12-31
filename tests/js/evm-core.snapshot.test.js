@@ -118,3 +118,11 @@ test('snapRecord: a dropped roster also drops RosterRev so the next poll refetch
   assert.equal(kept.payload.RosterRev, 'r1');
   assert.equal(kept.payload.Roster.length, P.Roster.length);
 });
+test('signedOut: nothing personal is left, the public event stays', () => {
+  const before = { Event: { Name: 'E' }, Counts: { Here: 3 }, Schedule: [1], Me: { MundaneId: 9 }, Others: [1], Roster: [{ Persona: 'A' }], RosterRev: 'abc', RosterHidden: false };
+  const out = C.signedOut(before);
+  assert.equal(out.Me, null);
+  assert.deepEqual([out.Others, out.Roster, out.RosterRev, out.RosterHidden], [[], [], '', true]);
+  assert.deepEqual([out.Event.Name, out.Counts.Here, out.Schedule], ['E', 3, [1]]);
+  assert.equal(before.Me.MundaneId, 9, 'input untouched');
+});

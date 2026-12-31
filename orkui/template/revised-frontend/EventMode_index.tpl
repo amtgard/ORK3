@@ -113,7 +113,7 @@ $inToday   = in_array($boardDay, (array)($me['SignedInDates'] ?? []), true);
 					<div class="evm-rsvp-label" id="evm-rsvp-label">RSVP</div>
 					<div class="evm-seg evm-rsvp" role="group" aria-labelledby="evm-rsvp-label">
 						<?php foreach (['going' => 'Going', 'interested' => 'Interested', '' => 'Not going'] as $k => $label) : ?>
-							<button type="button" class="evm-seg-opt evm-rsvp-opt" disabled aria-pressed="<?= ($me['Rsvp'] ?? '') === (string)$k ? 'true' : 'false' ?>"><?= evm_h($label) ?></button>
+							<button type="button" class="evm-seg-opt evm-rsvp-opt" disabled aria-pressed="<?= $k !== '' && ($me['Rsvp'] ?? '') === $k ? 'true' : 'false' ?>"><?= evm_h($label) ?></button>
 						<?php endforeach; ?>
 					</div>
 					<noscript><div class="evm-item-meta">Turn on JavaScript to change your RSVP &mdash; or use the <a href="<?= evm_h($exitUrl) ?>">event page</a>.</div></noscript>
@@ -147,6 +147,14 @@ $inToday   = in_array($boardDay, (array)($me['SignedInDates'] ?? []), true);
 					<?php endforeach; ?>
 				</div>
 			<?php endforeach; ?>
+		</div>
+	</section>
+
+	<?php $siteMap = $P['SiteMap'] ?? null; ?>
+	<section id="evm-sec-map" class="evm-section" aria-labelledby="evm-h-map"<?= $siteMap ? '' : ' hidden' ?>>
+		<h2 id="evm-h-map" class="evm-section-title evm-sr" tabindex="-1">Map</h2>
+		<div class="evm-body-map">
+			<?php if ($siteMap) : /* noscript: evm-app.js fetches the picture itself, once the Map tab is opened */ ?><noscript><img class="evm-map-img" src="<?= evm_h(!empty($siteMap['SmallUrl']) ? $siteMap['SmallUrl'] : $siteMap['Url']) ?>" alt="Site map" width="<?= (int)$siteMap['Width'] ?>" height="<?= (int)$siteMap['Height'] ?>"></noscript><?php endif; ?>
 		</div>
 	</section>
 
@@ -254,6 +262,7 @@ $inToday   = in_array($boardDay, (array)($me['SignedInDates'] ?? []), true);
 	<span class="evm-tab-ink" aria-hidden="true"></span>
 	<a class="evm-tab" href="#today" aria-current="page"><i class="fas fa-house evm-tab-icon" aria-hidden="true"></i><span class="evm-tab-label">Today</span></a>
 	<a class="evm-tab" href="#agenda"><i class="fas fa-calendar-days evm-tab-icon" aria-hidden="true"></i><span class="evm-tab-label">Agenda</span></a>
+	<a class="evm-tab" href="#map"<?= empty($P['SiteMap']) ? ' hidden' : '' ?>><i class="fas fa-map-location-dot evm-tab-icon" aria-hidden="true"></i><span class="evm-tab-label">Map</span></a>
 	<a class="evm-tab" href="#feast"><i class="fas fa-utensils evm-tab-icon" aria-hidden="true"></i><span class="evm-tab-label">Feast</span></a>
 	<a class="evm-tab" href="#people"><i class="fas fa-users evm-tab-icon" aria-hidden="true"></i><span class="evm-tab-label">People</span></a>
 	<a class="evm-tab" href="#info"><i class="fas fa-circle-info evm-tab-icon" aria-hidden="true"></i><span class="evm-tab-label">Info</span></a>
@@ -261,5 +270,6 @@ $inToday   = in_array($boardDay, (array)($me['SignedInDates'] ?? []), true);
 
 <script type="application/json" id="evm-data"><?= json_encode($P, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE) ?></script>
 <script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/event-board/evb-core.js?v=<?= $assetVer('event-board/evb-core.js') ?>"></script>
+<script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/event-site-map/esm-core.js?v=<?= $assetVer('event-site-map/esm-core.js') ?>"></script>
 <script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/event-mode/evm-core.js?v=<?= $assetVer('event-mode/evm-core.js') ?>"></script>
 <script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/event-mode/evm-app.js?v=<?= $assetVer('event-mode/evm-app.js') ?>" defer></script>

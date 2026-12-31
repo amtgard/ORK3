@@ -380,13 +380,13 @@
             var x = +a.p.id, y = +b.p.id;
             return (x - y) || (a.n - b.n);
         });
-        var byKey = {}, out = [];
+        var byKey = Object.create(null), out = [];             // no prototype: a place may be called 'Constructor'
         list.forEach(function (e) {
             var p = e.p, key = placeKey(p.label);
             if (!key) return;
             var pl = byKey[key];
             if (!pl) {
-                pl = byKey[key] = { name: String(p.label), key: key, aliases: [], icon: p.icon || '', color: p.color || '', poiIds: [], seen: {} };
+                pl = byKey[key] = { name: String(p.label), key: key, aliases: [], icon: p.icon || '', color: p.color || '', poiIds: [], seen: Object.create(null) };
                 pl.seen[key] = true;
                 out.push(pl);
             }
@@ -410,13 +410,13 @@
     // location already used in the schedule. A key of only digits and spaces
     // never matches ('6' stays a time).
     function buildPlaceIndex(places, locations) {
-        var map = {}, claimedBy = {}, dropped = {};
+        var map = Object.create(null), claimedBy = Object.create(null), dropped = Object.create(null);
         function usable(key) { return key && !DIGITS_ONLY_RE.test(key); }
         (places || []).forEach(function (pl) {
             var k = placeKey(pl.name);
             if (usable(k) && !map[k]) map[k] = { name: String(pl.name), onMap: true };
         });
-        var labelKeys = {};
+        var labelKeys = Object.create(null);
         Object.keys(map).forEach(function (k) { labelKeys[k] = true; });
         (places || []).forEach(function (pl, n) {
             var own = placeKey(pl.name);
@@ -1036,6 +1036,14 @@
             }
         }
         return null;
+    }
+    // Whether token i, right after a known name, is more of the name than the index knows: a lone number or letter
+    // ('Pavilion B', 'Camp 12') that is not the start of a time or a length ('6 pm', '6 to 8', '3 hours'), nor
+    // the word 'a' ('at Main Field a bit late').
+    function siteSuffixAt(toks, i) {
+        if (!isWord(toks[i]) || toks[i].claimed || !/^(?:\d+|(?!a)\p{L})$/u.test(toks[i].value)) return false;
+        var side = sideAt(toks, i);
+        return !(rangeAt(toks, i) || side && side.side.strong || lengthAt(toks, i));
     }
     function isFrom(t) { return isWord(t) && t.value.toLowerCase() === 'from'; }
 
@@ -1707,12 +1715,13 @@
 
         // Tier 1: the last 'at' followed by an indexed name takes it, before times
         // are read ('at 9 Acres'). Only the 'at' and the name's words are claimed.
+        // Not when a number or letter follows ('at Camp 12'): tier 4 then takes the words as typed.
         var location = '', onMap = false, guess = false, choices = [], tier1 = false;
         if (!ign.location) {
             for (i = toks.length - 1; i >= 0 && !tier1; i--) {
                 if (!isAt(toks[i])) continue;
                 var ph = matchPlaceAt(toks, i + 1, idx, false);
-                if (!ph) continue;
+                if (!ph || siteSuffixAt(toks, i + 1 + ph.len)) continue;
                 for (var pk = i; pk <= i + ph.len; pk++) toks[pk].claimed = true;
                 location = ph.name;
                 tier1 = true;

@@ -245,7 +245,7 @@ $downtime_note  = 'ORK Down Briefly for an update';
 		&& in_array($_svbPath[1] ?? '', ['take', 's'], true)
 		&& (int) ($this->__data['SurveyId'] ?? 0) === (int) $SurveyBanner['survey_id'];
 ?>
-<?php if (!empty($SurveyBanner) && !$_svbOnRunner && empty($EventModePrompt)): ?>
+<?php if (!empty($SurveyBanner) && !$_svbOnRunner && empty($EventModePrompt['Visible'])): ?>
 		<div id="ork-survey-banner" data-survey-id="<?= (int)$SurveyBanner['survey_id'] ?>">
 			<i class="fas fa-poll svb-icon" aria-hidden="true"></i>
 			<span class="svb-text"><span class="svb-title"><?= htmlspecialchars($SurveyBanner['title']) ?></span><?php if (!empty($SurveyBanner['description'])): ?> <span class="svb-desc">&mdash; <?= htmlspecialchars($SurveyBanner['description']) ?></span><?php endif; ?></span>
@@ -254,6 +254,11 @@ $downtime_note  = 'ORK Down Briefly for an update';
 		</div>
 		<div id="ork-survey-banner-status" role="status" aria-live="polite" style="position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0;"></div>
 		<script>
+		// The Event Mode strip above may have been revealed by this device's own clock: one banner at a time.
+		(function () {
+			var strip = document.getElementById('evm-prompt'), banner = document.getElementById('ork-survey-banner');
+			if (strip && !strip.hidden && banner) banner.remove();
+		})();
 		function svBannerDismiss(surveyId) {
 			var el = document.getElementById('ork-survey-banner');
 			if (el) {

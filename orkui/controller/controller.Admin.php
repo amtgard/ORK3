@@ -582,13 +582,19 @@ class Controller_Admin extends Controller
     {
         $params = explode('/', $p);
         $event_id = (int) $params[0];
-        if (count($params) > 1) {
-            $post = $params[1];
-        }
+        $post = $params[1] ?? '';
 
         logtrace("index($p)", $params);
 
         $this->load_model('Event');
+        // This page shows the event to any logged-in viewer, so a draft needs the event page's gate.
+        if ($this->Event->get_draft_access($event_id, 0, (string) ($this->session->token ?? ''))['blocked']) {
+            $this->template = '../revised-frontend/Eventnew_index.tpl';
+            $this->data['page_title'] = 'Event';
+            $this->data['DraftBlocked'] = true;
+            $this->data['no_index'] = true;
+            return;
+        }
         if (strlen($post) > 0) {
             $this->request->save('Admin_event', true);
             $r = array('Status' => 0);
@@ -738,17 +744,17 @@ class Controller_Admin extends Controller
         $this->load_model('Event');
         $this->request->save('Admin_event', true);
         if (valid_id($this->request->UnitId) || valid_id($this->request->Admin_event->CreateUnitId)) {
-            $this->data['Events_list'] = $this->Event->GetEvents(array('UnitId' => valid_id($this->request->Admin_event->UnitId) ? $this->request->Admin_event->UnitId : $this->request->UnitId, 'LimitTo' => true));
+            $this->data['Events_list'] = $this->Event->GetEvents(array('UnitId' => valid_id($this->request->Admin_event->UnitId) ? $this->request->Admin_event->UnitId : $this->request->UnitId, 'LimitTo' => true, 'Token' => (string) ($this->session->token ?? '')));
             $this->data['EventIdSelector'] = 'UnitId';
         } elseif (valid_id($this->request->MundaneId) || valid_id($this->request->Admin_event->CreateMundaneId)) {
-            $this->data['Events_list'] = $this->Event->GetEvents(array('MundaneId' => valid_id($this->request->Admin_event->MundaneId) ? $this->request->Admin_event->MundaneId : $this->request->MundaneId, 'LimitTo' => true));
+            $this->data['Events_list'] = $this->Event->GetEvents(array('MundaneId' => valid_id($this->request->Admin_event->MundaneId) ? $this->request->Admin_event->MundaneId : $this->request->MundaneId, 'LimitTo' => true, 'Token' => (string) ($this->session->token ?? '')));
             $this->data['EventIdSelector'] = 'MundaneId';
         }
         if (isset($this->session->park_id) && valid_id($this->session->park_id)) {
-            $this->data['Events_list'] = $this->Event->GetEvents(array('ParkId' => $this->session->park_id, 'LimitTo' => false));
+            $this->data['Events_list'] = $this->Event->GetEvents(array('ParkId' => $this->session->park_id, 'LimitTo' => false, 'Token' => (string) ($this->session->token ?? '')));
             $this->data['EventIdSelector'] = 'ParkId';
         } elseif (isset($this->session->kingdom_id) && valid_id($this->session->kingdom_id)) {
-            $this->data['Events_list'] = $this->Event->GetEvents(array('KingdomId' => $this->session->kingdom_id, 'LimitTo' => true));
+            $this->data['Events_list'] = $this->Event->GetEvents(array('KingdomId' => $this->session->kingdom_id, 'LimitTo' => true, 'Token' => (string) ($this->session->token ?? '')));
             $this->data['EventIdSelector'] = 'KingdomId';
         } else {
             $this->data['Events_list'] = array();

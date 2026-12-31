@@ -52,13 +52,14 @@
         }
 
         // "a, b ,, A" -> ['a', 'b'] (trimmed, no empties, no case-insensitive repeats, within the limits).
+        // '|' separates names too: the server stores the list with it and refuses a name that holds one.
         // Also reports what it had to cut: {list, long, excess, self}. isSelf(a) is true for a name that is the
         // marker's own (the server refuses those, and would revert the whole merged change).
         function parseAliasesEx(text, limits, isSelf) {
             var maxN = limits && limits.aliases > 0 ? limits.aliases : 5;
             var maxLen = limits && limits.alias > 0 ? limits.alias : 40;
-            var seen = {}, out = [], res = { list: out, long: 0, excess: 0, self: [] };
-            String(text == null ? '' : text).split(',').forEach(function (part) {
+            var seen = Object.create(null), out = [], res = { list: out, long: 0, excess: 0, self: [] };
+            String(text == null ? '' : text).split(/[,|]/).forEach(function (part) {
                 var raw = part.replace(/\s+/g, ' ').trim();
                 if (!raw) return;
                 var a = raw.slice(0, maxLen).trim();
@@ -167,8 +168,14 @@
                 if (cb.state) cb.state(s);
             }
             function bump(k) { seq[k] = (seq[k] || 0) + 1; return seq[k]; }
+            // An add whose reply was lost: the server may hold it, and answers a resend (same ClientKey) with what it
+            // stored. So it goes again exactly as sent, to learn its id, and later changes wait behind it.
+            function isLostAdd(e) { return e.kind === 'add' && !!e.sent; }
+            // The waiting entry a newer change to this marker can merge into.
             function queuedFor(k) {
-                for (var i = 0; i < queue.length; i++) if (queue[i].kind !== 'delete' && canon(queue[i].k) === k) return queue[i];
+                for (var i = 0; i < queue.length; i++) {
+                    if (queue[i].kind !== 'delete' && !isLostAdd(queue[i]) && canon(queue[i].k) === k) return queue[i];
+                }
                 return null;
             }
             function dropFor(k) { queue = queue.filter(function (e) { return canon(e.k) !== k; }); }
@@ -191,10 +198,9 @@
             }
 
             function requeue(e) {
-                var q = e.kind === 'delete' ? null : queuedFor(canon(e.k));
+                var q = e.kind === 'update' ? queuedFor(canon(e.k)) : null;
                 if (q) {                                     // newer waiting changes win over the failed request's
                     q.change = core.mergeChange(e.change, q.change);
-                    if (e.kind === 'add') { q.kind = 'add'; q.clientKey = e.clientKey; }
                     q.seq = Math.max(q.seq, e.seq);
                     queue.splice(queue.indexOf(q), 1);
                     queue.unshift(q);
@@ -261,7 +267,7 @@
                 if (!e) { setState('idle'); return; }
                 var req = request(e);
                 if (!req) { pump(); return; }
-                running = true; inflight = e;
+                running = true; inflight = e; e.sent = true;
                 setState('saving');
                 var p;
                 try { p = postFn(req.action, req.fields); } catch (ex) { p = Promise.reject(copy(NETWORK)); }
@@ -286,7 +292,7 @@
                 enqueueDelete: function (k) {
                     k = canon(k);
                     var n = bump(k), e = queuedFor(k);
-                    dropFor(k);
+                    queue = queue.filter(function (x) { return canon(x.k) !== k || isLostAdd(x); });
                     if (e && e.kind === 'add') { pump(); return 'dropped'; }   // never sent: nothing to undo
                     queue.push({ kind: 'delete', k: k, seq: n });
                     pump();
@@ -455,6 +461,9 @@
         var tempSeq = 0;
         var nextKind = { icon: 'shape-pin', color: '' };
         var editorId = null;             // the marker whose panel is open
+        var filled = { label: '', aliases: '' };   // what the page last put in the panel's text fields: anything else was typed
+        var lateConflict = null;         // {id, text}: a conflict to report once the newer change that overtook it is saved
+        var leaving = null;              // the promise of an exit() waiting for the last save; the editor takes no input
         var inline = null;               // {id, input, finish} while a label is edited in place
         var kbTimers = {};
         var drag = null;
@@ -588,18 +597,24 @@
                         else setPois(pois().map(function (p) { return +p.id === +id ? clonePoi(poi) : p; }));
                     }
                     publish();
+                    if (!info.stale && lateConflict && lateConflict.id === id) syncEditor(true);
                 },
                 conflict: function (id, poi, info) {
                     var before = poiById(id);
                     saved[id] = clonePoi(poi);
                     if (poiById(id)) {
-                        if (info.stale) updatePoi(id, { version: poi.version }, true);
-                        else {
+                        var said = "Someone else changed '" + String(poi.label || (before && before.label) || '') + "'. Showing their version";
+                        if (info.stale) {
+                            updatePoi(id, { version: poi.version }, true);
+                            lateConflict = { id: id, text: said + ', with your latest change.' };
+                        } else {
                             setPois(pois().map(function (p) { return +p.id === +id ? clonePoi(poi) : p; }));
-                            setBar("Someone else changed '" + String(poi.label || (before && before.label) || '') + "'. Showing their version.", 'info');
+                            setBar(said + '.', 'info');
+                            override.stale = true;
                         }
                     }
                     publish();
+                    if (!info.stale) syncEditor(true);
                 },
                 gone: function (id) {
                     var p = poiById(id);
@@ -613,6 +628,7 @@
                 deleted: function (id) { delete saved[id]; },
                 rejected: function (kind, id, error) {
                     if (kind === 'add') {
+                        if (!poiById(id)) return;                              // already deleted here: nothing to undo or report
                         if (editorId === id) hideEditor();
                         setPois(pois().filter(function (x) { return +x.id !== +id; }));
                     } else if (kind === 'update') {
@@ -628,6 +644,7 @@
                     // The server rewrote the schedule's location text: re-read the page so the List rows (text, place
                     // link, pin), the board and EvConfig.schedule are current, then redraw the places list's counts.
                     if (typeof win.evRefreshSchedulePage === 'function') {
+                        listSig = placesSig();                      // read here, so the idle queue does not read it again
                         win.evRefreshSchedulePage().then(function () { View.render(); }, function () { /* stays as it is */ });
                     } else if (typeof win.evRefreshScheduleGrid === 'function') {
                         win.evRefreshScheduleGrid();
@@ -640,6 +657,7 @@
         function onQueueState(s) {
             if (s === 'saving') wasSaving = true;
             if (s === 'idle' && wasSaving) { wasSaving = false; View.announce('Saved'); }
+            if (s === 'idle') { showLateConflict(); refreshList(); }
             updateUnload();
             renderBar();
             if (s === 'idle' || s === 'failed') {
@@ -647,6 +665,18 @@
                 w.forEach(function (fn) { fn(s === 'idle'); });
             }
         }
+
+        // Not while a key move or a drag is still to be queued: its save would clear the notice.
+        function showLateConflict() {
+            if (!lateConflict || Object.keys(kbTimers).length || drag) return;
+            var text = lateConflict.text;
+            lateConflict = null;
+            if (override && override.kind === 'error') setBar(override.text + ' ' + text, 'error');
+            else { setBar(text, 'info'); override.stale = true; }
+        }
+
+        // A notice about one marker's edit is out of date once its editor closes or another opens.
+        function clearStaleNotice() { if (override && override.stale) setBar(''); }
 
         function dirty() {
             if (Object.keys(kbTimers).length) return true;                // an arrow-key move waiting out its debounce
@@ -946,6 +976,7 @@
             if (!poi) return;
             closeInline(true);
             if (editorId != null && editorId !== id) closeEditor(false);
+            clearStaleNotice();
             closeNextPicker(false);
             editorId = id;
             editorPristine = false;
@@ -977,7 +1008,7 @@
             input.type = 'text';
             input.id = 'esm-ed-label';
             input.maxLength = lim.label > 0 ? lim.label : 60;
-            input.value = String(poi.label || '');
+            input.value = filled.label = String(poi.label || '');
             input.setAttribute('autocomplete', 'off');
             row.appendChild(iconBtn);
             row.appendChild(input);
@@ -1015,7 +1046,7 @@
             aliasIn.id = 'esm-ed-aliases';
             aliasIn.setAttribute('autocomplete', 'off');
             aliasIn.setAttribute('aria-describedby', 'esm-ed-aliases-hint');
-            aliasIn.value = (poi.aliases || []).join(', ');
+            aliasIn.value = filled.aliases = aliasText(poi);
             var hint = el('p', 'esm-ed-hint', 'Other names people use for this place, so the schedule recognises them');
             hint.id = 'esm-ed-aliases-hint';
             aliasWrap.appendChild(aliasLbl);
@@ -1041,7 +1072,7 @@
                 if (e.key === 'Enter') { e.preventDefault(); closeEditor(true); }
                 else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeEditor(true, true); }
             });
-            input.addEventListener('change', function () { applyLabel(editorId, input.value); });
+            input.addEventListener('change', commitLabel);
             input.addEventListener('input', updateUnload);
             aliasIn.addEventListener('change', commitAliases);
             aliasIn.addEventListener('keydown', function (e) {
@@ -1058,16 +1089,25 @@
             syncEditor();
         }
 
+        function aliasText(poi) { return (poi.aliases || []).join(', '); }
+
+        // A text field nobody has typed in follows the marker, focused or not. Typed text stays, unless
+        // theirs (a conflict) and the marker's own value moved under it: then the marker's value wins.
+        function syncField(input, key, now, theirs) {
+            if (!input) return;
+            if (input.value !== filled[key] && !(theirs && now !== filled[key])) return;
+            if (input.value !== now) input.value = now;
+            filled[key] = now;
+        }
+
         // Bring the open panel in step with the marker (after a conflict, a revert, a drag, a key step).
-        function syncEditor() {
+        function syncEditor(theirs) {
             var p = editorEl();
             if (!p || p.hidden || editorId == null) return;
             var poi = poiById(editorId);
             if (!poi) return;
-            var input = p.querySelector('.esm-ed-label');
-            if (input && doc.activeElement !== input && input.value !== String(poi.label || '')) input.value = String(poi.label || '');
-            var alias = p.querySelector('.esm-ed-aliases');
-            if (alias && doc.activeElement !== alias) alias.value = (poi.aliases || []).join(', ');
+            syncField(p.querySelector('.esm-ed-label'), 'label', String(poi.label || ''), theirs);
+            syncField(p.querySelector('.esm-ed-aliases'), 'aliases', aliasText(poi), theirs);
             var iconBtn = $('esm-ed-icon');
             if (iconBtn) iconBtn.innerHTML = View.iconHtml(poi.icon, poi.color);
             Array.prototype.forEach.call(p.querySelectorAll('.esm-swatch'), function (b) {
@@ -1118,8 +1158,8 @@
 
         function hideEditor() {
             var p = editorEl();
+            editorId = null;                                // first: removing a focused field can fire its change event
             if (p) { p.hidden = true; p.textContent = ''; }
-            editorId = null;
             updateUnload();
         }
 
@@ -1128,9 +1168,9 @@
             if (editorId == null) return;
             var id = editorId;
             var p = editorEl();
+            clearStaleNotice();                             // before the commit below, which may raise a new one
             if (!discard && p && !p.hidden) {
-                var input = p.querySelector('.esm-ed-label');
-                if (input) applyLabel(id, input.value);
+                commitLabel();
                 commitAliases();
             }
             id = q.canon(id);
@@ -1145,16 +1185,27 @@
             }
         }
 
+        // Both commits save only what was typed: an untouched field may hold an older value than the marker.
+        function commitLabel() {
+            var p = editorEl();
+            if (!p || p.hidden || editorId == null) return;
+            var input = p.querySelector('.esm-ed-label');
+            if (!input || input.value === filled.label) return;
+            filled.label = input.value;
+            applyLabel(editorId, input.value);
+            syncEditor();
+        }
+
         function commitAliases() {
             var p = editorEl();
             if (!p || p.hidden || editorId == null) return;
             var input = p.querySelector('.esm-ed-aliases');
             var poi = poiById(editorId);
-            if (!input || !poi) return;
+            if (!input || !poi || input.value === filled.aliases) return;
             var own = Board.placeKey(poi.label);
             var ex = L.parseAliasesEx(input.value, limits(), function (a) { return own && Board.placeKey(a) === own; });
             var list = ex.list;
-            input.value = list.join(', ');
+            input.value = filled.aliases = list.join(', ');
             if (!L.sameList(list, poi.aliases || [])) change(editorId, { aliases: list });
             var note = L.aliasNotice(ex, limits());
             if (note) setBar(note, 'info');
@@ -1178,9 +1229,8 @@
             }
             if (!val) {
                 setBar('A marker needs a name.', 'error');
-                var input = editorEl() && editorEl().querySelector('.esm-ed-label');
-                if (input) input.value = String(poi.label || '');
-                return;
+                override.stale = true;
+                return;                                     // commitLabel puts the saved name back in the field
             }
             if (val !== poi.label) change(id, { label: val });
         }
@@ -1397,6 +1447,7 @@
                 View.placeLabels([d.id]);
             }
             if (publishDeferred) publish();
+            if (q.state() === 'idle') showLateConflict();
         }
 
         // ---- Keyboard on a marker ------------------------------------------------------------
@@ -1467,7 +1518,8 @@
             var lr = label.getBoundingClientRect(), pr = li.getBoundingClientRect();
             var input = el('input', 'esm-label-input');
             input.type = 'text';
-            input.value = String(poi.label || '');
+            var start = String(poi.label || '');
+            input.value = start;
             input.maxLength = limits().label > 0 ? limits().label : 60;
             input.setAttribute('aria-label', 'Marker name');
             input.setAttribute('autocomplete', 'off');
@@ -1485,7 +1537,7 @@
                 if (input.parentNode) input.parentNode.removeChild(input);
                 li.classList.remove('esm-inline-editing');
                 if (commit) {
-                    applyLabel(id, val);
+                    if (val !== start) applyLabel(id, val);                   // untouched: the marker may have a newer name
                     if (isDraft(q.canon(id))) removeDraft(q.canon(id));       // an empty first label drops the marker
                 } else if (isDraft(q.canon(id))) removeDraft(q.canon(id));
                 var b = markerButton(q.canon(id));
@@ -1510,7 +1562,7 @@
             var pl = null;
             Board.placesFromPois(list).forEach(function (x) { if (x.key === k) pl = x; });
             if (!pl) return { n: 0, last: false };
-            var keys = {};
+            var keys = Object.create(null);
             keys[pl.key] = true;
             (pl.aliases || []).forEach(function (a) { var ak = Board.placeKey(a); if (ak) keys[ak] = true; });
             var sched = Array.isArray(win.EvConfig.schedule) ? win.EvConfig.schedule : [];
@@ -1520,10 +1572,10 @@
 
         // Always the in-page modal (knConfirm, or the shared banner modal); never a native dialog.
         var confirmListener = null;
-        function confirmDialog(message, onOk, title, onCancel) {
+        function confirmDialog(message, onOk, title, onCancel, okLabel) {
             var overlay = $('kn-confirm-overlay');
             if (typeof win.knConfirm === 'function' && overlay) {
-                win.knConfirm(message, onOk, title);
+                win.knConfirm(message, onOk, title, okLabel);
                 var cancel = $('kn-confirm-cancel-btn');
                 if (cancel) cancel.focus();                                  // knConfirm itself leaves focus behind the modal
                 if (confirmListener) overlay.removeEventListener('click', confirmListener);
@@ -1537,7 +1589,7 @@
                 };
                 overlay.addEventListener('click', confirmListener);
             }
-            else if (typeof win.bannerConfirm === 'function') win.bannerConfirm(title, message, onOk, 'Delete');
+            else if (typeof win.bannerConfirm === 'function') win.bannerConfirm(title, message, onOk, okLabel);
             else setBar("Couldn't open the confirmation. Nothing was deleted.", 'error');
         }
 
@@ -1550,7 +1602,7 @@
             confirmDialog(L.deleteMessage(String(poi.label), use.n, use.last), function () { doDelete(id); }, 'Delete marker', function () {
                 var b = markerButton(q.canon(id));
                 if (b) b.focus({ preventScroll: true });
-            });
+            }, 'Delete');
         }
 
         function doDelete(id) {
@@ -1602,8 +1654,23 @@
             return entering;
         }
 
+        // The schedule List's place links are drawn by the server from the saved markers: what it last drew them from.
+        function placesSig() {
+            if (!cfg().map) return '';
+            return JSON.stringify(Board.placesFromPois(pois()).map(function (pl) { return [pl.name, pl.aliases, pl.icon, pl.color]; }));
+        }
+        var listSig = placesSig();
+        function refreshList() {
+            var sig = placesSig();
+            if (sig === listSig || typeof win.evRefreshSchedulePage !== 'function') return;
+            listSig = sig;
+            win.evRefreshSchedulePage();
+        }
+
         function exit() {
             if (!editing) return Promise.resolve(true);
+            if (leaving) return leaving;
+            if (drag) finishDrag(false);
             if (clickOpen) { win.clearTimeout(clickOpen); clickOpen = 0; }
             closeInline(true);
             closeEditor(false);
@@ -1612,7 +1679,8 @@
             Object.keys(drafts).forEach(function (k) { removeDraft(+k); });
             var done = $('esm-done-btn');
             if (done) done.disabled = true;
-            return waitIdle().then(function (ok) {
+            leaving = waitIdle().then(function (ok) {
+                leaving = null;
                 if (done) done.disabled = false;
                 if (!ok) { renderBar(); return false; }                      // failed: stay here, Retry is showing
                 editing = false;
@@ -1624,8 +1692,10 @@
                 syncEditButton();
                 var eb = $('esm-edit-btn');
                 if (eb && !eb.hidden) eb.focus({ preventScroll: true });
+                refreshList();
                 return true;
             });
+            return leaving;
         }
 
         function queueState() { return q.state(); }
@@ -1636,10 +1706,12 @@
             var root = $('esm-root');
             if (!root || root.getAttribute('data-esm-edit')) return;
             root.setAttribute('data-esm-edit', '1');
-            // While a picture is going up the editor is frozen: nothing but Cancel gets through.
+            // While a picture is going up the editor is frozen: nothing but Cancel gets through. The same while
+            // Done waits for the last save, when only the zoom buttons work.
             ['pointerdown', 'keydown', 'click', 'dblclick'].forEach(function (t) {
                 root.addEventListener(t, function (e) {
-                    if (!up || (e.target.closest && e.target.closest('.esm-up-cancel'))) return;
+                    if (!up && !leaving) return;
+                    if (e.target.closest && e.target.closest(up ? '.esm-up-cancel' : '#esm-toolbar')) return;
                     if (t === 'keydown' && e.key === 'Tab') return;
                     e.stopPropagation();
                     if (t !== 'pointerdown') e.preventDefault();
@@ -1690,8 +1762,15 @@
                 }
             }, true);
             doc.addEventListener('keydown', function (e) {
-                if (!editing || e.key !== 'Escape') return;
+                if (!editing || (e.key !== 'Escape' && e.key !== 'Tab')) return;
                 var ov = $('kn-confirm-overlay');
+                if (e.key === 'Tab') {                                        // keep Tab inside the open confirm
+                    if (!ov || !ov.classList.contains('kn-open')) return;
+                    var ctls = ['kn-confirm-close-btn', 'kn-confirm-cancel-btn', 'kn-confirm-ok-btn'].map($).filter(Boolean);
+                    var to = L.trapIndex(ctls.indexOf(doc.activeElement), ctls.length, e.shiftKey);
+                    if (to >= 0) { e.preventDefault(); ctls[to].focus(); }
+                    return;
+                }
                 if (ov && ov.classList.contains('kn-open')) {                // knConfirm has no Esc of its own
                     var cb = $('kn-confirm-cancel-btn');
                     if (cb) { e.preventDefault(); cb.click(); return; }
@@ -1714,16 +1793,22 @@
             if (vp) vp.addEventListener('scroll', schedulePosition, { passive: true });
             doc.addEventListener('esm:changed', function () { schedulePosition(); });
 
+            function busyHere() {
+                return editorId != null || !!inline || !!drag || Object.keys(drafts).length > 0 || Object.keys(kbTimers).length > 0;
+            }
+
             // Back on the window with nothing waiting: look for other people's changes.
             win.addEventListener('focus', function () {
                 if (!editing || q.state() !== 'idle' || refreshing || up) return;
-                if (editorId != null || inline || drag || Object.keys(drafts).length || Object.keys(kbTimers).length) return;
+                if (busyHere()) return;
                 var hasTemp = pois().some(function (p) { return +p.id <= 0; });
                 if (hasTemp) return;
                 refreshing = true;
                 var startSite = win.EvConfig.siteMap, startCount = changeCounter;
                 View.refresh().then(function () {
-                    if (changeCounter !== startCount) {                      // something changed locally meanwhile: keep ours
+                    // Something changed or opened here meanwhile: keep ours, with its version, so that a save over
+                    // their change is answered as a conflict.
+                    if (changeCounter !== startCount || busyHere()) {
                         win.EvConfig.siteMap = startSite;
                         publish();
                         return;
@@ -1831,7 +1916,7 @@
         function runAgain() {
             var t = lastTry;
             if (!t || up) return;
-            if (t.kind === 'remove') doRemove(); else sendPicture(t.file, t.markers, t.replace, t.notice);
+            if (t.kind === 'remove') doRemove(); else sendPicture(t.file, t.markers, t.replace, t.notice, t.seen);
         }
 
         // After a failure the server may or may not have finished: look, quietly, so the page shows the truth.
@@ -2051,6 +2136,7 @@
             if (up) return;
             upMsg = null;
             if (editing) setBar('', 'info');
+            var seen = null;
             setUp({ phase: 'preparing', ctrl: null, cancelled: false, kind: 'upload' });
             quiet().then(function (ok) {
                 if (!ok) throw { message: "Your marker changes haven't saved yet. Retry them, then replace the picture." };
@@ -2059,6 +2145,7 @@
             }).then(function (prep) {
                 if (up && up.cancelled) throw { cancelled: true, message: '' };
                 var n = markerCount();
+                seen = seenNow();
                 var plan = isReplace ? L.replacePlan(n, cfg().map, prep.width, prep.height, Core) : { ask: false, notice: false };
                 if (!plan.ask) return { markers: 'keep', notice: plan.notice, prep: prep };
                 up.phase = 'asking'; setUp(up);
@@ -2068,7 +2155,7 @@
                 });
             }).then(function (go) {
                 if (up && up.cancelled) throw { cancelled: true, message: '' };
-                return sendPicture(go.prep.blob, go.markers, isReplace, go.notice);
+                return sendPicture(go.prep.blob, go.markers, isReplace, go.notice, seen);
             }).then(null, function (e) {
                 setUp(null);
                 if (e && e.quiet) { restoreFocus(trigger); return; }
@@ -2082,10 +2169,20 @@
             if (t) t.focus({ preventScroll: true });
         }
 
-        // Send the prepared picture. Always ends with setUp(null), whatever happens.
-        function sendPicture(blob, markers, isReplace, notice) {
+        // What is on screen when the person chooses: the server saves nothing if the map has moved on from it.
+        function seenNow() {
+            var map = cfg().map;
+            return {
+                version: map && map.version != null ? String(map.version) : '',
+                markers: pois().map(function (p) { return +p.id; }).filter(function (id) { return id > 0; })
+            };
+        }
+
+        // Send the prepared picture. Always ends with setUp(null), whatever happens. seen: seenNow() from when it
+        // was chosen; a retry sends the same one.
+        function sendPicture(blob, markers, isReplace, notice, seen) {
             var ctrl = typeof win.AbortController === 'function' ? new win.AbortController() : null;
-            lastTry = { kind: 'upload', file: blob, markers: markers, replace: isReplace, notice: !!notice };
+            lastTry = { kind: 'upload', file: blob, markers: markers, replace: isReplace, notice: !!notice, seen: seen };
             var before = cfg().map ? cfg().map.version : null;
             var state = { phase: 'uploading', ctrl: ctrl, cancelled: false, kind: 'upload' };
             if (up) { up.phase = 'uploading'; up.ctrl = ctrl; state = up; setUp(up); }
@@ -2093,7 +2190,14 @@
             var fd = new win.FormData();
             fd.append('Image', blob, 'site-map.' + (blob.type === 'image/png' ? 'png' : 'jpg'));
             fd.append('Markers', markers);
+            fd.append('Seen', seen.version);
+            if (markers === 'clear') fd.append('SeenMarkers', JSON.stringify(seen.markers));
             return post('sitemap_image', fd, ctrl ? { signal: ctrl.signal } : null).then(function (r) {
+                if (+r.status === 0 && r.conflict && r.siteMap) {
+                    setUp(null);
+                    lastTry = null;
+                    return uploadStale(r.siteMap, seen.unsure);
+                }
                 if (+r.status === 0 && r.siteMap && r.siteMap.map) {
                     setUp(null);
                     lastTry = null;
@@ -2105,6 +2209,7 @@
                 return null;
             }, function (e) {
                 var cancelled = state.cancelled;
+                seen.unsure = true;                                  // a retry may find this attempt's own picture there
                 setUp(null);
                 // The server may have finished anyway: look before saying it failed.
                 return resync().then(function () {
@@ -2113,6 +2218,21 @@
                     else { var f = L.uploadFailure(e); report(f.text, 'error', f.retry); }
                 });
             });
+        }
+
+        // Nothing was saved: the map changed after the picture was chosen. Show it as it is now, and say so there.
+        // unsure: an earlier attempt lost its reply, so the change may be that attempt's own picture.
+        function uploadStale(sm, unsure) {
+            applyReply(sm);
+            if (!sm.map) {
+                return exit().then(function () {
+                    report('The site map was removed in the meantime, so your picture was not saved. Upload it again if the event still needs a map.', 'error', false);
+                });
+            }
+            var text = unsure ? "The site map has changed. This is the map as it is now. If it isn't your picture, replace it again."
+                : 'The site map changed in the meantime, so your picture was not saved. This is the map as it is now.';
+            if (editing) { setBar(text, 'error'); return Promise.resolve(); }
+            return enter().then(function () { setBar(text, 'error'); });
         }
 
         function landedAfterAll(isReplace) {
@@ -2211,8 +2331,8 @@
             rem.addEventListener('click', function () {
                 if (up) return;
                 var n = markerCount();
-                if (typeof win.knConfirm !== 'function') { setBar("Can't ask for confirmation on this page. Reload and try again.", 'error'); return; }
-                win.knConfirm(L.removeMessage(n), function () { upMsg = null; lastTry = { kind: 'remove' }; doRemove(); }, 'Remove site map');
+                confirmDialog(L.removeMessage(n), function () { upMsg = null; lastTry = { kind: 'remove' }; doRemove(); }, 'Remove site map',
+                    function () { rem.focus({ preventScroll: true }); }, 'Remove map');
             });
         }
 
@@ -2221,36 +2341,48 @@
             if (editing) setBar('', 'info');
             var ctrl = typeof win.AbortController === 'function' ? new win.AbortController() : null;
             var state = { phase: 'uploading', ctrl: ctrl, cancelled: false, kind: 'remove' };
+            var sent = false;
             setUp(state);
-            quiet().then(function (ok) {
-                if (!ok) throw { status: 1, error: "Your marker changes haven't saved yet. Retry them, then remove the map." };
-                return post('sitemap_remove', null, ctrl ? { signal: ctrl.signal } : null);
-            }).then(function (r) {
-                if (+r.status !== 0) throw r;
+            function removed() {
                 lastTry = null;
-                return View.refresh().then(null, function () {          // the removal is done; draw it even if the page copy is unreachable
-                    win.EvConfig.siteMap.map = null;
-                    setPois([]);
-                    doc.dispatchEvent(new win.CustomEvent('esm:changed', { detail: { pois: [] } }));
-                });
-            }).then(function () {
                 snapshotSaved();
                 setUp(null);
                 renderEmpty();
                 var left = exit();
                 syncEditButton();
-                return left;
-            }).then(function (left) {
-                if (left === false) return;
-                View.announce('Site map removed');
-                var b = $('esm-upload-btn');
-                if (b) b.focus({ preventScroll: true });
-            }, function (e) {
+                return left.then(function (ok) {
+                    if (ok === false) return;
+                    View.announce('Site map removed');
+                    var b = $('esm-upload-btn');
+                    if (b) b.focus({ preventScroll: true });
+                });
+            }
+            quiet().then(function (ok) {
+                if (!ok) throw { status: 1, error: "Your marker changes haven't saved yet. Retry them, then remove the map." };
+                if (state.cancelled) throw { status: -1, error: 'network' };
+                sent = true;
+                return post('sitemap_remove', null, ctrl ? { signal: ctrl.signal } : null);
+            }).then(function (r) {
+                if (+r.status !== 0) throw r;
+                return View.refresh().then(null, function () {          // the removal is done; draw it even if the page copy is unreachable
+                    win.EvConfig.siteMap.map = null;
+                    setPois([]);
+                    doc.dispatchEvent(new win.CustomEvent('esm:changed', { detail: { pois: [] } }));
+                });
+            }).then(removed, function (e) {
                 var cancelled = state.cancelled;
+                function say() {
+                    if (cancelled) { lastTry = null; report('Remove cancelled.', 'info', false); }
+                    else { var f = L.uploadFailure(e); report(f.text, 'error', f.retry); }
+                }
                 setUp(null);
-                if (cancelled) { lastTry = null; report('Remove cancelled.', 'info', false); }
-                else { var f = L.uploadFailure(e); report(f.text, 'error', f.retry); }
-                return resync();
+                if (!sent) { say(); return null; }                   // nothing changed there; a re-read would drop unsaved markers here
+                // The server may have finished anyway: look before saying it failed.
+                return resync().then(function () {
+                    if (!cfg().map) return removed();
+                    say();
+                    return null;
+                });
             });
         }
 

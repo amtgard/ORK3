@@ -6,6 +6,8 @@ class Controller_SignIn extends Controller
     {
         parent::__construct($call, $method);
         $this->data['page_title'] = 'Sign In';
+        // Someone at the gate signs in first; What's New waits for their next ordinary page.
+        $this->data['ShowWhatsNew'] = false;
     }
 
     public function index($p = null)

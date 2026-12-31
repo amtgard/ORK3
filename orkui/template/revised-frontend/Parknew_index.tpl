@@ -932,7 +932,7 @@
 											<?php else: ?>
 												<img loading="lazy" src="<?= HTTP_EVENT_HERALDRY ?>00000.jpg">
 											<?php endif; ?>
-											<?php if ($isDraft): ?><span class="pk-draft-pill" data-tip="Draft — hidden from members. Publish to make visible.">DRAFT</span><?php endif; ?><?= htmlspecialchars($event['Name']) ?>
+											<?php if ($isDraft): ?><span class="pk-draft-pill" data-tip="Draft: hidden from members until it is published.">DRAFT</span><?php endif; ?><?= htmlspecialchars($event['Name']) ?>
 										</div>
 									</td>
 									<td class="pk-date-col" data-sortval="<?= $event['NextDate'] ?>">

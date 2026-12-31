@@ -105,6 +105,19 @@
         return z;
     }
 
+    // Whether a zoom button would still change the zoom, given the smallest zoom allowed (the largest is 4).
+    function canStep(z, dir, lo) {
+        return Math.abs(clamp(nextZoom(z, dir), lo, 4) - z) / z > ZOOM_TOL;
+    }
+
+    // The popover's top inside the map box: beside its pin, but within the box and the window (below winTop, the
+    // site's top bar). All in window coordinates except the result.
+    function popoverTop(o) {
+        var boxMax = o.rootH - o.h - 4;
+        var top = Math.min(o.pinTop - o.rootTop, boxMax, o.winH - 8 - o.h - o.rootTop);
+        return Math.max(4, top, Math.min(o.winTop + 8 - o.rootTop, boxMax));
+    }
+
     function fitZoom(vw, vh, iw, ih, pad) {
         if (pad == null) pad = 16;
         return Math.min(1, ((vh - 2 * pad) * iw / ih + 2 * pad) / vw);
@@ -175,7 +188,7 @@
         percentFromPoint: percentFromPoint, grabOffset: grabOffset, dragPercent: dragPercent,
         pointFromPercent: pointFromPercent, stepPercent: stepPercent, keyStep: keyStep,
         placeLabel: placeLabel,
-        ZOOM_STEPS: ZOOM_STEPS, nextZoom: nextZoom, barState: barState, fitZoom: fitZoom, zoomScroll: zoomScroll,
+        ZOOM_STEPS: ZOOM_STEPS, nextZoom: nextZoom, canStep: canStep, popoverTop: popoverTop, barState: barState, fitZoom: fitZoom, zoomScroll: zoomScroll,
         aspectDiffers: aspectDiffers, fitEdge: fitEdge, tabOrder: tabOrder,
         formatPosition: formatPosition, announcePosition: announcePosition,
         mergeChange: mergeChange, isStaleReply: isStaleReply, newClientKey: newClientKey

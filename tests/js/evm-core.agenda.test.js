@@ -64,3 +64,11 @@ test('6h+ feast/admin item goes to allDay', () => {
   assert.equal(a.allDay[0].ongoing, true);
   assert.deepEqual(a.groups, []);
 });
+test('firstDay: the first event day with something scheduled, else day 1', () => {
+  const ev = { Start: '2026-11-20 09:00', End: '2026-11-22 16:00' };
+  const at = (s, e) => ({ EventScheduleId: 1, Title: 't', StartTime: s, EndTime: e });
+  assert.equal(C.firstDay({ Event: ev, Schedule: [at('2026-11-21 10:00', '2026-11-21 11:00')] }), '2026-11-21');
+  assert.equal(C.firstDay({ Event: ev, Schedule: [at('2026-11-20 10:00', '2026-11-20 11:00')] }), '2026-11-20');
+  assert.equal(C.firstDay({ Event: ev, Schedule: [] }), '2026-11-20');
+  assert.equal(C.firstDay({}), '');
+});

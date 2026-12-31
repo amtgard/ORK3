@@ -68,7 +68,6 @@ test('an @ query offers the places whose name key begins with it', () => {
   assert.deepEqual(Entry.placeLeadOptions('Main', places).map((o) => o.place.name), ['Main Fighting Field']);
   assert.deepEqual(Entry.placeLeadOptions('main f', places).map((o) => o.place.name), ['Main Fighting Field']);
   assert.deepEqual(Entry.placeLeadOptions('', places), []);
-  assert.deepEqual(Entry.placeLeadOptions('Battle', places), []);   // an alias does not begin a name key
   assert.deepEqual(Entry.placeLeadOptions('zzz', places), []);
 });
 
@@ -80,4 +79,14 @@ test('save: a variant of a place name takes the place spelling; an alias stays a
   assert.equal(Entry.labelSpelling('Pavilion', places), 'Pavilion');
   assert.equal(Entry.labelSpelling('', places), '');
   assert.equal(Entry.labelSpelling('Feast Hall', []), 'Feast Hall');
+});
+
+test('an @ query matches as the at list does: aliases and inside a name, prefixes first', () => {
+  const list = Core.placesFromPois([
+    { id: 1, label: 'Tournament Barn', aliases: [], icon: 'shape-pin', color: '' },
+    { id: 2, label: 'Main Field', aliases: ['Battlefield'], icon: 'shape-pin', color: '' }
+  ]);
+  const o = Entry.placeLeadOptions('Ba', list);
+  assert.deepEqual(o.map((x) => [x.place.name, x.inside]), [['Main Field', false], ['Tournament Barn', true]]);
+  assert.deepEqual(o.map((x) => x.place.name), Entry.locationOptions('Ba', [], list).map((x) => x.label));
 });

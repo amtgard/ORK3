@@ -84,7 +84,7 @@ class Model_Attendance extends Model
 
     public function get_eventdetail_info($detail_id)
     {
-        $r = $this->Search->CalendarDetail($detail_id);
+        $r = $this->Search->CalendarDetail($detail_id, (string) ($this->session->token ?? ''));
         return $r;
     }
 
@@ -93,7 +93,7 @@ class Model_Attendance extends Model
         // $include_drafts lets the single-event detail page resolve unpublished
         // (draft) events by direct link, matching Event/index (GetEvent), which
         // does not filter by status.
-        $r = $this->Search->Event(null, null, null, null, null, null, $event_id, null, null, 1, 0, $include_drafts);
+        $r = $this->Search->Event(null, null, null, null, null, null, $event_id, null, null, 1, 0, $include_drafts, (string) ($this->session->token ?? ''));
         logtrace("get_event_info($event_id)", $r);
         return $r;
     }

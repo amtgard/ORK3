@@ -129,11 +129,15 @@ test('a network error stops the queue and Retry resends an add with the same Cli
     r.q.retry();
     assert.equal(r.sent.length, 2);
     assert.equal(r.sent[1].fields.ClientKey, key);   // no duplicate
-    assert.equal(r.sent[1].fields.Color, 'red');     // nothing typed is lost
-    assert.equal(r.sent[1].fields.Label, 'Tavern');
+    // The server answers a resend it already has with the stored marker, so the edit goes on its own, after it.
+    assert.deepEqual(r.sent[1].fields, r.sent[0].fields);
     r.reply(1, { status: 0, poi: poi(77, { label: 'Tavern' }), relabeled: 0 });
     await tick();
     assert.ok(r.ev.includes('mapped:-1>77'));
+    assert.ok(r.ev.includes('applied:77:stale:added'));       // the local edit is not overwritten meanwhile
+    assert.deepEqual(r.sent[2].fields, { Color: 'red', Id: '77' });
+    r.reply(2, { status: 0, poi: poi(77, { label: 'Tavern', color: 'red' }) });
+    await tick();
     assert.equal(r.q.state(), 'idle');
 });
 
@@ -178,6 +182,71 @@ test('an add that has not been sent is dropped by a delete; nothing goes out', a
     await tick();
     assert.equal(r.sent.length, 1);
     assert.equal(r.q.state(), 'idle');
+});
+
+test('deleting a marker whose add lost its reply resends the add, then deletes it on the server', async () => {
+    const r = rig();
+    r.q.enqueueAdd(-3, { label: 'Parking', x: 1, y: 1 });
+    r.fail(0, { status: -1, error: 'network' });
+    await tick();
+    assert.equal(r.q.enqueueDelete(-3), 'queued');
+    r.q.retry();
+    assert.equal(r.sent[1].fields.ClientKey, r.sent[0].fields.ClientKey);
+    r.reply(1, { status: 0, poi: poi(80, { label: 'Parking' }) });
+    await tick();
+    assert.deepEqual(r.sent[2], { action: 'sitemap_poi_delete', fields: { Id: '80' } });
+    r.reply(2, { status: 0, inUse: 0 });
+    await tick();
+    assert.equal(r.q.state(), 'idle');
+});
+
+test('edits made after an add lost its reply are merged with each other and sent after the resend', async () => {
+    const r = rig();
+    r.q.enqueueAdd(-3, { label: 'Parking', x: 1, y: 1 });
+    r.fail(0, { status: -1, error: 'network' });
+    await tick();
+    r.q.enqueueUpdate(-3, { x: 9 });
+    r.q.enqueueUpdate(-3, { label: 'Car park' });
+    r.q.retry();
+    r.fail(1, { status: -1, error: 'network' });              // lost again: the order must hold
+    await tick();
+    r.q.retry();
+    assert.deepEqual(r.sent[2].fields, r.sent[0].fields);
+    r.reply(2, { status: 0, poi: poi(80, { label: 'Parking' }) });
+    await tick();
+    assert.deepEqual(r.sent[3].fields, { Label: 'Car park', X: '9', Id: '80' });
+    r.reply(3, { status: 0, poi: poi(80, { label: 'Car park' }) });
+    await tick();
+    assert.equal(r.sent.length, 4);
+    assert.equal(r.q.state(), 'idle');
+});
+
+test('an edit to an add that has not been sent yet still goes in the add', async () => {
+    const r = rig();
+    r.q.enqueueUpdate(1, { x: 1 });                  // occupies the wire
+    r.q.enqueueAdd(-3, { label: 'Parking', x: 1, y: 1 });
+    r.q.enqueueUpdate(-3, { x: 9 });
+    r.reply(0, { status: 0, poi: poi(1) });
+    await tick();
+    assert.equal(r.sent[1].fields.X, '9');
+    assert.ok(r.sent[1].fields.ClientKey);
+});
+
+test('deleting it also drops an edit waiting behind the lost add', async () => {
+    const r = rig();
+    r.q.enqueueAdd(-3, { label: 'Parking', x: 1, y: 1 });
+    r.q.enqueueUpdate(-3, { x: 9 });
+    r.fail(0, { status: -1, error: 'network' });
+    await tick();
+    assert.equal(r.q.enqueueDelete(-3), 'queued');
+    r.q.retry();
+    r.reply(1, { status: 0, poi: poi(80, { label: 'Parking' }) });
+    await tick();
+    assert.deepEqual(r.sent[2], { action: 'sitemap_poi_delete', fields: { Id: '80' } });
+});
+
+test('parseAliases: "|" separates names (the server refuses it), and built-in words are names', () => {
+    assert.deepEqual(L.parseAliases('Hall | Tavern, constructor|', {}), ['Hall', 'Tavern', 'constructor']);
 });
 
 test('delete is sent with the real id and reports inUse', async () => {

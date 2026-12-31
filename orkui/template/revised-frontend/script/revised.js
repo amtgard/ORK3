@@ -7550,11 +7550,14 @@ $(document).ready(function() {
         });
     });
 
-    window.knConfirm = function(message, onConfirm, title) {
+    // okLabel: the confirm button's words ('Remove map'); 'Confirm' without it.
+    window.knConfirm = function(message, onConfirm, title, okLabel) {
         var overlay = document.getElementById('kn-confirm-overlay');
         if (!overlay) { if (confirm(message)) onConfirm(); return; }
         document.getElementById('kn-confirm-message').textContent = message;
         if (title) document.getElementById('kn-confirm-title').childNodes[1].textContent = ' ' + title;
+        var okBtn = document.getElementById('kn-confirm-ok-btn');
+        if (okBtn) okBtn.textContent = okLabel || 'Confirm';
         _confirmCallback = onConfirm;
         overlay.classList.add('kn-open');
         document.body.style.overflow = 'hidden';
@@ -10913,7 +10916,7 @@ $(document).ready(function() {
             }
 
             function distinctLocations() {
-                var seen = {}, out = [];
+                var seen = Object.create(null), out = [];
                 (Array.isArray(EvConfig.schedule) ? EvConfig.schedule : []).forEach(function(it) {
                     var l = String((it && it.Location) || '').trim();
                     if (l && !seen[l]) { seen[l] = true; out.push(l); }
@@ -11101,10 +11104,20 @@ $(document).ready(function() {
         // flag; the field-population in evOpenScheduleModal{,Edit} doesn't
         // trigger these events because programmatic .value sets are silent.
         var _evSchedDirty = false;
+        var _evSchedEdits = 0;   // counts edits, so a save knows whether more was typed while it ran
         var schedModalEl  = gid('ev-schedule-modal');
         if (schedModalEl) {
-            schedModalEl.addEventListener('input',  function() { _evSchedDirty = true; });
-            schedModalEl.addEventListener('change', function() { _evSchedDirty = true; });
+            var markDirty = function() { _evSchedDirty = true; _evSchedEdits++; };
+            schedModalEl.addEventListener('input',  markDirty);
+            schedModalEl.addEventListener('change', markDirty);
+            // A "Please enter…" message is out of date once a field is edited. A refusal
+            // from the server is not marked, so it stays until the next save.
+            var hideFieldError = function() {
+                var errEl = gid('ev-sched-error');
+                if (errEl && errEl.getAttribute('data-field-error')) errEl.style.display = 'none';
+            };
+            schedModalEl.addEventListener('input',  hideFieldError);
+            schedModalEl.addEventListener('change', hideFieldError);
         }
         // Reset the flag whenever the modal opens (covers both add and edit).
         var _origEvOpenSched   = window.evOpenScheduleModal;
@@ -11268,9 +11281,11 @@ $(document).ready(function() {
             function _schedShowErr(msg, focusEl) {
                 errEl.innerHTML = '<i class="fas fa-exclamation-circle"></i>' + msg;
                 errEl.style.display = 'block';
+                errEl.setAttribute('data-field-error', '1');
                 if (focusEl) focusEl.focus();
             }
             errEl.style.display = 'none';
+            errEl.removeAttribute('data-field-error');
             if (!title) { _schedShowErr('Please enter a title.',       gid('ev-sched-title'));      return; }
             if (!start) { _schedShowErr('Please enter a start time.',  gid('ev-sched-start')); return; }
             if (!end)   { _schedShowErr('Please enter an end time.',   gid('ev-sched-end'));   return; }
@@ -11306,6 +11321,7 @@ $(document).ready(function() {
             if (isEdit) fd.append('ScheduleId', schedId);
             var seenEl = gid('ev-sched-seen');
             if (isEdit && seenEl && seenEl.value) fd.append('Seen', seenEl.value);
+            var editsSent = _evSchedEdits;
 
             fetch(url, {
                 method: 'POST', body: fd,
@@ -11314,6 +11330,7 @@ $(document).ready(function() {
             .then(function(r) { return r.json(); })
             .then(function(data) {
                 if (data.status === 0 && data.schedule) {
+                    if (_evSchedEdits === editsSent) _evSchedDirty = false;
                     if (postAction === 'close') evCloseScheduleModal(true);
                     var s = data.schedule;
                     // Keep the Feast tab in sync: a "Feast and Food" schedule item must
@@ -11448,6 +11465,9 @@ $(document).ready(function() {
                     // Keep the board in sync with this list mutation: the reply's row is the
                     // item as saved (leads, auto leads and Modified included), so no re-read.
                     if (typeof window.evRefreshScheduleGrid === 'function') window.evRefreshScheduleGrid({ saved: s });
+                    // "Save and Create New": the add form again, blank, through every
+                    // wrapper on it (meal fields, pickers). Not if it was closed meanwhile.
+                    if (postAction === 'new' && gid('ev-schedule-modal').style.display === 'flex') window.evOpenScheduleModal();
                 } else {
                     errEl.textContent = data.error || 'An error occurred.';
                     errEl.style.display = 'block';
@@ -11546,8 +11566,13 @@ $(document).ready(function() {
             el.textContent = message;
         }
 
+        function evScheduleRemoveQuestion(row) {
+            var title = row && row.getAttribute('data-title');
+            return title ? "Remove '" + title + "' from the schedule?" : 'Remove this schedule item?';
+        }
+
         window.evRemoveSchedule = function(btn, scheduleId) {
-            orkConfirm('Remove this schedule item?', function() { evRemoveScheduleNow(btn, scheduleId); },
+            orkConfirm(evScheduleRemoveQuestion(btn && btn.closest('tr')), function() { evRemoveScheduleNow(btn, scheduleId); },
                 { title: 'Remove item', okLabel: 'Remove', danger: true });
         };
 
@@ -11557,7 +11582,7 @@ $(document).ready(function() {
         window.evDeleteScheduleFromModal = function() {
             var scheduleId = parseInt(gid('ev-sched-id') ? gid('ev-sched-id').value : '', 10);
             if (!scheduleId) return;
-            orkConfirm('Remove this schedule item?', function() {
+            orkConfirm(evScheduleRemoveQuestion(document.querySelector('tr[data-schedule-id="' + scheduleId + '"]')), function() {
                 var rowBtn = document.querySelector('tr[data-schedule-id="' + scheduleId + '"] .ev-del-link');
                 evRemoveScheduleNow(rowBtn, scheduleId, {
                     onDone: function() { if (typeof window.evCloseScheduleModal === 'function') window.evCloseScheduleModal(true); },
@@ -19799,6 +19824,40 @@ window.evSetEventStatus = function(eventId, status, btn) {
         if (btn) btn.disabled = false;
     });
 };
+
+// Event page: status change from the Edit Details window reloads the page.
+window.evChangeStatusFromEdit = function(eventId, status, btn) {
+    var save = document.getElementById('ev-edit-save-btn');
+    if (!save || save.disabled) { window.evSetEventStatus(eventId, status, btn); return; }
+    orkConfirm('Your other changes in this window have not been saved and will be lost. Change the status anyway?',
+        function() { window.evSetEventStatus(eventId, status, btn); }, { title: 'Unsaved changes' });
+};
+
+// Event page RSVP menu: place it under its button and close it like a menu.
+(function() {
+    var menu = function() { return document.getElementById('ev-hero-rsvp'); };
+    var close = function() { var m = menu(); if (m) m.open = false; };
+    document.addEventListener('toggle', function(e) {
+        var m = menu();
+        if (!m || e.target !== m || !m.open) return;
+        var at = m.querySelector('summary').getBoundingClientRect();
+        var list = m.querySelector('.ev-hero-rsvp-list');
+        list.style.top = (at.bottom + 4) + 'px';
+        list.style.left = Math.max(8, at.right - list.offsetWidth) + 'px';
+    }, true);
+    document.addEventListener('click', function(e) {
+        var m = menu();
+        if (m && !m.contains(e.target)) close();
+    });
+    document.addEventListener('keydown', function(e) {
+        var m = menu();
+        if (e.key !== 'Escape' || !m || !m.open) return;
+        close();
+        m.querySelector('summary').focus();
+    });
+    window.addEventListener('scroll', close, { passive: true });
+    window.addEventListener('resize', close);
+})();
 
 // =============================================================================
 // Google Maps — shared touch gestures and loader

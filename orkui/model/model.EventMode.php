@@ -24,8 +24,9 @@ class Model_EventMode extends Model
      */
     public function get_payload(int $eventId, int $detailId, int $uid, string $token): array
     {
-        $cd = $detailId > 0 ? $this->attModel->get_eventdetail_info($detailId) : null;
-        if ($detailId <= 0 || !is_array($cd) || (int)($cd['EventId'] ?? 0) !== $eventId) {
+        // Not get_eventdetail_info: that hides a draft's occurrence, and "wrong occurrence" redirects.
+        $own = (new EventPlanning())->AssertDetailBelongsToEvent(['EventId' => $eventId, 'EventCalendarDetailId' => $detailId]);
+        if (empty($own['Belongs'])) {
             return ['Result' => 'wrong_detail', 'Payload' => null];
         }
         $r = $this->get_snapshot($eventId, $detailId, $uid, $token, '');
@@ -70,6 +71,12 @@ class Model_EventMode extends Model
     public function prompt_candidates(int $uid): array
     {
         return $this->EventMode->active_occurrences_for_player(['MundaneId' => $uid]);
+    }
+
+    /** The occurrence a link without one opens: running, else next, else latest past; 0 for none. */
+    public function default_occurrence_id(int $eventId): int
+    {
+        return $this->EventMode->default_occurrence_id($eventId);
     }
 
     /** Drop the shared Counts/Roster cache for an occurrence. */

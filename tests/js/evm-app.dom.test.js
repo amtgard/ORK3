@@ -6,6 +6,7 @@ test('parseHash: tabs, items, sub-state, aliases, junk', () => {
   assert.deepEqual(P.parseHash('#agenda/item-12'), { tab: 'agenda', item: 12 });
   assert.deepEqual(P.parseHash('#people/staff'), { tab: 'people', sub: 'staff' });
   assert.deepEqual(P.parseHash('#feast'), { tab: 'feast' });
+  assert.deepEqual(P.parseHash('#map'), { tab: 'map' });
   assert.deepEqual(P.parseHash('#me'), { tab: 'today' });
   assert.deepEqual(P.parseHash(''), { tab: 'today' });
   assert.deepEqual(P.parseHash('#nonsense/item-3'), { tab: 'today' });
@@ -57,4 +58,26 @@ test('menuModel: two groups; destructive and exit in the second; switch only wit
   assert.equal(g2[1].nav, true);
   assert.deepEqual(P.menuModel(true)[0].map((m) => m.key), ['share', 'ics', 'switch', 'refresh']);
   assert.equal(P.menuModel(true)[0][2].nav, true);
+});
+test('readReply: only the server saying so means logged out; a proxy or portal page is a failed request', () => {
+  assert.equal(P.readReply(true, '{"status":5}').kind, 'auth');
+  assert.equal(P.readReply(true, '{"status":3}').kind, 'gone');
+  assert.deepEqual(P.readReply(true, '{"status":0,"Rev":"a"}'), { kind: 'ok', data: { status: 0, Rev: 'a' } });
+  assert.equal(P.readReply(true, '<html>Accept the Wi-Fi terms</html>').kind, 'fail');
+  assert.equal(P.readReply(false, '<html>502</html>').kind, 'fail');
+  assert.equal(P.readReply(false, '{"status":0}').kind, 'fail');
+  assert.equal(P.readReply(true, 'null').kind, 'fail');
+  assert.equal(P.readReply(true, '{"status":1}').kind, 'fail');
+});
+test('rsvpPressed: nothing is pressed without an answer; Not going is never shown as chosen', () => {
+  assert.equal(P.rsvpPressed('going', 'going'), true);
+  assert.equal(P.rsvpPressed('going', 'interested'), false);
+  ['', null, undefined].forEach((r) => ['going', 'interested', ''].forEach((o) => assert.equal(P.rsvpPressed(r, o), false)));
+});
+test('focusSelector: tells apart controls that share an action', () => {
+  const sel = (attrs) => P.focusSelector((k) => (k in attrs ? attrs[k] : null));
+  assert.equal(sel({ 'data-act': 'map-zoom', 'data-dir': '1' }), '[data-act="map-zoom"][data-dir="1"]');
+  assert.equal(sel({ 'data-act': 'map-place', 'data-id': '7', 'data-place': 'Bob "the" Hall' }), '[data-act="map-place"][data-id="7"][data-place="Bob \\"the\\" Hall"]');
+  assert.notEqual(sel({ 'data-act': 'map-select', 'data-place': 'A', 'data-src': 'list' }), sel({ 'data-act': 'map-select', 'data-place': 'A', 'data-id': '3' }));
+  assert.equal(sel({}), null);
 });

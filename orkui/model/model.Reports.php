@@ -535,7 +535,7 @@ class Model_Reports extends Model
     }
     public function event_attendance($request)
     {
-        $r = $this->Report->EventAttendanceReport($request);
+        $r = $this->Report->EventAttendanceReport($request + ['Token' => (string) ($this->session->token ?? '')]);
         if (isset($r['Status']['Status']) && $r['Status']['Status'] == 0) {
             return $r['Events'];
         }

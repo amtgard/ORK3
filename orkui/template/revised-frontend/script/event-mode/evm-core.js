@@ -1,8 +1,8 @@
 /*
  * EvmCore: pure logic for Event Mode (the attendee app). No DOM.
  * Depends on EvBoardCore (evb-core.js), loaded first in the browser.
- * Schedule times are naive 'Y-m-d H:i' strings; nowNaive is the only function
- * that reads a Date (the device wall clock).
+ * Schedule times are naive 'Y-m-d H:i' strings; nowNaive (the device wall clock)
+ * and icsStamp (UTC) are the only functions that read a Date.
  */
 (function (root, factory) {
     if (typeof module === 'object' && module.exports) {
@@ -83,6 +83,16 @@
     function days(payload) {
         var ev = (payload && payload.Event) || {};
         return EB.eventDays(ev.Start, ev.End);
+    }
+
+    // The first event day with anything on it (day 1 when nothing is scheduled at all).
+    function firstDay(payload) {
+        var list = days(payload), sched = (payload && payload.Schedule) || [];
+        for (var i = 0; i < list.length; i++) {
+            var d = agendaDay(sched, list[i], {});
+            if (d.allDay.length || d.groups.length) return list[i];
+        }
+        return list[0] || '';
     }
 
     function fold(s) {
@@ -213,7 +223,7 @@
         o = o || {};
         var q = fold(o.q || '').trim(), mode = o.mode || 'all';
         var out = (roster || []).filter(function (r) {
-            if (q && fold(r.Persona).indexOf(q) < 0) return false;
+            if (q && fold([r.Persona, r.ParkName, r.ParkAbbr, r.KingdomAbbr].filter(Boolean).join('\n')).indexOf(q) < 0) return false;
             if (mode === 'today') return isHereToday(r, o.today);
             if (mode === 'staff') return !!r.IsStaff;
             if (mode === 'park') {
@@ -222,6 +232,16 @@
             return true;
         });
         return out.sort(function (a, b) { return cmpTitle(a.Persona, b.Persona); });
+    }
+
+    // Why the People list is empty: the search text when there is one, else the filter chip.
+    function peopleEmptyTitle(q, mode, st) {
+        var over = st === 'ended';
+        if (String(q || '').trim()) return 'No one matches \u201C' + q + '\u201D.';
+        if (mode === 'park') return over ? 'No one from your park signed in.' : 'No one from your park is signed in yet.';
+        if (mode === 'today') return over ? 'No one signed in today.' : 'No one has signed in today yet.';
+        if (mode === 'staff') return over ? 'No staff signed in.' : 'No staff are signed in yet.';
+        return 'No one to show.';
     }
 
     function letterOf(persona) {
@@ -440,6 +460,10 @@
         return n.slice(0, 4) + n.slice(5, 7) + n.slice(8, 10) + 'T' + n.slice(11, 13) + n.slice(14, 16) + '00';
     }
 
+    function icsStamp(d) {
+        return d.toISOString().slice(0, 19).replace(/[-:]/g, '') + 'Z';
+    }
+
     function utf8Len(cp) {
         var c = cp.codePointAt(0);
         return c < 0x80 ? 1 : c < 0x800 ? 2 : c < 0x10000 ? 3 : 4;
@@ -459,6 +483,7 @@
 
     function buildIcs(o) {
         o = o || {};
+        var stamp = icsStamp(o.now || new Date());
         var lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:' + (o.prodId || '-//Amtgard ORK//Event Mode//EN'),
             'CALSCALE:GREGORIAN'];
         (o.items || []).forEach(function (it) {
@@ -466,7 +491,7 @@
             if (!s) return;
             var e = EB.parseNaive(it.end);
             var endStr = e && absMin(it.end) > absMin(it.start) ? it.end : EB.toNaive(s.day, s.min + 60);
-            lines.push('BEGIN:VEVENT', 'UID:' + it.uid, 'DTSTAMP:' + icsTime(it.start),
+            lines.push('BEGIN:VEVENT', 'UID:' + it.uid, 'DTSTAMP:' + stamp,
                 'DTSTART:' + icsTime(it.start), 'DTEND:' + icsTime(endStr), 'SUMMARY:' + icsText(it.title));
             if (it.location) lines.push('LOCATION:' + icsText(it.location));
             if (it.description) lines.push('DESCRIPTION:' + icsText(it.description));
@@ -489,6 +514,11 @@
     function hideRoster(p) {
         if (p.RosterHidden) { p.Roster = []; p.RosterRev = ''; delete p.RosterDropped; }
         return p;
+    }
+
+    // The payload once the server says this browser is logged out: the public event only.
+    function signedOut(p) {
+        return Object.assign({}, p, { Me: null, Others: [], Roster: [], RosterRev: '', RosterHidden: true });
     }
 
     // Full: the response's Payload (Rev, RosterRev, RosterHidden may also sit at top level).
@@ -673,7 +703,82 @@
         return parts.join(' \u00b7 ');
     }
 
+    // The site map's places by name, each with its markers and its schedule items soonest
+    // first. The server has already matched items to places (item.Place).
+    function mapPlaces(payload) {
+        var map = payload && payload.SiteMap;
+        if (!map) return [];
+        var by = Object.create(null), out = [];
+        (map.Markers || []).forEach(function (m) {
+            if (!by[m.Place]) { by[m.Place] = { name: m.Place, markers: [], items: [] }; out.push(by[m.Place]); }
+            by[m.Place].markers.push(m);
+        });
+        (payload.Schedule || []).forEach(function (it) {
+            if (it.Place && by[it.Place]) by[it.Place].items.push(it);
+        });
+        out.forEach(function (p) {
+            p.items.sort(function (a, b) { return String(a.StartTime) < String(b.StartTime) ? -1 : String(a.StartTime) > String(b.StartTime) ? 1 : 0; });
+        });
+        return out.sort(function (a, b) { return a.name.localeCompare(b.name); });
+    }
+
+    // A place's items while the event is live: what is on or still to come (now: true when on),
+    // and the finished ones apart. Before and after the event nothing is marked.
+    function splitItems(items, now, live) {
+        var out = { current: [], earlier: [] };
+        (items || []).forEach(function (it) {
+            if (live && itemPast(it, now)) out.earlier.push(it);
+            else out.current.push({ item: it, now: !!live && itemOn(it, now) });
+        });
+        return out;
+    }
+
+    // One axis of the map's scroll after a zoom, keeping the point in the middle of the view
+    // still. size: the stage's length; off: its margin inside the view (it is centred when narrower).
+    function zoomScroll(scroll, view, size, off, size2, off2) {
+        return (scroll + view / 2 - off) * size2 / size + off2 - view / 2;
+    }
+
+    // Which picture to load: the small one shows the whole map well enough, zooming needs detail.
+    function mapPicture(sm, zoom) {
+        return zoom <= 1 && sm.SmallUrl ? sm.SmallUrl : sm.Url;
+    }
+
+    // Marker labels without overlaps. Each marker: { ax, ay (its point), iw, ih (icon), lw, lh
+    // (label), anchor, at: { left, top } (its usual label spot), selected }. A label goes in its
+    // usual spot, else below, above, right or left of its icon, wherever it covers no other icon
+    // or label; with no free spot it is hidden. Selected markers go first and always show.
+    function placeLabels(markers, W, H) {
+        var GAP = 3, M = 2, placed = [], out = [];
+        function over(a, b) { return a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b; }
+        function boxAt(m, p) { return { l: p.left, t: p.top, r: p.left + m.lw, b: p.top + m.lh }; }
+        var pins = markers.map(function (m) {
+            var t = m.anchor === 'bottom' ? m.ay - m.ih : m.ay - m.ih / 2;
+            return { l: m.ax - m.iw / 2, t: t, r: m.ax + m.iw / 2, b: t + m.ih };
+        });
+        var order = markers.map(function (m, i) { return i; });
+        order.sort(function (a, b) { return (markers[b].selected ? 1 : 0) - (markers[a].selected ? 1 : 0) || a - b; });
+        order.forEach(function (i) {
+            var m = markers[i], p = pins[i];
+            var left = Math.max(M, Math.min(W - M - m.lw, m.ax - m.lw / 2)), top = (p.t + p.b - m.lh) / 2;
+            var spots = [m.at, { left: left, top: p.b + GAP }, { left: left, top: p.t - GAP - m.lh },
+                { left: p.r + GAP, top: top }, { left: p.l - GAP - m.lw, top: top }];
+            var spot = spots.filter(function (s, k) {
+                var b = boxAt(m, s);
+                if (k && (b.l < M || b.t < M || b.r > W - M || b.b > H - M)) return false;
+                return !placed.some(function (x) { return over(b, x); }) &&
+                    !pins.some(function (x, j) { return j !== i && over(b, x); });
+            })[0];
+            if (!spot && m.selected) spot = m.at;
+            if (spot) placed.push(boxAt(m, spot));
+            out[i] = { left: (spot || m.at).left, top: (spot || m.at).top, hidden: !spot };
+        });
+        return out;
+    }
+
     return {
+        mapPlaces: mapPlaces, splitItems: splitItems, zoomScroll: zoomScroll, mapPicture: mapPicture, placeLabels: placeLabels,
+        firstDay: firstDay, peopleEmptyTitle: peopleEmptyTitle, signedOut: signedOut,
         agendaKeepSelOnDay: agendaKeepSelOnDay, peopleCountsLine: peopleCountsLine,
         agendaDefaultSel: agendaDefaultSel, agendaNeighbour: agendaNeighbour, agendaSelResolve: agendaSelResolve,
         itemStartAbs: itemStartAbs,
