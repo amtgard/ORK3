@@ -38,7 +38,7 @@ class ParkProfile extends Ork3
 
         $evtSql = '
             SELECT e.event_id, e.name, e.status, e.mundane_id AS event_creator, p.name AS park_name,
-                   cd.event_start, cd.event_end, cd.event_calendardetail_id AS next_detail_id, e.has_heraldry,
+                   cd.event_start, cd.event_end, cd.event_calendardetail_id AS next_detail_id, cd.occurrence_status, e.has_heraldry,
                    COALESCE(rsvp.rsvp_going, 0) AS rsvp_going,
                    COALESCE(rsvp.rsvp_interested, 0) AS rsvp_interested,
                    ' . $myRsvpSubq . ' AS my_rsvp
@@ -81,6 +81,7 @@ class ParkProfile extends Ork3
                 'RsvpInterested' => (int) $evtResult->rsvp_interested,
                 'MyRsvp' => (string) ($evtResult->my_rsvp ?? ''),
                 'Status' => $rowStatus,
+                'OccurrenceStatus' => (string) $evtResult->occurrence_status,
             ];
         }
 

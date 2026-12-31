@@ -745,6 +745,7 @@
 												onerror="this.src='<?= HTTP_EVENT_HERALDRY ?>00000.jpg'"
 												alt="">
 											<?php if ($isDraft): ?><span class="kn-draft-pill" data-tip="Draft — hidden from members. Publish to make visible.">DRAFT</span><?php endif; ?>
+											<?php if (($event['OccurrenceStatus'] ?? 'scheduled') !== 'scheduled'): ?><span class="ev-off-pill"><?= $event['OccurrenceStatus'] === 'cancelled' ? 'CANCELLED' : 'POSTPONED' ?></span><?php endif; ?>
 											<?php if ($event['NextDetailId']): ?><a href="<?= UIR ?>Event/detail/<?= $event['EventId'] ?>/<?= $event['NextDetailId'] ?>"><?= htmlspecialchars($event['Name']) ?></a><?php else: ?><?= htmlspecialchars($event['Name']) ?><?php endif; ?>
 											<?php if (!empty($event['IsShared'])): ?><span class="kn-shared-pill" data-tip="Hosted by <?= htmlspecialchars($event['OwningKingdomName']) ?> — shared with this kingdom"><i class="fas fa-share-alt"></i> Shared<?php if (!empty($event['OwningKingdomName'])): ?> · <?= htmlspecialchars($event['OwningKingdomName']) ?><?php endif; ?></span><?php endif; ?>
 											<?php if (!empty($event['MonarchRsvp'])): ?><span class="kn-royal-badge kn-royal-monarch" data-tip="Kingdom Monarch in Attendance"><i class="fas fa-crown"></i></span><?php endif; ?>
@@ -2358,6 +2359,7 @@ var KnBannerConfig = {
 			<div class="evpv-header-meta">
 				<span class="evpv-kind-pill" id="evpv-kind-pill"><i class="fas fa-flag"></i> <span id="evpv-kind-label">Amtgard Event</span></span>
 				<span class="kn-draft-pill" id="evpv-draft-pill" style="display:none">DRAFT</span>
+				<span class="ev-off-pill" id="evpv-off-pill" style="display:none"></span>
 			</div>
 			<button class="evpv-close" onclick="evpvClose()" aria-label="Close">&times;</button>
 		</div>
@@ -3397,6 +3399,9 @@ function knBuildEventRow(e, fallbackHeraldry, uir) {
 	var nameHtml = detailHref
 		? '<a href="' + detailHref + '">' + knEscape(e.Name) + '</a>'
 		: knEscape(e.Name);
+	if (e.OccurrenceStatus === 'cancelled' || e.OccurrenceStatus === 'postponed') {
+		nameHtml = '<span class="ev-off-pill">' + e.OccurrenceStatus.toUpperCase() + '</span>' + nameHtml;
+	}
 	if (e.IsShared) {
 		var owner = e.OwningKingdomName ? (' \u00b7 ' + knEscape(e.OwningKingdomName)) : '';
 		var ownerTip = 'Hosted by ' + knEscapeAttr(e.OwningKingdomName || '') + ' — shared with this kingdom';

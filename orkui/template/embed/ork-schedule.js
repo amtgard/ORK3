@@ -55,6 +55,7 @@
 '.ork-sched-title:hover{text-decoration:underline}' +
 '.ork-sched-date{font-size:13px;color:#718096;margin:2px 0 12px}' +
 '.ork-sched-day{margin:0 0 14px}' +
+'.ork-sched-off{font-size:13px;color:#742a2a;background:#fff5f5;border:1px solid #feb2b2;border-radius:6px;padding:8px 10px;margin:0 0 12px}' +
 '.ork-sched-day-label{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:#a0aec0;margin:0 0 6px}' +
 '.ork-sched-list{list-style:none;margin:0;padding:0}' +
 '.ork-sched-item{display:flex;gap:10px;padding:7px 0 7px 10px;border-left:3px solid #cbd5e0;margin:0 0 4px;border-radius:2px}' +
@@ -104,6 +105,11 @@
         var sub = data.date_label || '';
         if (data.park_name) sub += (sub ? ' · ' : '') + data.park_name;
         if (sub) html.push('<div class="ork-sched-date">' + esc(sub) + '</div>');
+        if (data.occurrence_status === 'cancelled' || data.occurrence_status === 'postponed') {
+            html.push('<div class="ork-sched-off"><strong>' +
+                (data.occurrence_status === 'cancelled' ? 'Cancelled' : 'Postponed') + '</strong>' +
+                (data.status_note ? ': ' + esc(data.status_note) : '') + '</div>');
+        }
 
         var days = data.days || [];
         var total = days.reduce(function (n, d) { return n + (d.items ? d.items.length : 0); }, 0);

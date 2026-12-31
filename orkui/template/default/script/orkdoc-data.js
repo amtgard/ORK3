@@ -119,6 +119,7 @@ window.ORKDOC_DATA = {
                 '<li><strong>Principality</strong> &mdash; A smaller group of parks inside a larger kingdom, with its own officers. It has its own page in the ORK (see <a href="#help/principalities" class="orkdoc-xref" data-doc="principalities">Principalities</a>).</li>' +
                 '<li><strong>Shire, barony, duchy, grand duchy</strong> &mdash; Traditional names some kingdoms use for their local or regional groups and for the officers who run them. In the ORK these groups appear as parks (or principalities); ask your kingdom officers what the local name means.</li>' +
                 '<li><strong>Event</strong> &mdash; A tournament, feast, quest, or multi-day gathering that a park or kingdom hosts (see <a href="#help/events-overview" class="orkdoc-xref" data-doc="events-overview">Events Overview</a>).</li>' +
+                '<li><strong>Gate</strong> (or <strong>troll</strong>) &mdash; Where people arrive at an event, pay and sign in. The ORK&rsquo;s check-in screen for it is called <a href="#help/gate-mode" class="orkdoc-xref" data-doc="gate-mode">Gate Mode</a>.</li>' +
                 '<li><strong>Calendar Item</strong> &mdash; A lightweight entry on a park or kingdom calendar, such as a reminder, a deadline or an officer meeting. It has no RSVPs or sign-ins, unlike an event (see <a href="#help/kingdom-events" class="orkdoc-xref" data-doc="kingdom-events">Kingdom Events &amp; Calendar</a>).</li>' +
                 '<li><strong>Unit</strong> &mdash; A player-created group, either a <strong>company</strong> (a fighting or social group; its creator is the Captain) or a <strong>household</strong> (a social or family group; its creator is the Lord). Units are separate from your park and kingdom (see <a href="#help/understanding-units" class="orkdoc-xref" data-doc="understanding-units">Understanding Units</a>).</li>' +
                 '</ul>' +
@@ -223,7 +224,7 @@ window.ORKDOC_DATA = {
                 '<h3>Can\'t Get Into Your Account?</h3>' +
                 '<p>If there is no email on your account, or you cannot remember your username, the <strong>Forgot your password?</strong> email cannot help you. Instead, ask an officer at your park to reset your account in person. They can show you a QR code from your player profile; scanning it with your phone lets you set a new password, change your username, and add an email address. See <a href="#help/forgot-password" class="orkdoc-xref" data-doc="forgot-password">Forgot Your Password</a> for the full steps.</p>' +
                 '<h3>Don\'t Have an Account?</h3>' +
-                '<p>You cannot create an account from the login page, and no one can sign up from outside the ORK. Your park officers set you up when you start participating, in one of two ways: they add you themselves, or they show you a <strong>Self-Registration QR code</strong>. That code is created by an officer, works for one new player and expires after 15 minutes. You scan it with your phone, fill in your persona, email, username and a password (plus an optional &ldquo;How did you find us?&rdquo; question), and your own account is created. Either way an officer is involved. See <a href="#help/park-attendance" class="orkdoc-xref" data-doc="park-attendance">Recording Park Attendance</a> and <a href="#help/event-signin-links" class="orkdoc-xref" data-doc="event-signin-links">Event Sign-In Links &amp; QR Codes</a> for the officer side. Already played before? Do not self-register: see <strong>Returning After Years</strong> in <a href="#help/forgot-password" class="orkdoc-xref" data-doc="forgot-password">Forgot Your Password</a>.</p>' +
+                '<p>You cannot create an account from the login page, and no one can sign up from outside the ORK. Your park officers set you up when you start participating, in one of two ways: they add you themselves, or they show you a <strong>Self-Registration QR code</strong>. That code is created by an officer, or by the staff at an event&rsquo;s gate, works for one new player and expires after 15 minutes. You scan it with your phone, fill in your persona, email, username and a password (plus an optional &ldquo;How did you find us?&rdquo; question), and your own account is created. Either way an officer or event staff member is involved. See <a href="#help/park-attendance" class="orkdoc-xref" data-doc="park-attendance">Recording Park Attendance</a> and <a href="#help/event-signin-links" class="orkdoc-xref" data-doc="event-signin-links">Event Sign-In Links &amp; QR Codes</a> for the officer side. Already played before? Do not self-register: see <strong>Returning After Years</strong> in <a href="#help/forgot-password" class="orkdoc-xref" data-doc="forgot-password">Forgot Your Password</a>.</p>' +
                 '<h3>Getting Help When Nothing Works</h3>' +
                 '<p>Work up the chain, closest first:</p>' +
                 '<ol>' +
@@ -480,10 +481,11 @@ window.ORKDOC_DATA = {
                 '<li><strong>Alerts</strong> &mdash; Important notifications appear at the top, such as overdue dues, missing waiver status, or an expired/expiring password</li>' +
                 '<li><strong>26-Week Attendance</strong> &mdash; A small bar chart of the last 26 weeks, marking the weeks you attended and the weeks you were <em>Not signed in</em></li>' +
                 '<li><strong>Recent Sign-ins</strong> and <strong>Class Progress</strong> &mdash; Your latest sign-ins, plus progress bars for your three most recently played classes showing how close you are to the next level (levels 1 through 6)</li>' +
-                '<li><strong>Notifications</strong> &mdash; Notices such as an award you recommended or seconded being granted</li>' +
+                '<li><strong>Notifications</strong> &mdash; Notices such as an award you recommended or seconded being granted, or an event you RSVP\'d to being cancelled</li>' +
                 '<li><strong>Recent Awards</strong> and <strong>Recent Titles</strong> &mdash; Awards and titles from roughly the last 100 days, with a link to the full tab</li>' +
                 '<li><strong>Current Offices</strong> &mdash; Any current officer roles you hold at your park or kingdom</li>' +
-                '<li><strong>Upcoming Events</strong> &mdash; Events you have RSVP\'d to</li>' +
+                '<li><strong>What I&rsquo;m Running</strong> &mdash; Your staff roles and the schedule items you lead at events that are not over yet. It appears only when you have some</li>' +
+                '<li><strong>Upcoming Events</strong> &mdash; Events you have RSVP\'d to or hold a paid ticket for. A cancelled or postponed event is marked (see <a href="#help/rsvp-attendance" class="orkdoc-xref" data-doc="rsvp-attendance">RSVP &amp; Event Attendance</a>)</li>' +
                 '<li><strong>Associates</strong> and <strong>Feast Preferences</strong> &mdash; Your beltline connections, and the diet and allergen details you chose to share</li>' +
                 '<li><strong>Amtgard Tenure</strong> &mdash; How many years you have been playing, counted from your earliest attendance record on the ORK, or from the <strong>Player Since</strong> date an officer has set for you</li>' +
                 '</ul>' +
@@ -497,6 +499,7 @@ window.ORKDOC_DATA = {
                 '<li><strong>Dues card</strong> &mdash; In the sidebar, listing each park where your dues are still running and the date they are paid through.</li>' +
                 '<li><strong>Player Details card</strong> &mdash; At the top of the sidebar: persona, pronouns, the dates you joined, your last sign-in and, for you only, your username and password expiry.</li>' +
                 '<li><strong>Class Levels tab</strong> &mdash; The last tab in the row. It lists <em>every</em> class you have credits in, with credits and level for each. The My Amtgard dashboard only shows progress bars for your three most recently played classes, so use this tab (or click the <strong>Last Played</strong> stat card) to see the rest. Classes where you hold the Paragon award carry a <strong>Paragon</strong> badge.</li>' +
+                '<li><strong>Running at Events</strong> &mdash; In the sidebar, when the player has upcoming event duties (on your own profile it is called <strong>What I&rsquo;m Running</strong>). It lists their staff roles and the schedule items they lead. Only logged-in players see it.</li>' +
                 '<li><strong>Awards and Titles tabs</strong> &mdash; See <a href="#help/viewing-awards" class="orkdoc-xref" data-doc="viewing-awards">Viewing Your Awards</a>.</li>' +
                 '</ul>' +
                 '<h3>Who Can See What</h3>' +
@@ -1501,6 +1504,8 @@ window.ORKDOC_DATA = {
                 '</ul>' +
                 '<h3>Quick-Look Popup</h3>' +
                 '<p>Click an event on the calendar to open a quick-look popup without leaving the page. It shows the event\'s heraldry, dates, time, host park, and description, with RSVP buttons. Click <strong>See Full Details</strong> to open the event page, or <strong>Close</strong> to keep browsing.</p>' +
+                '<h3>Cancelled and Postponed Events</h3>' +
+                '<p>These stay in the list and on the calendar, labelled <strong>Cancelled</strong> or <strong>Postponed</strong>, so that nobody turns up by mistake. Calendar apps subscribed to the kingdom calendar show the label too, the next time they refresh.</p>' +
                 '<h3>Royal Attendance</h3>' +
                 '<p>A crown icon next to an event means the Kingdom Monarch or Regent has RSVP\'d &mdash; hover it to see <strong>Kingdom Monarch in Attendance</strong> or <strong>Kingdom Regent in Attendance</strong>.</p>' +
                 '<h3>Events Shared From Other Kingdoms</h3>' +
@@ -2551,7 +2556,7 @@ window.ORKDOC_DATA = {
               id: 'events-overview',
               title: 'Events Overview',
               audience: 'player',
-              related: ['running-first-event', 'rsvp-attendance', 'event-schedule-board', 'kingdom-events', 'park-events-players'],
+              related: ['running-first-event', 'rsvp-attendance', 'event-schedule-board', 'gate-mode', 'kingdom-events', 'park-events-players'],
               body:'<h2>Events Overview</h2>' +
                 '<p>Events are organized gatherings in Amtgard, ranging from local park activities to large kingdom-wide campouts and wars. The ORK serves as the central calendar and record for all events.</p>' +
                 '<h3>Event Types</h3>' +
@@ -2585,12 +2590,14 @@ window.ORKDOC_DATA = {
                 '<li><strong>RSVPs</strong> &mdash; how many players are Going or Interested</li>' +
                 '<li><strong>Staff</strong> &mdash; the people running the event and their roles</li>' +
                 '<li><strong>Map</strong> &mdash; an embedded map of the venue with an <strong>Open in Maps</strong> button (when the event has a location)</li>' +
-                '<li><strong>Admin Tasks</strong> &mdash; only visible to people who can manage the event</li>' +
+                '<li><strong>Admin Tasks</strong> &mdash; only visible to people who can manage the event: permissions, cancelling or postponing, and a history of changes</li>' +
                 '</ul>' +
+                '<h3>Cancelled and Postponed Events</h3>' +
+                '<p>An event that has been called off stays on the ORK, so that anyone following an old link sees what happened. A banner on its page says <strong>Cancelled</strong> or <strong>Postponed</strong>, with a note from the organizers if they left one, and the same label appears beside it in event lists and calendars. You cannot RSVP to a cancelled event, but you can remove an RSVP you already made. A postponed event still takes RSVPs. Organizers: see <a href="#help/creating-events" class="orkdoc-xref" data-doc="creating-events">Creating Events</a> for how to do this.</p>' +
                 '<h3>Finding Events</h3>' +
                 '<p>You can find events listed on kingdom and park profile pages under the <strong>Events</strong> tab, as a list, a calendar, or a map. Clicking an event on the calendar opens a quick-look popup with its dates, host park, description, and RSVP buttons; click <strong>See Full Details</strong> to open the full event page. On the kingdom Events tab, a crown icon shows when the Kingdom Monarch or Regent has RSVP\'d to an event.</p>' +
                 '<h3>Showing a Schedule on Another Website</h3>' +
-                '<p>A published event&rsquo;s schedule can be shown on a kingdom or park website. A small embed widget reads the event&rsquo;s public schedule and links back to the full event page. Drafts never appear. The web steward adds a <code>div</code> with class <code>ork-schedule</code> and a <code>data-event</code> number (the event id), optionally a <code>data-detail</code> number for one specific date, and loads the ORK&rsquo;s <code>ork-schedule.js</code> script. Without a date it shows the next upcoming one. Ask your web steward; the ORK has no button that writes this code for you.</p>' +
+                '<p>A published event&rsquo;s schedule can be shown on a kingdom or park website. A small embed widget reads the event&rsquo;s public schedule and links back to the full event page. It says so if the event is cancelled or postponed. Drafts never appear. The web steward adds a <code>div</code> with class <code>ork-schedule</code> and a <code>data-event</code> number (the event id), optionally a <code>data-detail</code> number for one specific date, and loads the ORK&rsquo;s <code>ork-schedule.js</code> script. Without a date it shows the next upcoming one. Ask your web steward; the ORK has no button that writes this code for you.</p>' +
                 '<h3>Sharing an Event</h3>' +
                 '<p>On an event\'s detail page, click the <strong>Share</strong> button to copy a direct link to the event to your clipboard. You can then paste it into a message, email, or social media post so others can find the event quickly.</p>' +
                 '<p>Kingdom officers can also show another kingdom&rsquo;s event on their own kingdom&rsquo;s Events tab with <strong>Share with My Kingdom</strong>. See <a href="#help/kingdom-events" class="orkdoc-xref" data-doc="kingdom-events">Kingdom Events &amp; Calendar</a>.</p>' +
@@ -2601,7 +2608,7 @@ window.ORKDOC_DATA = {
               officer: true,
               title: 'Creating Events',
               audience: 'officer',
-              related: ['running-first-event', 'event-planning', 'event-schedule-board', 'event-signin-links', 'kingdom-events'],
+              related: ['running-first-event', 'event-planning', 'event-schedule-board', 'event-signin-links', 'event-payments', 'kingdom-events'],
               body: '<h2>Creating Events</h2>' +
                 '<p>Officers with event management authority can create new events in the ORK. This is typically available to kingdom and park officers. New to this? <a href="#help/running-first-event" class="orkdoc-xref" data-doc="running-first-event">Running Your First Event: Start to Finish</a> lists every step in order.</p>' +
                 '<h3>I Am an Autocrat, Not an Officer</h3>' +
@@ -2631,22 +2638,33 @@ window.ORKDOC_DATA = {
                 '<p>On the event page, click <strong>Edit Details</strong> to open the <strong>Edit Event Details</strong> window. It is organized into sections:</p>' +
                 '<ul>' +
                 '<li><strong>Event Name &amp; Type</strong> &mdash; the name and an optional <strong>Event Type</strong> (Coronation, Midreign, Endreign, Crown Qualifications, Day Event, Park Raid, Meeting, Althing, Interkingdom Event, Weaponmaster, Warmaster, Dragonmaster, or Other). There is no campout type, and the type is optional: pick the closest fit (a Midreign or Coronation campout keeps its own type, a park camping trip is usually Other) or leave it blank.</li>' +
-                '<li><strong>Dates</strong> &mdash; the start and end date and time.</li>' +
-                '<li><strong>Admission &amp; Fees</strong> &mdash; click <strong>Add Fee</strong> once for each admission tier (for example, adult, child, or feast-included) and give each one a price. You can also add a ticket link with a <strong>Label</strong> (default <strong>Buy Tickets</strong>) and a <strong>URL</strong> for online ticketing or payments; it appears as a button inside the Fees card. The ORK does not take payment: fees and the ticket button are information and a link out to wherever you collect money. For pre-paid feast, add a feast tier (or a ticket link) and say how to pay in the description.</li>' +
+                '<li><strong>Dates</strong> &mdash; the start and end date and time. An event cannot end before it starts.</li>' +
+                '<li><strong>Admission &amp; Fees</strong> &mdash; click <strong>Add Fee</strong> once for each admission tier (for example, adult, child, or feast-included) and give each one a price. You can also add a ticket link with a <strong>Label</strong> (default <strong>Buy Tickets</strong>) and a <strong>URL</strong> for online ticketing or payments; it appears as a button inside the Fees card. The ORK does not take payment: the ticket button is a link out to wherever you collect money. The tiers you add here are also the ticket types your staff choose from when they record who has paid (see <a href="#help/event-payments" class="orkdoc-xref" data-doc="event-payments">Event Payments &amp; Paid Tickets</a>). For pre-paid feast, add a feast tier (or a ticket link) and say how to pay in the description.</li>' +
                 '<li><strong>Description</strong> &mdash; details about the event. Click <strong>Help Me Write&hellip;</strong> for a starter outline instead of a blank box. It only drops a template outline into the box on your own screen, and sends nothing anywhere; if you have already typed text, it asks before replacing it, and you can click it again for a different outline.</li>' +
                 '<li><strong>External Links</strong> &mdash; click <strong>Add Link</strong> for registration pages, rules, a Discord server, and so on.</li>' +
                 '<li><strong>Location</strong> and <strong>Map Link</strong> &mdash; the venue address, which drives the map and the weather forecast. The ORK looks up the address you type, so for a rural campsite with no street address enter the nearest street address or town, then paste a link to the exact spot in <strong>Map URL</strong> (a Google Maps link works) so people can find the gate. The forecast follows the location you enter, so a nearby town gives nearby weather. If the address cannot be found, the map and forecast may not appear. On a park-hosted event, leaving the address blank uses the park&rsquo;s address.</li>' +
                 '</ul>' +
                 '<h3>Draft Events</h3>' +
-                '<p>An event in <strong>Draft</strong> is hidden from members and carries a DRAFT pill in the Events list. Only the creator and people authorized to edit the event can open it. To start hidden, click <strong>Save as Draft</strong> instead of <strong>Create Event</strong> in the Add Event window. On the event page, <strong>Hide as draft</strong> pulls a published event back, and <strong>Publish</strong> makes it visible again. Drafts are also kept out of the public schedule embed.</p>' +
+                '<p>An event in <strong>Draft</strong> is hidden from members and carries a DRAFT pill in the Events list. Only its creator, people authorized to edit the event, and event staff with at least one power can open it; anyone else is told that the event is not visible. To start hidden, click <strong>Save as Draft</strong> instead of <strong>Create Event</strong> in the Add Event window. On the event page, <strong>Hide as draft</strong> pulls a published event back, and <strong>Publish</strong> makes it visible again. Drafts are also kept out of the public schedule embed.</p>' +
                 '<h3>Events, Dates, and Occurrences</h3>' +
-                '<p>One event can have several dates, called <strong>occurrences</strong> &mdash; for example a yearly Coronation or a monthly feast. Each occurrence has its own dates, location, fees, RSVPs, schedule, staff, and attendance. From the event&rsquo;s overview page (the one marked <strong>Event Template</strong>), managers click <strong>Add Occurrence</strong> to create the next date, then fill in its details on the next page. Renaming an event renames every occurrence, and you are warned first. In <strong>Edit Event Details</strong>, <strong>Delete Occurrence</strong> is only available while the occurrence has no attendance or RSVPs; otherwise the button is greyed out.</p>' +
+                '<p>One event can have several dates, called <strong>occurrences</strong> &mdash; for example a yearly Coronation or a monthly feast. Each occurrence has its own dates, location, fees, RSVPs, schedule, staff, and attendance. From the event&rsquo;s overview page (the one marked <strong>Event Template</strong>), managers click <strong>Add Occurrence</strong> to create the next date, then fill in its details on the next page. Renaming an event renames every occurrence, and you are warned first. In <strong>Edit Event Details</strong>, <strong>Delete Occurrence</strong> is only available while the occurrence has no attendance or RSVPs; otherwise the button is greyed out. An occurrence with recorded payments cannot be deleted either. Cancel it instead, as described next.</p>' +
+                '<h3>Cancelling or Postponing</h3>' +
+                '<p>If an event will not go ahead as planned, cancel or postpone it so that people are told. You need to be able to manage the event&rsquo;s details.</p>' +
+                '<ol>' +
+                '<li>On the event page, open <strong>Admin Tasks</strong> and click <strong>Cancel or Postpone</strong>. (The same choice is in the <strong>Edit Event Details</strong> window, as <strong>Cancel or Postpone Event</strong>.)</li>' +
+                '<li>Choose <strong>Cancelled</strong> (it is not happening, and no one can RSVP or sign in) or <strong>Postponed</strong> (it will happen later, and RSVPs stay open).</li>' +
+                '<li>Add a <strong>Note</strong> if you like, for example why, or when to expect news. Everyone can see it.</li>' +
+                '<li>Click <strong>Save</strong>.</li>' +
+                '</ol>' +
+                '<p>Everyone who RSVP&rsquo;d or holds a paid ticket gets a notification on their My Amtgard dashboard. The ORK does not email them, so also post the news wherever your players talk. Nobody is notified for a draft or an event that is already over, or when you only change the note. The RSVPs, schedule and payments are all kept, and only the date you are looking at is affected, not the event&rsquo;s other occurrences.</p>' +
+                '<p><strong>Putting it back on:</strong> for a postponed event with a new date, first change the dates in <strong>Edit Details</strong>, then click <strong>Put back on</strong> in the banner. People who RSVP&rsquo;d or paid are told that it is back on, with the date shown at that moment, which is why the date comes first.</p>' +
                 '<h3>After the Event</h3>' +
                 '<p>Credits come from sign-ins, so there is nothing to submit or close. Do this the day after:</p>' +
                 '<ol>' +
                 '<li>Enter any sign-ins you missed on the <strong>Attendance</strong> tab (late sign-ins and staff included). They are credited to the event&rsquo;s dates (see <a href="#help/rsvp-attendance" class="orkdoc-xref" data-doc="rsvp-attendance">RSVP &amp; Event Attendance</a>).</li>' +
                 '<li>Fix a wrong class or credit amount with the edit button on that attendance row.</li>' +
                 '<li>Click <strong>Attendance Report</strong> on the event page to review who was credited.</li>' +
+                '<li>If you recorded payments, download the log from the <strong>Payments</strong> tab of <a href="#help/gate-mode" class="orkdoc-xref" data-doc="gate-mode">Gate Mode</a> for your treasurer.</li>' +
                 '<li>Revoke any sign-in links you no longer want live (they also expire on their own 24 hours after the event ends).</li>' +
                 '</ol>' +
                 '<p>The full start-to-finish order is in <a href="#help/running-first-event" class="orkdoc-xref" data-doc="running-first-event">Running Your First Event: Start to Finish</a>.</p>' +
@@ -2658,7 +2676,7 @@ window.ORKDOC_DATA = {
               id: 'rsvp-attendance',
               title: 'RSVP & Event Attendance',
               audience: 'player',
-              related: ['events-overview', 'event-signin-links', 'how-attendance-works', 'event-planning'],
+              related: ['events-overview', 'event-signin-links', 'gate-mode', 'event-payments', 'how-attendance-works', 'event-planning'],
               body:'<h2>RSVP & Event Attendance</h2>' +
                 '<p>The ORK allows players to indicate their plans for upcoming events and tracks actual attendance for events that have occurred.</p>' +
                 '<h3>RSVPing to Events</h3>' +
@@ -2671,27 +2689,29 @@ window.ORKDOC_DATA = {
                 '<li><strong>RSVP</strong> &mdash; click the button on the event\'s date entry.</li>' +
                 '<li><strong>Going</strong> or <strong>Interested</strong> &mdash; pick the one that fits your plans.</li>' +
                 '</ol>' +
-                '<p>You can change or remove your RSVP at any time by clicking the button again &mdash; it toggles on and off. You can also RSVP straight from the Events list on a kingdom or park page, or from the quick-look popup that opens when you click an event on the calendar.</p>' +
+                '<p>You can change or remove your RSVP at any time by clicking the button again &mdash; it toggles on and off. You can also RSVP straight from the Events list on a kingdom or park page, or from the quick-look popup that opens when you click an event on the calendar. A cancelled event takes no new RSVPs, but you can still remove yours.</p>' +
                 '<h3>Your RSVPs</h3>' +
-                '<p>Events you have RSVP\'d to are listed on your <strong>My Amtgard</strong> dashboard and in the <strong>Event RSVPs</strong> card on your profile. An event stays on that list until its last day is over, not just until it starts, so on the day you can use it to jump straight to the event you are standing at.</p>' +
+                '<p>Events you have RSVP\'d to are listed on your <strong>My Amtgard</strong> dashboard and in the <strong>Event RSVPs</strong> card on your profile. If one is cancelled or postponed, it is marked there and you get a notification. An event stays on that list until its last day is over, not just until it starts, so on the day you can use it to jump straight to the event you are standing at.</p>' +
+                '<h3>If You Have Paid for an Event</h3>' +
+                '<p>When the organizers record your payment, you see a <strong>PAID</strong> label and what you paid for on the event page, and a <strong>PAID</strong> label beside the event on your own profile. If you paid but have not RSVP&rsquo;d, you get a notification asking you to confirm, and a <strong>Join the RSVP list</strong> button. Nobody RSVPs for you, and until you join, only officers and event staff see that you are coming. Paid and see nothing? Ask the organizers; they record payments by hand.</p>' +
                 '<h3>RSVP Counts</h3>' +
                 '<p>Each event displays a count of how many players are Going or Interested. This helps the community gauge interest and helps event organizers plan accordingly.</p>' +
                 '<h3>RSVP List (Event Managers)</h3>' +
-                '<p>People who can manage the event\'s attendance see the full list on the <strong>RSVPs</strong> tab, with a <strong>Filter by name&hellip;</strong> box, CSV export, and print. Each row shows the player, their <strong>Kingdom</strong> and <strong>Park</strong>, their <strong>Status</strong> (Going or Interested), and a <strong>Waivered?</strong> column showing whether their profile is marked as having a waiver. Follow your kingdom, park, or event policy for confirming waivers at check-in.</p>' +
+                '<p>People who can manage the event\'s attendance see the full list on the <strong>RSVPs</strong> tab, with a <strong>Filter by name&hellip;</strong> box, CSV export, and print. Each row shows the player, their <strong>Kingdom</strong> and <strong>Park</strong>, their <strong>Status</strong> (Going or Interested), a <strong>Waivered?</strong> column showing whether their profile is marked as having a waiver, and a <strong>Paid for</strong> column where you record payments (see <a href="#help/event-payments" class="orkdoc-xref" data-doc="event-payments">Event Payments &amp; Paid Tickets</a>). A <strong>BANNED</strong> label marks anyone who is banned or currently suspended: speak to the monarchy before the event. Follow your kingdom, park, or event policy for confirming waivers at check-in.</p>' +
                 '<p>The column is a hint, not a gate: the ORK does not stop anyone from signing in. At the gate, add &ldquo;check waivers&rdquo; to your checklist. A grey circle means no waiver is marked on the profile, so follow your local policy for getting one signed (see <a href="#help/waivers-dues" class="orkdoc-xref" data-doc="waivers-dues">Waivers &amp; Dues</a>).</p>' +
                 '<h3>Getting RSVPs and Counting Feast</h3>' +
-                '<p>RSVP is for the whole event only: <strong>Going</strong> or <strong>Interested</strong>, with no separate feast sign-up. To get people to RSVP, share the event link with the <strong>Share</strong> button and ask for a <strong>Going</strong> RSVP. For a feast headcount, count the <strong>Going</strong> RSVPs, then open the <strong>Feast</strong> tab&rsquo;s Dietary Summary to see what those people can eat (see <a href="#help/event-planning" class="orkdoc-xref" data-doc="event-planning">Event Planning</a>). Going does not mean eating, so if you need a firm meal count, ask people to tell you in the event description&rsquo;s instructions (for example, a form or Discord post you link under <strong>External Links</strong>) or sell a feast ticket through your own ticketing link.</p>' +
+                '<p>RSVP is for the whole event only: <strong>Going</strong> or <strong>Interested</strong>, with no separate feast sign-up. To get people to RSVP, share the event link with the <strong>Share</strong> button and ask for a <strong>Going</strong> RSVP. For a feast headcount, count the <strong>Going</strong> RSVPs, then open the <strong>Feast</strong> tab&rsquo;s Dietary Summary to see what those people can eat (see <a href="#help/event-planning" class="orkdoc-xref" data-doc="event-planning">Event Planning</a>). Going does not mean eating, so if you need a firm meal count, ask people to tell you in the event description&rsquo;s instructions (for example, a form or Discord post you link under <strong>External Links</strong>) or sell a feast ticket through your own ticketing link and record who has paid (see <a href="#help/event-payments" class="orkdoc-xref" data-doc="event-payments">Event Payments &amp; Paid Tickets</a>).</p>' +
                 '<h3>Checking In From the RSVP List</h3>' +
                 '<p>Once sign-ins are open, each RSVP row has quick check-in buttons:</p>' +
                 '<ul>' +
                 '<li><strong>Check-in as [class]</strong> &mdash; signs the player in as the class they last played, in one click</li>' +
                 '<li><strong>Check-in as...</strong> &mdash; opens a window to pick a different class</li>' +
                 '</ul>' +
-                '<p>Set the <strong>Sign-in Credits</strong> box in the column header before you start; quick check-ins use that number. Checked-in players show <strong>Checked In</strong>.</p>' +
+                '<p>Set the <strong>Sign-in Credits</strong> box in the column header before you start; quick check-ins use that number. Checked-in players show <strong>Checked In</strong>. For a busy gate, or more than one person checking in, use <a href="#help/gate-mode" class="orkdoc-xref" data-doc="gate-mode">Gate Mode</a> instead.</p>' +
                 '<h3>Recording Event Attendance</h3>' +
-                '<p>Event attendance is separate from RSVPs. People with attendance authority for the event can record who actually attended and what class they played on the <strong>Attendance</strong> tab, using the <strong>Add Attendance</strong> form (Player, Class, Credits). Sign-ins open 24 hours before the event start time; until then the page shows when they can be processed. Players can also sign themselves in with a QR code (see <a href="#help/event-signin-links" class="orkdoc-xref" data-doc="event-signin-links">Event Sign-In Links &amp; QR Codes</a>).</p>' +
+                '<p>Event attendance is separate from RSVPs. People with attendance authority for the event can record who actually attended and what class they played on the <strong>Attendance</strong> tab, using the <strong>Add Attendance</strong> form (Player, Class, Credits). Sign-ins open 24 hours before the event start time; until then the page shows when they can be processed. Each player can be signed in once per event date, whether by staff or by themselves, and nobody can be signed in to a cancelled event. Players can also sign themselves in with a QR code (see <a href="#help/event-signin-links" class="orkdoc-xref" data-doc="event-signin-links">Event Sign-In Links &amp; QR Codes</a>).</p>' +
                 '<h3>Which Date a Sign-In Gets</h3>' +
-                '<p>Every check-in on the event page &mdash; the Attendance tab form and both RSVP check-in buttons &mdash; is dated by the same rule: <strong>today</strong> while the event is running, otherwise the <strong>event\'s first day</strong>. So if you catch up on sign-ins a week after a tournament, they are still credited to the event\'s dates, not to the day you entered them.</p>' +
+                '<p>Every check-in on the event page &mdash; the Attendance tab form, both RSVP check-in buttons and Gate Mode &mdash; is dated by the same rule: <strong>today</strong> while the event is running, otherwise the <strong>event\'s first day</strong>. So if you catch up on sign-ins a week after a tournament, they are still credited to the event\'s dates, not to the day you entered them.</p>' +
                 '<p>For past events, the RSVP buttons are hidden and replaced with a static attendance count showing how many players attended.</p>' +
                 '<blockquote class="orkdoc-callout orkdoc-callout--tip"><strong>Tip:</strong> RSVPing helps event organizers estimate turnout for food, supplies, and site fees. Even an "Interested" RSVP is helpful information.</blockquote>'
             },
@@ -2701,7 +2721,7 @@ window.ORKDOC_DATA = {
               title: 'Event Planning: Schedule, Staff & Feast',
               audience: 'officer',
               since: '3.5.3',
-              related: ['event-schedule-board', 'creating-events', 'event-signin-links', 'profile-sections'],
+              related: ['event-schedule-board', 'creating-events', 'gate-mode', 'event-payments', 'event-signin-links', 'profile-sections'],
               body:'<h2>Event Planning: Schedule, Staff &amp; Feast</h2>' +
                 '<p>Every event page doubles as a planning workspace. Organizers can build the schedule, appoint staff with exactly the powers they need, and plan the feast, all on the event itself.</p>' +
                 '<h3>Building the Schedule</h3>' +
@@ -2722,8 +2742,8 @@ window.ORKDOC_DATA = {
                 '<li>Tick the powers they should have:</li>' +
                 '</ol>' +
                 '<ul>' +
-                '<li><strong>Can manage event details</strong> &mdash; edit the event\'s details, artwork, and settings, and <strong>Publish</strong> or unpublish the event (no other power controls Publish)</li>' +
-                '<li><strong>Can manage attendance</strong> &mdash; sign players in, use the RSVP check-in buttons, and generate sign-in links</li>' +
+                '<li><strong>Can manage event details</strong> &mdash; edit the event\'s details, artwork, and settings, cancel or postpone it, and <strong>Publish</strong> or unpublish the event (no other power controls Publish). It also covers the other three powers. Staff of a date that is over can still edit that date, but publishing and the artwork belong to the staff of the current one.</li>' +
+                '<li><strong>Can manage attendance</strong> &mdash; sign players in, use <a href="#help/gate-mode" class="orkdoc-xref" data-doc="gate-mode">Gate Mode</a> and the RSVP check-in buttons, record payments, register newcomers at the gate, remove RSVPs, and generate sign-in links</li>' +
                 '<li><strong>Can manage schedule</strong> &mdash; add, edit, and remove schedule items</li>' +
                 '<li><strong>Can manage feast</strong> &mdash; add, edit, and remove feast items and see the Dietary Summary</li>' +
                 '</ul>' +
@@ -2731,9 +2751,9 @@ window.ORKDOC_DATA = {
                 '<p>The powers stack, so you can appoint a feastcrat or gatecrat without making them a park officer. Someone can run the schedule and the feast but not touch attendance, exactly as you set it. A staff member who can manage the feast but not the schedule can change feast items only; other schedule items stay read-only for them.</p>' +
                 '<p><strong>Roles with no boxes ticked:</strong> a role does not need any power. Leave all four unticked and the person is simply listed on the Staff tab as a display-only role, with no extra access. That is the right choice for people such as reeves, marshals, a Troll gate crew, or a head cook, whose job happens on the field rather than in the ORK. The four powers cover only what the ORK lets someone edit, so there is no &ldquo;referee&rdquo; box.</p>' +
                 '<p><strong>Category lead for</strong> lets a staff member lead one or more schedule categories: new schedule items in those categories list that person as lead automatically. You can still remove them from any single item. Leading a category does not grant any permission by itself.</p>' +
-                '<p>The staff table shows each person\'s <strong>Role</strong>, the categories they <strong>Lead</strong>, and a check or cross under <strong>Can Manage</strong>, <strong>Attendance</strong>, <strong>Schedule</strong>, and <strong>Feast</strong>. Anyone can see who is on staff; only people who can manage the event or its attendance can add, edit, or remove staff.</p>' +
+                '<p>The staff table shows each person\'s <strong>Role</strong>, the categories they <strong>Lead</strong>, and a check or cross under <strong>Can Manage</strong>, <strong>Attendance</strong>, <strong>Schedule</strong>, and <strong>Feast</strong>. Anyone can see who is on staff; only people who can manage the event or its attendance can add, edit, or remove staff. Your staff see their roles, and the schedule items they lead, in a <strong>What I&rsquo;m Running</strong> card on their own profile (see <a href="#help/viewing-profile" class="orkdoc-xref" data-doc="viewing-profile">Viewing Your Profile</a>).</p>' +
                 '<h3>Admission Tiers and Tickets</h3>' +
-                '<p>In <strong>Edit Details</strong>, the <strong>Admission &amp; Fees</strong> section takes as many tiers as you need, each with its own price. Add a ticket link there too, and visitors get a <strong>Buy Tickets</strong> button (or your own label) right in the event\'s Fees card.</p>' +
+                '<p>In <strong>Edit Details</strong>, the <strong>Admission &amp; Fees</strong> section takes as many tiers as you need, each with its own price. Add a ticket link there too, and visitors get a <strong>Buy Tickets</strong> button (or your own label) right in the event\'s Fees card. The tiers are also the ticket types you choose from when you record a payment (see <a href="#help/event-payments" class="orkdoc-xref" data-doc="event-payments">Event Payments &amp; Paid Tickets</a>).</p>' +
                 '<h3>Planning the Feast</h3>' +
                 '<p>Feast and food are part of the schedule: a feast item is a schedule item in the <strong>Feast and Food</strong> category. Click <strong>Add Feast Item</strong> on the <strong>Feast</strong> tab and fill in the time and place along with:</p>' +
                 '<ul>' +
@@ -2744,8 +2764,10 @@ window.ORKDOC_DATA = {
                 '</ul>' +
                 '<p>Each meal appears as a card on the Feast tab, and feast items on the Schedule tab show a small scroll icon when they have a menu.</p>' +
                 '<h3>Dietary Summary</h3>' +
-                '<p><strong>Who is counted:</strong> everyone who RSVP&rsquo;d <strong>Going</strong> plus everyone who has been signed in to that date. <strong>Interested</strong> RSVPs are not counted. People in the list who have never filled in their dietary profile are included, in the count of players with no preferences set.</p>' +
+                '<p><strong>Who is counted:</strong> everyone who RSVP&rsquo;d <strong>Going</strong>, everyone with a paid ticket, and everyone who has been signed in to that date. <strong>Interested</strong> RSVPs are not counted. People in the list who have never filled in their dietary profile are included, in the count of players with no preferences set.</p>' +
                 '<p>People who can manage the feast see a <strong>Dietary Summary</strong> card on the Feast tab. It totals the dietary preferences that checked-in and RSVP\'d players have set on their profiles &mdash; <strong>Diet</strong> (such as Vegetarian, Vegan, Halal, or Kosher), <strong>Won\'t Eat</strong> (such as No Pork or No Shellfish), and <strong>Allergens</strong> split into Severe and Mild &mdash; and shows how many players have no restrictions or have not set preferences. Players who opted in to sharing their name are listed under <strong>Named Attendees (opted in)</strong>. Print the summary or download it as CSV for the kitchen.</p>' +
+                '<h3>History: Who Changed What</h3>' +
+                '<p>People who can manage the event see a <strong>History</strong> list on the <strong>Admin Tasks</strong> tab. It shows edits to the event&rsquo;s details, dates, fees, links, schedule and staff, and when it was published, cancelled or postponed. Each entry says who made the change and when, with the old and new values. Click <strong>Show older changes</strong> to go further back. When changing the dates moves the schedule along with them, the history shows the new dates but does not list each item that moved.</p>' +
                 '<blockquote class="orkdoc-callout orkdoc-callout--tip"><strong>Tip:</strong> Encourage attendees to fill in the Dietary Preferences card on their profile before the event. Their answers carry to every feast they RSVP to or sign in at.</blockquote>'
             },
             {
@@ -2798,7 +2820,7 @@ window.ORKDOC_DATA = {
               title: 'Event Sign-In Links & QR Codes',
               audience: 'officer',
               since: '3.5.3',
-              related: ['rsvp-attendance', 'park-attendance', 'how-attendance-works', 'amtgard-classes'],
+              related: ['gate-mode', 'rsvp-attendance', 'park-attendance', 'how-attendance-works', 'amtgard-classes'],
               body:'<h2>Event Sign-In Links &amp; QR Codes</h2>' +
                 '<p>Instead of typing in every player, you can let players sign themselves in by scanning a QR code. Players scan, log in, pick their class, and their credits are recorded automatically.</p>' +
                 '<blockquote class="orkdoc-callout orkdoc-callout--warning"><strong>No signal at the site?</strong> Scanning needs a phone connection for both you and the player. At a no-signal campsite, plan on a paper sign-in sheet and type it in afterward with <strong>Add Attendance</strong> on the Attendance tab. Entries typed in later are still credited to the event.</blockquote>' +
@@ -2808,7 +2830,7 @@ window.ORKDOC_DATA = {
                 '<li>Enter the <strong>Credits per sign-in</strong>. This is set per link, so you can make a 1-credit link for one day and a different one for another.</li>' +
                 '<li>Click <strong>Generate</strong>. Copy the URL with <strong>Copy</strong>, or click <strong>QR</strong> to show a <strong>Scan to Sign In</strong> code you can display or download as an image.</li>' +
                 '</ol>' +
-                '<p>An event sign-in link expires 24 hours after the event ends. Once the event has ended, new links can no longer be generated. The <strong>Active Links</strong> list in the same window shows every live link with its expiry time and credits, and lets you revoke one early.</p>' +
+                '<p>An event sign-in link expires 24 hours after the event ends, and stops working if the event is cancelled. Once the event has ended, new links can no longer be generated. The <strong>Active Links</strong> list in the same window shows every live link with its expiry time and credits, and lets you revoke one early.</p>' +
                 '<h3>Park Sign-In Links</h3>' +
                 '<p>Park officers can make the same kind of link for a park day:</p>' +
                 '<ol>' +
@@ -2841,27 +2863,113 @@ window.ORKDOC_DATA = {
                 '</ul>' +
                 '<blockquote class="orkdoc-callout orkdoc-callout--warning"><strong>Warning:</strong> Do not distribute the self-registration QR code. It is designed for in-person registration only &mdash; show it on your own screen rather than posting it.</blockquote>' +
                 '<h3>Newcomers With No Account at an Event</h3>' +
-                '<p>The self-registration code is made from a <strong>park&rsquo;s</strong> Players tab, and only people with officer authority over that park can make it. It is not on the event page, and event Staff powers do not include it. If you expect newcomers at your event, ask a park officer to bring a phone or tablet and show the code at the gate. Otherwise a park officer can add the newcomer with <strong>Create Player</strong> (the button on the park&rsquo;s Players tab; some older text calls it Add Player, but the button reads <strong>Create Player</strong>).</p>' +
-                '<p><strong>What to promise a newcomer:</strong> the self-registration check-in is a <em>park</em> check-in for today (a Color credit); it is not credited to your event. The event credit comes from the event itself: once the newcomer has an account, they scan your event&rsquo;s sign-in QR like anyone else, or you or your gate staff add them with <strong>Add Attendance</strong> on the Attendance tab. So tell newcomers: register first, then scan the event QR.</p>' +
+                '<p>Use <a href="#help/gate-mode" class="orkdoc-xref" data-doc="gate-mode">Gate Mode</a>: click <strong>New player</strong>, choose the park they are joining, and let them scan the code with their own phone. Anyone who can take the event&rsquo;s attendance can do this, with no park officer needed. When they finish, they appear on your screen to be checked in, and that check-in gives them their first credit, at your event.</p>' +
+                '<p><strong>Do not use the park&rsquo;s own Self Registration code for this</strong> unless you have to. That one is made from a park&rsquo;s Players tab by an officer of the park, and it gives the newcomer a <strong>park</strong> credit for today, not a credit for your event; you would still need to check them in to the event. If a newcomer has no phone, a park officer can add them with <strong>Create Player</strong> on the park&rsquo;s Players tab, and you then check them in as usual.</p>' +
                 '<h3>Gate Day Walkthrough (Phone)</h3>' +
+                '<p>These steps are for letting players sign themselves in. To check people in yourself, take payments or watch for missing waivers, use <a href="#help/gate-mode" class="orkdoc-xref" data-doc="gate-mode">Gate Mode</a>. You can do both at once: Gate Mode shows people who scanned the code as <strong>Here</strong>.</p>' +
                 '<ol>' +
                 '<li><strong>Before the event</strong> &mdash; the <strong>Sign-In Link</strong> button only works once sign-ins are open (24 hours before the start) and the server will refuse an earlier request. You cannot make or print the QR code weeks ahead. Plan to generate it the morning of, or the night before, from a phone or laptop on the event page.</li>' +
                 '<li><strong>At the gate</strong> &mdash; open the event, then the <strong>Attendance</strong> tab, click <strong>Sign-In Link</strong>, enter the credits, click <strong>Generate</strong>, then <strong>QR</strong>. Hold the phone up, or download the QR image and print it or show it on a second device.</li>' +
                 '<li><strong>Players scan</strong> &mdash; they log in, pick a class, and are signed in. Each player can sign in once per event date (see below).</li>' +
-                '<li><strong>If there is no signal</strong> &mdash; the QR code and the player&rsquo;s sign-in both need a connection, so a dead spot defeats self sign-in. Fall back to typing names: on the <strong>Attendance</strong> tab use <strong>Add Attendance</strong> (Player, Class, Credits), or use the check-in buttons on the <strong>RSVPs</strong> tab. Both need a connection for you too, so you can also keep a paper list and enter it when you are back in range; entries are still credited to the event&rsquo;s dates (see <a href="#help/rsvp-attendance" class="orkdoc-xref" data-doc="rsvp-attendance">RSVP &amp; Event Attendance</a>). Download the QR image and the RSVP list (CSV or print) beforehand so you have them offline.</li>' +
+                '<li><strong>If there is no signal</strong> &mdash; the QR code and the player&rsquo;s sign-in both need a connection, so a dead spot defeats self sign-in. Fall back to checking people in yourself: use Gate Mode, or on the <strong>Attendance</strong> tab use <strong>Add Attendance</strong> (Player, Class, Credits), or use the check-in buttons on the <strong>RSVPs</strong> tab. All of these need a connection for you too, so you can also keep a paper list and enter it when you are back in range; entries are still credited to the event&rsquo;s dates (see <a href="#help/rsvp-attendance" class="orkdoc-xref" data-doc="rsvp-attendance">RSVP &amp; Event Attendance</a>). Download the QR image and the RSVP list (CSV or print) beforehand so you have them offline.</li>' +
                 '</ol>' +
                 '<h3>Multi-Day Events and Credits</h3>' +
                 '<p>A sign-in link belongs to the event date (occurrence) you made it from, and a player can sign in <strong>once</strong> per occurrence; a second scan only lets them change their class. A link also lasts until 24 hours after the event ends. The credits you enter (up to 10) are what each sign-in earns, so for a two-day campout set the number you want the whole weekend to be worth, for example 2 for two days, or make one occurrence per day if you want separate daily credits. <strong>How sign-ins are dated:</strong> a QR or link sign-in is dated to the start date of the occurrence the link was made from, whatever day the player actually scans. A check-in typed by staff (Add Attendance or the RSVP check-in buttons) is dated to today while the event is running, otherwise to the event&rsquo;s first day (see <a href="#help/rsvp-attendance" class="orkdoc-xref" data-doc="rsvp-attendance">RSVP &amp; Event Attendance</a>). For a one-occurrence two-day campout the two rules can put the same person on different dates, but each person is still credited once per occurrence and the credit amount is the same. If you want each day to stand on its own date, make one occurrence per day. Credits are counted toward class levels like any other attendance (see <a href="#help/amtgard-classes" class="orkdoc-xref" data-doc="amtgard-classes">Amtgard Classes</a>). Check your kingdom&rsquo;s rules for how many credits an event day is worth.</p>' +
                 '<h3>Gate Staff and Phones</h3>' +
-                '<p>The sign-in page and event page are web pages that open in a phone browser. Gate staff need their own ORK accounts, and you add them under <strong>Staff</strong> with <strong>Can manage attendance</strong> ticked (see <a href="#help/event-planning" class="orkdoc-xref" data-doc="event-planning">Event Planning: Schedule, Staff &amp; Feast</a>). With that power they can generate sign-in links, add attendance, use the RSVP check-in buttons, and see the RSVPs tab. Staff without it see the event like any player.</p>' +
+                '<p>The sign-in page and event page are web pages that open in a phone browser. Gate staff need their own ORK accounts, and you add them under <strong>Staff</strong> with <strong>Can manage attendance</strong> ticked (see <a href="#help/event-planning" class="orkdoc-xref" data-doc="event-planning">Event Planning: Schedule, Staff &amp; Feast</a>). With that power they can use <a href="#help/gate-mode" class="orkdoc-xref" data-doc="gate-mode">Gate Mode</a>, generate sign-in links, add attendance, record payments, use the RSVP check-in buttons, and see the RSVPs tab. Staff without it see the event like any player.</p>' +
                 '<h3>Reviewing and Fixing Sign-Ins</h3>' +
                 '<p>Self sign-ins land in the same <strong>Attendance</strong> tab list as anyone you type in, so you can watch the count there and confirm it against the <strong>Attendance Report</strong>. If someone picked the wrong class, people who can manage the event&rsquo;s attendance can use the edit button on that row (tooltip <strong>Edit class &amp; credits</strong>) to open <strong>Edit Attendance</strong> and change the <strong>Class</strong>, <strong>Credits</strong>, or <strong>Online?</strong>. The player can also reopen their own link and change their class.</p>'
+            },
+            {
+              id: 'gate-mode',
+              officer: true,
+              title: 'Gate Mode',
+              audience: 'officer',
+              since: '3.5.9',
+              related: ['event-payments', 'event-signin-links', 'rsvp-attendance', 'event-planning', 'running-first-event'],
+              body: '<h2>Gate Mode</h2>' +
+                '<p>Gate Mode is one screen for the people working an event&rsquo;s gate or troll booth. Find a player, see at a glance whether anything needs attention (waiver, ban, payment), record what they paid, and check them in. It works on a phone, a tablet or a laptop, and several people can use it at once.</p>' +
+                '<h3>Who Can Use It</h3>' +
+                '<p>Anyone who can take the event&rsquo;s attendance: officers with create access over the event, and event staff with <strong>Can manage attendance</strong> or <strong>Can manage event details</strong> ticked (see <a href="#help/event-planning" class="orkdoc-xref" data-doc="event-planning">Event Planning: Schedule, Staff &amp; Feast</a>). Each person signs in with their own ORK account, so every check-in and payment shows who recorded it.</p>' +
+                '<h3>Opening It</h3>' +
+                '<p>Open the event page and click <strong>Gate Mode</strong>. The button is on the <strong>Attendance</strong> and <strong>RSVPs</strong> tabs, and also at the top of the page from 24 hours before the start until the last day is over. <strong>Back</strong> returns you to the event page.</p>' +
+                '<p>You can open Gate Mode from those tabs earlier to record payments made in advance. Check-in itself opens 24 hours before the event starts, and a message at the top says when.</p>' +
+                '<h3>Reading the Screen</h3>' +
+                '<ul>' +
+                '<li><strong>Here</strong> &mdash; how many people are checked in.</li>' +
+                '<li><strong>Expected</strong> &mdash; people not here yet who RSVP&rsquo;d Going, hold a paid ticket, or have just registered at the gate. Interested RSVPs are not counted.</li>' +
+                '<li><strong>Recorded</strong> &mdash; the total of the payments recorded, leaving out voided ones.</li>' +
+                '<li><strong>Not here yet</strong>, <strong>Here</strong> and <strong>Everyone</strong> &mdash; choose who the <strong>Arrivals</strong> list shows.</li>' +
+                '</ul>' +
+                '<p>Small tags mark people who are <strong>Banned</strong>, a <strong>New player</strong>, have <strong>No waiver</strong>, have <strong>Paid</strong> (or <strong>Paid, no RSVP</strong>), are only <strong>Interested</strong>, or are already <strong>Here</strong>.</p>' +
+                '<h3>Checking Someone In</h3>' +
+                '<ol>' +
+                '<li>Tap their name in the list, or type at least two letters in <strong>Find anyone by name</strong>. The search covers every player in the ORK, not just the RSVP list, starting with the host park, then the kingdom, then everyone else. Inactive players are included, and checking one in makes them active again.</li>' +
+                '<li>Read the colored band at the top of their card: <strong>Good to go</strong>; <strong>Check: waiver</strong>, <strong>Check: payment</strong> or both; <strong>Already here</strong>; or <strong>Stop: banned</strong>. &ldquo;Payment&rdquo; appears only when the event has admission fees set up and nothing is recorded for that player.</li>' +
+                '<li>If they are paying now, record it (see <a href="#help/event-payments" class="orkdoc-xref" data-doc="event-payments">Event Payments &amp; Paid Tickets</a>).</li>' +
+                '<li>Check the <strong>Class</strong>, which is filled in with the class they last played, and the <strong>Credits</strong>, which start at 1 for each person.</li>' +
+                '<li>Click <strong>Check in</strong>. The card closes, ready for the next person.</li>' +
+                '</ol>' +
+                '<p>Made a mistake? Click <strong>Undo</strong> in the message that appears for ten seconds, or open their card again and click <strong>Undo check-in</strong>.</p>' +
+                '<p>The waiver and payment warnings are reminders. They do not stop you checking someone in, so follow your event&rsquo;s own policy. Check-ins are dated by the same rule as the rest of the event page (see <a href="#help/rsvp-attendance" class="orkdoc-xref" data-doc="rsvp-attendance">RSVP &amp; Event Attendance</a>), and a player can be checked in only once per event date, even if they also scan the sign-in QR code.</p>' +
+                '<h3>Banned Players</h3>' +
+                '<p>A player who is banned or currently suspended is shown in red with the words <strong>Contact a member of the monarchy immediately</strong>. When the suspension has an end date, the card shows it.</p>' +
+                '<blockquote class="orkdoc-callout orkdoc-callout--warning"><strong>Do not let them in without the monarchy&rsquo;s say.</strong> The check-in button takes a second tap (<strong>Banned. Tap again if the monarchy agreed</strong>), so that it cannot happen by accident. Tap it again only once a member of the monarchy has said yes.</blockquote>' +
+                '<h3>Newcomers With No ORK Account</h3>' +
+                '<ol>' +
+                '<li>Search for them first, in case they already have a record.</li>' +
+                '<li>Click <strong>New player</strong>, choose the <strong>Park they are joining</strong> (the host park is listed first, then the other parks of the event&rsquo;s kingdom), and click <strong>Show the code</strong>.</li>' +
+                '<li>They scan the code with their own phone and create their account. If they cannot scan it, use <strong>Copy the link instead</strong>.</li>' +
+                '<li>They see a welcome page to show you, and a message on your screen says they have just registered. Click <strong>Open</strong> and check them in.</li>' +
+                '</ol>' +
+                '<p>Each code works for one person and for 15 minutes; click <strong>Another new player</strong> for the next one. Someone who registers this way gets their first credit when you check them in to the event, not before. The class starts as <strong>Color</strong> for them, and you can change it.</p>' +
+                '<h3>Several People at Once</h3>' +
+                '<p>Every device at the gate updates every few seconds, so two people can work two lines. The chip beside the event name reads <strong>Live</strong> when all is well. <strong>No connection</strong> means your screen may be out of date: nothing counts as recorded until the screen says so. If a request fails, try it again; the same payment sent twice is recorded once.</p>' +
+                '<blockquote class="orkdoc-callout orkdoc-callout--warning"><strong>Gate Mode needs a connection.</strong> It does not work offline. If your site has no signal, keep a paper list and enter it later; check-ins entered after the event are still credited to its dates. Print the RSVP list beforehand so that you have it with you.</blockquote>' +
+                '<h3>Cancelled Events, Past Events and Legends</h3>' +
+                '<ul>' +
+                '<li>When an event is cancelled, check-in closes, but payments can still be recorded or voided.</li>' +
+                '<li>After the event is over, you can still check in people you missed and correct payments, but you cannot register new players.</li>' +
+                '<li>Legends (In Memoriam) cannot be checked in or have payments recorded.</li>' +
+                '</ul>'
+            },
+            {
+              id: 'event-payments',
+              officer: true,
+              title: 'Event Payments & Paid Tickets',
+              audience: 'officer',
+              since: '3.5.9',
+              related: ['gate-mode', 'rsvp-attendance', 'creating-events', 'event-planning'],
+              body: '<h2>Event Payments &amp; Paid Tickets</h2>' +
+                '<p>Officers and event staff can keep a log of who has paid for an event, what they paid for, how much, and how. You can add to it at the gate or weeks ahead, as pre-registrations come in.</p>' +
+                '<blockquote class="orkdoc-callout orkdoc-callout--note"><strong>The ORK does not take payment.</strong> It only records money you collected yourself, in cash or through your own payment service. Nothing is charged or refunded here.</blockquote>' +
+                '<h3>Who Can See and Record Payments</h3>' +
+                '<p>The people who can take the event&rsquo;s attendance: officers with create access over the event, and event staff with <strong>Can manage attendance</strong> or <strong>Can manage event details</strong> ticked. A player sees that they hold a ticket themselves, but other players are not shown who has paid.</p>' +
+                '<h3>Before You Start: Ticket Types</h3>' +
+                '<p>The ticket types come from the <strong>Admission &amp; Fees</strong> section of <strong>Edit Details</strong> (see <a href="#help/creating-events" class="orkdoc-xref" data-doc="creating-events">Creating Events</a>). Add your tiers there first, such as Adult, Child or Feast, so that staff can pick one with its price filled in. For anything else, use <strong>Something else</strong> and type what it was for and the amount.</p>' +
+                '<h3>Recording a Payment Ahead of Time</h3>' +
+                '<ol>' +
+                '<li>Open the <strong>RSVPs</strong> tab. For someone on the list, click <strong>Mark paid</strong> in the <strong>Paid for</strong> column. For someone who has not RSVP&rsquo;d, click <strong>Add Paid Ticket</strong> and search for them by name.</li>' +
+                '<li>Use <strong>+</strong> and <strong>&minus;</strong> to set how many of each ticket they bought. Change the amount if they paid a different price; the box is the price of <strong>each</strong> ticket.</li>' +
+                '<li>Choose <strong>How did they pay?</strong>: Cash, Card, Online or Other. Online is selected to begin with.</li>' +
+                '<li>Check the total on the button, then click it to record the payment.</li>' +
+                '</ol>' +
+                '<p>The <strong>Paid for</strong> column then lists their tickets, and the button reads <strong>Edit</strong>.</p>' +
+                '<h3>Recording a Payment at the Gate</h3>' +
+                '<p>In <a href="#help/gate-mode" class="orkdoc-xref" data-doc="gate-mode">Gate Mode</a>, open the player&rsquo;s card and tap a ticket type. Tap it again to add another; after five it goes back to none. Adjust the amount if you need to, choose Cash, Card, Online or Other (your last choice stays selected), and click the <strong>Record</strong> button, which shows the total.</p>' +
+                '<h3>Someone Who Paid but Has Not RSVP&rsquo;d</h3>' +
+                '<p>Recording a payment never RSVPs for the player. They are listed under <strong>Paid, no RSVP</strong> on the RSVPs tab, which only officers and event staff see, and are not part of the public RSVP counts. The player gets a notification and a <strong>Join the RSVP list</strong> button on the event page and on their own profile. They are counted in the feast <strong>Dietary Summary</strong>, and are told if the event is cancelled or postponed.</p>' +
+                '<h3>Fixing a Mistake</h3>' +
+                '<p>Click <strong>Void</strong> beside the payment, either on the player&rsquo;s card or in the log. A voided payment no longer counts, but stays in the log crossed out with the name of the person who voided it. Click <strong>Restore</strong> to bring it back. A payment cannot be edited, so to correct an amount or method, void it and record it again.</p>' +
+                '<blockquote class="orkdoc-callout orkdoc-callout--note"><strong>Payments are never deleted.</strong> An event date with any payment in its log, even a voided one, cannot be deleted. Cancel it instead.</blockquote>' +
+                '<h3>Totals and the Log</h3>' +
+                '<p>In Gate Mode, open the <strong>Payments</strong> tab for totals by ticket type and by method, and for the full log with the time and the name of whoever recorded each payment. <strong>Download the log (CSV)</strong> saves it for your treasurer, including voided payments, which are marked in the last column. Leave those out when you add up the file. The CSV export on the RSVPs tab also has a <strong>Paid for</strong> column, without amounts.</p>'
             },
             {
               id: 'running-first-event',
               title: 'Running Your First Event: Start to Finish',
               audience: 'player',
-              related: ['creating-events', 'event-planning', 'event-schedule-board', 'rsvp-attendance', 'event-signin-links', 'events-overview', 'kingdom-events', 'weather', 'creating-tournament'],
+              related: ['creating-events', 'event-planning', 'event-schedule-board', 'rsvp-attendance', 'event-signin-links', 'gate-mode', 'event-payments', 'events-overview', 'kingdom-events', 'weather', 'creating-tournament'],
               body:'<h2>Running Your First Event: Start to Finish</h2>' +
                 '<p>This is the whole job in the order you will do it. Each step links to the article with the details. You can build everything at a laptop; the event page also opens in a phone browser, so your gate staff can use it on the day. This guide is written for the person running the event (the autocrat), who may not be an officer. Each step says whether you can do it yourself with staff powers or need an officer.</p>' +
                 '<h3>1. Get Set Up</h3>' +
@@ -2875,20 +2983,22 @@ window.ORKDOC_DATA = {
                 '<h3>5. Schedule and Feast</h3>' +
                 '<p>Build the day on the <strong>Schedule</strong> tab (the <a href="#help/event-schedule-board" class="orkdoc-xref" data-doc="event-schedule-board">Board</a> lets you type items quickly) and add meals on the <strong>Feast</strong> tab. <strong>Do it yourself</strong> with the schedule and feast powers.</p>' +
                 '<h3>6. RSVPs and Headcount</h3>' +
-                '<p>Share the event link (<strong>Share</strong> button) and ask people to RSVP. Use the <strong>RSVPs</strong> tab and the feast <strong>Dietary Summary</strong> for numbers (see <a href="#help/rsvp-attendance" class="orkdoc-xref" data-doc="rsvp-attendance">RSVP &amp; Event Attendance</a>).</p>' +
+                '<p>Share the event link (<strong>Share</strong> button) and ask people to RSVP. Use the <strong>RSVPs</strong> tab and the feast <strong>Dietary Summary</strong> for numbers (see <a href="#help/rsvp-attendance" class="orkdoc-xref" data-doc="rsvp-attendance">RSVP &amp; Event Attendance</a>). If people pay ahead, mark them paid on the same tab as the money comes in (see <a href="#help/event-payments" class="orkdoc-xref" data-doc="event-payments">Event Payments &amp; Paid Tickets</a>).</p>' +
                 '<h3>7. The Gate</h3>' +
-                '<p>Within 24 hours of the start, make the sign-in link and QR code, and check waivers per your local policy (see <a href="#help/event-signin-links" class="orkdoc-xref" data-doc="event-signin-links">Event Sign-In Links &amp; QR Codes</a>).</p>' +
+                '<p>Within 24 hours of the start, open <a href="#help/gate-mode" class="orkdoc-xref" data-doc="gate-mode">Gate Mode</a> from the event page. It is one screen for finding players, seeing who has no waiver or has not paid, recording payments, registering newcomers and checking people in. If you would rather have players sign themselves in, make a sign-in link and QR code (see <a href="#help/event-signin-links" class="orkdoc-xref" data-doc="event-signin-links">Event Sign-In Links &amp; QR Codes</a>). You can use both.</p>' +
                 '<p>Gate staff need their own ORK accounts and the <strong>Can manage attendance</strong> power. <strong>Do it yourself</strong> with that power.</p>' +
                 '<h3>8. The Day After: Close-Out Checklist</h3>' +
                 '<ol>' +
                 '<li>Open the <strong>Attendance</strong> tab and add anyone who missed the scan (<strong>Add Attendance</strong>: Player, Class, Credits). Late entries are credited to the event&rsquo;s dates.</li>' +
                 '<li>Fix wrong classes or credits with the edit button on a row, including staff who should get credit.</li>' +
                 '<li>Click <strong>Attendance Report</strong> to review who was credited.</li>' +
+                '<li>If you recorded payments, open Gate Mode, choose the <strong>Payments</strong> tab and download the log for your treasurer.</li>' +
                 '<li>Revoke any sign-in links still live, if you want sign-ins closed now. They expire on their own 24 hours after the event ends, so this is optional. Revoke at once if the QR was posted publicly (a link only works for someone who is logged in and picks a class, but anyone with the link could sign in from home), or if you want attendance closed before the 24 hours run out.</li>' +
                 '<li>There is nothing else to publish or close; credits are recorded as each sign-in is saved. Tell your park or kingdom officers when it is done if they keep their own attendance records.</li>' +
                 '</ol>' +
                 '<h3>Also Consider</h3>' +
                 '<ul>' +
+                '<li><strong>If it has to be called off.</strong> Do not delete the event or hide it as a draft. Use <strong>Cancel or Postpone</strong> on the <strong>Admin Tasks</strong> tab, so that everyone who RSVP&rsquo;d or paid is notified (see <a href="#help/creating-events" class="orkdoc-xref" data-doc="creating-events">Creating Events</a>).</li>' +
                 '<li><strong>The kingdom calendar.</strong> A park event also shows in the kingdom&rsquo;s Events tab and calendar view, and people can subscribe to the kingdom calendar in their own calendar app (see <a href="#help/kingdom-events" class="orkdoc-xref" data-doc="kingdom-events">Kingdom Events &amp; Calendar</a>). Nothing extra to do.</li>' +
                 '<li><strong>A tournament.</strong> The tournament tools are limited right now: there is no Tournaments button on event pages and the setup pages cannot yet run matches or record results. A tournament is not part of the event job in the ORK today; plan it on paper or in your own tools (see <a href="#help/creating-tournament" class="orkdoc-xref" data-doc="creating-tournament">Creating a Tournament</a>).</li>' +
                 '<li><strong>Weather and lightning.</strong> Check the forecast for the event and agree who calls a hold before the first match (see <a href="#help/weather" class="orkdoc-xref" data-doc="weather">Weather Forecasts &amp; Safety</a>, including its lightning section).</li>' +
@@ -4635,6 +4745,7 @@ window.ORKDOC_DATA = {
                 '<li>Award edits and award recommendation actions</li>' +
                 '<li>Permission (authorization) grants and revocations</li>' +
                 '<li>Waiver changes</li>' +
+                '<li>Event edits: details, dates, fees, schedule, staff, publishing, and cancelling or postponing</li>' +
                 '</ul>' +
                 '<h3>Filtering the Log</h3>' +
                 '<p>The viewer opens to the last seven days by default. You can narrow the results using these filters:</p>' +
@@ -4680,7 +4791,7 @@ window.ORKDOC_DATA = {
                 '<li>Read the &ldquo;What will happen&rdquo; list, check both names once more, then click <strong>Merge Players</strong>.</li>' +
                 '</ol>' +
                 '<h3>What Moves and What Is Lost</h3>' +
-                '<p>These move from the removed player to the kept player: attendance, awards and award history, officer roles, authorizations, unit memberships, dues, notes, award recommendations, and event RSVPs. Attendance on a date the kept player already has is dropped rather than duplicated.</p>' +
+                '<p>These move from the removed player to the kept player: attendance, awards and award history, officer roles, authorizations, unit memberships, dues, notes, award recommendations, event RSVPs, and event payments. Attendance on a date the kept player already has is dropped rather than duplicated.</p>' +
                 '<p>These are <em>not</em> carried over, and are deleted with the removed account: its login details, its linked Amtgard sign-in, and its profile design (colors, About text, and similar). The kept player keeps their own login and profile exactly as they were. If the removed profile held something the player wants, copy it across before you merge.</p>' +
                 '<blockquote class="orkdoc-callout orkdoc-callout--warning"><strong>Warning:</strong> Merging is permanent and cannot be reversed. There is no un-merge. Verify both accounts carefully before proceeding &mdash; confirm with the player or their park that they are genuinely the same person, and that you have <strong>Player to Keep</strong> and <strong>Player to Remove</strong> the right way around.</blockquote>' +
                 '<blockquote class="orkdoc-callout orkdoc-callout--tip"><strong>Tip:</strong> If two <em>different</em> people were merged by mistake, stop and contact an ORK Administrator immediately without making further changes. Do not try to repair it by editing records &mdash; the Audit Log keeps a snapshot of both players from before the merge to work from.</blockquote>' +
@@ -4875,7 +4986,11 @@ window.ORKDOC_TASKS = [
     {label: 'Add a Test Manager', article: 'qualtests-setup', audience: 'officer'},
     {label: 'Import test questions in bulk', article: 'qualtests-questions', audience: 'officer'},
     {label: 'See who has passed the Reeve\'s Test', article: 'qualtests-results', audience: 'officer'},
-    {label: 'Check players in at the gate with a QR code', article: 'event-signin-links', audience: 'officer'},
+    {label: 'Let players sign in at the gate with a QR code', article: 'event-signin-links', audience: 'officer'},
+    {label: 'Check people in at an event gate', article: 'gate-mode', audience: 'officer'},
+    {label: 'Register a newcomer at an event', article: 'gate-mode', audience: 'officer'},
+    {label: 'Record who has paid for an event', article: 'event-payments', audience: 'officer'},
+    {label: 'Cancel or postpone an event', article: 'creating-events', audience: 'officer'},
     {label: 'Running your first event, start to finish', article: 'running-first-event', audience: 'officer'},
     {label: 'Add a member to my unit or hand it to someone else', article: 'managing-units', audience: 'officer'},
     {label: 'Export a report to a spreadsheet', article: 'reports-overview', audience: 'officer'},
