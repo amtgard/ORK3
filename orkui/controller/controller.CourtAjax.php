@@ -372,8 +372,9 @@ class Controller_CourtAjax extends Controller
             $this->jsonOut(['status' => 1, 'error' => 'Award required.']);
         }
 
-        // The lib enforces object-level auth: the kingdomaward must belong to this
-        // court's own kingdom (else an officer could attach another kingdom's id),
+        // The lib enforces object-level auth: the line is saved on this court's own
+        // kingdom's award (else an officer could attach another kingdom's id; a rec
+        // from another kingdom is moved to this kingdom's row of the same award),
         // and a recommendation must be about this recipient and, when Monarchy
         // Only, visible to this caller.
         $award = $this->Court->add_award(
@@ -395,15 +396,15 @@ class Controller_CourtAjax extends Controller
             $this->jsonOut(['status' => 1, 'error' => 'That recommendation cannot be added to this court.']);
         }
         if ($award === false) {
-            // The usual cause is not a mistake by the officer: the pending list is
-            // scoped to players in this kingdom, but a player who transferred carries
-            // their old kingdom's open recommendations with them, and those name a
-            // kingdomaward this court cannot grant. Say so, rather than leaving the
-            // officer to wonder which of their picks was wrong.
+            // Not a mistake by the officer: a player who changed kingdoms carries their
+            // old recommendations with them, and this one names an award with no single
+            // match here (a custom award, or one this kingdom does not give). Name it,
+            // so they know which of their picks it was.
+            $name = $this->Court->kingdom_award_name($kingdomaward_id);
             $this->jsonOut([
                 'status' => 1,
-                'error'  => 'That award belongs to a different kingdom, so it cannot be added to this court. '
-                          . 'This usually means the player was recommended in another kingdom before transferring here.',
+                'error'  => ($name !== '' ? '"' . $name . '"' : 'That award')
+                          . ' is from another kingdom and has no clear match here; use Add Award instead.',
             ]);
         }
 

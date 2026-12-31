@@ -153,6 +153,11 @@ class Model_Court extends Model
         return $this->_court()->addAward($court_id, $kingdom_id, $mundane_id, $kingdomaward_id, $rank, $rec_id, $pass_to_local, $notes, $public_comment, $enrich, $caller_uid);
     }
 
+    public function kingdom_award_name($kingdomaward_id)
+    {
+        return $this->_court()->kingdomAwardName($kingdomaward_id);
+    }
+
     public function can_use_rec_for_line($rec_id, $mundane_id, $caller_uid)
     {
         return $this->_court()->canUseRecForLine($rec_id, $mundane_id, $caller_uid);

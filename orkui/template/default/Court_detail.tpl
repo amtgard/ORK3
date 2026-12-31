@@ -2893,7 +2893,7 @@ $_stat_html = function ($type) use ($_track_counts) {
                             <span class="cp-rm-persona"><?= htmlspecialchars($rec['Persona']) ?></span><?php if (!empty($rec['IsLegend'])): ?> <span class="legend-pill">Legend</span><?php endif; ?>
                             <?php if (!empty($rec['ParkAbbrev'])): ?><span class="cp-rm-park"><?= htmlspecialchars($rec['ParkAbbrev']) ?></span><?php endif; ?>
                             <span class="cp-rm-sep">&middot;</span>
-                            <span class="cp-rm-award" data-tip="<?= htmlspecialchars($rec['AwardName']) ?>"><?= htmlspecialchars($rec['AwardName']) ?></span>
+                            <span class="cp-rm-award" data-tip="<?= htmlspecialchars($rec['AwardName'] . (!empty($rec['RecommendedAs']) ? ' (recommended as ' . $rec['RecommendedAs'] . ')' : '')) ?>"><?= htmlspecialchars($rec['AwardName']) ?></span>
                             <?php if ($rec['IsLadder'] && $rec['Rank'] > 0): ?><span class="cp-rm-rank">Rank <?= (int)$rec['Rank'] ?></span><?php endif; ?>
                             <?php if ($rec['DateRecommended']): ?>
                             <span class="cp-rm-sep">&middot;</span>
@@ -5975,7 +5975,9 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
                 // Say how many, not just the first reason: adding five and having two
                 // refused used to render one line of 13px red text under a 460px
                 // scroll list, which reads as "the button did nothing".
-                var msg = failed[0].d.error || 'Some awards could not be added.';
+                // Each different reason once: the refusals name the award.
+                var msg = failed.map(function(x) { return x.d.error || 'Some awards could not be added.'; })
+                    .filter(function(m, i, all) { return all.indexOf(m) === i; }).join(' ');
                 if (failed.length !== results.length) {
                     msg = failed.length + ' of ' + results.length + ' could not be added. ' + msg;
                 }

@@ -703,10 +703,13 @@ class Court
     }
 
     /**
-     * Add an award to a court. Enforces object-level authorization: the
-     * kingdomaward must belong to $kingdom_id (the court's own kingdom), else
-     * an officer could attach another kingdom's award id. Returns the assembled
-     * award payload on success, or false if the award is out of scope.
+     * Add an award to a court. Enforces object-level authorization: the line is
+     * only ever saved on a kingdomaward of $kingdom_id (the court's own kingdom),
+     * else an officer could attach another kingdom's award id. A recommendation
+     * written in another kingdom carries that kingdom's row, so when
+     * $kingdomaward_id is the one on $rec_id it is swapped for this kingdom's row of
+     * the same award (Award::kingdom_counterparts). Returns the assembled award
+     * payload on success, or false if the award is out of scope.
      *
      * $enrich = false skips the two display-only SELECTs (recipient persona +
      * award name/flags, and the originating recommendation's reason) and the
@@ -729,6 +732,11 @@ class Court
         $rec_id          = (int)$rec_id;
         $pass_to_local   = $pass_to_local ? 1 : 0;
 
+        // Loaded once: the award swap, the authorization check and the Monarchy Only
+        // state below all come from this same read.
+        $vis = Ork3::$Lib->recommendationvisibility;
+        $rec = $rec_id > 0 ? $vis->loadRec($rec_id) : null;
+
         // Object-level authorization / IDOR guard.
         $this->db->Clear();
         $chk = $this->db->DataSet(
@@ -737,13 +745,17 @@ class Court
                 AND kingdom_id = ' . $kingdom_id . ' LIMIT 1'
         );
         if (!$chk || !$chk->Next()) {
-            return false;
+            if ($rec === null || $rec['KingdomAwardId'] !== $kingdomaward_id) {
+                return false;
+            }
+            $own = Ork3::$Lib->award->kingdom_counterparts([$kingdomaward_id], $kingdom_id);
+            if (!isset($own[$kingdomaward_id])) {
+                return false;
+            }
+            $kingdomaward_id = $own[$kingdomaward_id]['KingdomAwardId'];
         }
 
-        // Object-level authorization for the recommendation itself. Loaded once:
-        // its Monarchy Only state below comes from this same read.
-        $vis = Ork3::$Lib->recommendationvisibility;
-        $rec = $rec_id > 0 ? $vis->loadRec($rec_id) : null;
+        // Object-level authorization for the recommendation itself.
         if ($rec_id > 0 && !$this->recUsableForLine($rec, $mundane_id, (int)$caller_uid)) {
             return false;
         }
@@ -2461,7 +2473,8 @@ class Court
     /**
      * True when the permanent record already carries this honor for this player.
      *
-     * Match: same recipient, same kingdomaward, the EXACT same rank, not revoked.
+     * Match: same recipient, same kingdomaward (or another kingdom's row of the same
+     * award, Award::same_award_ids), the EXACT same rank, not revoked.
      *
      * EXACT EQUALITY, NOT `rank >=` — do not "tighten" this back. `>=` is the right
      * reading for SUGGESTING ungranted awards (getUngrantedFromLastCourt), where a
@@ -2536,7 +2549,7 @@ class Court
                AND EXISTS (
                    SELECT 1 FROM ' . DB_PREFIX . 'awards oa
                     WHERE oa.mundane_id = ' . $mundane_id . '
-                      AND oa.kingdomaward_id = ' . $kingdomaward_id . '
+                      AND oa.kingdomaward_id IN (' . implode(',', Ork3::$Lib->award->same_award_ids($kingdomaward_id)) . ')
                       AND COALESCE(oa.rank, 0) = ' . $rank . '
                       AND oa.date = \'' . $this->esc($award_date) . '\'
                       AND (oa.revoked = 0 OR oa.revoked IS NULL)
@@ -2602,8 +2615,10 @@ class Court
         }
         if ($mundane_id > 0 && $kingdomaward_id > 0) {
             // Qualified: the candidate query joins recommendations, which shares
-            // these column names.
-            $clusterMatch = 'ca.mundane_id = ' . $mundane_id . ' AND ca.kingdomaward_id = ' . $kingdomaward_id;
+            // these column names. A court line always carries its own kingdom's row of
+            // the award; the recommendation granted here may carry another kingdom's.
+            $clusterMatch = 'ca.mundane_id = ' . $mundane_id
+                . ' AND ca.kingdomaward_id IN (' . implode(',', Ork3::$Lib->award->same_award_ids($kingdomaward_id)) . ')';
             if ($rank !== null) {
                 $clusterMatch .= ' AND ca.rank = ' . $rank;
             }
@@ -3650,6 +3665,8 @@ class Court
             return [];
         }
 
+        $rawRecs = $this->withCourtKingdomAwards($rawRecs, (int)$kingdom_id);
+
         // Park abbreviation lookup — recommended_awards has ParkName but not abbrev.
         $parkIds = array_unique(array_filter(array_map(fn ($r) => (int)($r['ParkId'] ?? 0), $rawRecs)));
         $parkAbbrev = [];
@@ -3720,6 +3737,7 @@ class Court
                     $out[$i]['AgeDays']           = (int)($r['AgeDays'] ?? 0);
                     $out[$i]['IsAnonymous']       = !empty($r['IsAnonymous']);
                     $out[$i]['RecommendedByName'] = $r['RecommendedByName'] ?? null;
+                    $out[$i]['RecommendedAs']     = $r['RecommendedAs'];
                 }
                 continue;
             }
@@ -3731,6 +3749,8 @@ class Court
                 'IsLegend'          => !empty($r['IsLegend']),
                 'KingdomAwardId'    => (int)$r['KingdomAwardId'],
                 'AwardName'         => $r['AwardName'],
+                // The other kingdom's name for the award, when it differs; else ''.
+                'RecommendedAs'     => $r['RecommendedAs'],
                 'IsLadder'          => (int)($r['Rank'] ?? 0) > 0,  // proxy: only used for "Rank N" suffix display
                 // Report's authoritative ladder flag: what the Add from Recs rank filter
                 // classifies on (Report::sqlRankRangePredicate's truth table).
@@ -3757,6 +3777,46 @@ class Court
             ];
         }
         return $out;
+    }
+
+    /**
+     * Put each rec on this kingdom's own row of its award, so recs written in another
+     * kingdom plan, group and display like the rest. Adds RecommendedAs: the name it
+     * was recommended under when that differs, else ''. A rec with no counterpart keeps
+     * its own row; it stays listed, and addAward() refuses it.
+     */
+    private function withCourtKingdomAwards(array $recs, int $kingdom_id): array
+    {
+        $own = Ork3::$Lib->award->kingdom_counterparts(array_column($recs, 'KingdomAwardId'), $kingdom_id);
+        foreach ($recs as &$r) {
+            $kaId  = (int)$r['KingdomAwardId'];
+            $match = $own[$kaId] ?? null;
+            $r['RecommendedAs'] = '';
+            if ($match !== null && $match['KingdomAwardId'] !== $kaId) {
+                if (strcasecmp(trim((string)$r['AwardName']), trim($match['Name'])) !== 0) {
+                    $r['RecommendedAs'] = (string)$r['AwardName'];
+                }
+                $r['KingdomAwardId'] = $match['KingdomAwardId'];
+                $r['AwardName']      = $match['Name'];
+            }
+        }
+        unset($r);
+
+        return $recs;
+    }
+
+    /** An award's name as its own kingdom writes it, or ''. */
+    public function kingdomAwardName($kingdomaward_id): string
+    {
+        $this->db->Clear();
+        $rs = $this->db->DataSet(
+            'SELECT IFNULL(NULLIF(ka.name, \'\'), a.name) AS award_name
+               FROM ' . DB_PREFIX . 'kingdomaward ka
+               LEFT JOIN ' . DB_PREFIX . 'award a ON a.award_id = ka.award_id
+              WHERE ka.kingdomaward_id = ' . (int)$kingdomaward_id . ' LIMIT 1'
+        );
+
+        return $rs && $rs->Next() ? (string)$rs->award_name : '';
     }
 
     /**
@@ -3895,6 +3955,8 @@ class Court
         if ($rawRecs === []) {
             return [];
         }
+
+        $rawRecs = $this->withCourtKingdomAwards($rawRecs, $kingdom_id);
 
         $kingdomRows = [];
         $this->db->Clear();
