@@ -1438,7 +1438,7 @@ window.ORKDOC_DATA = {
               related: ['events-overview', 'creating-events', 'rsvp-attendance', 'park-schedule'],
               title: 'Kingdom Events & Calendar',
               body: '<h2>Kingdom Events &amp; Calendar</h2>' +
-                '<p>The <strong>Events</strong> tab shows all upcoming events across the kingdom, including both kingdom-level events and park-level events.</p>' +
+                '<p>The <strong>Events</strong> tab shows all upcoming events across the kingdom, including both kingdom-level events and park-level events, plus events other kingdoms host that your officers have chosen to share.</p>' +
                 '<h3>Views</h3>' +
                 '<p>You can switch between three views using the toolbar buttons:</p>' +
                 '<ul>' +
@@ -1450,6 +1450,15 @@ window.ORKDOC_DATA = {
                 '<p>Click an event on the calendar to open a quick-look popup without leaving the page. It shows the event\'s heraldry, dates, time, host park, and description, with RSVP buttons. Click <strong>See Full Details</strong> to open the event page, or <strong>Close</strong> to keep browsing.</p>' +
                 '<h3>Royal Attendance</h3>' +
                 '<p>A crown icon next to an event means the Kingdom Monarch or Regent has RSVP\'d &mdash; hover it to see <strong>Kingdom Monarch in Attendance</strong> or <strong>Kingdom Regent in Attendance</strong>.</p>' +
+                '<h3>Events Shared From Other Kingdoms</h3>' +
+                '<p>When several kingdoms take part in an event, it still belongs to one of them. Officers of the other kingdoms can show it on their own Events tab. In the list it carries a <strong>Shared</strong> pill with the name of the kingdom hosting it, and clicking it opens the host&rsquo;s event page as usual. Shared events appear in the list view only, not in the calendar view, the map, or the calendar subscription.</p>' +
+                '<p>To share an event with your kingdom, you need edit access to your kingdom; park officers cannot do it. The event must be published.</p>' +
+                '<ol>' +
+                '<li>Open the event&rsquo;s page and click <strong>Share with My Kingdom</strong> at the top. If you have access to more than one kingdom, the button reads <strong>Share with my kingdom(s)</strong> and opens a list to tick.</li>' +
+                '<li>The button turns green and reads <strong>Shared with</strong> your kingdom.</li>' +
+                '<li>To stop, click it again. It reads <strong>Stop Sharing?</strong> when you point at it.</li>' +
+                '</ol>' +
+                '<p>Sharing only changes where the event is listed. The host kingdom still owns the event, and RSVPs, sign-ins, credits and reports work exactly as before. People who can manage the event see a <strong>Shared with:</strong> list on its page. Officers of the host kingdom can click the &times; beside any kingdom there to remove it.</p>' +
                 '<h3>Filters</h3>' +
                 '<p>Use the <strong>Show</strong> filter buttons to control which events appear:</p>' +
                 '<ul>' +
@@ -2513,6 +2522,7 @@ window.ORKDOC_DATA = {
                 '<p>A published event&rsquo;s schedule can be shown on a kingdom or park website. A small embed widget reads the event&rsquo;s public schedule and links back to the full event page. Drafts never appear. The web steward adds a <code>div</code> with class <code>ork-schedule</code> and a <code>data-event</code> number (the event id), optionally a <code>data-detail</code> number for one specific date, and loads the ORK&rsquo;s <code>ork-schedule.js</code> script. Without a date it shows the next upcoming one. Ask your web steward; the ORK has no button that writes this code for you.</p>' +
                 '<h3>Sharing an Event</h3>' +
                 '<p>On an event\'s detail page, click the <strong>Share</strong> button to copy a direct link to the event to your clipboard. You can then paste it into a message, email, or social media post so others can find the event quickly.</p>' +
+                '<p>Kingdom officers can also show another kingdom&rsquo;s event on their own kingdom&rsquo;s Events tab with <strong>Share with My Kingdom</strong>. See <a href="#help/kingdom-events" class="orkdoc-xref" data-doc="kingdom-events">Kingdom Events &amp; Calendar</a>.</p>' +
                 '<blockquote class="orkdoc-callout orkdoc-callout--tip"><strong>Tip:</strong> Check your kingdom\'s event listings regularly to stay up to date on upcoming gatherings in your area.</blockquote>'
             },
             {
@@ -4768,6 +4778,7 @@ window.ORKDOC_TASKS = [
     {label: 'See which recommendations were seconded recently', article: 'award-specialty-reports', audience: 'officer'},
     {label: 'Print scrolls for a court or event', article: 'officer-scroll-printing', audience: 'officer'},
     {label: 'Create an event', article: 'creating-events', audience: 'officer'},
+    {label: 'Show another kingdom\'s event on my kingdom page', article: 'kingdom-events', audience: 'officer'},
     {label: 'Build an event schedule', article: 'event-schedule-board', audience: 'officer'},
     {label: 'Run a tournament', article: 'creating-tournament', audience: 'officer'},
     {label: 'Build a survey', article: 'surveys-building', audience: 'officer'},
