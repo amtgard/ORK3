@@ -1093,6 +1093,7 @@ class AwardExplorer extends Ork3
             case 'Man-At-Arms':
             case 'Page':
             case 'Lords-Page':
+            case 'Apprentice':
                 return 'Associate Titles';
         }
         if ($name === 'Apprentice') {

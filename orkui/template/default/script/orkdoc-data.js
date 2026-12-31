@@ -140,7 +140,7 @@ window.ORKDOC_DATA = {
                 '<li><strong>Class</strong> &mdash; The role you play on the field, such as Warrior, Wizard, or Peasant (see <a href="#help/amtgard-classes" class="orkdoc-xref" data-doc="amtgard-classes">Amtgard Classes</a>).</li>' +
                 '<li><strong>Credit</strong> &mdash; One credit is earned in a class per day of attendance. Credits add up to class levels. <strong>Bonus credits</strong> are credits granted for something other than attendance, and they count toward levels too (see <a href="#help/bonus-credits" class="orkdoc-xref" data-doc="bonus-credits">Bonus Credits</a>).</li>' +
                 '<li><strong>Class level</strong> &mdash; Your level in a class, from 1st to 6th, based on how many credits you have in it.</li>' +
-                '<li><strong>Paragon</strong> &mdash; An award for a player who consistently models their class; it is granted by officers, not automatic.</li>' +
+                '<li><strong>Paragon</strong> &mdash; An award for a player who consistently models their class; it is granted by officers, not automatic. A Paragon can take an <strong>Apprentice</strong>.</li>' +
                 '</ul>' +
                 '<h3>Awards and Honors</h3>' +
                 '<ul>' +
@@ -150,6 +150,7 @@ window.ORKDOC_DATA = {
                 '<li><strong>Knighthood</strong> &mdash; A title that follows a masterhood in the matching area. There are five orders of Knighthood.</li>' +
                 '<li><strong>Title</strong> &mdash; An award that carries nobility or special status, shown prominently on your profile.</li>' +
                 '<li><strong>Peerage</strong> &mdash; The ranks of nobility among titles, such as Lord/Lady, Baron/Baroness, Duke/Duchess, and the Knighthoods.</li>' +
+                '<li><strong>Beltline (peers and associates)</strong> &mdash; Who took whom. Your <strong>peer</strong> is the person who took you as their Squire, Person-at-Arms (also Man-at-Arms or Woman-at-Arms), Page or Apprentice; your <strong>associates</strong> are the people you took (see <a href="#help/my-beltline" class="orkdoc-xref" data-doc="my-beltline">My Beltline</a>).</li>' +
                 '<li><strong>Recommendation (rec)</strong> &mdash; A suggestion that a player receive an award. Any logged-in player can send one (see <a href="#help/award-recommendations" class="orkdoc-xref" data-doc="award-recommendations">Award Recommendations</a>).</li>' +
                 '<li><strong>Court</strong> &mdash; The gathering at which awards are presented. Officers can plan one ahead of time (see <a href="#help/court-planner" class="orkdoc-xref" data-doc="court-planner">Court Planner</a>).</li>' +
                 '<li><strong>Scroll</strong> &mdash; A printed certificate for an award (see <a href="#help/scrollery" class="orkdoc-xref" data-doc="scrollery">The Scrollery</a>).</li>' +
@@ -324,7 +325,7 @@ window.ORKDOC_DATA = {
                 '<h3>Your Profile Menu</h3>' +
                 '<p>When logged in, your persona name and avatar appear on the far right. Click to open a dropdown with:</p>' +
                 '<ul>' +
-                '<li><strong>View Profile</strong> &mdash; Go to your player profile page</li>' +
+                '<li><strong>View Profile</strong> &mdash; Go to your player profile page. A <strong>red dot</strong> on your avatar, and a number beside this link, mean something is waiting on your My Amtgard tab: a beltline request to answer (see <a href="#help/my-beltline" class="orkdoc-xref" data-doc="my-beltline">My Beltline</a>) or an unread notification</li>' +
                 '<li><strong>ORK Admin</strong> &mdash; Access the admin panel (only visible if you have officer or admin permissions; if you do not see it, you do not need it)</li>' +
                 '<li><strong>Log Out</strong> &mdash; Sign out of this browser</li>' +
                 '<li><strong>Log Out Everywhere</strong> &mdash; Sign out of every device at once (only shown when you are signed in on more than one device; see <a href="#help/logging-in" class="orkdoc-xref" data-doc="logging-in">Logging In</a>)</li>' +
@@ -481,12 +482,13 @@ window.ORKDOC_DATA = {
                 '<li><strong>Alerts</strong> &mdash; Important notifications appear at the top, such as overdue dues, missing waiver status, or an expired/expiring password</li>' +
                 '<li><strong>26-Week Attendance</strong> &mdash; A small bar chart of the last 26 weeks, marking the weeks you attended and the weeks you were <em>Not signed in</em></li>' +
                 '<li><strong>Recent Sign-ins</strong> and <strong>Class Progress</strong> &mdash; Your latest sign-ins, plus progress bars for your three most recently played classes showing how close you are to the next level (levels 1 through 6)</li>' +
-                '<li><strong>Notifications</strong> &mdash; Notices such as an award you recommended or seconded being granted, or an event you RSVP\'d to being cancelled</li>' +
+                '<li><strong>Notifications</strong> &mdash; Notices such as an award you recommended or seconded being granted, an event you RSVP\'d to being cancelled, or a beltline request you can <strong>Confirm</strong> or <strong>Decline</strong> right there</li>' +
                 '<li><strong>Recent Awards</strong> and <strong>Recent Titles</strong> &mdash; Awards and titles from roughly the last 100 days, with a link to the full tab</li>' +
                 '<li><strong>Current Offices</strong> &mdash; Any current officer roles you hold at your park or kingdom</li>' +
                 '<li><strong>What I&rsquo;m Running</strong> &mdash; Your staff roles and the schedule items you lead at events that are not over yet. It appears only when you have some</li>' +
                 '<li><strong>Upcoming Events</strong> &mdash; Events you have RSVP\'d to or hold a paid ticket for. A cancelled or postponed event is marked (see <a href="#help/rsvp-attendance" class="orkdoc-xref" data-doc="rsvp-attendance">RSVP &amp; Event Attendance</a>)</li>' +
-                '<li><strong>Associates</strong> and <strong>Feast Preferences</strong> &mdash; Your beltline connections, and the diet and allergen details you chose to share</li>' +
+                '<li><strong>My Beltline</strong> &mdash; Your peers and associates, where you can add, confirm or end an association yourself (see <a href="#help/my-beltline" class="orkdoc-xref" data-doc="my-beltline">My Beltline</a>)</li>' +
+                '<li><strong>Feast Preferences</strong> &mdash; The diet and allergen details you chose to share</li>' +
                 '<li><strong>Amtgard Tenure</strong> &mdash; How many years you have been playing, counted from your earliest attendance record on the ORK, or from the <strong>Player Since</strong> date an officer has set for you</li>' +
                 '</ul>' +
                 '<blockquote class="orkdoc-callout orkdoc-callout--note"><strong>Note:</strong> Tenure and the other numbers are only as old as the ORK\'s data. If you played for years on paper sign-in sheets or an older system before your first ORK attendance, that time will not be counted. If your start date looks too recent, ask your Prime Minister or another park officer to set your <strong>Player Since</strong> date (see <a href="#help/editing-profile" class="orkdoc-xref" data-doc="editing-profile">Editing Your Profile</a>). That corrects the date and your tenure, but not your credits.</blockquote>' +
@@ -520,7 +522,7 @@ window.ORKDOC_DATA = {
                 '<tr><td>A waiver scan (see the note below)</td><td>No</td><td>No</td><td>Not on the profile page</td></tr>' +
                 '<tr><td>Recommendations tab</td><td>No (a log-in prompt)</td><td>Yes, unless the kingdom keeps recommendations private; you can always see your own</td><td>Yes</td></tr>' +
                 '<tr><td>Notes tab (officer notes)</td><td>No</td><td>No</td><td>Officers yes; the player only sees it if old imported notes exist</td></tr>' +
-                '<tr><td>Associates and Feast Preferences</td><td>Associates: shown unless the player turned them off. Feast Preferences: off unless the player turned them on</td><td>Same</td><td>Same</td></tr>' +
+                '<tr><td>Beltline (peers and associates) and Feast Preferences on the About tab</td><td>Beltline: shown unless the player turned them off. Feast Preferences: off unless the player turned them on</td><td>Same</td><td>Same</td></tr>' +
                 '</tbody></table>' +
                 '<p>The awards, titles, attendance and class-level lists have no privacy switch: they are the public record of the game. If you are worried about what a profile shows, the things you can change are the photo (leave it blank or remove it), the real name and email (see <a href="#help/editing-profile" class="orkdoc-xref" data-doc="editing-profile">Editing Your Profile</a>), Associates and Feast Preferences (see <a href="#help/profile-sections" class="orkdoc-xref" data-doc="profile-sections">Profile Sections</a>), and the About and Story text, which only appears if you write it.</p>' +
                 '<blockquote class="orkdoc-callout orkdoc-callout--note"><strong>Note:</strong> Officers with wider authority (kingdom officers and ORK administrators) can see everything a home-park officer can.</blockquote>' +
@@ -734,7 +736,7 @@ window.ORKDOC_DATA = {
                 '<h3>Remember: your About tab is public</h3>' +
                 '<blockquote class="orkdoc-callout orkdoc-callout--warning"><strong>Warning:</strong> Everything in your About sections is visible to the public &mdash; a yellow notice at the top of the About editor says the same. Please keep the content appropriate &mdash; kingdom and park officers can take action on your profile if impermissible content is added.</blockquote>' +
                 '<h3>My Milestones</h3>' +
-                '<p><strong>My Milestones</strong> is a timeline of memorable moments that appears at the bottom of your About tab. ORK fills part of it in for you automatically &mdash; things like your first sign-in, reaching Level 6, earning Master, Paragon, Knight, or a title, becoming or taking an associate, and serving as an officer. You choose which of these types appear using the on/off toggles in the Milestones section of the Design editor.</p>' +
+                '<p><strong>My Milestones</strong> is a timeline of memorable moments that appears at the bottom of your About tab. ORK fills part of it in for you automatically &mdash; things like your first sign-in, reaching Level 6, earning Master, Paragon, Knight, or a title, becoming or taking an associate (once the association is confirmed; see <a href="#help/my-beltline" class="orkdoc-xref" data-doc="my-beltline">My Beltline</a>), and serving as an officer. You choose which of these types appear using the on/off toggles in the Milestones section of the Design editor.</p>' +
                 '<blockquote class="orkdoc-callout orkdoc-callout--note"><strong>Note:</strong> Automatic milestones are built from what is recorded in the ORK, so they can only be as complete as the records. If your earliest years of play were never entered, or an old award has a missing or odd date, the timeline will show that gap. Ask your officers to correct the underlying record (for your first sign-in they can set your <strong>Player Since</strong> date), or add a custom milestone of your own to fill in the story.</blockquote>' +
                 '<h3>Adding your own milestones</h3>' +
                 '<p>Beyond the automatic entries, you can add your own <strong>custom milestones</strong> to mark moments that matter to you. In the Milestones section of the Design editor, each custom milestone needs:</p>' +
@@ -756,10 +758,10 @@ window.ORKDOC_DATA = {
               body: '<h2>Profile Sections</h2>' +
                 '<p>Your player profile is organized into tabs. Each tab contains a sortable table of records.</p>' +
                 '<h3>Awards Tab</h3>' +
-                '<p>Lists the awards you have received (titles and officer roles are on the Titles tab), with columns for <strong>Award</strong>, <strong>Rank</strong> (for ladder awards), <strong>Date</strong>, <strong>Given By</strong> (who bestowed it), <strong>Given At</strong> (the park or event), <strong>Note</strong>, and <strong>Entered By</strong> (the officer who recorded it). Click any column header to sort. Above the table, ladder awards show a progress bar for each order you hold; click one to filter the table to just that order.</p>' +
+                '<p>Lists the awards you have received (titles and officer roles are on the Titles tab), with columns for <strong>Award</strong>, <strong>Rank</strong> (for ladder awards), <strong>Date</strong>, <strong>Given By</strong> (who bestowed it), <strong>Given At</strong> (the park or event), <strong>Note</strong>, and <strong>Entered By</strong> (who recorded it, usually an officer). Click any column header to sort. Above the table, ladder awards show a progress bar for each order you hold; click one to filter the table to just that order.</p>' +
                 '<p>Older records can be incomplete, and the ORK shows that honestly rather than guessing. A blank <strong>Date</strong> or <strong>Given By</strong> means the original entry never had one. A squire, page or similar title with no giver shows <em>(Unknown)</em> with a <strong>?</strong> that explains the persona was never set on the record. A <strong>~</strong> in front of a ladder rank, and a warning triangle beside the progress bars, mean you have historically imported awards that may not be fully reconciled, so the bars may not match your real history. See <a href="#help/viewing-awards" class="orkdoc-xref" data-doc="viewing-awards">Viewing Your Awards</a> for how to get these corrected.</p>' +
                 '<h3>Titles Tab</h3>' +
-                '<p>Shows titles (like Lord, Lady, Baronet, etc.), Masterhoods and knighthoods, and officer roles (like Monarch, Regent, Prime Minister). Each row has the same columns as the Awards tab. Officer roles are recorded here as historical entries, with the date and who it was recorded by.</p>' +
+                '<p>Shows titles (like Lord, Lady, Baronet, etc.), beltline titles (Squire, Man-at-Arms, Page and Apprentice, which you can record yourself with <a href="#help/my-beltline" class="orkdoc-xref" data-doc="my-beltline">My Beltline</a>), Masterhoods and knighthoods, and officer roles (like Monarch, Regent, Prime Minister). Each row has the same columns as the Awards tab. Officer roles are recorded here as historical entries, with the date and who it was recorded by.</p>' +
                 '<h3>Attendance Tab</h3>' +
                 '<p>Your complete attendance history at park days and events. Each row shows the <strong>Date</strong>, <strong>Park</strong>, <strong>Event</strong> (if applicable), <strong>Class</strong> you played, and the number of <strong>Credits</strong> earned. Click column headers to sort by any field. Sign-ins recorded as online show a small wifi icon (hover over it to see &ldquo;Signed in online&rdquo;), and the CSV export includes an <strong>Online</strong> column.</p>' +
                 '<h3>Recommendations Tab</h3>' +
@@ -1811,6 +1813,7 @@ window.ORKDOC_DATA = {
                 '<tr><td>Knighthood</td><td>After the matching Masterhood; recognises skill and character</td><td>The monarchy</td><td><strong>Titles</strong> tab, plus a belt icon on the profile header</td></tr>' +
                 '<tr><td>Peerage title (Lord/Lady, Baron/Baroness, Duke/Duchess)</td><td>Set by your kingdom\'s rules; the ORK only records that it was given</td><td>The monarchy or the officers your kingdom authorises</td><td><strong>Titles</strong> tab</td></tr>' +
                 '<tr><td>Custom Award or Custom Title</td><td>A one-off recognition outside the standard list</td><td>Officers</td><td>Custom Award: Awards tab. Custom Title: Titles tab</td></tr>' +
+                '<tr><td>Beltline title (Squire, Man-at-Arms, Page, Apprentice)</td><td>Another player takes you on: a Knight takes a Squire, a Paragon takes an Apprentice, and so on</td><td>The two players, who record it themselves with <a href="#help/my-beltline" class="orkdoc-xref" data-doc="my-beltline">My Beltline</a>, or an officer</td><td><strong>Titles</strong> tab, and the beltline cards on the About tab</td></tr>' +
                 '<tr><td>Office (Monarch, Champion, Prime Minister, and so on)</td><td>Holding the office</td><td>Recorded when the officer is seated</td><td><strong>Titles</strong> tab, no rank</td></tr>' +
                 '</tbody></table>' +
                 '<p>Masterhoods and Knighthoods can be recommended in the ORK just like any other award: they have their own groups (<strong>Masterhoods</strong>, <strong>Knighthoods</strong>) in the recommendation form\'s Award dropdown. The monarchy still decides and grants them. You and your friends do not have to do anything else; a recommendation, and seconds from others who agree, simply tell the monarchy that people want it considered. See <a href="#help/award-recommendations" class="orkdoc-xref" data-doc="award-recommendations">Award Recommendations</a>.</p>' +
@@ -1886,7 +1889,7 @@ window.ORKDOC_DATA = {
                 '<li><strong>Given By</strong> &mdash; the officer or monarch who bestowed it</li>' +
                 '<li><strong>Given At</strong> &mdash; the park or event where it was given</li>' +
                 '<li><strong>Note</strong> &mdash; the reason or citation the officer chose to record</li>' +
-                '<li><strong>Entered By</strong> &mdash; the officer who typed the record into the ORK</li>' +
+                '<li><strong>Entered By</strong> &mdash; who put the record into the ORK, usually an officer; for a beltline title the players confirmed themselves, the one who sent the request</li>' +
                 '</ul>' +
                 '<p>You can sort the table by clicking any column header, and the list is paginated if there are many awards.</p>' +
                 '<h3>When the history is incomplete</h3>' +
@@ -1904,7 +1907,7 @@ window.ORKDOC_DATA = {
                 '<h3>Getting a record corrected</h3>' +
                 '<ol>' +
                 '<li>Write down what is wrong: the award, the rank, the approximate date, who gave it, and where.</li>' +
-                '<li>Contact an officer of your park or your kingdom (your Monarch or Prime Minister can point you to the right person). You cannot edit awards on your own profile.</li>' +
+                '<li>Contact an officer of your park or your kingdom (your Monarch or Prime Minister can point you to the right person). You cannot edit awards on your own profile. (A Squire, Man-at-Arms, Page or Apprentice title is the exception: you can add or end one yourself with <a href="#help/my-beltline" class="orkdoc-xref" data-doc="my-beltline">My Beltline</a>.)</li>' +
                 '<li>If you have a scroll, photo, court report or someone who was there, offer it as proof. Officers decide what to change and the ORK keeps the edit history.</li>' +
                 '</ol>' +
                 '<blockquote class="orkdoc-callout orkdoc-callout--note"><strong>Note:</strong> An award that was given in error is revoked rather than erased, and shows up in the <strong>Revoked Awards</strong> or <strong>Revoked Titles</strong> section of the profile.</blockquote>' +
@@ -1914,7 +1917,7 @@ window.ORKDOC_DATA = {
                 '<h3>Printing Your Scrolls</h3>' +
                 '<p>On your own profile, the Awards tab has a <strong>Print My Scrolls</strong> button for printing certificates of the awards on your record. See <a href="#help/print-my-scrolls" class="orkdoc-xref" data-doc="print-my-scrolls">Print My Scrolls</a>.</p>' +
                 '<h3>Titles Tab</h3>' +
-                '<p>Title-type awards (such as Lord, Baroness, Duke, or Knight) and Masterhoods (such as Warlord or Battlemaster) appear under a separate <strong>Titles</strong> tab. This gives a quick view of a player\'s peerage and noble standing.</p>' +
+                '<p>Title-type awards (such as Lord, Baroness, Duke, or Knight) and Masterhoods (such as Warlord or Battlemaster) appear under a separate <strong>Titles</strong> tab. This gives a quick view of a player\'s peerage and noble standing. Beltline titles (Squire, Man-at-Arms, Page and Apprentice) are here too.</p>' +
                 '<h3>Class Levels</h3>' +
                 '<p>The <strong>Class Levels</strong> tab shows which Amtgard classes a player has earned credits in, along with their level in each class (1 to 6). A class where the player holds the <strong>Paragon</strong> award carries a Paragon badge. See <a href="#help/amtgard-classes" class="orkdoc-xref" data-doc="amtgard-classes">Amtgard Classes</a>.</p>' +
                 '<blockquote class="orkdoc-callout orkdoc-callout--note"><strong>Note:</strong> A class &ldquo;Master&rdquo; (the top class level, from attendance credits) is not the same as a <strong>Masterhood</strong> such as Master Rose (an award, given by the monarchy after rank 10 of a ladder). One does not lead to the other. Paragon is a separate award that officers grant for being an excellent example of a class.</blockquote>' +
@@ -2013,6 +2016,8 @@ window.ORKDOC_DATA = {
                 '<p>An award is written to the player&rsquo;s record the moment you save it; there is no waiting period. To confirm, open the player&rsquo;s profile (reload it if it was already open): ladder and other awards are on the <strong>Awards</strong> tab, and titles, Masterhoods, knighthoods and officer roles are on the <strong>Titles</strong> tab. See <a href="#help/viewing-awards" class="orkdoc-xref" data-doc="viewing-awards">Viewing Your Awards</a> for what each column means. If something is wrong, jump to <em>Fixing a Mistake</em> below.</p>' +
                 '<h3>Duplicates: Does the ORK Stop Me?</h3>' +
                 '<p>No. The Enter Awards and Add Award forms do <strong>not</strong> refuse or warn about an award the player already holds. The only help is on the Rank buttons, where ranks already earned are green and the next rank is pre-selected. Save the same award and rank twice and the player gets two records. Before you enter a batch, open the player&rsquo;s profile (or the <a href="#help/smart-court" class="orkdoc-xref" data-doc="smart-court">Ladder Award Grid</a>) and look at what they already have. If you do create a duplicate, revoke or delete one of them.</p>' +
+                '<h3>Beltline Titles Players Record Themselves</h3>' +
+                '<p>Players can record a Squire, Man-at-Arms, Page or Apprentice title without an officer: one of them sends a request from <a href="#help/my-beltline" class="orkdoc-xref" data-doc="my-beltline">My Beltline</a> and the other confirms it. You can still enter these from the <strong>Associations</strong> list, and you need to when a player cannot use My Beltline. Examples are a sponsor with no Knight, Squire, Man-at-Arms or Paragon award on record, a player who cannot sign in, or a Noble&rsquo;s Page. Set <strong>Given By</strong> to the person who took them, or the title will not appear in the right beltline. Look at the player&rsquo;s <strong>Titles</strong> tab first, because the players may already have recorded it.</p>' +
                 '<h3>Giving Many Awards at Once</h3>' +
                 '<p>For more than a handful, use the <a href="#help/court-planner" class="orkdoc-xref" data-doc="court-planner">Court Planner</a> (or build the list from <a href="#help/smart-court" class="orkdoc-xref" data-doc="smart-court">Smart Court</a>). You list the awards first, run or print the court, then press <strong>Complete Court</strong>, which writes everything in one step and links the recommendations it fulfils. Nothing reaches a player&rsquo;s record before that, so you can reorder, correct and drop lines freely beforehand. A line is also less likely to be entered twice, because Smart Court shows a crown on a player who already has a line for that ladder on another open court.</p>' +
                 '<h3>Public Comments &amp; Internal Notes</h3>' +
@@ -2039,6 +2044,7 @@ window.ORKDOC_DATA = {
                 '<li><strong>Revoked Awards</strong> or <strong>Revoked Titles</strong> &mdash; find the entry in that section of the player\'s profile.</li>' +
                 '<li><strong>Reactivate</strong> &mdash; click it next to the entry to restore it to the player\'s active awards or titles.</li>' +
                 '</ol>' +
+                '<p>A beltline title that the players ended themselves is in <strong>Revoked Titles</strong> on the associate&rsquo;s profile. The <strong>Reason</strong> reads <em>Relinquished by recipient</em> or <em>Released by sponsor</em>, and <strong>Revoked By</strong> names the player who ended it. That is a choice, not an error, so reactivate it only if they ask.</p>' +
                 '<blockquote class="orkdoc-callout orkdoc-callout--note"><strong>Note:</strong> Revoke and Reactivate require officer-level authority for the relevant kingdom or park.</blockquote>'
             },
             {
@@ -2134,7 +2140,8 @@ window.ORKDOC_DATA = {
               body: '<h2>Custom Titles</h2>' +
                 '<h3>If You Are a Player</h3>' +
                 '<p>This article is for everyone: players first, then officers who grant titles. (&ldquo;Alias&rdquo; and &ldquo;belt&rdquo; only matter to officers and are explained below.)</p>' +
-                '<p>A Custom Title is a special honor your kingdom or park gives that is not one of the standard ORK awards. You cannot create or claim one yourself, and it does not come attached to another award. An officer grants it to you, usually at court. If you think someone deserves one, submit a recommendation (see <a href="#help/award-recommendations" class="orkdoc-xref" data-doc="award-recommendations">Award Recommendations</a>) or ask your park or kingdom officers. Once granted, it appears on the Titles tab of your profile (a Custom Award, by contrast, appears on the Awards tab).</p>' +
+                '<p>A Custom Title is a special honor your kingdom or park gives that is not one of the standard ORK awards. Apart from a beltline title (below), you cannot create or claim one yourself, and it does not come attached to another award. An officer grants it to you, usually at court. If you think someone deserves one, submit a recommendation (see <a href="#help/award-recommendations" class="orkdoc-xref" data-doc="award-recommendations">Award Recommendations</a>) or ask your park or kingdom officers. Once granted, it appears on the Titles tab of your profile (a Custom Award, by contrast, appears on the Awards tab).</p>' +
+                '<p><strong>The exception is your beltline.</strong> When you add a peer or an associate in <a href="#help/my-beltline" class="orkdoc-xref" data-doc="my-beltline">My Beltline</a>, you can write in your own title, such as Valkyrie-at-Arms, and choose the rank it counts as. The other person confirms it, and no officer is needed.</p>' +
                 '<h3>If You Are an Officer: No Setup Needed</h3>' +
                 '<p>There is no list of Custom Titles to create ahead of time and no separate button for it. The title exists once you grant it: pick <strong>Custom Title</strong> in the <strong>Add Award</strong> window and type its name. It takes the same authority as granting any other award &mdash; in practice the Monarch, Regent or Prime Minister (see <a href="#help/giving-awards" class="orkdoc-xref" data-doc="giving-awards">Giving Awards</a>). The steps are under <strong>Granting a Custom Title</strong> below.</p>' +
                 '<p>A <strong>Custom Title</strong> is a title you name yourself when you grant it, for an honor beyond the standard awards and peerages built into the ORK &mdash; a special order, a ceremonial rank, or a name unique to your realm. The name is free text, up to 64 characters, typed fresh on each grant, and the honor stays on the player\'s profile like any other.</p>' +
@@ -2160,6 +2167,67 @@ window.ORKDOC_DATA = {
                 '<p>Custom Titles and Custom Awards print in the <a href="#help/scrollery" class="orkdoc-xref" data-doc="scrollery">Scrollery</a> on a composed scroll. A name typed as free text is checked first: names that read as a knighthood, masterhood, paragon, associate or noble title, or an office (for example anything containing &ldquo;Knight&rdquo;, &ldquo;Master&rdquo;, &ldquo;Baron&rdquo; or &ldquo;Monarch&rdquo;) are not printed, because those honors are left to a scribe. If a custom entry has no Print button, its name is the likely reason. Leaving the name as the bare placeholder (&ldquo;Custom Title&rdquo;) prints with no title line.</p>' +
                 '<blockquote class="orkdoc-callout orkdoc-callout--warning"><strong>Warning:</strong> An alias to a Knight peerage gives the player the matching belt on their profile, exactly as if they held the real knighthood. Only alias when the honor really is that knighthood.</blockquote>' +
                 '<blockquote class="orkdoc-callout orkdoc-callout--tip"><strong>Tip:</strong> Reach for an alias whenever a local title is meant to be the &ldquo;same thing&rdquo; as a standard one &mdash; that\'s what keeps belts, peerage counts, and reports accurate. Use an unaliased Custom Title for purely ceremonial names that shouldn\'t affect any of that.</blockquote>'
+            },
+            {
+              id: 'my-beltline',
+              title: 'My Beltline: Peers & Associates',
+              audience: 'player',
+              since: '3.5.9',
+              related: ['beltline-explorers', 'understanding-awards', 'custom-titles', 'viewing-profile'],
+              body: '<h2>My Beltline: Peers &amp; Associates</h2>' +
+                '<p>Your beltline is the chain of who took whom: a Knight and their Squires, a Paragon and their Apprentices, and so on. The <strong>My Beltline</strong> card lets you record those associations yourself. One of you sends a request, the other confirms it, and no officer is needed.</p>' +
+                '<h3>Where to Find It</h3>' +
+                '<p>Open your own profile. The card is on the <strong>My Amtgard</strong> tab, and only you can see it. It has two columns:</p>' +
+                '<ul>' +
+                '<li><strong>My Peers</strong> &mdash; the people who took you (you are their Squire, Page and so on).</li>' +
+                '<li><strong>My Associates</strong> &mdash; the people you took.</li>' +
+                '</ul>' +
+                '<h3>Who Can Take Whom</h3>' +
+                '<p>The person doing the taking must already hold the matching award on their ORK record:</p>' +
+                '<table><thead><tr><th>They hold</th><th>They can take</th></tr></thead><tbody>' +
+                '<tr><td>Knight</td><td>Squire, Man-at-Arms, Page</td></tr>' +
+                '<tr><td>Squire</td><td>Man-at-Arms, Page</td></tr>' +
+                '<tr><td>Man-at-Arms</td><td>Page</td></tr>' +
+                '<tr><td>Paragon</td><td>Apprentice</td></tr>' +
+                '</tbody></table>' +
+                '<p>The card and some messages say <strong>Person-at-Arms</strong> or <strong>People-at-Arms</strong> for the at-arms rank. Any other pairing, such as a Page to a noble, has to be recorded by an officer.</p>' +
+                '<blockquote class="orkdoc-callout orkdoc-callout--note"><strong>Note:</strong> Kingdoms have different traditions. Yours may not allow every pairing above, for example an at-arms taking a Page. The ORK does not check this, so follow your kingdom&rsquo;s standards.</blockquote>' +
+                '<h3>Adding a Peer or an Associate</h3>' +
+                '<ol>' +
+                '<li>Click <strong>Add a peer</strong> or <strong>Add an associate</strong>. Anyone can add a peer. <strong>Add an associate</strong> appears only if you hold one of the awards in the table above.</li>' +
+                '<li>Check <strong>Who are they to you?</strong> at the top of the window, and change it if it is the wrong way round.</li>' +
+                '<li>In <strong>Person</strong>, type at least two letters of their persona or username and pick them from the list. It searches every kingdom.</li>' +
+                '<li>Choose a <strong>Title</strong>. The list comes from the associate&rsquo;s home kingdom. A title that is grayed out says why it is not available.</li>' +
+                '<li>Set the <strong>Start date</strong>, and add a <strong>Note</strong> if you like (up to 400 characters). The other person sees the note.</li>' +
+                '<li>Click <strong>Send request</strong>.</li>' +
+                '</ol>' +
+                '<p>The request sits on your card as <strong>Awaiting their confirmation</strong>. Nothing shows on either profile until they confirm.</p>' +
+                '<h3>Writing In Your Own Title</h3>' +
+                '<p>If your title is not in the list, choose <strong>Not listed? Write in your own title</strong>. Type it in <strong>Your title</strong> (for example Valkyrie-at-Arms, 3 to 60 characters), then pick the rank it is equal to under <strong>Counts as</strong>. Your own title is what shows, and reports treat it as that rank. The choice is missing if the associate&rsquo;s kingdom does not offer custom titles.</p>' +
+                '<h3>Answering a Request</h3>' +
+                '<p>When someone names you, a <strong>red dot</strong> appears on your avatar at the top of every page, with a number beside <strong>View Profile</strong> in the menu under it. The dot also counts other unread notifications. On My Amtgard you can answer in the <strong>Notifications</strong> card or under <strong>Waiting for you</strong> on the My Beltline card:</p>' +
+                '<ul>' +
+                '<li><strong>Confirm</strong> &mdash; the title is recorded right away and the sender is told.</li>' +
+                '<li><strong>Decline</strong> &mdash; nothing is recorded and the sender is told. They cannot ask you for the same title again for 30 days.</li>' +
+                '</ul>' +
+                '<p>Dismissing the notification does not answer the request. It stays under <strong>Waiting for you</strong>, and the dot stays, until you answer or it runs out.</p>' +
+                '<h3>Withdrawing, and Requests That Run Out</h3>' +
+                '<p>Click <strong>Withdraw</strong> beside a request you sent to take it back. A request nobody answers expires after <strong>60 days</strong>; the sender gets a notice and can send it again. You can have 10 requests waiting at once and send 10 in a day.</p>' +
+                '<h3>Where It Shows Once Confirmed</h3>' +
+                '<ul>' +
+                '<li>The <strong>Titles</strong> tab of the associate&rsquo;s profile, with the person who took them as <strong>Given By</strong>.</li>' +
+                '<li>The About tab of both profiles, unless that player turned off <strong>Show My Beltline</strong> in <a href="#help/design-my-profile" class="orkdoc-xref" data-doc="design-my-profile">Design My Profile</a>.</li>' +
+                '<li>The Knight or Paragon <a href="#help/beltline-explorers" class="orkdoc-xref" data-doc="beltline-explorers">Beltline Explorers</a>.</li>' +
+                '</ul>' +
+                '<h3>Ending an Association</h3>' +
+                '<p>Either person can end it, and the other does not have to agree. Click <strong>Relinquish</strong> beside a peer or <strong>Release</strong> beside an associate, then confirm in the window. This also works for associations an officer recorded.</p>' +
+                '<blockquote class="orkdoc-callout orkdoc-callout--warning"><strong>Warning:</strong> Ending an association takes effect at once and you cannot undo it yourself. It leaves both profiles and the Beltline Explorer, and the other person is told. It is kept as a revocation with your name and the date, which officers can see under <strong>Revoked Titles</strong> on the associate&rsquo;s profile. An officer of the associate&rsquo;s park or kingdom can restore it.</blockquote>' +
+                '<h3>If It Will Not Let You</h3>' +
+                '<ul>' +
+                '<li><strong>No such award is on record</strong> &mdash; the person doing the taking does not have the award they need in the ORK. Ask an officer to add the missing award, or to record the association for you.</li>' +
+                '<li><strong>They can&rsquo;t confirm requests in the ORK</strong> &mdash; the person is suspended, banned or a Legend. An officer can record it instead.</li>' +
+                '<li><strong>They already asked you to confirm this</strong> &mdash; click <strong>Confirm theirs</strong> in the message.</li>' +
+                '</ul>'
             },
             {
               id: 'court-planner',
@@ -4034,7 +4102,7 @@ window.ORKDOC_DATA = {
                 '<p>On a kingdom or principality profile, the Reports tab is organized into these groups:</p>' +
                 '<ul>' +
                 '<li><strong>Players</strong> &mdash; Player Roster, Active Players, Dues Paid, Waivered, Unwaivered, Suspended, Player Attendance, Waivered Attendance, Voting Eligible (participating kingdoms only), Reeve Qualified, Corpora Qualified, Player Status Reconciliation, Guilds, <strong>Population Explorer</strong>, <strong>Player Recruitment</strong> (officers only), Hall of Legends, and the Park Officer Directory.</li>' +
-                '<li><strong>Awards</strong> &mdash; Recommendations (when your kingdom makes them visible, or you manage the kingdom), Knights &amp; Masters, Court Report, Knights, Masters, Kingdom-level Awards, Class Masters/Paragons, Ladder Award Grid, Custom Awards, Beltline Explorer, and <strong>Award Explorer</strong>.</li>' +
+                '<li><strong>Awards</strong> &mdash; Recommendations (when your kingdom makes them visible, or you manage the kingdom), Knights &amp; Masters, Court Report, Knights, Masters, Kingdom-level Awards, Class Masters/Paragons, Ladder Award Grid, Custom Awards, Knight Beltline Explorer, Paragon Beltline Explorer, and <strong>Award Explorer</strong>.</li>' +
                 '<li><strong>Attendance</strong> &mdash; Past Week, Past Month, Past 3 Months, Past 6 Months, Past 12 Months, All Time, Event Attendance, Park Attendance Explorer, and New Player Attendance.</li>' +
                 '<li><strong>Other</strong> &mdash; Park and player heraldry galleries and the Park Distance Matrix.</li>' +
                 '<li><strong>Find</strong> &mdash; Search for players, companies &amp; households, events, and units.</li>' +
@@ -4212,8 +4280,8 @@ window.ORKDOC_DATA = {
                 '<h3>Award Recommendations</h3>' +
                 '<p>Lists the award recommendations that players and officers have submitted for the kingdom or park, to help monarchs prepare their award lists. You must be signed in. A kingdom can keep this report to its officers: the <strong>Recommendations</strong> link appears for everyone signed in only when the kingdom has made recommendations visible, and otherwise only for those who manage the kingdom (and ORK administrators). Recommendations are a list of requests, not a calculation of who has earned what.</p>' +
                 '<p>The <strong>Last Seconded On</strong> column shows the date of the newest second on each recommendation, or <strong>N/A</strong> if nobody is seconding it. Click the heading to sort: recent dates show where support is still active, and N/A rows always stay at the bottom. A withdrawn second does not count, and editing the note on a second does not change its date. A new second can take up to five minutes to show. The column is included when you export or print the report.</p>' +
-                '<h3>Beltline Explorer</h3>' +
-                '<p>Visualizes mentorship and peerage chains within a kingdom. See which knights have belted which squires, and trace the lineage across generations of players.</p>' +
+                '<h3>Knight and Paragon Beltline Explorers</h3>' +
+                '<p>Two reports that draw who took whom, across generations of players. The <strong>Knight Beltline Explorer</strong> covers Squires, Men-at-Arms and Pages; the <strong>Paragon Beltline Explorer</strong> covers Apprentices. See <a href="#help/beltline-explorers" class="orkdoc-xref" data-doc="beltline-explorers">Beltline Explorers</a>.</p>' +
                 '<h3>Reeve &amp; Corpora Qualified</h3>' +
                 '<p>Lists players who currently hold a Reeve or Corpora qualification, meaning a passed qualification test that has not expired. It is not calculated from attendance or credits. Suspended players are left out, and each player\'s qualification has an expiry date, so a lapsed qualification drops off the list.</p>' +
                 '<h4>Checking Whether Other Reeves Are Qualified</h4>' +
@@ -4253,7 +4321,7 @@ window.ORKDOC_DATA = {
                 '<li><strong>Activity</strong> &mdash; last sign-in date or days ago, player since, sign-ins in the last N months, total sign-ins, last class played, and classes played recently.</li>' +
                 '<li><strong>Location</strong> &mdash; home kingdom, home park, and the park of the last sign-in.</li>' +
                 '<li><strong>Status</strong> &mdash; dues paid, dues paid through, waivered, active, and Legend. Officers of the kingdom or park also get <strong>Suspended</strong> and <strong>Banned</strong>.</li>' +
-                '<li><strong>Peerage</strong>, <strong>Awards</strong>, and <strong>Ladder Award Ranks</strong> &mdash; knighthoods, masterhoods, paragons, specific awards, award counts, and ladder ranks.</li>' +
+                '<li><strong>Peerage</strong>, <strong>Awards</strong>, and <strong>Ladder Award Ranks</strong> &mdash; knighthoods, masterhoods, paragons, Squire / Page / Man-At-Arms / Apprentice held, specific awards, award counts, and ladder ranks.</li>' +
                 '<li><strong>Qualifications</strong> &mdash; Reeve qualified and Corpora qualified.</li>' +
                 '</ul>' +
                 '<p>The <strong>Sign-ins counted</strong> switch (<strong>In-Person</strong>, <strong>Online</strong>, or <strong>All</strong>) applies to every sign-in rule and column. Pick columns in the <strong>Columns</strong> card (Persona is always shown), then press <strong>Run</strong>.</p>' +
@@ -4304,6 +4372,45 @@ window.ORKDOC_DATA = {
                 '<li><strong>CSV</strong> downloads every loaded row (up to 5,000), not just the current page.</li>' +
                 '<li><strong>Copy link</strong> shares your filters, columns, and date range. Someone opening the link sees a banner explaining it is a shared filter, with a <strong>Start over with a blank report</strong> button.</li>' +
                 '<li><strong>Help</strong> opens the full Award Explorer guide.</li>' +
+                '</ul>'
+            },
+            {
+              id: 'beltline-explorers',
+              title: 'Beltline Explorers',
+              audience: 'player',
+              since: '3.5.9',
+              related: ['my-beltline', 'award-specialty-reports', 'reports-overview'],
+              body: '<h2>Beltline Explorers</h2>' +
+                '<p>The Beltline Explorers draw the family tree of who took whom. There are two, and they work the same way:</p>' +
+                '<ul>' +
+                '<li><strong>Knight Beltline Explorer</strong> &mdash; Knights and their Squires, Men-at-Arms and Pages, on down the line. (This report used to be called Beltline Explorer.)</li>' +
+                '<li><strong>Paragon Beltline Explorer</strong> &mdash; Paragons and their Apprentices.</li>' +
+                '</ul>' +
+                '<p>Apprentices are only in the Paragon report, and the other beltline titles are only in the Knight report.</p>' +
+                '<h3>Where to Find Them</h3>' +
+                '<p>Log in, open a kingdom&rsquo;s page, click the <strong>Reports</strong> tab, and look in the <strong>Awards</strong> group. Park pages do not have them.</p>' +
+                '<h3>Exploring a Beltline</h3>' +
+                '<ol>' +
+                '<li>Choose someone under <strong>Select Knight</strong> or <strong>Select Paragon</strong>. The list holds the Knights or Paragons whose home is that kingdom. Principalities are included when the kingdom has turned on <strong>Include Principality in Statistics</strong>.</li>' +
+                '<li>Read the <strong>Tree</strong>. It starts from the person at the top of the line, who may not be the person you picked, and works down. The person you picked is highlighted.</li>' +
+                '<li>Click any persona to open that player&rsquo;s profile.</li>' +
+                '<li>Click <strong>Table</strong> to see the same line as a list you can sort and search, with <strong>Persona</strong>, <strong>Title</strong>, <strong>Given By</strong> and <strong>Date</strong>.</li>' +
+                '</ol>' +
+                '<p>The tree crosses kingdom lines, so you may see people from other kingdoms in it. Each person shows their title and its date, and Knights or Paragons also show which knighthood or class.</p>' +
+                '<h3>Reading It Correctly</h3>' +
+                '<ul>' +
+                '<li>If the same person gave someone two titles, such as Page and later Squire, the tree shows only the latest. The table lists both.</li>' +
+                '<li>If someone was taken by more than one person, the climb to the top of the tree follows the highest title: Squire before Man-at-Arms before Page.</li>' +
+                '<li><strong>Beltline Records</strong> at the top counts records across the whole game, not just this kingdom.</li>' +
+                '<li>Associations that have ended, and requests nobody has confirmed yet, are not shown.</li>' +
+                '<li>A write-in title such as Valkyrie-at-Arms appears under its own name, in the place of the rank it counts as.</li>' +
+                '</ul>' +
+                '<h3>Someone Is Missing or in the Wrong Place</h3>' +
+                '<p>The reports are drawn from the titles on each player&rsquo;s profile and who is recorded as <strong>Given By</strong>. A title with no giver, or with the Monarch entered as the giver, cannot be placed under the right person.</p>' +
+                '<ul>' +
+                '<li><strong>The title was never recorded</strong> &mdash; either player can add it from <a href="#help/my-beltline" class="orkdoc-xref" data-doc="my-beltline">My Beltline</a>, and the other confirms it.</li>' +
+                '<li><strong>The title is there but the giver is blank or wrong</strong> &mdash; ask an officer of the associate&rsquo;s park or kingdom to edit the title and set <strong>Given By</strong> to the person who took them (see <a href="#help/giving-awards" class="orkdoc-xref" data-doc="giving-awards">Giving Awards</a>).</li>' +
+                '<li><strong>A Knight or Paragon is not in the list</strong> &mdash; check that the award is on their profile, and that this is their home kingdom.</li>' +
                 '</ul>'
             },
             {
@@ -4791,7 +4898,7 @@ window.ORKDOC_DATA = {
                 '<li>Read the &ldquo;What will happen&rdquo; list, check both names once more, then click <strong>Merge Players</strong>.</li>' +
                 '</ol>' +
                 '<h3>What Moves and What Is Lost</h3>' +
-                '<p>These move from the removed player to the kept player: attendance, awards and award history, officer roles, authorizations, unit memberships, dues, notes, award recommendations, event RSVPs, and event payments. Attendance on a date the kept player already has is dropped rather than duplicated.</p>' +
+                '<p>These move from the removed player to the kept player: attendance, awards and award history, officer roles, authorizations, unit memberships, dues, notes, award recommendations, beltline requests still waiting for an answer, event RSVPs, and event payments. Attendance on a date the kept player already has is dropped rather than duplicated. If the two records were in a beltline with each other (one had taken the other), that association is ended and any request between them is removed.</p>' +
                 '<p>These are <em>not</em> carried over, and are deleted with the removed account: its login details, its linked Amtgard sign-in, and its profile design (colors, About text, and similar). The kept player keeps their own login and profile exactly as they were. If the removed profile held something the player wants, copy it across before you merge.</p>' +
                 '<blockquote class="orkdoc-callout orkdoc-callout--warning"><strong>Warning:</strong> Merging is permanent and cannot be reversed. There is no un-merge. Verify both accounts carefully before proceeding &mdash; confirm with the player or their park that they are genuinely the same person, and that you have <strong>Player to Keep</strong> and <strong>Player to Remove</strong> the right way around.</blockquote>' +
                 '<blockquote class="orkdoc-callout orkdoc-callout--tip"><strong>Tip:</strong> If two <em>different</em> people were merged by mistake, stop and contact an ORK Administrator immediately without making further changes. Do not try to repair it by editing records &mdash; the Audit Log keeps a snapshot of both players from before the merge to work from.</blockquote>' +
@@ -4927,6 +5034,8 @@ window.ORKDOC_TASKS = [
     {label: 'Upload my photo or heraldry', article: 'heraldry', audience: 'player'},
     {label: 'Check my class levels', article: 'amtgard-classes', audience: 'player'},
     {label: 'Recommend someone for an award', article: 'award-recommendations', audience: 'player'},
+    {label: 'Add my knight, squire, page or apprentice to my beltline', article: 'my-beltline', audience: 'player'},
+    {label: 'Confirm or decline a beltline request', article: 'my-beltline', audience: 'player'},
     {label: 'Print my scrolls', article: 'print-my-scrolls', audience: 'player'},
     {label: 'RSVP to an event', article: 'rsvp-attendance', audience: 'player'},
     {label: 'Take a survey', article: 'surveys-answering', audience: 'player'},
@@ -4943,6 +5052,7 @@ window.ORKDOC_TASKS = [
     {label: 'Change my persona name or pronouns', article: 'editing-profile', audience: 'player'},
     {label: 'Hide my real name and email', article: 'profile-name-and-colors', audience: 'player'},
     {label: 'Understand ladder ranks, Masterhoods and knighthoods', article: 'understanding-awards', audience: 'player'},
+    {label: 'Trace a knight\'s or paragon\'s beltline', article: 'beltline-explorers', audience: 'player'},
     {label: 'Find out when my park meets', article: 'park-schedule', audience: 'player'},
     {label: 'Check my attendance history', article: 'how-attendance-works', audience: 'player'},
     {label: 'Find my bonus credits', article: 'bonus-credits', audience: 'player'},

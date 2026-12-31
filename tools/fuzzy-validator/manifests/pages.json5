@@ -1727,6 +1727,15 @@
       "notes": "Registry expansion \u2014 template Reports/beltline_explorer/{id}"
     },
     {
+      "id": "reports-paragon-beltline-explorer",
+      "url": "./index.php?Route=Reports/paragon_beltline_explorer/14",
+      "auth": "login",
+      "waitAfterMs": 1000,
+      "readySelector": "#main, body",
+      "driftClass": "natural",
+      "notes": "Paragon Beltline Explorer \u2014 template Reports/paragon_beltline_explorer/{id}"
+    },
+    {
       "id": "reports-class-masters",
       "url": "./index.php?Route=Reports/class_masters",
       "auth": "login",
