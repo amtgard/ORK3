@@ -2682,6 +2682,13 @@ $_stat_html = function ($type) use ($_track_counts) {
                 </div>
 
                 <div class="cp-expand-actions">
+                    <?php if (!empty($MoveTargets) && in_array($ast, ['planned', 'announced'], true)): ?>
+                    <button type="button" class="cp-btn-sm cp-btn-outline cp-move-court-btn"
+                            data-tip="Move this award to another court"
+                            onclick="cpMoveToCourt(<?= (int)$aw['CourtAwardId'] ?>)">
+                        <i class="fas fa-exchange-alt"></i> Move to Another Court
+                    </button>
+                    <?php endif; ?>
                     <button class="cp-btn-primary cp-btn-sm cp-row-save is-saved" onclick="cpSaveAward(<?= (int)$aw['CourtAwardId'] ?>)">
                         <i class="fas fa-check"></i> Saved
                     </button>
@@ -4891,6 +4898,52 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
         if (typeof cpRenumberRows === 'function') cpRenumberRows();
     }
 
+    // ---- Move an open award to another court of the kingdom ----
+    var cpMoveTargets = <?= json_encode($MoveTargets ?? []) ?>;
+    window.cpMoveToCourt = function(caid) {
+        var ov = document.createElement('div');
+        ov.className = 'cp-overlay';
+        ov.style.display = 'flex';
+        ov.setAttribute('role', 'dialog');
+        ov.setAttribute('aria-modal', 'true');
+        var opts = cpMoveTargets.map(function(t) {
+            return '<option value="' + t.CourtId + '">' + esc(t.Label) + '</option>';
+        }).join('');
+        ov.innerHTML =
+            '<div class="cp-modal cp-modal-sm">' +
+              '<div class="cp-modal-header"><h3>Move to another court</h3>' +
+                '<button class="cp-modal-close" type="button" aria-label="Close" data-cp-cancel>&times;</button></div>' +
+              '<div class="cp-modal-body"><p class="cp-modal-lead">This removes the award from this court and adds it to the end of the court you pick.</p>' +
+                '<label for="cp-move-target" class="cp-expand-label">Destination court</label>' +
+                '<select id="cp-move-target" style="width:100%">' + opts + '</select></div>' +
+              '<div class="cp-modal-footer">' +
+                '<button class="cp-btn-outline" type="button" data-cp-cancel>Cancel</button>' +
+                '<button class="cp-btn-primary" type="button" data-cp-ok>Move</button>' +
+              '</div>' +
+            '</div>';
+        function close() { ov.remove(); }
+        ov.addEventListener('click', function(e) {
+            if (e.target === ov || e.target.closest('[data-cp-cancel]')) { close(); return; }
+            if (!e.target.closest('[data-cp-ok]')) return;
+            var target = parseInt(ov.querySelector('#cp-move-target').value, 10);
+            if (!target) return;
+            close();
+            var fd = new FormData();
+            fd.append('CourtAwardId', caid);
+            fd.append('TargetCourtId', target);
+            post('CourtAjax/move_award', fd).then(function(d) {
+                if (d.status === 0) {
+                    cpRemoveAwardRow(caid);
+                } else if (!d._postFailed) {
+                    cpAlert(d.error || 'Could not move the award.', 'Could not move award');
+                }
+            });
+        });
+        document.body.appendChild(ov);
+        var sel = ov.querySelector('#cp-move-target');
+        if (sel) setTimeout(function() { sel.focus(); }, 30);
+    };
+
     window.cpSendToLocal = function(caid) {
         var body = 'Would you rather this award be given by their local park? This removes it from this Court and sends it to the local monarchy.';
         function doSend() {
@@ -6232,6 +6285,7 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
             '<div style="margin-bottom:10px"><div class="cp-expand-label" style="margin-bottom:6px">Contributing Artisans</div><div id="cp-artisans-' + aw.CourtAwardId + '">' + (Array.isArray(aw.Artisans) ? aw.Artisans.map(cpArtisanRowHtml).join('') : '') + '</div>' +
             '<button class="cp-btn-sm cp-btn-outline" style="margin-top:6px" onclick="cpOpenArtisanModal(' + aw.CourtAwardId + ')"><i class="fas fa-plus"></i> Add Artisan</button></div>' +
             '<div class="cp-expand-actions">' +
+            (cpMoveTargets.length ? '<button type="button" class="cp-btn-sm cp-btn-outline cp-move-court-btn" data-tip="Move this award to another court" onclick="cpMoveToCourt(' + aw.CourtAwardId + ')"><i class="fas fa-exchange-alt"></i> Move to Another Court</button>' : '') +
             '<button class="cp-btn-primary cp-btn-sm cp-row-save is-saved" onclick="cpSaveAward(' + aw.CourtAwardId + ')"><i class="fas fa-check"></i> Saved</button>' +
             '<button class="cp-btn-sm cp-btn-danger-inline" data-cp-guarded="given" data-cp-tip-open="Remove this award line from the court" data-tip="Remove this award line from the court" onclick="cpRemoveAward(' + aw.CourtAwardId + ')"><i class="fas fa-trash"></i> Remove</button>' +
             '</div></div></div>';
