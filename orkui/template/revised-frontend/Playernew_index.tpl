@@ -651,7 +651,7 @@ html[data-theme="dark"] .pn-about-edit-btn:hover,html[data-theme="dark"] .pn-abo
 .pn-ms-add-row .pn-ms-field input,.pn-ms-add-row .pn-ms-field select{font-size:var(--ork-font-size-sm);padding:6px 8px;border:1px solid var(--ork-input-border);border-radius:var(--ork-radius-sm);background:var(--ork-card-bg)}
 .pn-ms-add-row .pn-ms-field input[type=text]{width:180px}
 .pn-ms-add-row .pn-ms-field input[type=date]{width:130px}
-.pn-ms-add-btn{padding:6px 12px;font-size:var(--ork-font-size-sm);font-weight:600;rder:none;border-radius:var(--ork-radius-sm);cursor:pointer;white-space:nowrap}
+.pn-ms-add-btn{padding:6px 12px;font-size:var(--ork-font-size-sm);font-weight:600;border:none;border-radius:var(--ork-radius-sm);cursor:pointer;white-space:nowrap}
 .pn-ms-add-btn:hover{opacity:.9}
 .pn-ms-error{color:var(--ork-red-danger);font-size:var(--ork-font-size-sm);margin-top:6px;display:none}
 .pn-ms-icon-grid{display:flex;flex-wrap:wrap;gap:4px}
@@ -3859,7 +3859,7 @@ html[data-theme="dark"] #pn-qual-overlay input[type="date"] { accent-color: var(
 					<button class="pn-overlay-btn<?= $_pnOverlay === 'vignette' ? ' pn-active' : '' ?>" data-overlay="vignette">Vignette</button>
 				</div>
 				<input type="hidden" id="pn-hero-overlay" value="<?= $_pnOverlay ?>" />
-				<button class="pn-btn pn-btn-ghost pn-btn-sm ork-btn-danger-quiet" id="pn-color-reset" style="margin-top:12px"><i class="fas fa-undo"></i> Reset to Default</button>
+				<button class="pn-btn pn-btn-sm ork-btn-danger-quiet" id="pn-color-reset" style="margin-top:12px"><i class="fas fa-undo"></i> Reset to Default</button>
 			</div>
 
 			<!-- Name Panel -->
@@ -4614,7 +4614,7 @@ var PnBannerConfig = {
 					<button class="pn-btn pn-btn-outline" id="pn-banner-adjust-btn" type="button" style="font-size:var(--ork-font-size-sm);padding:5px 14px"><i class="fas fa-arrows-alt"></i> Adjust Image Framing</button>
 					<button class="pn-btn pn-btn-outline" id="pn-banner-save-config-btn" type="button" style="font-size:var(--ork-font-size-sm);padding:5px 14px"><i class="fas fa-save"></i> Save settings only</button>
 				</div>
-				<button class="pn-btn pn-btn-outline pn-btn-danger" id="pn-banner-remove-btn" type="button" style="font-size:var(--ork-font-size-sm);padding:5px 14px;border-color:var(--ork-line-danger);"><i class="fas fa-trash"></i> Remove Banner</button>
+				<button class="pn-btn pn-btn-danger" id="pn-banner-remove-btn" type="button" style="font-size:var(--ork-font-size-sm);padding:5px 14px;border-color:var(--ork-line-danger);"><i class="fas fa-trash"></i> Remove Banner</button>
 				<?php else: ?>
 				<span class="pn-field-hint">Upload an image to enable banner display settings.</span>
 				<?php endif; ?>
@@ -6403,7 +6403,7 @@ html[data-theme="dark"] .pn-quiz-instructions-body {
 				      // blocks anyone, so resetting it changes nothing a player can feel — offering it
 				      // there just invites "did that actually do something?". ?>
 					<?php if ($_qualCanManage && $_qtMaxRetakes > 0): ?>
-					<button class="pn-btn pn-btn-sm pn-btn-ghost pn-qt-reset-retakes-btn ork-btn-danger-quiet"
+					<button class="pn-btn pn-btn-sm pn-qt-reset-retakes-btn ork-btn-danger-quiet"
 					        data-type="<?= $_qtType ?>"
 					        data-kingdom="<?= $_qualKingdomId ?>"
 					        data-player="<?= $QualPlayerId ?? 0 ?>" style="font-size:var(--ork-font-size-sm)">

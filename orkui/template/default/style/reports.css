@@ -1247,12 +1247,12 @@ html[data-theme="dark"] .lg-cell-rank {
 html[data-theme="dark"] .lg-cell-empty {
   color: var(--ork-text-muted);
 }
-html[data-theme="dark"] .lg-pill {
+html[data-theme="dark"] .lg-pill:not(.ork-btn-danger-quiet) {
   background: var(--ork-card-bg);
   border-color: var(--ork-border);
   color: var(--ork-text-muted);
 }
-html[data-theme="dark"] .lg-pill:hover {
+html[data-theme="dark"] .lg-pill:not(.ork-btn-danger-quiet):hover {
   border-color: var(--rp-accent, #48bb78);
   color: var(--rp-accent, #48bb78);
 }

@@ -1678,7 +1678,7 @@ html[data-theme="dark"] .al-page-link:hover { background:var(--ork-bg-tertiary);
 						<input type="hidden" name="EntityId" id="alEntityId" value="<?=(int)$EntityFilter ?: ''?>">
 					</div>
 					<button type="submit" class="al-btn-run">Run</button>
-					<a href="<?=UIR?>Admin/auditlog" class="al-btn-clear" style="display:block;text-align:center;text-decoration:none;margin-top:6px;padding:6px 0;border:1px solid var(--rp-border);border-radius:var(--ork-radius-md);font-size:var(--ork-font-size-sm);color:var(--rp-text-muted);box-sizing:border-box">Clear Filters</a>
+					<a href="<?=UIR?>Admin/auditlog" class="al-btn-clear" style="display:block;text-align:center;text-decoration:none;margin-top:6px;padding:6px 0;border-radius:var(--ork-radius-md);font-size:var(--ork-font-size-sm);box-sizing:border-box">Clear Filters</a>
 				</form>
 			</div>
 		</div>

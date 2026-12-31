@@ -7599,12 +7599,12 @@ html[data-theme="dark"] .ev-att-form h4 {
   border-radius: 0;
 }
 /* Buttons */
-html[data-theme="dark"] .ev-icon-btn {
+:where(html[data-theme="dark"]) .ev-icon-btn {
   background: var(--ork-bg-secondary);
   border-color: var(--ork-border);
   color: var(--ork-text-secondary);
 }
-html[data-theme="dark"] .ev-icon-btn:hover {
+:where(html[data-theme="dark"]) .ev-icon-btn:hover {
   background: var(--ork-bg-tertiary);
   border-color: var(--ork-text-muted);
 }
@@ -9155,11 +9155,6 @@ html[data-theme="dark"] .pn-img-modal-body small { color: var(--ork-text-muted);
 /* Dark mode — un-img modal shell */
 html[data-theme="dark"] .un-img-modal .un-btn-white:hover:not(:disabled) { background: var(--ork-bg-tertiary); }
 
-/* ── Shared: danger button for destructive actions inside banner modals ──
-   Outranks the dark-mode `.{x}
--img-modal .{x}
--btn-outline` rule that forces
-   color: var(--ork-text) !important. Keeps red visible in BOTH themes. */
 /* ── Shared: banner-confirm modal (used by bannerConfirm() in revised.js) ── */
 .banner-confirm-overlay {
     position: fixed;

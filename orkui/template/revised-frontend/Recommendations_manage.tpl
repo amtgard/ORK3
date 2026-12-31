@@ -110,7 +110,7 @@
     <p class="rm-rankf-hint" id="rm-rankf-hint" aria-live="polite">Tap a start rank, then an end rank.</p>
     <label class="rm-fcheck rm-rankf-nl"><input type="checkbox" id="rm-rankf-nl" checked> Include non-ladder <span class="rm-rankf-sub">(knighthoods, titles&hellip;)</span></label>
     <div class="rm-rankf-foot">
-      <button type="button" class="rm-btn rm-btn-ghost ork-btn-danger-quiet" id="rm-rankf-reset">Reset</button>
+      <button type="button" class="rm-btn ork-btn-danger-quiet" id="rm-rankf-reset">Reset</button>
       <button type="button" class="rm-btn rm-btn-primary" id="rm-rankf-done">Done</button>
     </div>
   </div>
@@ -431,7 +431,7 @@ function rmShowStateRow(kind, reset) {
     } else {
         tr.innerHTML = '<td colspan="10"><strong>No recommendations match these filters.</strong>'
             + 'Nothing is hidden by an error — the search and filters above simply matched no honors.'
-            + '<div><button type="button" class="rm-btn rm-btn-ghost ork-btn-danger-quiet" id="rm-state-clear">Clear filters</button></div></td>';
+            + '<div><button type="button" class="rm-btn ork-btn-danger-quiet" id="rm-state-clear">Clear filters</button></div></td>';
     }
     var tb = document.getElementById('rm-tbody');
     if (kind === 'error' && reset && tb.firstChild) { tb.insertBefore(tr, tb.firstChild); }

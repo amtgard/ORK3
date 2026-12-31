@@ -445,7 +445,7 @@ html[data-theme="dark"] .lg-table th.lg-col-player,
 html[data-theme="dark"] .lg-table td.lg-col-player { background: var(--ork-card-bg); }
 html[data-theme="dark"] .lg-table tbody tr:nth-child(even) td.lg-col-player { background: var(--ork-bg-secondary); }
 html[data-theme="dark"] .lg-award-filter { border-color: var(--ork-border); }
-html[data-theme="dark"] .lg-pill { color: var(--ork-text-muted); }
+html[data-theme="dark"] .lg-pill:not(.ork-btn-danger-quiet) { color: var(--ork-text-muted); }
 html[data-theme="dark"] .lg-dual-range-track { background: var(--ork-border); }
 
 </style>

@@ -133,7 +133,7 @@ table.ae-table.dataTable { border-collapse: collapse !important; }
     background: var(--ork-card-bg); border: 1px solid var(--ork-input-border); border-radius: var(--ork-radius-md); color: var(--ork-text);
     display: inline-flex; align-items: center; gap: 7px;
 }
-.ae-btn:hover { background: var(--ork-surface-hover); }
+.ae-btn:hover:not(:disabled) { background: var(--ork-surface-hover); }
 .ae-btn-primary:disabled { opacity: .6; cursor: default; }
 .ae-btn-quiet { color: var(--ork-text-muted); }
 .ae-status { font-size: var(--ork-font-size-base); color: var(--ork-text-secondary); margin-left: 4px; }

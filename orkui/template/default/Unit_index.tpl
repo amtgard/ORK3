@@ -659,7 +659,7 @@ if ($_can_edit && (count($_auths) > 0 || true)):
 		<div class="pn-card un-retire-card">
 			<h4 style="display:flex;align-items:center;justify-content:space-between;"><span><i class="fas fa-archive"></i> Retire <?=htmlspecialchars($_type)?></span></h4>
 			<p class="un-card-text">If <?=htmlspecialchars($_name)?> is no longer active or has disbanded, you can retire it here.</p>
-			<button type="button" class="pn-btn pn-btn-ghost ork-btn-danger-quiet" style="width:100%" onclick="unOpenModal('un-modal-retire')">
+			<button type="button" class="pn-btn ork-btn-danger-quiet" style="width:100%" onclick="unOpenModal('un-modal-retire')">
 				<i class="fas fa-archive"></i> Retire This Unit
 			</button>
 		</div>
@@ -812,7 +812,7 @@ if ($_can_edit && (count($_auths) > 0 || true)):
 			<input type="file" id="un-img-file-input" accept=".jpg,.jpeg,.gif,.png,image/jpeg,image/gif,image/png" style="display:none">
 <?php if (!empty($_unit['HasHeraldry'])): ?>
 			<div style="text-align:center;margin-top:14px">
-				<button type="button" id="un-img-remove-btn" class="pn-btn pn-btn-ghost ork-btn-danger-quiet" style="font-size:var(--ork-font-size-sm);padding:4px 14px">
+				<button type="button" id="un-img-remove-btn" class="pn-btn ork-btn-danger-quiet" style="font-size:var(--ork-font-size-sm);padding:4px 14px">
 					<i class="fas fa-trash"></i> Remove Heraldry
 				</button>
 				<div id="un-img-remove-confirm" style="display:none;margin-top:10px;padding:10px;background:var(--ork-alert-danger-bg);border:1px solid var(--ork-alert-danger-border);border-radius:var(--ork-radius-md);font-size:var(--ork-font-size-base);color:var(--ork-alert-danger-text);text-align:left">
@@ -1110,7 +1110,7 @@ foreach ($_transfer_targets as $_tt):
 			</div>
 			<form method="post" action="<?=htmlspecialchars($_base_url)?>">
 				<input type="hidden" name="Action" value="retire_unit">
-				<button type="submit" class="pn-btn pn-btn-ghost ork-btn-danger-quiet" style="width:100%">
+				<button type="submit" class="pn-btn ork-btn-danger-quiet" style="width:100%">
 					<i class="fas fa-archive"></i> Retire This <?=htmlspecialchars($_type)?>
 				</button>
 			</form>
@@ -1254,7 +1254,7 @@ var UnBannerConfig = {
 					<button class="un-btn un-btn-outline" id="un-banner-adjust-btn" type="button" style="font-size:var(--ork-font-size-sm);padding:5px 14px"><i class="fas fa-arrows-alt"></i> Adjust Image Framing</button>
 					<button class="un-btn un-btn-outline" id="un-banner-save-config-btn" type="button" style="font-size:var(--ork-font-size-sm);padding:5px 14px"><i class="fas fa-save"></i> Save settings only</button>
 				</div>
-				<button class="un-btn un-btn-outline un-btn-danger" id="un-banner-remove-btn" type="button" style="font-size:var(--ork-font-size-sm);padding:5px 14px;"><i class="fas fa-trash"></i> Remove Banner</button>
+				<button class="un-btn un-btn-danger" id="un-banner-remove-btn" type="button" style="font-size:var(--ork-font-size-sm);padding:5px 14px;"><i class="fas fa-trash"></i> Remove Banner</button>
 				<?php else: ?>
 				<span class="un-field-hint">Upload an image to enable banner display settings.</span>
 				<?php endif; ?>

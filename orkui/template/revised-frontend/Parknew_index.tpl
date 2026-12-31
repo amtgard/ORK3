@@ -3195,7 +3195,7 @@ tr:hover .pk-copy-link { opacity: 1; }
 			<input type="file" id="pk-heraldry-file-input" accept="image/png,image/jpeg,image/gif" style="display:none">
 <?php if ($hasHeraldry): ?>
 			<div style="text-align:center;margin-top:14px">
-				<button type="button" id="pk-heraldry-remove-btn" class="pn-btn pn-btn-ghost ork-btn-danger-quiet" style="font-size:var(--ork-font-size-sm);padding:4px 14px">
+				<button type="button" id="pk-heraldry-remove-btn" class="pn-btn ork-btn-danger-quiet" style="font-size:var(--ork-font-size-sm);padding:4px 14px">
 					<i class="fas fa-trash"></i> Remove Heraldry
 				</button>
 				<div id="pk-heraldry-remove-confirm" style="display:none;margin-top:10px;padding:10px;background:var(--ork-alert-danger-bg);border:1px solid var(--ork-alert-danger-border);border-radius:var(--ork-radius-md);font-size:var(--ork-font-size-base);color:var(--ork-alert-danger-text);text-align:left">
@@ -3699,7 +3699,7 @@ html[data-theme="dark"] #pk-addday-interval { background:var(--ork-input-bg); bo
 					<button class="pk-btn pk-btn-outline" id="pk-banner-adjust-btn" type="button" style="font-size:var(--ork-font-size-sm);padding:5px 14px"><i class="fas fa-arrows-alt"></i> Adjust Image Framing</button>
 					<button class="pk-btn pk-btn-outline" id="pk-banner-save-config-btn" type="button" style="font-size:var(--ork-font-size-sm);padding:5px 14px"><i class="fas fa-save"></i> Save settings only</button>
 				</div>
-				<button class="pk-btn pk-btn-outline pk-btn-danger" id="pk-banner-remove-btn" type="button" style="font-size:var(--ork-font-size-sm);padding:5px 14px;border-color:var(--ork-line-danger);color:var(--ork-red-danger);"><i class="fas fa-trash"></i> Remove Banner</button>
+				<button class="pk-btn pk-btn-danger" id="pk-banner-remove-btn" type="button" style="font-size:var(--ork-font-size-sm);padding:5px 14px;border-color:var(--ork-line-danger);color:var(--ork-red-danger);"><i class="fas fa-trash"></i> Remove Banner</button>
 				<?php else: ?>
 				<span class="pk-field-hint">Upload an image to enable banner display settings.</span>
 				<?php endif; ?>

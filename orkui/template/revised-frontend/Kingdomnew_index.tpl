@@ -1912,7 +1912,7 @@ var KnBannerConfig = {
 			<input type="file" id="kn-heraldry-file-input" accept="image/png,image/jpeg,image/gif" style="display:none">
 			<?php if ($hasHeraldry): ?>
 			<div style="text-align:center;margin-top:14px">
-				<button type="button" id="kn-heraldry-remove-btn" class="pn-btn pn-btn-ghost ork-btn-danger-quiet" style="font-size:var(--ork-font-size-sm);padding:4px 14px">
+				<button type="button" id="kn-heraldry-remove-btn" class="pn-btn ork-btn-danger-quiet" style="font-size:var(--ork-font-size-sm);padding:4px 14px">
 					<i class="fas fa-trash"></i> Remove Heraldry
 				</button>
 				<div id="kn-heraldry-remove-confirm" style="display:none;margin-top:10px;padding:10px;background:var(--ork-alert-danger-bg);border:1px solid var(--ork-alert-danger-border);border-radius:var(--ork-radius-md);font-size:var(--ork-font-size-base);color:var(--ork-alert-danger-text);text-align:left">
@@ -2772,7 +2772,7 @@ html[data-theme="dark"] #kn-cfe-results .kn-ac-row:hover { background: var(--ork
 		</div>
 		<div class="kn-modal-footer">
 			<button class="kn-btn-ghost" id="kn-mergeplayer-cancel">Cancel</button>
-			<button class="kn-btn kn-btn-danger" id="kn-mergeplayer-submit" disabled><i class="fas fa-compress-arrows-alt"></i> Merge Players</button>
+			<button class="kn-btn ork-btn-danger" id="kn-mergeplayer-submit" disabled><i class="fas fa-compress-arrows-alt"></i> Merge Players</button>
 		</div>
 	</div>
 </div>
@@ -3418,7 +3418,7 @@ function knEscapeAttr(s) {
 					<button class="kn-btn kn-btn-outline" id="kn-banner-adjust-btn" type="button" style="font-size:var(--ork-font-size-sm);padding:5px 14px"><i class="fas fa-arrows-alt"></i> Adjust Image Framing</button>
 					<button class="kn-btn kn-btn-outline" id="kn-banner-save-config-btn" type="button" style="font-size:var(--ork-font-size-sm);padding:5px 14px"><i class="fas fa-save"></i> Save settings only</button>
 				</div>
-				<button class="kn-btn kn-btn-outline kn-btn-danger" id="kn-banner-remove-btn" type="button" style="font-size:var(--ork-font-size-sm);padding:5px 14px;border-color:var(--ork-line-danger);"><i class="fas fa-trash"></i> Remove Banner</button>
+				<button class="kn-btn kn-btn-danger" id="kn-banner-remove-btn" type="button" style="font-size:var(--ork-font-size-sm);padding:5px 14px;border-color:var(--ork-line-danger);"><i class="fas fa-trash"></i> Remove Banner</button>
 				<?php else: ?>
 				<span class="kn-field-hint">Upload an image to enable banner display settings.</span>
 				<?php endif; ?>

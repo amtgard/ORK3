@@ -129,8 +129,8 @@ html[data-theme="dark"] .sh-al-none  { color: var(--ork-text-muted); }
 .sh-fs-row.alert > span:last-child { color: var(--ork-status-danger); font-weight: 700; }
 .sh-fs-checked { font-size: var(--ork-font-size-xs); color: var(--rp-text-muted, #9ca3af); margin-top: 8px; font-style: italic; }
 #sh-fs-result { margin-top: 12px; }
-html[data-theme="dark"] .sh-fs-btn { background: var(--ork-bg-tertiary); border-color: var(--ork-border); color: var(--ork-text-strong); }
-html[data-theme="dark"] .sh-fs-btn:hover:not(:disabled) { background: var(--ork-surface-hover); }
+html[data-theme="dark"] .sh-fs-btn:not(.ork-btn-danger-quiet) { background: var(--ork-bg-tertiary); border-color: var(--ork-border); color: var(--ork-text-strong); }
+html[data-theme="dark"] .sh-fs-btn:not(.ork-btn-danger-quiet):hover:not(:disabled) { background: var(--ork-surface-hover); }
 html[data-theme="dark"] .sh-fs-row { border-color: var(--ork-border); }
 html[data-theme="dark"] .sh-fs-checked { color: var(--ork-text-muted); }
 

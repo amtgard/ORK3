@@ -2325,10 +2325,10 @@ html[data-theme="dark"] .sor-filter-kingdoms select:focus {
 html[data-theme="dark"] .sor-filter-kingdoms select option {
   background: var(--ork-input-bg);
 }
-html[data-theme="dark"] .sor-btn-sm {
+html[data-theme="dark"] .sor-btn-sm:not(.ork-btn-danger-quiet) {
   background: var(--ork-bg-tertiary);
 }
-html[data-theme="dark"] .sor-btn-sm:hover {
+html[data-theme="dark"] .sor-btn-sm:not(.ork-btn-danger-quiet):hover {
   background: var(--ork-bg-secondary);
 }
 

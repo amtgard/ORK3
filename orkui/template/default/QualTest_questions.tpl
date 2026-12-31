@@ -154,7 +154,7 @@ html[data-theme="dark"] .qt-unsaved-warning a { color:var(--ork-badge-orange-tex
 .qt-lib-answers { margin-top:8px; padding-left:14px; }
 .qt-lib-answer { font-size:var(--ork-font-size-base); color:var(--ork-text-secondary); line-height:1.6; }
 .qt-lib-add-btn { white-space:nowrap; padding:4px 12px; border:none; border-radius:var(--ork-radius-sm); font-size:var(--ork-font-size-base); font-weight:600; cursor:pointer; }
-.qt-lib-add-btn:disabled { background:var(--ork-border-strong); cursor:default; }
+.qt-lib-add-btn:disabled:not(.ork-btn-success) { background:var(--ork-border-strong); cursor:default; }
 .qt-lib-flag { display:inline-flex; align-items:center; gap:3px; margin-left:8px; font-size:var(--ork-font-size-sm); font-weight:700; color:var(--ork-red-danger); vertical-align:middle; }
 /* Which rules edition the sharing kingdom's live test is built on. Neutral when it matches the
    version you are building; amber when it does not — that is the signal worth acting on. */
@@ -267,7 +267,7 @@ html[data-theme="dark"] .qt-nav-link:hover { background: var(--ork-surface-hover
 /* Success-rate cells */
 html[data-theme="dark"] .qt-success-none   { background: var(--ork-badge-gray-bg); }
 /* Library panel */
-html[data-theme="dark"] .qt-lib-add-btn:disabled { background: var(--ork-badge-gray-bg); color: var(--ork-text-muted); }
+html[data-theme="dark"] .qt-lib-add-btn:disabled:not(.ork-btn-success) { background: var(--ork-badge-gray-bg); color: var(--ork-text-muted); }
 html[data-theme="dark"] #qt-library-search:focus { border-color: var(--ork-input-focus); }
 /* "N shared questions already in your bank are hidden" note — color moved off the
    inline style so dark mode can lift it off the too-dim #718096. */

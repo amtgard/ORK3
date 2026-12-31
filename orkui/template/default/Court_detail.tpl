@@ -1061,7 +1061,8 @@ html[data-theme="dark"] .cp-print-bar-close:hover { color: var(--ork-alert-info-
     .cp-body.cp-sidebar-collapsed .cp-sidebar-rail { margin-bottom: 0; }
     .cp-body.cp-sidebar-collapsed .cp-sidebar-rail-label { display: inline; }
     .cp-sidebar-rail-label { font-size: var(--ork-font-size-sm); color: var(--ork-text-secondary); }
-    .cp-sidebar-collapse-btn { border: none; background: none; }
+    /* .cp-page: outranks the tooltip rule that makes every [data-tip] position: relative */
+    .cp-page .cp-sidebar-rail .cp-sidebar-collapse-btn { position: static; border: none; background: none; }
     .cp-sidebar-collapse-btn::before { content: ""; position: absolute; inset: 0; }
     .cp-sidebar-collapse-btn i { transform: rotate(90deg); }
 }
