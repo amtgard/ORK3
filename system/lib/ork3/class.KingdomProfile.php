@@ -329,7 +329,9 @@ class KingdomProfile extends Ork3
         $moreRes = $this->db->DataSet(
             'SELECT 1 FROM ' . DB_PREFIX . 'event_calendardetail cd
              JOIN ' . DB_PREFIX . 'event e ON e.event_id = cd.event_id
-             WHERE e.kingdom_id IN (' . $statsEvtKids . ')
+             WHERE (e.kingdom_id IN (' . $statsEvtKids . ')
+                    OR (e.event_id IN (SELECT eks.event_id FROM ' . DB_PREFIX . 'event_kingdom_share eks WHERE eks.kingdom_id = ' . $kid . ')
+                        AND COALESCE(e.status, \'published\') = \'published\'))
                AND cd.event_start >  DATE_ADD(NOW(), INTERVAL 12 MONTH)
                AND cd.event_start <= DATE_ADD(NOW(), INTERVAL 120 MONTH)
              LIMIT 1'

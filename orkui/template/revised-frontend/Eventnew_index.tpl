@@ -268,14 +268,18 @@
 html[data-theme="dark"] .ev-share-btn { background:#2a2f37; border-color:#444b56; color:#e3e7ee; }
 html[data-theme="dark"] .ev-share-btn:hover { background:#333a44; border-color:#566070; }
 html[data-theme="dark"] .ev-share-btn.is-shared { background:#1f3a29; border-color:#2f6b45; color:#9be3b4; }
-/* Already-shared: hovering (or keyboard focus) reveals a red "Stop Sharing?" affordance; clicking unshares. */
-.ev-share-btn .ev-share-ic-stop, .ev-share-btn .ev-share-stop-label { display:none; }
+/* Already-shared: hovering (or keyboard focus) reveals a red "Stop Sharing?" affordance; clicking unshares.
+   The resting label stays in flow (visibility, not display) so the button keeps its width: the hero
+   row is right-aligned, and a button that shrinks on hover slides out from under the pointer, so the
+   left half could never be clicked. The stop label is overlaid, centred, on the same footprint. */
+.ev-share-btn.is-shared { position:relative; }
+.ev-share-btn .ev-share-stop-label { display:none; position:absolute; inset:0; align-items:center; justify-content:center; gap:7px; }
 .ev-share-btn.is-shared:hover,
 .ev-share-btn.is-shared:focus-visible { background:#fdeaea; border-color:#e2a3a3; color:#b02a2a; }
 .ev-share-btn.is-shared:hover .ev-share-ic-on, .ev-share-btn.is-shared:hover .ev-share-label,
-.ev-share-btn.is-shared:focus-visible .ev-share-ic-on, .ev-share-btn.is-shared:focus-visible .ev-share-label { display:none; }
-.ev-share-btn.is-shared:hover .ev-share-ic-stop, .ev-share-btn.is-shared:hover .ev-share-stop-label,
-.ev-share-btn.is-shared:focus-visible .ev-share-ic-stop, .ev-share-btn.is-shared:focus-visible .ev-share-stop-label { display:inline; }
+.ev-share-btn.is-shared:focus-visible .ev-share-ic-on, .ev-share-btn.is-shared:focus-visible .ev-share-label { visibility:hidden; }
+.ev-share-btn.is-shared:hover .ev-share-stop-label,
+.ev-share-btn.is-shared:focus-visible .ev-share-stop-label { display:inline-flex; }
 html[data-theme="dark"] .ev-share-btn.is-shared:hover,
 html[data-theme="dark"] .ev-share-btn.is-shared:focus-visible { background:#3a1f1f; border-color:#7a3a3a; color:#f3a6a6; }
 html[data-theme="dark"] .ev-share-menu { background:#23272e; border-color:#3a414b; box-shadow:0 6px 22px rgba(0,0,0,.5); }
@@ -897,9 +901,8 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 							<?php if (!$sk['IsShared']): ?>data-tip="Show this event on <?= htmlspecialchars($sk['KingdomName']) ?>'s events list"<?php endif; ?>
 							onclick="evToggleShare(this)">
 							<i class="fas fa-share-alt ev-share-ic-on"></i>
-							<i class="fas fa-ban ev-share-ic-stop"></i>
 							<span class="ev-share-label"><?= $sk['IsShared'] ? 'Shared with ' . htmlspecialchars($sk['KingdomName']) : 'Share with My Kingdom' ?></span>
-							<span class="ev-share-stop-label">Stop Sharing?</span>
+							<span class="ev-share-stop-label"><i class="fas fa-ban"></i> Stop Sharing?</span>
 						</button>
 					<?php else: ?>
 						<div class="ev-share-wrap">
