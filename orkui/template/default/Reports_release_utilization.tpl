@@ -86,7 +86,7 @@ $rfu_fmt_date = static function ($d) {
 }
 .rfu-pill {
 	display: inline-flex; align-items: center; gap: 6px;
-	background: var(--rp-accent); color: var(--ork-text-on-accent);
+	background: var(--ork-report-fill); color: var(--ork-text-on-accent);
 	font-weight: 800; font-size: var(--ork-font-size-base); letter-spacing: .02em;
 	padding: 4px 11px; border-radius: var(--ork-radius-pill);
 	/* defeat orkui.css h1-h6 gray box */

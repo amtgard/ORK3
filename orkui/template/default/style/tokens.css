@@ -6,8 +6,8 @@
    docs/css-sizes.md.
 
    The first block is the light theme and the full list. The dark block below
-   holds only what differs, in the same order. A new theme is another block like
-   the dark one.
+   holds only what differs, in the same order. A new theme is another block after
+   them, like navy at the end.
    ========================================================================== */
 
 :root {
@@ -466,4 +466,66 @@ html[data-theme="dark"] {
     --ork-shadow-focus-wide:   0 0 0 3px rgba(99,179,237,0.20);
     --ork-shadow-focus-indigo: 0 0 0 2px rgba(129,140,248,0.20);
     --ork-shadow-focus-green:  0 0 0 2px rgba(56,161,105,0.20);
+}
+
+/* Navy, on trial. It sits on top of dark: data-theme is still "dark", so every dark
+   rule applies, and this block only recolours. Status tones and colours with a
+   fixed meaning stay as they are in dark. Turned on by script/theme.js. */
+html[data-theme="dark"][data-palette="navy"] {
+    /* ----- Surfaces and lines -------------------------------------------------- */
+    --ork-bg:             #0a1730;
+    --ork-card-bg:        #132649;
+    --ork-bg-secondary:   #1a3059;
+    --ork-bg-tertiary:    #213a69;
+    --ork-input-bg:       #1c335f;
+    --ork-border:         #34518a;
+    --ork-bg-dark:        #0f2042;
+    --ork-bg-navy:        #1d437a;
+    --ork-bg-backdrop:    #08122a;
+    --ork-card-bg-rgb:    19,38,73;
+
+    /* ----- Text and links ------------------------------------------------------ */
+    --ork-text:           #e6eefa;
+    --ork-text-secondary: #c6d5ec;
+    --ork-text-muted:     #a3b8d9;
+    --ork-text-hint:      #a3b8d9;
+    --ork-text-lighter:   #7790b8;
+    --ork-text-on-ground: #a3b8d9;
+    --ork-link:           #74bdf7;
+    --ork-link-bright:    #a5d6ff;
+    --ork-blue-link:      #74bdf7;
+    --ork-blue-primary:   #74bdf7;
+
+    /* ----- Buttons and switches ------------------------------------------------ */
+    --ork-btn-primary-bg:         #2a66b8;
+    --ork-btn-primary-hover-bg:   #3170c6;
+    --ork-btn-neutral-bg:         #34518a;
+    --ork-btn-neutral-hover-bg:   #41619f;
+    --ork-btn-muted-bg:           #34518a;
+
+    /* ----- Boxes and tones ----------------------------------------------------- */
+    /* The blue and gray tones would sink into the navy surfaces. */
+    --ork-alert-info-bg:  #1d4780;
+    --ork-badge-blue-bg:  #1f4f8f;
+    --ork-badge-gray-bg:  #34518a;
+    --ork-badge-gray-text: #e6eefa;
+    --ork-line-info:      #3668ad;
+
+    /* ----- Over pictures, tooltips and loading placeholders -------------------- */
+    --ork-scrim:          rgba(4,10,24,0.70);
+    --ork-overlay-light:  rgba(19,38,73,0.88);
+    --ork-skeleton-base:  #1a3059;
+    --ork-skeleton-shine: #213a69;
+
+    /* ----- Report pages and State of Amtgard ----------------------------------- */
+    /* Reports are indigo elsewhere; here they join the navy. */
+    --ork-report-header:     #17366a;
+    --ork-report-accent:     #8fc4ff;
+    --ork-report-accent-mid: #a9d1ff;
+    --ork-report-fill:       #2a66b8;
+    --ork-report-fill-hover: #235699;
+    --ork-report-tint:       #1c3d73;
+    --ork-report-line:       #3a66ac;
+    --ork-report-text:       #cfe3ff;
+    --ork-soa-header:        #0f2042;
 }

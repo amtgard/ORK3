@@ -370,7 +370,7 @@ td:is(.lg-group-battle, .lg-group-sword, .lg-group-crown, .lg-group-flame, .lg-g
 .lg-award-pill:is(.lg-award-pill-battle, .lg-award-pill-sword, .lg-award-pill-crown, .lg-award-pill-flame, .lg-award-pill-serpent) { border-color: color-mix(in srgb, var(--lg-nb) 55%, var(--lg-nb-on, var(--ork-card-bg))); color: color-mix(in srgb, var(--lg-nb) 30%, var(--ork-text-strong)); }
 .lg-award-pill:is(.lg-award-pill-battle, .lg-award-pill-sword, .lg-award-pill-crown, .lg-award-pill-flame, .lg-award-pill-serpent).lg-award-pill-active { background: color-mix(in srgb, var(--lg-nb) 58%, var(--ork-bg-backdrop)); color: var(--ork-text-on-accent); border-color: transparent; }
 .lg-award-pill.lg-award-pill-active:not([class*="lg-award-pill-battle"]):not([class*="lg-award-pill-sword"]):not([class*="lg-award-pill-crown"]):not([class*="lg-award-pill-flame"]):not([class*="lg-award-pill-serpent"]) {
-	background: var(--rp-accent);
+	background: var(--ork-report-fill);
 }
 
 /* ── Clickable stat card filter ─────────────────────────────── */
@@ -378,9 +378,9 @@ td:is(.lg-group-battle, .lg-group-sword, .lg-group-crown, .lg-group-flame, .lg-g
 .rp-stat-card-filter:hover { box-shadow: 0 0 0 2px var(--rp-accent-mid); border-color: var(--rp-accent-mid); }
 .rp-stat-card-filter .rp-stat-label::after { content: ' \f0b0'; font-family: 'Font Awesome 7 Free'; font-weight: 900; font-size: var(--ork-font-size-2xs); color: var(--rp-text-hint); margin-left: 4px; }
 .rp-stat-card-filter.lg-stat-active {
-	background: var(--rp-accent);
+	background: var(--ork-report-fill);
 	color: var(--ork-text-on-accent);
-	box-shadow: 0 0 0 2px var(--rp-accent);
+	box-shadow: 0 0 0 2px var(--ork-report-fill);
 }
 .rp-stat-card-filter.lg-stat-active .rp-stat-icon,
 .rp-stat-card-filter.lg-stat-active .rp-stat-number,

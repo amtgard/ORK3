@@ -38,6 +38,16 @@ A rule that uses variables is already right in dark mode. Do not write a `html[d
 | Light glass over a picture or dark band | `--ork-glass-faint`, `--ork-glass`, `-strong`, `-solid`, edges `--ork-glass-line`, `-strong` |
 | Darkening | `--ork-shade`, `--ork-shade-strong`, `--ork-scrim` (page behind a dialog), `--ork-scrim-strong` |
 
+## Adding a theme
+
+A theme is a recolouring of light or dark, so it needs no rules of its own. Navy is the example. It is on trial: open any page with `&ork_theme=navy` (or `?ork_theme=navy`) to switch it on, after which the theme button includes it.
+
+1. Copy the navy block at the end of `tokens.css` and rename it: `html[data-theme="dark"][data-palette="emerald"]`. Use `data-theme="light"` for a theme based on light.
+2. Set the surfaces, text, links, primary and gray buttons, blue and gray tones, and report colours. Leave status tones and colours with a fixed meaning alone.
+3. Add a line to `THEMES` in `orkui/template/default/script/theme.js`. Leave out `trial` to offer it to everyone.
+
+Keep text at 4.5:1 or better on `--ork-card-bg`, `--ork-bg-secondary` and `--ork-bg-tertiary`.
+
 ## Status colours
 
 Good, waiting, blocked and similar states share one set of tones: green, gold, orange, red, blue, purple, teal and gray. A feature picks a tone. It does not get its own shade of it.

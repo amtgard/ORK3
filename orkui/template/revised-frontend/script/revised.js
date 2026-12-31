@@ -474,129 +474,17 @@ var AWARD_DESCRIPTIONS = {
     34: 'Awarded for service as a group (a park, company, household, event team, etc.).'
 };
 
-/* ===========================
-   Dark Mode Theme Toggle
-   =========================== */
-function orkInitTheme() {
-    if (orkInitTheme._done) return;
-    orkInitTheme._done = true;
-    // localStorage can THROW, not merely return null: blocked site data, a
-    // private window, some privacy extensions. Unguarded, the exception escaped
-    // before data-theme was set and the page fell through to the OS preference,
-    // showing dark to someone who had chosen light.
-    var stored = null;
-    try { stored = localStorage.getItem('ork_theme'); } catch (e) { /* treat as unset */ }
-    if (stored === 'dark') {
-        document.documentElement.setAttribute('data-theme', 'dark');
-    } else if (stored === 'light') {
-        document.documentElement.setAttribute('data-theme', 'light');
-    } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
-        document.documentElement.setAttribute('data-theme', 'dark');
-    }
-
-    // Wire up the toggle button
-    var btn = document.getElementById('ork-theme-toggle');
-    if (btn) {
-        btn.addEventListener('click', function() {
-            var stored = null;
-            try { stored = localStorage.getItem('ork_theme'); } catch (e) { /* treat as unset */ }
-            // Cycle: auto → dark → light → auto (keyed off stored pref, not data-theme)
-            if (!stored) {
-                // auto → dark
-                document.documentElement.setAttribute('data-theme', 'dark');
-                try { localStorage.setItem('ork_theme', 'dark'); } catch (e) { /* preference is not persisted */ }
-            } else if (stored === 'dark') {
-                // dark → light
-                document.documentElement.setAttribute('data-theme', 'light');
-                try { localStorage.setItem('ork_theme', 'light'); } catch (e) { /* preference is not persisted */ }
-            } else {
-                // light → auto: remove pref, re-apply OS preference live
-                try { localStorage.removeItem('ork_theme'); } catch (e) { /* nothing to clear */ }
-                if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
-                    document.documentElement.setAttribute('data-theme', 'dark');
-                } else {
-                    document.documentElement.removeAttribute('data-theme');
-                }
-            }
-            // Update icon
-            orkUpdateThemeIcon();
-            // Reapply hero color with new lightness
-            var heroImg = document.querySelector('.kn-heraldry-frame img, .pk-heraldry-frame img');
-            if (heroImg && heroImg.complete) {
-                if (typeof knApplyHeroColor === 'function') knApplyHeroColor(heroImg);
-                if (typeof pkApplyHeroColor === 'function') pkApplyHeroColor(heroImg);
-                if (typeof evApplyHeroColor === 'function') evApplyHeroColor();
-                if (typeof enApplyHeroColor === 'function') enApplyHeroColor();
-                if (typeof ecApplyBannerColor === 'function') ecApplyBannerColor();
-            }
-        });
-        orkUpdateThemeIcon();
-    }
-
-    // Live OS preference listener — only fires when user is in auto mode (no stored pref)
-    if (window.matchMedia) {
-        window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function(e) {
-            var manual = null;
-            try { manual = null;
- try { manual = localStorage.getItem('ork_theme'); } catch (e) { /* treat as unset */ } } catch (e) { /* treat as unset */ }
-            if (manual) return; // user has a manual pref, ignore
-            if (e.matches) {
-                document.documentElement.setAttribute('data-theme', 'dark');
-            } else {
-                document.documentElement.removeAttribute('data-theme');
-            }
-            var heroImg = document.querySelector('.kn-heraldry-frame img, .pk-heraldry-frame img');
-            if (heroImg && heroImg.complete) {
-                if (typeof knApplyHeroColor === 'function') knApplyHeroColor(heroImg);
-                if (typeof pkApplyHeroColor === 'function') pkApplyHeroColor(heroImg);
-                if (typeof evApplyHeroColor === 'function') evApplyHeroColor();
-                if (typeof enApplyHeroColor === 'function') enApplyHeroColor();
-                if (typeof ecApplyBannerColor === 'function') ecApplyBannerColor();
-            }
-        });
-    }
-}
-
-function orkUpdateThemeIcon() {
-    var btn = document.getElementById('ork-theme-toggle');
-    if (!btn) return;
-    var stored = null;
-    try { stored = localStorage.getItem('ork_theme'); } catch (e) { /* treat as unset */ }
-    // Sun icon (light mode)
-    var sunSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3a9 9 0 1 0 9 9A9.01 9.01 0 0 0 12 3zm0 16a7 7 0 1 1 7-7 7.008 7.008 0 0 1-7 7z"/><path d="M12 7a5 5 0 1 0 5 5 5.006 5.006 0 0 0-5-5z"/></svg>';
-    // Moon icon (dark mode)
-    var moonSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 11.807A9.002 9.002 0 0 1 10.049 2a9.942 9.942 0 0 0-5.12 2.735c-3.905 3.905-3.905 10.237 0 14.142 3.906 3.906 10.237 3.905 14.143 0a9.946 9.946 0 0 0 2.735-5.119A9.003 9.003 0 0 1 12 11.807z"/></svg>';
-    // Auto icon (half-filled circle — left half dark, right half outline)
-    var autoSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2a10 10 0 0 1 0 20V2z" fill="currentColor"/></svg>';
-    if (stored === 'dark') {
-        btn.setAttribute('title', 'Dark mode (click for light)');
-        btn.innerHTML = moonSvg;
-    } else if (stored === 'light') {
-        btn.setAttribute('title', 'Light mode (click for auto)');
-        btn.innerHTML = sunSvg;
-    } else {
-        btn.setAttribute('title', 'Auto mode (follows OS setting, click for dark)');
-        btn.innerHTML = autoSvg;
-    }
-}
-
-// Run theme init on DOMContentLoaded to ensure button is in DOM
-// Theme attr is applied immediately via stored value in case it was already set server-side
-(function() {
-    var stored = null;
-    try { stored = localStorage.getItem('ork_theme'); } catch (e) { /* treat as unset */ }
-    if (stored === 'dark') {
-        document.documentElement.setAttribute('data-theme', 'dark');
-    } else if (stored === 'light') {
-        document.documentElement.setAttribute('data-theme', 'light');
-    }
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', orkInitTheme);
-    } else {
-        orkInitTheme();
-    }
-})();
-
+// The theme itself is default/script/theme.js. Hero colours are computed per theme,
+// so work them out again when it changes.
+document.addEventListener('orkthemechange', function() {
+    var heroImg = document.querySelector('.kn-heraldry-frame img, .pk-heraldry-frame img');
+    if (!heroImg || !heroImg.complete) return;
+    if (typeof knApplyHeroColor === 'function') knApplyHeroColor(heroImg);
+    if (typeof pkApplyHeroColor === 'function') pkApplyHeroColor(heroImg);
+    if (typeof evApplyHeroColor === 'function') evApplyHeroColor();
+    if (typeof enApplyHeroColor === 'function') enApplyHeroColor();
+    if (typeof ecApplyBannerColor === 'function') ecApplyBannerColor();
+});
 
 /* ===========================
    Autocomplete keyboard nav

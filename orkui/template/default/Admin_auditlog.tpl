@@ -1572,7 +1572,7 @@ html:not([data-theme="dark"]) .al-table-wrap { background:var(--ork-card-bg); bo
                     padding:0 8px; border:1px solid var(--rp-border); border-radius:var(--ork-radius-md); color:var(--rp-accent);
                     text-decoration:none; font-size:var(--ork-font-size-base); }
 .al-page-link:hover { background:var(--ork-report-tint); }
-.al-page-link.al-page-active { background:var(--rp-accent); color:var(--ork-text-on-accent); border-color:var(--rp-accent); font-weight:700; }
+.al-page-link.al-page-active { background:var(--ork-report-fill); color:var(--ork-text-on-accent); border-color:var(--ork-report-fill); font-weight:700; }
 .al-page-link.al-page-disabled { color:var(--rp-text-muted); pointer-events:none; }
 .al-page-info     { color:var(--ork-text-on-ground); font-size:var(--ork-font-size-sm); margin-left:auto; }
 .al-empty         { padding:40px 20px; text-align:center; color:var(--ork-text-on-ground); font-size:var(--ork-font-size-md); }

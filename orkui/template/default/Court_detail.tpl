@@ -878,7 +878,7 @@ button.cp-chip[aria-busy="true"] { opacity: .6; cursor: progress; }
     --cp-trk-notneeded-bar: repeating-linear-gradient(135deg, var(--cp-trk-notneeded-mark) 0 3px, var(--cp-trk-notneeded-bar-stripe) 3px 5px);
 }
 html[data-theme="dark"] {
-    --cp-trk-pending-bg: #2d3748;     --cp-trk-pending-fg: #cbd5e0;     --cp-trk-pending-bd: #4a5568;     --cp-trk-pending-mark: #a0aec0;
+    --cp-trk-pending-bg: var(--ork-card-bg); --cp-trk-pending-fg: var(--ork-text-secondary); --cp-trk-pending-bd: var(--ork-border);     --cp-trk-pending-mark: #a0aec0;
     --cp-trk-print-bg: rgba(66,153,225,.16);   --cp-trk-print-fg: #90cdf4;   --cp-trk-print-bd: rgba(144,205,244,.35);   --cp-trk-print-mark: #3274c8;
     --cp-trk-assigned-bg: rgba(159,122,234,.18); --cp-trk-assigned-fg: #d6bcfa; --cp-trk-assigned-bd: rgba(214,188,250,.35); --cp-trk-assigned-mark: #9f7aea;
     --cp-trk-inprogress-bg: rgba(237,137,54,.16); --cp-trk-inprogress-fg: #fbd38d; --cp-trk-inprogress-bd: rgba(251,211,141,.35); --cp-trk-inprogress-mark: #c08419;

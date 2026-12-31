@@ -437,8 +437,8 @@ button.rp-filter-card-header[aria-expanded="false"] .rp-filter-card-chevron {
 }
 
 .rp-filter-pill.active {
-    background  : var(--rp-accent);
-    border-color: var(--rp-accent);
+    background  : var(--ork-report-fill);
+    border-color: var(--ork-report-fill);
     color       : var(--ork-text-on-accent);
 }
 
@@ -588,8 +588,8 @@ button.rp-filter-card-header[aria-expanded="false"] .rp-filter-card-chevron {
 
 .rp-table-area .dataTables_wrapper .dataTables_paginate .paginate_button.current,
 .rp-table-area .dataTables_wrapper .dataTables_paginate .paginate_button.current:hover {
-    background  : var(--rp-accent) !important;
-    border-color: var(--rp-accent) !important;
+    background  : var(--ork-report-fill) !important;
+    border-color: var(--ork-report-fill) !important;
     color       : var(--ork-text-on-accent) !important;
 }
 

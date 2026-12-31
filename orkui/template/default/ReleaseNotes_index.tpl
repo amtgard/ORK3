@@ -65,7 +65,7 @@ $version = $ork_version ?? '3.x';
 	width: 36px;
 	height: 36px;
 	border-radius: var(--ork-radius-lg);
-	background: var(--rp-accent);
+	background: var(--ork-report-fill);
 	color: var(--ork-text-on-accent);
 	display: flex;
 	align-items: center;
