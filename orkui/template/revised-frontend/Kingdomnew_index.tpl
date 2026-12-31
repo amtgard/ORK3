@@ -747,6 +747,7 @@
 											<?php if ($isDraft): ?><span class="kn-draft-pill" data-tip="Draft — hidden from members. Publish to make visible.">DRAFT</span><?php endif; ?>
 											<?php if (($event['OccurrenceStatus'] ?? 'scheduled') !== 'scheduled'): ?><span class="ev-off-pill"><?= $event['OccurrenceStatus'] === 'cancelled' ? 'CANCELLED' : 'POSTPONED' ?></span><?php endif; ?>
 											<?php if ($event['NextDetailId']): ?><a href="<?= UIR ?>Event/detail/<?= $event['EventId'] ?>/<?= $event['NextDetailId'] ?>"><?= htmlspecialchars($event['Name']) ?></a><?php else: ?><?= htmlspecialchars($event['Name']) ?><?php endif; ?>
+											<?php if (!empty($event['IsShared'])): ?><span class="kn-shared-pill" data-tip="Hosted by <?= htmlspecialchars($event['OwningKingdomName']) ?> — shared with this kingdom"><i class="fas fa-share-alt"></i> Shared<?php if (!empty($event['OwningKingdomName'])): ?> · <?= htmlspecialchars($event['OwningKingdomName']) ?><?php endif; ?></span><?php endif; ?>
 											<?php if (!empty($event['MonarchRsvp'])): ?><span class="kn-royal-badge kn-royal-monarch" data-tip="Kingdom Monarch in Attendance"><i class="fas fa-crown"></i></span><?php endif; ?>
 											<?php if (!empty($event['RegentRsvp'])): ?><span class="kn-royal-badge kn-royal-regent" data-tip="Kingdom Regent in Attendance"><i class="fas fa-crown"></i></span><?php endif; ?>
 										</td>
@@ -854,6 +855,7 @@
 							<li><a href="<?= UIR ?>Reports/player_status_reconciliation/Kingdom&id=<?= $kingdom_id ?>">Player Status Reconciliation</a></li>
 							<li><a href="<?= UIR ?>Reports/guilds&KingdomId=<?= $kingdom_id ?>"><?= $entityLabel ?> Guilds</a></li>
 							<li><a href="<?= UIR ?>Reports/population_explorer&KingdomId=<?= $kingdom_id ?>"><i class="fas fa-users-viewfinder"></i> Population Explorer</a></li>
+							<?php if (!empty($CanViewRecruitment)): ?><li><a href="<?= UIR ?>Reports/player_recruitment&KingdomId=<?= (int)$kingdom_id ?>"><i class="fas fa-bullhorn"></i> Player Recruitment</a></li><?php endif; ?>
 							<li><a href="<?= UIR ?>Legend/kingdom/<?= $kingdom_id ?>"><i class="fas fa-feather-alt"></i> Hall of Legends</a></li>
 							<?php endif; ?>
 							<li><a href="<?= UIR ?>Reports/kingdom_officer_directory&KingdomId=<?= $kingdom_id ?>"><i class="fas fa-crown"></i> Park Officer Directory</a></li>
@@ -1567,30 +1569,35 @@ var KnBannerConfig = {
 				<span class="kn-char-count" id="kn-award-char-count">400 characters remaining</span>
 			</div>
 		</div>
-		<div class="kn-modal-footer">
-			<button class="kn-btn-ghost" id="kn-award-cancel">Close</button>
-			<div style="display:flex;gap:8px;align-items:center">
-				<?php /* Scrollery: the last printable award granted in this sitting, as on the
-				         profile's Add Award modal. Shown only when the server said THIS officer
-				         may print it (X-Ork-Printable), so it is never a dead link. */ ?>
-				<a href="#" id="kn-award-print-link" class="pn-award-print-icon" style="display:none"
-				   target="_blank" rel="noopener"
-				   data-tip="Print the scroll for the award you just granted"
-				   aria-label="Print the scroll for the award you just granted">
-					<i class="fas fa-print"></i>
-				</a>
-				<div style="display:flex;gap:8px" id="kn-award-footer-normal">
-					<button class="kn-btn kn-btn-secondary" id="kn-award-save-same" disabled>
-						<i class="fas fa-plus"></i> <span class="award-btn-prefix">Add + </span>Same Player
-					</button>
-					<button class="kn-btn kn-btn-primary" id="kn-award-save-new" disabled>
-						<i class="fas fa-plus"></i> <span class="award-btn-prefix">Add + </span>New Player
-					</button>
-				</div>
-				<button class="kn-btn kn-btn-primary" id="kn-award-save-next" disabled style="display:none">
-					<i class="fas fa-arrow-right"></i> Add and Next
+		<div class="kn-modal-footer award-save-footer">
+			<div class="award-save-heading">Save this award and&hellip;</div>
+			<?php /* Scrollery: the last printable award granted in this sitting, as on the
+			         profile's Add Award modal. Shown only when the server said THIS officer
+			         may print it (X-Ork-Printable), so it is never a dead link. */ ?>
+			<a href="#" id="kn-award-print-link" class="pn-award-print-icon" style="display:none"
+			   target="_blank" rel="noopener"
+			   data-tip="Print the scroll for the award you just granted"
+			   aria-label="Print the scroll for the award you just granted">
+				<i class="fas fa-print"></i>
+			</a>
+			<div class="award-save-grid" id="kn-award-footer-normal">
+				<button class="kn-btn kn-btn-secondary" id="kn-award-save-rank" disabled>
+					<i class="fas fa-save"></i> Add Next Rank
+				</button>
+				<button class="kn-btn kn-btn-secondary" id="kn-award-save-same" disabled>
+					<i class="fas fa-save"></i> Add More Awards
+				</button>
+				<button class="kn-btn kn-btn-secondary" id="kn-award-save-new" disabled>
+					<i class="fas fa-save"></i> Go to New Player
+				</button>
+				<button class="kn-btn kn-btn-primary" id="kn-award-save-close" disabled>
+					<i class="fas fa-save"></i> Save and Close
 				</button>
 			</div>
+			<button class="kn-btn kn-btn-primary" id="kn-award-save-next" disabled style="display:none">
+				<i class="fas fa-arrow-right"></i> Add and Next
+			</button>
+			<button class="kn-btn-ghost award-save-cancel" id="kn-award-cancel">Close Without Saving</button>
 		</div>
 	</div>
 </div>
@@ -2527,6 +2534,12 @@ var KnBannerConfig = {
 					<input type="password" id="kn-addplayer-password" placeholder="optional" autocomplete="new-password">
 				</div>
 			</div>
+			<?php if (!empty($RecruitmentSourceField)): ?>
+			<?php include_once __DIR__ . '/_recruitment_source_select.tpl'; ?>
+			<div class="plr-field-row">
+				<?= ork_recruitment_source_select($RecruitmentSourceField, ['id' => 'kn-addplayer-recruitment', 'wrap_class' => 'plr-field plr-field-grow']) ?>
+			</div>
+			<?php endif; ?>
 			<div class="plr-field-row">
 				<div class="plr-field">
 					<label>Restrict Mundane Name Visibility</label>
@@ -2593,6 +2606,12 @@ var KnBannerConfig = {
 .kn-cal-royal-crown.kn-crown-kr { color: #a0aec0; }  /* kingdom regent — silver */
 .kn-cal-royal-crown.kn-crown-pm { color: #2c5f8b; }  /* principality monarch — steel blue (matches Pr map pins) */
 .kn-cal-royal-crown.kn-crown-pr { color: #7ba0c4; }  /* principality regent — light steel */
+
+/* ---- Shared (cross-kingdom) event pill ---- */
+.kn-shared-pill { display:inline-block; font-size:10px; font-weight:700; letter-spacing:.02em;
+	padding:2px 7px; border-radius:10px; margin-left:5px; vertical-align:middle;
+	background:#e6f0fb; color:#1f5fa8; border:1px solid #b9d4f0; white-space:nowrap; }
+html[data-theme="dark"] .kn-shared-pill { background:#1c2e44; color:#7fb6ee; border-color:#2f5277; }
 
 /* ---- Copy-link icon ---- */
 .kn-copy-link {
@@ -3298,7 +3317,7 @@ function knLoadMoreEvents(ev) {
 	link.style.pointerEvents = 'none';
 	link.setAttribute('aria-busy', 'true');
 
-	fetch(uir + 'Kingdom/events_more/' + kingdomId + '?window=' + nextWindow, { credentials: 'same-origin' })
+	fetch(uir + 'Kingdom/events_more/' + kingdomId + '&window=' + nextWindow, { credentials: 'same-origin' })
 		.then(function(r) {
 			if (!r.ok) throw new Error('HTTP ' + r.status);
 			return r.json();
@@ -3382,6 +3401,11 @@ function knBuildEventRow(e, fallbackHeraldry, uir) {
 		: knEscape(e.Name);
 	if (e.OccurrenceStatus === 'cancelled' || e.OccurrenceStatus === 'postponed') {
 		nameHtml = '<span class="ev-off-pill">' + e.OccurrenceStatus.toUpperCase() + '</span>' + nameHtml;
+	}
+	if (e.IsShared) {
+		var owner = e.OwningKingdomName ? (' \u00b7 ' + knEscape(e.OwningKingdomName)) : '';
+		var ownerTip = 'Hosted by ' + knEscapeAttr(e.OwningKingdomName || '') + ' — shared with this kingdom';
+		nameHtml += ' <span class="kn-shared-pill" data-tip="' + ownerTip + '"><i class="fas fa-share-alt"></i> Shared' + owner + '</span>';
 	}
 	var dateHtml = e.NextDateText ? knEscape(e.NextDateText) : '<span style="color:#a0aec0">&mdash;</span>';
 	var heraldry = e.HeraldryUrl || fallbackHeraldry;

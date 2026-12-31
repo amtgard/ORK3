@@ -121,6 +121,12 @@ class Model_Court extends Model
         return $this->_court()->getCourtGiverOptions($court_id);
     }
 
+    // A grantor choice as a giver entry, [] for the automatic one, null when refused.
+    public function resolve_grantor($court_id, $choice)
+    {
+        return $this->_court()->resolveGrantor($court_id, $choice);
+    }
+
     public function snapshot_court_givers($court_id)
     {
         return $this->_court()->snapshotCourtGivers($court_id);
@@ -166,6 +172,11 @@ class Model_Court extends Model
     public function remove_award($court_award_id)
     {
         return $this->_court()->removeAward($court_award_id);
+    }
+
+    public function move_award($court_award_id, $target_court_id)
+    {
+        return $this->_court()->moveAward($court_award_id, $target_court_id);
     }
 
     public function reorder_awards($court_id, $order)

@@ -1136,6 +1136,27 @@ class Legend
         ) as $r) {
             $add('court_given_by', 'Giving an award to ' . $r['persona'] . ' at ' . self::onDate((string) $r['name'], (string) $r['court_date']), $r['court_award_id']);
         }
+        // Planned grantors, only where the court is still to come: at one already held
+        // a Legend may be who gave the awards (Court::stageAward).
+        $toCome = "c.status <> 'complete' AND (c.court_date IS NULL OR c.court_date >= CURDATE())";
+        foreach (self::rows(
+            "SELECT c.court_id, c.name, c.court_date
+             FROM {$p}court c
+             WHERE c.grantor_mundane_id = {$mundaneId} AND {$toCome}
+             ORDER BY c.court_id"
+        ) as $r) {
+            $add('court_grantor', 'Grantor of ' . self::onDate((string) $r['name'], (string) $r['court_date']), $r['court_id']);
+        }
+        foreach (self::rows(
+            "SELECT ca.court_award_id, c.name, c.court_date, m.persona
+             FROM {$p}court_award ca
+             JOIN {$p}court c ON c.court_id = ca.court_id
+             LEFT JOIN {$p}mundane m ON m.mundane_id = ca.mundane_id
+             WHERE ca.grantor_mundane_id = {$mundaneId} AND ca.status <> 'given' AND {$toCome}
+             ORDER BY ca.court_award_id"
+        ) as $r) {
+            $add('court_line_grantor', 'Grantor of the award to ' . $r['persona'] . ' at ' . self::onDate((string) $r['name'], (string) $r['court_date']), $r['court_award_id']);
+        }
         foreach (self::rows(
             "SELECT q.qual_manager_id, k.name
              FROM {$p}qual_manager q
@@ -1231,7 +1252,7 @@ class Legend
         }
     }
 
-    /** Clear the recorder and giver seats named in $items. The award lines themselves stay. */
+    /** Clear the recorder, giver and grantor seats named in $items. The award lines themselves stay. */
     private static function clearCourtRoles(array $items): void
     {
         $courts = self::idsOf($items, 'court_recorder');
@@ -1241,6 +1262,15 @@ class Legend
         $lines = self::idsOf($items, 'court_given_by');
         if ($lines) {
             self::write('UPDATE ' . DB_PREFIX . 'court_award SET given_by_mundane_id = NULL, row_version = row_version + 1 WHERE court_award_id IN (' . implode(',', $lines) . ')');
+        }
+        $noGrantor = 'grantor_mundane_id = NULL, grantor_scope = NULL, grantor_role = NULL';
+        $courts    = self::idsOf($items, 'court_grantor');
+        if ($courts) {
+            self::write('UPDATE ' . DB_PREFIX . 'court SET ' . $noGrantor . ' WHERE court_id IN (' . implode(',', $courts) . ')');
+        }
+        $lines = self::idsOf($items, 'court_line_grantor');
+        if ($lines) {
+            self::write('UPDATE ' . DB_PREFIX . 'court_award SET ' . $noGrantor . ', row_version = row_version + 1 WHERE court_award_id IN (' . implode(',', $lines) . ')');
         }
     }
 

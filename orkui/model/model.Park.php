@@ -80,6 +80,26 @@ class Model_Park extends Model
         return $this->Park->SetParkDetails($request);
     }
 
+    public function get_dues_payment($park_id)
+    {
+        return $this->Park->GetParkDuesPayment((int)$park_id);
+    }
+
+    public function log_dues_pay_click($request)
+    {
+        return $this->Park->LogDuesPayClick($request);
+    }
+
+    public function get_dues_pay_stats($request)
+    {
+        return $this->Park->GetDuesPayStats($request);
+    }
+
+    public function set_dues_payment($request)
+    {
+        return $this->Park->SetParkDuesPayment($request);
+    }
+
     public function RemoveParkHeraldry($request)
     {
         return $this->Heraldry->RemoveParkHeraldry($request);

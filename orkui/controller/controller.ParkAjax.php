@@ -175,6 +175,28 @@ class Controller_ParkAjax extends Controller
                 ? json_encode(['status' => 0])
                 : json_encode(['status' => $r['Status'], 'error' => rtrim(($r['Error'] ?? 'Error') . ': ' . ($r['Detail'] ?? ''), ': ')]);
 
+        } elseif ($action === 'setduespay') {
+            $r = $this->Park->set_dues_payment([
+                'Token'        => $this->session->token,
+                'ParkId'       => $park_id,
+                'Type'         => trim($_POST['Type']         ?? ''),
+                'Value'        => trim($_POST['Value']        ?? ''),
+                'Instructions' => trim($_POST['Instructions'] ?? ''),
+            ]);
+            echo ($r['Status'] == 0)
+                ? json_encode(['status' => 0, 'value' => $r['Detail']['Value'] ?? ''])
+                : json_encode(['status' => $r['Status'], 'error' => rtrim(($r['Error'] ?? 'Error') . ': ' . ($r['Detail'] ?? ''), ': ')]);
+
+        } elseif ($action === 'duespaystats') {
+            $r = $this->Park->get_dues_pay_stats([
+                'Token'  => $this->session->token,
+                'ParkId' => $park_id,
+                'Days'   => (int)($_GET['days'] ?? 90),
+            ]);
+            echo ($r['Status'] == 0)
+                ? json_encode(['status' => 0, 'stats' => $r['Detail']])
+                : json_encode(['status' => $r['Status'], 'error' => rtrim(($r['Error'] ?? 'Error') . ': ' . ($r['Detail'] ?? ''), ': ')]);
+
         } elseif ($action === 'playersearch') {
             $q                = trim($_GET['q']               ?? '');
             $scope            = trim($_GET['scope']           ?? 'own'); // 'own' | 'exclude' | 'all'
