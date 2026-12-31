@@ -2001,7 +2001,7 @@ html[data-theme="dark"] .cp-rp-nomatch { color: #718096; }
             <div class="cp-heraldry-frame">
                 <img src="<?= htmlspecialchars($heraldryUrl) ?>"
                      alt="heraldry" crossorigin="anonymous"
-                     onload="cpApplyHeroColor(this)">
+                     onload="typeof cpApplyHeroColor==='function'&&cpApplyHeroColor(this)">
             </div>
         </div>
         <?php else: ?>
@@ -8001,6 +8001,12 @@ window.cpApplyHeroColor = function(img) {
             if (hero) hero.style.backgroundColor = 'hsl('+(h*360).toFixed(0)+','+(s*100).toFixed(0)+'%,'+(l*100).toFixed(0)+'%)';
         } catch(e) {}
 };
+// A cached heraldry image fires onload before this script runs, and the guard on
+// the <img> swallows that call; tint the hero now for an image already loaded.
+(function() {
+    var heroImg = document.querySelector('.cp-heraldry-frame img');
+    if (heroImg && heroImg.complete && heroImg.naturalWidth) window.cpApplyHeroColor(heroImg);
+})();
 
 
     // ---- Court Script ----
