@@ -20,7 +20,7 @@ const { open } = require('./recorder');
 
   try {
     v.card('So You’ve Become a Park Officer', 'What you can do for your park in the ORK', { opener: true, say: 'So, you’ve become a park officer. Congratulations! And thank you for stepping up. Let’s take a look at what you can do for your park in the ORK.' });
-    v.card('In this video', '', { items: ['Check your access', 'Add a new player', 'Take attendance', 'Record an award', 'Plan and run a court', 'Ask your players with a survey', 'Keep your park page current', 'Get help any time'], say: 'We’ll check your access, add a new player, and take attendance. Then we’ll record an award, run a court, send a survey, and keep your park’s page up to date. And don’t worry about remembering it all. At the end, I’ll show you where to find help, any time.' });
+    v.card('In this video', '', { items: ['Check your access', 'Add a new player', 'Mark their waiver', 'Take attendance', 'Record an award', 'Plan and run a court', 'Ask your players with a survey', 'Keep your park page current', 'Get help any time'], say: 'We’ll check your access, add a new player, mark their waiver, and take attendance. Then we’ll record an award, run a court, send a survey, and keep your park’s page up to date. And don’t worry about remembering it all. At the end, I’ll show you where to find help, any time.' });
 
     // 1 ------------------------------------------------------------------------
     await v.scene(async () => {
@@ -81,6 +81,28 @@ const { open } = require('./recorder');
 
     // 3 ------------------------------------------------------------------------
     await v.scene(async () => {
+      v.chapter('Mark their waiver', 'Once their signed form is in your hands', { say: 'Next, let’s mark their waiver.' });
+      await park();
+      await v.click(tab('players'), 'Players who sign themselves up still need a **waiver**. Open the **Players** tab.', { say: 'When someone signs themselves up, they still need a waiver. So have them sign your park’s form, and once it’s in your hands, open the Players tab.' });
+      const card = page.locator('#pk-tab-players a:visible, #pk-tab-players [onclick]:visible', { hasText: NEW }).first();
+      await v.scrollTo(card, 0.5);
+      await v.click(card, 'Click the player to open their profile.', { say: 'Then click your new player, to open their profile.', wait: 1800 });
+      await v.point('.pn-badge:has-text("Needs Waiver")', 'This badge says **Needs Waiver**. Let’s fix that.', { say: 'See this yellow badge? It says Needs Waiver. Let’s take care of that.' });
+      await v.click('.pn-card-edit-btn[onclick*="pnOpenAccountModal"]', 'Click the **pencil** beside Player Details.', { say: 'Click the pencil, beside Player Details.', wait: 900 });
+      const field = page.locator('.pn-acct-field:has([name="Waivered"][type="radio"])').first();
+      v.frame('#pn-acct-overlay .pn-modal-box', 1.3);
+      await field.evaluate((el) => { // scroll only the dialog's own scrolling part, so its buttons stay put
+        let b = el.parentElement; while (b && !(b.scrollHeight > b.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(b).overflowY))) { b = b.parentElement; }
+        b.scrollTop += el.getBoundingClientRect().top - b.getBoundingClientRect().top - b.clientHeight / 2;
+      }); await v.settle(300);
+      await v.click(field.locator('label', { hasText: /^\s*Waivered/ }), 'Under **Administrative**, set Waiver to **Waivered**.', { halo: field, say: 'Scroll down to Administrative. And under Waiver, choose Waivered.' });
+      await v.click('#pn-acct-save', 'Click **Save Changes**.', { say: 'Then click Save Changes.', wait: 2500 });
+      v.frame(null);
+      await v.point('.pn-badge:has-text("Waivered")', 'Now it says **Waivered**. Keep the signed form the way your Kingdom asks.', { say: 'And now it says Waivered. Just keep the signed form the way your Kingdom asks you to, and you’re done!' });
+    });
+
+    // 4 ------------------------------------------------------------------------
+    await v.scene(async () => {
       v.chapter('Take attendance', 'Every park day, for every player', { say: 'Now, let’s take attendance.' });
       await park();
       await v.click(hero('Enter Attendance'), 'Attendance earns players their class credits. Click **Enter Attendance**.', { say: 'Attendance is how your players earn their class credits, so it really matters to them. Click Enter Attendance.' });
@@ -106,7 +128,7 @@ const { open } = require('./recorder');
       await v.point('#pk-qr-overlay > div', 'Players scan it, log in, and pick their class. They show up in your attendance list.', { say: 'Your players scan it, log in, and pick their class. They’ll show up right in your attendance list.', noArrow: true });
     });
 
-    // 4 ------------------------------------------------------------------------
+    // 5 ------------------------------------------------------------------------
     await v.scene(async () => {
       v.chapter('Record an award', 'One award, saved right away', { say: 'Next up, recording an award.' });
       await park();
@@ -128,7 +150,7 @@ const { open } = require('./recorder');
       v.frame(null);
     });
 
-    // 5 ------------------------------------------------------------------------
+    // 6 ------------------------------------------------------------------------
     await v.scene(async () => {
       v.chapter('Plan and run a court', 'Many awards, recorded together', { say: 'Now for the fun part. Planning and running a court!' });
       await park();
@@ -183,7 +205,7 @@ const { open } = require('./recorder');
       await v.point('#cp-status-badge', 'The court is **Complete**, and every award is on its player’s record.', { say: 'Your court is complete, and every award is on its player’s record. Well done!' });
     });
 
-    // 6 ------------------------------------------------------------------------
+    // 7 ------------------------------------------------------------------------
     await v.scene(async () => {
       v.chapter('Ask with a survey', 'Find out what your players think', { say: 'Next, asking your players with a survey.' });
       await park();
@@ -209,7 +231,7 @@ const { open } = require('./recorder');
       await v.point('#svb-copylink', 'It now appears for your players by itself. **Copy link** lets you share it in chat as well.', { say: 'Your players will see it on their own now. And Copy link lets you share it in chat, too.' });
     });
 
-    // 7 ------------------------------------------------------------------------
+    // 8 ------------------------------------------------------------------------
     await v.scene(async () => {
       v.chapter('Keep your page current', 'So new players can find you', { say: 'Almost there! Let’s keep your page current.' });
       await park();
@@ -226,7 +248,7 @@ const { open } = require('./recorder');
       await v.point('#pk-tab-reports .kn-reports-grid', 'Look through these once a month to catch mistakes early.', { say: 'Take a look through these once a month. It’s a great way to catch mistakes early.', noArrow: true });
     });
 
-    // 8 ------------------------------------------------------------------------
+    // 9 ------------------------------------------------------------------------
     await v.scene(async () => {
       v.chapter('Get help any time', 'The instructions are built in', { say: 'One last thing. Getting help, any time you need it.' });
       await park();
@@ -235,7 +257,7 @@ const { open } = require('./recorder');
       await v.point('.orkdoc-modal:visible, .orkdoc-dialog:visible, [class*="orkdoc"][role="dialog"]:visible', 'It opens the matching article in the **ORK Documentation**.', { say: 'It opens the matching article in the ORK Documentation. So you’re never on your own.', noArrow: true });
     });
 
-    v.card('You’re ready', 'Thank you for serving your park.', { closer: true, say: 'And you’re ready! Let new players sign themselves up. Search for anyone who’s played before. Check the date before you take attendance, and the list before you complete a court. And click the book button whenever you’re stuck. Thank you for serving your park. Have a great time out there!', items: ['Let new players sign themselves up', 'Search for anyone who has played before', 'Check the date before you take attendance', 'Check the list before you complete a court', 'Click the book button when you’re stuck'] });
+    v.card('You’re ready', 'Thank you for serving your park.', { closer: true, say: 'And you’re ready! Let new players sign themselves up. Search for anyone who’s played before. Mark their waiver once it’s signed. Check the date before you take attendance, and the list before you complete a court. And click the book button whenever you’re stuck. Thank you for serving your park. Have a great time out there!', items: ['Let new players sign themselves up', 'Search for anyone who has played before', 'Mark their waiver once it’s signed', 'Check the date before you take attendance', 'Check the list before you complete a court', 'Click the book button when you’re stuck'] });
   } catch (e) {
     await page.screenshot({ path: process.argv[3] + '/FAILED.png' });
     console.error(e.message.split('\n').slice(0, 6).join('\n')); process.exitCode = 1;

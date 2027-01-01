@@ -16,6 +16,7 @@ import cv2
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../..')
 W, H, FPS = 1920, 1080, 30
 SCREEN_H, BAND_H = 920, 160
 ACCENT = (255, 122, 26)       # halo, arrow, ripple
@@ -207,7 +208,8 @@ def band(caption, number, title, progress):
         for tok in re.findall(r'\S+\s*|\s+', part):
             words.append((tok, bold))
     total = sum((fb if b else f).getlength(tok) for tok, b in words)
-    limit = W - 140 if total <= W - 140 else min(W - 140, total / 2 + 130)   # two even lines, no stray last word
+    room = W - 70 - 190                                                      # clear of the corner mark
+    limit = room if total <= room else min(room, total / 2 + 130)   # two even lines, no stray last word
     lines, line, width = [], [], 0
     for tok, b in words:
         w = (fb if b else f).getlength(tok.rstrip())
@@ -226,6 +228,26 @@ def band(caption, number, title, progress):
     d.rectangle([0, BAND_H - 6, W, BAND_H], fill=(51, 62, 86))
     d.rectangle([0, BAND_H - 6, int(W * progress / 1000), BAND_H], fill=ACCENT)
     return np.array(im)
+
+
+@lru_cache(maxsize=None)
+def phoenix(size):
+    """The ORK phoenix, cut out of its white background."""
+    im = np.array(Image.open(os.path.join(ROOT, 'assets/images/clippy_large.png')).convert('RGB')).astype(np.float32)
+    a = np.clip((250 - im[..., 2]) / 170, 0, 1)                 # the art is red to yellow: almost no blue
+    n, lab, stats, _ = cv2.connectedComponentsWithStats((a > 0.1).astype(np.uint8))
+    for i in range(1, n):
+        if stats[i, cv2.CC_STAT_AREA] < 400:                    # stray specks
+            a[lab == i] = 0
+    rgb = np.clip((im - 255 * (1 - a[..., None])) / np.maximum(a[..., None], 0.05), 0, 255)
+    out = np.dstack([rgb, a * 255]).astype(np.uint8)
+    return np.array(Image.fromarray(out).resize((size, size), Image.LANCZOS))
+
+
+def brand(frame):
+    """Corner mark: on the right of the caption band, so it never covers the page."""
+    blit(frame, phoenix(122), W - 122 - 34, H - BAND_H + 15)
+    return frame
 
 
 @lru_cache(maxsize=2)
@@ -301,6 +323,8 @@ class Film:
     def __init__(self, folder):
         data = json.load(open(os.path.join(folder, 'shots.json')))
         self.dir, self.view, self.shots = folder, data['view'], data['shots']
+        logo = Image.open(os.path.join(folder, 'logo.png')).convert('RGBA')
+        self.logo = np.array(logo.resize((460, round(460 * logo.height / logo.width)), Image.LANCZOS))
         self.start, t, cursor = [], 0.0, (W * 0.62, SCREEN_H * 0.62)
         for s in self.shots:
             s['dur'] = round(duration(s) * FPS) / FPS
@@ -335,10 +359,14 @@ class Film:
             before = self.card(prev, prev['dur']) if prev['kind'] == 'card' else self.shot(prev, prev['dur'] - 1e-3, None, t)
             out = cv2.addWeighted(before, 1 - ease(u / 0.35), out, ease(u / 0.35), 0)
         edge = min(1.0, t / 0.5, (self.total - t) / 0.6)
+        brand(out)
         return out if edge >= 1 else (out * max(0, edge)).astype(np.uint8)
 
     def card(self, s, u):
         out = backdrop().copy()
+        if not s.get('number'):                  # the logo sits in the shield on the first and last cards
+            a = ease((u - 0.1) / 0.6) if s.get('opener') or s.get('closer') else 1.0
+            blit(out, self.logo, 1560 - self.logo.shape[1] // 2, 450 - self.logo.shape[0] // 2, a)
         keep = {k: s.get(k) for k in ('title', 'subtitle', 'items', 'number', 'opener', 'closer')}
         for j, layer in enumerate(card_layers(json.dumps(keep))):
             a = ease((u - 0.15 - j * (0.28 if s.get('items') else 0.18)) / 0.45)

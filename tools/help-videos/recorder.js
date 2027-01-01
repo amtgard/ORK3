@@ -237,6 +237,14 @@ async function open(demo, outDir) {
     },
   };
 
+  // The logo is an SVG; draw it once as a transparent picture for the title cards.
+  const art = await context.newPage();
+  const svg = fs.readFileSync(path.join(__dirname, '../../assets/images/logo-ork-wide-ondark.svg')).toString('base64');
+  await art.setContent(`<style>body{margin:0;background:transparent}</style><img width="900" src="data:image/svg+xml;base64,${svg}">`);
+  await art.locator('img').evaluate((i) => i.decode());
+  await art.locator('img').screenshot({ path: path.join(outDir, 'logo.png'), omitBackground: true });
+  await art.close();
+
   // Sign in off camera and clear the one-time What's New window.
   await api.goto('Login');
   await page.fill('#lg-username', demo.username);
