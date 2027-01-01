@@ -381,6 +381,70 @@ class Timezone extends Ork3
         }
     }
 
+    // ---- for display ------------------------------------------------------
+
+    /** An event date's timezone, or null when unknown. */
+    public function forEventDate(int $event_calendardetail_id): ?string
+    {
+        return $this->zones('SELECT 1 AS id, COALESCE(d.timezone, a.timezone, p.timezone, k.timezone) AS zone
+            FROM {p}event_calendardetail d
+            LEFT JOIN {p}event e ON e.event_id = d.event_id
+            LEFT JOIN {p}park a ON a.park_id = d.at_park_id
+            LEFT JOIN {p}park p ON p.park_id = e.park_id
+            LEFT JOIN {p}kingdom k ON k.kingdom_id = e.kingdom_id
+            WHERE d.event_calendardetail_id = ' . $event_calendardetail_id)[1] ?? null;
+    }
+
+    /** @return array<int, string> parkday_id => timezone, without the unknown ones */
+    public function forParkDays(array $parkday_ids): array
+    {
+        $ids = implode(',', array_map('intval', $parkday_ids));
+        return $ids === '' ? array() : $this->zones("SELECT d.parkday_id AS id, COALESCE(d.timezone, p.timezone, k.timezone) AS zone
+            FROM {p}parkday d
+            JOIN {p}park p ON p.park_id = d.park_id
+            LEFT JOIN {p}kingdom k ON k.kingdom_id = p.kingdom_id
+            WHERE d.parkday_id IN ($ids)");
+    }
+
+    /** The park's timezone, or the kingdom's when there is no park. */
+    public function forHost(int $kingdom_id, int $park_id): ?string
+    {
+        return $this->zones("SELECT 1 AS id, COALESCE(p.timezone, k.timezone) AS zone
+            FROM {p}kingdom k LEFT JOIN {p}park p ON p.park_id = $park_id
+            WHERE k.kingdom_id = $kingdom_id")[1] ?? null;
+    }
+
+    /** A player's home park's timezone. */
+    public function forPlayer(int $mundane_id): ?string
+    {
+        return $this->zones("SELECT 1 AS id, COALESCE(p.timezone, k.timezone) AS zone
+            FROM {p}mundane m
+            JOIN {p}park p ON p.park_id = m.park_id
+            LEFT JOIN {p}kingdom k ON k.kingdom_id = p.kingdom_id
+            WHERE m.mundane_id = $mundane_id")[1] ?? null;
+    }
+
+    /** The moment a place's wall time happens. Without a timezone, the server's is used. */
+    public static function instant(string $wall, ?string $timezone): int
+    {
+        try {
+            return (new DateTime($wall, $timezone ? new DateTimeZone($timezone) : null))->getTimestamp();
+        } catch (Exception $e) {
+            return (int) strtotime($wall);
+        }
+    }
+
+    /** A page must not fail for want of a label, so a failure is logged and nothing is known. */
+    private function zones(string $sql): array
+    {
+        try {
+            return array_filter(array_column($this->rows('id', str_replace('{p}', DB_PREFIX, $sql)), 'zone', 'id'));
+        } catch (Throwable $e) {
+            error_log('Timezone not read: ' . $e->getMessage());
+            return array();
+        }
+    }
+
     // ---- database ---------------------------------------------------------
 
     /** A day's grace, because the database clock is UTC. */

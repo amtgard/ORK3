@@ -159,6 +159,7 @@ class CalendarItem extends Ork3
             'AllDay'         => (int)$this->item->all_day,
             'EventStart'     => $this->item->event_start,
             'EventEnd'       => $this->item->event_end,
+            'Timezone'       => Ork3::$Lib->timezone->forHost((int)$this->item->kingdom_id, (int)$this->item->park_id),
             'IsOfficerOnly'  => (int)$this->item->is_officer_only,
             'IsLocalsOnly'   => (int)$this->item->is_locals_only,
             'Color'          => $this->normalizeColor($this->item->color ?? ''),

@@ -729,6 +729,11 @@ class Park extends Ork3
                     'Online'            => (int)$parkday->online,
                 ];
             } while ($parkday->next());
+            $zones = Ork3::$Lib->timezone->forParkDays(array_column($response[ 'ParkDays' ], 'ParkDayId'));
+            foreach ($response[ 'ParkDays' ] as &$day) {
+                $day[ 'Timezone' ] = $zones[ (int)$day[ 'ParkDayId' ] ] ?? null;
+            }
+            unset($day);
         } else {
             $response[ 'Status' ] = InvalidParameter();
         }

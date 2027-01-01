@@ -137,7 +137,8 @@ class SearchService extends Ork3
                     'MapUrl' => $eventdetail->map_url,
                     'MapUrlName' => $eventdetail->map_url_name,
                     'Location' => $eventdetail->location,
-                'EventType'  => $eventdetail->event_type
+                'EventType'  => $eventdetail->event_type,
+                'Timezone'   => Ork3::$Lib->timezone->forEventDate((int) $event_calendardetail_id),
                 );
             return Ork3::$Lib->ghettocache->cache(__CLASS__ . '.' . __FUNCTION__, $key, $detail);
         } else {

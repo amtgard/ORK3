@@ -107,6 +107,8 @@
 
 	$eventStart  = $cd['EventStart']  ?? null;
 	$eventEnd    = $cd['EventEnd']    ?? null;
+	// "Times are MT", for viewers on another clock; once per section instead of on every time.
+	$tzNote      = ork_tz_label($cd['Timezone'] ?? null, (string)$eventStart, 'Times are ');
 	$price       = (float)($cd['Price'] ?? 0);
 	$eventFees   = $EventFees ?? [];
 	$description = $cd['Description'] ?? '';
@@ -239,9 +241,10 @@
 	// RSVP quick check-in, RSVP check-in modal): today during the event, else day one.
 	$evAttendanceDate = Event::DefaultAttendanceDate($eventStart, $eventEnd);
 	// 24-hour check-in window
-	$checkinOpenTs    = $eventStart ? strtotime($eventStart) - 86400 : 0;
+	$checkinOpenTs    = $eventStart ? Timezone::instant($eventStart, $cd['Timezone'] ?? null) - 86400 : 0;
 	$checkinOpen      = !$isUpcoming || !$checkinOpenTs || time() >= $checkinOpenTs;
-	$checkinOpenLabel = $checkinOpenTs ? date('D, M j, Y \\a\\t g:i A T', $checkinOpenTs) : '';
+	$checkinOpenWall  = $eventStart ? date('Y-m-d H:i', strtotime($eventStart) - 86400) : '';
+	$checkinOpenLabel = $checkinOpenWall ? date('D, M j, Y \\a\\t g:i A', strtotime($checkinOpenWall)) . ork_tz_label($cd['Timezone'] ?? null, $checkinOpenWall) : '';
 
 	// Calendar-enhancements R2: status
 	$evtStatus       = $EventStatus      ?? 'published';
@@ -252,6 +255,9 @@
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>revised-frontend/style/revised.css?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/style/revised.css') ?>">
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>revised-frontend/style/event-board.css?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/style/event-board.css') ?>">
 <style>
+/* Empty unless the viewer's clock differs from the event's. */
+.ev-tz-note { margin-bottom: 8px; font-size: 13px; color: var(--ork-text-muted, #718096); }
+.ev-tz-note:has(.ork-tz:empty), .ev-tz-note:empty { display: none; }
 .ev-export-bar { display: flex; justify-content: flex-end; gap: 6px; margin-bottom: 10px; }
 .ev-checkin-locked { display:flex; align-items:flex-start; gap:10px; background:#fffbeb; border:1px solid #f6e05e; border-radius:7px; padding:11px 14px; margin-bottom:14px; font-size:13px; color:#744210; line-height:1.45; }
 .ev-checkin-locked i { color:#d69e2e; margin-top:1px; flex-shrink:0; }
@@ -887,7 +893,7 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 	<div class="ev-stat-card">
 		<div class="ev-stat-icon"><i class="fas fa-clock"></i></div>
 		<div class="ev-stat-value" style="font-size:15px;padding-top:3px">
-			<?= $eventStart ? date('g:i A', strtotime($eventStart)) : '<span style="color:#a0aec0">TBD</span>' ?>
+			<?= $eventStart ? date('g:i A', strtotime($eventStart)) . ork_tz_label($cd['Timezone'] ?? null, $eventStart) : '<span style="color:#a0aec0">TBD</span>' ?>
 		</div>
 		<div class="ev-stat-label">Starts At</div>
 	</div>
@@ -1191,6 +1197,7 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 				</button>
 				<?php endif; ?>
 			</div>
+			<div class="ev-tz-note"><?= $tzNote ?></div>
 			<div id="ev-sched-filters" style="display:none;flex-wrap:wrap;gap:6px;margin-bottom:14px"></div>
 			<div id="ev-schedule-container">
 			<?php
@@ -1329,6 +1336,7 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 				</div>
 				<?php endif; ?>
 
+				<div class="ev-tz-note"><?= $tzNote ?></div>
 				<div id="ev-meal-list">
 				<?php if (!empty($mealList)): ?>
 				<?php foreach ($mealList as $meal): ?>
@@ -1568,7 +1576,7 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 				</div>
 				<?php if ($canManageAttendance): ?>
 				<?php if (!$checkinOpen): ?>
-				<div class="ev-checkin-locked"><i class="fas fa-clock"></i> Sign-ins for this event can be processed starting on <?= htmlspecialchars($checkinOpenLabel) ?>.</div>
+				<div class="ev-checkin-locked"><i class="fas fa-clock"></i> Sign-ins for this event can be processed starting on <?= $checkinOpenLabel ?>.</div>
 				<?php else: ?>
 				<div class="ev-att-form">
 					<h4><i class="fas fa-plus-circle" style="margin-right:6px;color:#276749"></i>Add Attendance</h4>
@@ -1666,7 +1674,7 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 			<?php // ---- RSVPs Tab ---- ?>
 			<div class="ev-tab-panel" id="ev-tab-rsvp">
 				<?php if (!$checkinOpen): ?>
-				<div class="ev-checkin-locked"><i class="fas fa-clock"></i> Sign-ins for this event can be processed starting on <?= htmlspecialchars($checkinOpenLabel) ?>.</div>
+				<div class="ev-checkin-locked"><i class="fas fa-clock"></i> Sign-ins for this event can be processed starting on <?= $checkinOpenLabel ?>.</div>
 				<?php endif; ?>
 				<div style="display:flex;align-items:center;justify-content:space-between;margin:0 0 12px">
 					<p class="ev-rsvp-summary" style="font-size:.95em;color:#4a5568;margin:0">
@@ -1882,7 +1890,7 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 			<?php if ($canManage): ?>
 			<div class="ev-tab-panel" id="ev-tab-admin">
 				<?php if (!$checkinOpen): ?>
-				<div class="ev-checkin-locked"><i class="fas fa-clock"></i> Sign-ins for this event can be processed starting on <?= htmlspecialchars($checkinOpenLabel) ?>.</div>
+				<div class="ev-checkin-locked"><i class="fas fa-clock"></i> Sign-ins for this event can be processed starting on <?= $checkinOpenLabel ?>.</div>
 				<?php endif; ?>
 				<ul style="margin:0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:8px">
 					<li>
@@ -1947,6 +1955,7 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 
 				<div class="ev-modal-section">
 					<h4>Dates</h4>
+					<div class="ev-tz-note"><?= $tzNote ?></div>
 					<div class="ev-modal-row">
 						<div class="ev-modal-field">
 							<label>Start Date &amp; Time</label>

@@ -219,7 +219,7 @@
 		}
 		foreach ($_pdOccs as $_pdOcc) {
 			$_pdTitle = !empty($_pd['Online']) ? '(Online) ' . $_pdLabel : $_pdLabel;
-			$pkCalParkDays[] = ['title'=>$_pdTitle,'start'=>$_pdOcc.'T'.$_pdTimeStr,'color'=>$_pdColor,'online'=>!empty($_pd['Online'])];
+			$pkCalParkDays[] = ['title'=>$_pdTitle,'start'=>$_pdOcc.'T'.$_pdTimeStr,'color'=>$_pdColor,'online'=>!empty($_pd['Online']),'timezone'=>$_pd['Timezone'] ?? null];
 		}
 		// Lookup: first upcoming occurrence per park-day-id, for the schedule cards' forecast badges
 		if (!empty($_pdOccs)) { $pdNextDateById[(int)$_pd['ParkDayId']] = $_pdOccs[0]; }
@@ -787,7 +787,7 @@
 							</div>
 							<div class="pk-schedule-info">
 								<div class="pk-schedule-when"><?= htmlspecialchars($recText) ?></div>
-								<div class="pk-schedule-time"><?= date('g:i A', strtotime($day['Time'])) ?></div>
+								<div class="pk-schedule-time"><?= date('g:i A', strtotime($day['Time'])) . ork_tz_label($day['Timezone'] ?? null, ($pdNextDateById[(int)$day['ParkDayId']] ?? date('Y-m-d')) . ' ' . $day['Time']) ?></div>
 								<?php $_pdNextDate = $pdNextDateById[(int)$day['ParkDayId']] ?? null; ?>
 								<?php if ($_pdNextDate): ?>
 									<div class="pk-schedule-next" style="font-size:12px;color:var(--ork-text-muted,#718096);margin-top:2px">
@@ -995,7 +995,7 @@
 									<?= htmlspecialchars($pkDayLabel) ?><?php if (!empty($pkDay['Online'])): ?> <span class="pk-online-pill"><i class="fas fa-wifi"></i> Online</span><?php endif; ?>
 								</td>
 								<td class="pk-date-col" style="color:#718096;font-style:italic" data-sortval="<?= htmlspecialchars($pkDayRec) ?>">
-									<?= htmlspecialchars($pkDayRec) ?> &middot; <?= date('g:i A', strtotime($pkDay['Time'])) ?>
+									<?= htmlspecialchars($pkDayRec) ?> &middot; <?= date('g:i A', strtotime($pkDay['Time'])) . ork_tz_label($pkDay['Timezone'] ?? null, ($pdNextDateById[(int)$pkDay['ParkDayId']] ?? date('Y-m-d')) . ' ' . $pkDay['Time']) ?>
 								</td>
 								<td class="pk-date-col" style="text-align:center;color:#a0aec0">&mdash;</td>
 								<td class="pk-date-col" style="text-align:center;color:#a0aec0">&mdash;</td>

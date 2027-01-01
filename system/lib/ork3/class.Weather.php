@@ -999,6 +999,15 @@ class Weather extends Ork3
             }
         }
 
+        $zones = Ork3::$Lib->timezone->forParkDays(array_column(array_merge(...array_values($by_park)), 'parkday_id'));
+        foreach ($by_park as &$schedules) {
+            foreach ($schedules as &$schedule) {
+                $schedule['timezone'] = $zones[$schedule['parkday_id']] ?? null;
+            }
+            unset($schedule);
+        }
+        unset($schedules);
+
         // Severity scoring — same scale used in daily_summary's standout pick
         $severity = array(
             'Extreme heat'    => 100,

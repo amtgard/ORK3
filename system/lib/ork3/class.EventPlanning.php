@@ -359,6 +359,8 @@ class EventPlanning extends Ork3
                 'has_heraldry' => (int) $ev->has_heraldry === 1,
                 'date_label' => $dateLabel,
                 'time_label' => $timeLabel,
+                'event_start' => $cd ? (string) $cd->event_start : '',
+                'timezone' => $cd ? Ork3::$Lib->timezone->forEventDate((int) $cd->event_calendardetail_id) : null,
                 'price' => $cd ? (float) $cd->price : 0,
                 'description_excerpt' => $excerpt,
                 'going_count' => $going,

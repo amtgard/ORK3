@@ -203,6 +203,33 @@ final class TimezoneSaveTest extends TestCase
         $this->addToAssertionCount(1);
     }
 
+    // ---- for display --------------------------------------------------------
+
+    public function testWhatTheLabelsRead(): void
+    {
+        $tz = Ork3::$Lib->timezone;
+        $park = $this->park(self::DENVER);
+        $tz->afterPark($park);
+        $atPark = $this->parkday($park, self::DENVER, 0);
+        $elsewhere = $this->parkday($park, self::DALLAS, 1);
+        $tz->afterParkDay($elsewhere);
+        $this->assertSame([$atPark => 'America/Denver', $elsewhere => 'America/Chicago'], $tz->forParkDays([$atPark, $elsewhere]));
+        $this->assertSame([], $tz->forParkDays([]));
+
+        $this->assertSame('America/Denver', $tz->forHost(self::KINGDOM, $park));
+        $this->assertNull($tz->forEventDate(0));
+        $this->assertNull($tz->forPlayer(0));
+
+        $this->geocoderAnswers(null);
+        $this->assertSame('America/Denver', $tz->forEventDate($this->createDate($this->event($park), null)));
+    }
+
+    public function testInstantIsTheVenuesClock(): void
+    {
+        $this->assertSame('2027-01-09T20:00:00Z', gmdate('Y-m-d\TH:i:s\Z', Timezone::instant('2027-01-09 13:00:00', 'America/Denver')));
+        $this->assertSame(strtotime('2027-01-09 13:00:00'), Timezone::instant('2027-01-09 13:00:00', null));
+    }
+
     // ---- helpers ------------------------------------------------------------
 
     /** Make the event geocoder answer with this place, or fail when null. */

@@ -465,7 +465,7 @@ html[data-theme="dark"] .wx-feels { color: #a0aec0; }
 					$kshort = Weather::short_kingdom($p['kingdom_name'] ?? '');
 					$scheds = array();
 					foreach ($p['schedules'] as $s) {
-						$t = $s['time'] ? date('g:i A', strtotime($s['time'])) : '';
+						$t = $s['time'] ? date('g:i A', strtotime($s['time'])) . ork_tz_label($s['timezone'] ?? null, date('Y-m-d') . ' ' . $s['time']) : '';
 						$scheds[] = htmlspecialchars($s['purpose']) . ($t ? " at $t" : '');
 					}
 					$flagged = !empty($p['badges']);
@@ -852,7 +852,7 @@ html[data-theme="dark"] .wx-feels { color: #a0aec0; }
 		setTimeout(function() { wxMap.invalidateSize(); }, 50);
 	}
 
-	function renderPlay(rows, dayLabel) {
+	function renderPlay(rows, dayLabel, date) {
 		var shortDay = dayLabel === 'today' ? 'Today' : dayLabel.slice(0,1).toUpperCase() + dayLabel.slice(1,3);
 		document.getElementById('wx-play-title').textContent = '🏕️ Play ' + shortDay;
 		var body = document.getElementById('wx-play-body');
@@ -877,7 +877,7 @@ html[data-theme="dark"] .wx-feels { color: #a0aec0; }
 				if (s.time) {
 					var parts = s.time.split(':');
 					var d = new Date(); d.setHours(+parts[0], +parts[1] || 0, 0, 0);
-					t = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+					t = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + OrkTz.suffix(s.timezone, date + ' ' + s.time);
 				}
 				return esc(s.purpose) + (t ? ' at ' + t : '');
 			});
@@ -1081,7 +1081,7 @@ html[data-theme="dark"] .wx-feels { color: #a0aec0; }
 				}
 				renderRundown(d.rundown || {}, dayLabel);
 				renderMap(d.play || [], dayLabel);
-				renderPlay(d.play || [], dayLabel);
+				renderPlay(d.play || [], dayLabel, date);
 			})
 			.catch(function() {
 				document.getElementById('wx-play-body').innerHTML = '<div class="wx-empty">Request failed.</div>';

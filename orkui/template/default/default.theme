@@ -74,6 +74,8 @@ if (($_SERVER['HTTP_HOST'] ?? '') === 'staging.amtgard.com') {
 		</style>
 		<?php endif; ?>
 		<script type="text/javascript" src="<?=HTTP_TEMPLATE;?>default/script/orkui.js"></script>
+		<script src="<?=HTTP_TEMPLATE;?>default/script/timezone-labels.js?v=<?=filemtime(DIR_TEMPLATE.'default/script/timezone-labels.js')?>"
+			data-home-tz="<?= $this->__session->token != null ? htmlspecialchars((string)Ork3::$Lib->timezone->forPlayer((int)$this->__session->user_id)) : '' ?>"></script>
 		<!-- Google tag (gtag.js) -->
 		<script async src="https://www.googletagmanager.com/gtag/js?id=G-PVQCKENY0M"></script>
 		<script>

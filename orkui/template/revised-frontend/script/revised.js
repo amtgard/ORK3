@@ -3169,6 +3169,7 @@ function knRenderCalendar() {
             if (info.event.url) window.location.href = info.event.url;
         },
         eventDidMount: function(info) {
+            OrkTz.calendarEntry(info);
             var rp = info.event.extendedProps && info.event.extendedProps.royalPresence;
             if (!rp || typeof rp !== 'object') return;
             var titleEl = info.el.querySelector('.fc-event-title');
@@ -5520,11 +5521,12 @@ $(document).ready(function() {
                 : 'All day · ' + sdObj.toLocaleDateString(undefined, fmt) + ' → ' + edObj.toLocaleDateString(undefined, fmt);
         }
         var tfmt = { hour: 'numeric', minute: '2-digit' };
+        var tz = OrkTz.suffix(r.Timezone, s);
         var startStr = new Date(s.replace(' ', 'T')).toLocaleString(undefined, Object.assign({}, fmt, tfmt));
         var endStr   = new Date(e.replace(' ', 'T')).toLocaleString(undefined, Object.assign({}, fmt, tfmt));
         return (sd === ed)
-            ? startStr + ' → ' + new Date(e.replace(' ', 'T')).toLocaleTimeString(undefined, tfmt)
-            : startStr + ' → ' + endStr;
+            ? startStr + ' → ' + new Date(e.replace(' ', 'T')).toLocaleTimeString(undefined, tfmt) + tz
+            : startStr + ' → ' + endStr + tz;
     }
 
     window.knEditCalendarItem = function() {
@@ -7828,7 +7830,7 @@ function pkRenderCalendar() {
             });
             if (pkFilters['park-day']) {
                 pkCalParkDays.forEach(function(e) {
-                    combined.push({ title: e.title, start: e.start, color: e.color });
+                    combined.push({ title: e.title, start: e.start, color: e.color, extendedProps: { timezone: e.timezone } });
                 });
             }
             successCallback(combined);
@@ -7840,6 +7842,7 @@ function pkRenderCalendar() {
             if (xp.eventId) { window.evpvOpen(xp.eventId, xp.detailId || 0); return; }
             if (info.event.url) window.location.href = info.event.url;
         },
+        eventDidMount: OrkTz.calendarEntry,
         dayCellDidMount: function(info) {
             if (typeof PkConfig === 'undefined' || !PkConfig.loggedIn) return;
             var top = info.el.querySelector('.fc-daygrid-day-top');
@@ -9505,11 +9508,12 @@ $(document).ready(function() {
                 : 'All day · ' + sdObj.toLocaleDateString(undefined, fmt) + ' → ' + edObj.toLocaleDateString(undefined, fmt);
         }
         var tfmt = { hour: 'numeric', minute: '2-digit' };
+        var tz = OrkTz.suffix(r.Timezone, s);
         var startStr = new Date(s.replace(' ', 'T')).toLocaleString(undefined, Object.assign({}, fmt, tfmt));
         var endStr   = new Date(e.replace(' ', 'T')).toLocaleString(undefined, Object.assign({}, fmt, tfmt));
         return (sd === ed)
-            ? startStr + ' → ' + new Date(e.replace(' ', 'T')).toLocaleTimeString(undefined, tfmt)
-            : startStr + ' → ' + endStr;
+            ? startStr + ' → ' + new Date(e.replace(' ', 'T')).toLocaleTimeString(undefined, tfmt) + tz
+            : startStr + ' → ' + endStr + tz;
     }
 
     window.pkEditCalendarItem = function() {
@@ -20048,7 +20052,7 @@ window.orkEnsureGoogleMaps = (function() {
 
             gid('evpv-date').textContent = r.date_label || '';
             var timeRow = gid('evpv-time-row');
-            if (r.time_label) { gid('evpv-time').textContent = r.time_label; show(timeRow, true); } else { show(timeRow, false); }
+            if (r.time_label) { gid('evpv-time').textContent = r.time_label + OrkTz.suffix(r.timezone, r.event_start); show(timeRow, true); } else { show(timeRow, false); }
 
             var parkRow = gid('evpv-park-row');
             if (r.park_name) { gid('evpv-park').textContent = r.park_name; show(parkRow, true); } else { show(parkRow, false); }

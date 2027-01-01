@@ -111,6 +111,8 @@ class Controller_EventAjax extends Controller
             'has_heraldry'     => (bool)$preview['has_heraldry'],
             'date_label'       => $preview['date_label'],
             'time_label'       => $preview['time_label'],
+            'event_start'      => $preview['event_start'],
+            'timezone'         => $preview['timezone'],
             'price'            => (float)$preview['price'],
             'description_excerpt' => $preview['description_excerpt'],
             'going_count'      => (int)$preview['going_count'],
@@ -161,10 +163,10 @@ class Controller_EventAjax extends Controller
 
         $detail = $this->Attendance->get_eventdetail_info($detail_id);
 
-        $eventStartTs = $detail['EventStart'] ? strtotime($detail['EventStart']) : 0;
+        $eventStartTs = $detail['EventStart'] ? Timezone::instant($detail['EventStart'], $detail['Timezone'] ?? null) : 0;
         if ($eventStartTs && time() < $eventStartTs - 86400) {
-            $openLabel = date('D, M j, Y \\a\\t g:i A T', $eventStartTs - 86400);
-            echo json_encode(['status' => 1, 'error' => 'Sign-ins for this event can be processed starting on ' . $openLabel . '.']);
+            $openLabel = date('D, M j, Y \\a\\t g:i A', strtotime($detail['EventStart']) - 86400);
+            echo json_encode(['status' => 1, 'error' => 'Sign-ins for this event can be processed starting on ' . $openLabel . ' event time.']);
             exit;
         }
 

@@ -766,7 +766,7 @@
 								<td class="kn-col-nowrap">
 									<i class="fas fa-calendar" style="margin-right:6px;color:#a0aec0"></i>
 									<?php if (!empty($day['ParkAbbr'])): ?><strong style="color:#4a5568;margin-right:3px"><?= htmlspecialchars($day['ParkAbbr']) ?>:</strong><?php endif; ?>
-									<?= htmlspecialchars($day['Purpose']) ?> — <?= (!empty($day['Time'])) ? date('g:i A', strtotime($day['Time'])) : '' ?>
+									<?= htmlspecialchars($day['Purpose']) ?> — <?= (!empty($day['Time'])) ? date('g:i A', strtotime($day['Time'])) . ork_tz_label($day['Timezone'] ?? null, date('Y-m-d') . ' ' . $day['Time']) : '' ?>
 								</td>
 								<td><?= htmlspecialchars($day['ParkName']) ?></td>
 							</tr>

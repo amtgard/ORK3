@@ -122,6 +122,11 @@ class KingdomProfile extends Ork3
         while ($pdResult && $pdResult->Next()) {
             $parkDays[] = $this->formatParkDayRow($pdResult);
         }
+        $zones = Ork3::$Lib->timezone->forParkDays(array_column($parkDays, 'ParkDayId'));
+        foreach ($parkDays as &$day) {
+            $day['Timezone'] = $zones[$day['ParkDayId']] ?? null;
+        }
+        unset($day);
 
         return $parkDays;
     }
@@ -1001,7 +1006,7 @@ class KingdomProfile extends Ork3
         $kid = (int) $kingdomId;
         $this->db->Clear();
         $pdResult = $this->db->DataSet(
-            'SELECT pd.park_id, pd.recurrence, pd.week_day, pd.week_of_month,
+            'SELECT pd.parkday_id, pd.park_id, pd.recurrence, pd.week_day, pd.week_of_month,
                     pd.month_day, pd.start_date, pd.week_interval, pd.time, pd.purpose, p.abbreviation AS park_abbr
              FROM ' . DB_PREFIX . 'parkday pd
              JOIN ' . DB_PREFIX . "park p ON p.park_id = pd.park_id
@@ -1034,7 +1039,7 @@ class KingdomProfile extends Ork3
                     $cur->modify('+1 day');
                 }
                 while ($cur < $rangeEnd) {
-                    $events[] = ['title' => $title, 'start' => $cur->format('Y-m-d') . $timeStr, 'url' => $url, 'color' => '#b7791f', 'type' => 'park-day'];
+                    $events[] = ['title' => $title, 'start' => $cur->format('Y-m-d') . $timeStr, 'url' => $url, 'color' => '#b7791f', 'type' => 'park-day', 'parkday_id' => (int) $pdResult->parkday_id];
                     $cur->modify('+7 days');
                 }
             } elseif ($rec === 'week-of-month') {
@@ -1052,7 +1057,7 @@ class KingdomProfile extends Ork3
                     while ((int) $cur->format('n') === $mn) {
                         if ((int) $cur->format('w') === $targetWd && ++$cnt === $nth) {
                             if ($cur >= $rangeStart && $cur < $rangeEnd) {
-                                $events[] = ['title' => $title, 'start' => $cur->format('Y-m-d') . $timeStr, 'url' => $url, 'color' => '#b7791f', 'type' => 'park-day'];
+                                $events[] = ['title' => $title, 'start' => $cur->format('Y-m-d') . $timeStr, 'url' => $url, 'color' => '#b7791f', 'type' => 'park-day', 'parkday_id' => (int) $pdResult->parkday_id];
                             }
                             break;
                         }
@@ -1073,17 +1078,24 @@ class KingdomProfile extends Ork3
                     $d = min($dayNum, (int) $mEnd->format('d'));
                     $cur = new DateTime($curMonth->format('Y-m-') . sprintf('%02d', $d));
                     if ($cur >= $rangeStart && $cur < $rangeEnd) {
-                        $events[] = ['title' => $title, 'start' => $cur->format('Y-m-d') . $timeStr, 'url' => $url, 'color' => '#b7791f', 'type' => 'park-day'];
+                        $events[] = ['title' => $title, 'start' => $cur->format('Y-m-d') . $timeStr, 'url' => $url, 'color' => '#b7791f', 'type' => 'park-day', 'parkday_id' => (int) $pdResult->parkday_id];
                     }
                     $curMonth->modify('first day of next month');
                 }
             } elseif ($rec === 'every-x-weeks') {
                 $occs = Park::ExpandEveryXWeeks($pdResult->start_date, (int) $pdResult->week_interval, $rangeStart, $rangeEnd);
                 foreach ($occs as $occ) {
-                    $events[] = ['title' => $title, 'start' => $occ . $timeStr, 'url' => $url, 'color' => '#b7791f', 'type' => 'park-day'];
+                    $events[] = ['title' => $title, 'start' => $occ . $timeStr, 'url' => $url, 'color' => '#b7791f', 'type' => 'park-day', 'parkday_id' => (int) $pdResult->parkday_id];
                 }
             }
         }
+
+        $zones = Ork3::$Lib->timezone->forParkDays(array_unique(array_column($events, 'parkday_id')));
+        foreach ($events as &$event) {
+            $event['timezone'] = $zones[$event['parkday_id']] ?? null;
+            unset($event['parkday_id']);
+        }
+        unset($event);
 
         return $events;
     }
