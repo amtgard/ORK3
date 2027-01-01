@@ -1,18 +1,14 @@
 <?php
 /* ─────────────────────────────────────────────────────────────────────────
    Release Feature Utilization — exec-facing adoption dashboard.
-   Renders generically from the $Report contract (see Report::ReleaseFeatureUtilization()).
+   The page is an outline (ReleaseUtilization::Outline()): every card is drawn at once
+   as a placeholder shaped like what it will hold. The script at the end asks for each
+   card's numbers when it is within a screen of view, so only what is read is queried.
    Dark mode is driven by the shared --rp-* variables in reports.css plus the
    Highcharts dark-detection pattern copied from Admin_newplayerattendance.tpl.
    ───────────────────────────────────────────────────────────────────────── */
 
-$Report   = (isset($Report) && is_array($Report)) ? $Report : [];
-$releases = (isset($Report['releases']) && is_array($Report['releases'])) ? $Report['releases'] : [];
-$totals   = (isset($Report['totals'])   && is_array($Report['totals']))   ? $Report['totals']   : [];
-$genAt    = $Report['generated_at'] ?? date('Y-m-d H:i:s');
-
-/* Collect every chart spec so we can emit one JS init block at the end. */
-$_rfu_charts = [];
+$releases = (isset($Releases) && is_array($Releases)) ? $Releases : [];
 
 /* Friendly date formatter for release dates ("2026-05-13" -> "May 13, 2026"). */
 $rfu_fmt_date = static function ($d) {
@@ -113,6 +109,7 @@ $rfu_fmt_date = static function ($d) {
 	/* defeat orkui.css h1-h6 gray box */
 	background: transparent; border: none; padding: 0; border-radius: 0; text-shadow: none;
 }
+html[data-theme="dark"] .rfu-card-title, html[data-theme="dark"] .rfu-release-name { background: transparent; border: none; color: var(--rp-text); }
 .rfu-card-desc { font-size: 13px; color: var(--rp-text-muted); line-height: 1.5; margin: 0 0 16px; }
 
 /* ── KPI tiles ── */
@@ -224,6 +221,62 @@ $rfu_fmt_date = static function ($d) {
 	overflow-wrap: anywhere;
 }
 
+/* ── Placeholders: tiles, chart and links where the real ones will land ── */
+.rfu-sk {
+	display: block; border-radius: 6px;
+	background: linear-gradient(100deg, var(--rfu-sk-base) 35%, var(--rfu-sk-glow) 50%, var(--rfu-sk-base) 65%) 0 0 / 300% 100%;
+	animation: rfu-sheen 1.7s ease-in-out infinite;
+	animation-delay: calc(var(--i, 0) * 70ms);
+}
+.rp-root { --rfu-sk-base: #e2e8f0; --rfu-sk-glow: #f8fafc; }
+[data-theme="dark"] .rp-root { --rfu-sk-base: #2d3748; --rfu-sk-glow: #46546b; }
+@media (prefers-color-scheme: dark) {
+	:root:not([data-theme="light"]) .rp-root { --rfu-sk-base: #2d3748; --rfu-sk-glow: #46546b; }
+}
+.rfu-sk-total { width: 88px; height: 26px; margin: 2px 0; }
+.rfu-sk-num   { width: 46%; height: 25px; }
+.rfu-sk-label { width: 82%; height: 11px; margin-top: 10px; }
+.rfu-sk-bar   { width: 100%; height: 5px; margin-top: 24px; border-radius: 999px; }
+.rfu-sk-title { width: 210px; max-width: 70%; height: 12px; margin: 2px 0 10px; }
+.rfu-sk-line  { width: 78%; height: 12px; margin: 13px 0; }
+.rfu-sk-line:nth-child(odd) { width: 60%; }
+.rfu-sk-chart {
+	display: flex; align-items: flex-end; gap: 4%;
+	height: 320px; padding: 24px 5% 0;
+	border-bottom: 2px solid var(--rp-border);
+}
+.rfu-sk-col {
+	flex: 1; height: var(--h); border-radius: 6px 6px 0 0; transform-origin: bottom;
+	animation: rfu-sheen 1.7s ease-in-out infinite, rfu-breathe 2.2s ease-in-out infinite alternate;
+	animation-delay: calc(var(--i) * 70ms), calc(var(--i) * -310ms);
+}
+@keyframes rfu-sheen   { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@keyframes rfu-breathe { from { transform: scaleY(.72); } to { transform: scaleY(1); } }
+
+/* ── The real thing arriving: tiles rise in one after another, bars fill ── */
+.rfu-in .rfu-kpi, .rfu-in .rfu-link-tile, .rfu-in .rfu-charts { animation: rfu-rise .38s cubic-bezier(.2,.7,.3,1) backwards; }
+.rfu-in .rfu-kpi:nth-child(2) { animation-delay: 40ms; }
+.rfu-in .rfu-kpi:nth-child(3) { animation-delay: 80ms; }
+.rfu-in .rfu-kpi:nth-child(4) { animation-delay: 120ms; }
+.rfu-in .rfu-kpi:nth-child(n+5) { animation-delay: 160ms; }
+.rfu-in .rfu-bar-fill { animation: rfu-fill .7s .15s cubic-bezier(.2,.7,.3,1) backwards; }
+@keyframes rfu-rise { from { opacity: 0; transform: translateY(10px); } }
+@keyframes rfu-fill { from { width: 0; } }
+@media (prefers-reduced-motion: reduce) {
+	.rfu-sk, .rfu-sk-col, .rfu-in .rfu-kpi, .rfu-in .rfu-link-tile, .rfu-in .rfu-charts, .rfu-in .rfu-bar-fill { animation: none; }
+}
+
+.rfu-failed {
+	display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px;
+	padding: 14px 16px; border: 1px dashed var(--rp-border); border-radius: 10px;
+	color: var(--rp-text-body); font-size: 13px;
+}
+.rfu-failed span { flex: 1 1 240px; }
+.rfu-retry {
+	font: inherit; font-weight: 700; color: var(--rp-accent); cursor: pointer;
+	background: var(--rp-bg-light); border: 1px solid var(--rp-border); border-radius: 8px; padding: 6px 14px;
+}
+
 .rfu-empty-state { padding: 48px 16px; text-align: center; color: var(--ork-text-on-ground); font-size: 14px; }
 .rfu-empty-state i { font-size: 30px; display: block; margin-bottom: 12px; opacity: .4; }
 
@@ -243,6 +296,8 @@ $rfu_fmt_date = static function ($d) {
 	.rfu-shell { display: block; }
 	.rfu-main { width: 100%; }
 	.rfu-kpis { grid-template-columns: repeat(3, 1fr); }
+	.rfu-skeleton { display: none; }
+	.rfu-card[aria-busy="true"] .rfu-card-body::after { content: 'Not loaded. Use the Print button on the page to load every card first.'; font-size: 12px; font-style: italic; }
 	.rfu-kpi, .rfu-feature, .rfu-total { break-inside: avoid; }
 	.rfu-release-head { break-after: avoid; }
 	.rfu-charts > div { max-width: 100% !important; }
@@ -259,11 +314,11 @@ $rfu_fmt_date = static function ($d) {
 				<h1 class="rp-header-title">Release Feature Utilization</h1>
 			</div>
 			<div class="rp-header-scope">
-				<span class="rp-scope-chip"><i class="fas fa-clock"></i> Generated <?=htmlspecialchars($genAt)?></span>
+				<span class="rp-scope-chip"><i class="fas fa-clock"></i> Live numbers, loaded as you scroll</span>
 			</div>
 		</div>
 		<div class="rp-header-actions">
-			<button class="rp-btn-ghost" onclick="window.print()"><i class="fas fa-print"></i> Print</button>
+			<button class="rp-btn-ghost" type="button" id="rfu-print"><i class="fas fa-print"></i> <span>Print</span></button>
 		</div>
 	</div>
 
@@ -285,15 +340,15 @@ $rfu_fmt_date = static function ($d) {
 	<!-- Totals strip -->
 	<div class="rfu-totals" style="margin-top:20px;">
 		<div class="rfu-total">
-			<div class="rfu-total-num"><?=number_format((int)($totals['active_players'] ?? 0))?></div>
+			<div class="rfu-total-num" data-rfu-total="active_players"><span class="rfu-sk rfu-sk-total"></span></div>
 			<div class="rfu-total-label">Active Players</div>
 		</div>
 		<div class="rfu-total">
-			<div class="rfu-total-num"><?=number_format((int)($totals['players_with_design'] ?? 0))?></div>
+			<div class="rfu-total-num" data-rfu-total="players_with_design"><span class="rfu-sk rfu-sk-total"></span></div>
 			<div class="rfu-total-label">Players With a Design</div>
 		</div>
 		<div class="rfu-total">
-			<div class="rfu-total-num"><?=number_format((int)($totals['active_recommendations'] ?? 0))?></div>
+			<div class="rfu-total-num" data-rfu-total="active_recommendations"><span class="rfu-sk rfu-sk-total"></span></div>
 			<div class="rfu-total-label">Active Recommendations</div>
 		</div>
 	</div>
@@ -336,122 +391,37 @@ $rfu_fmt_date = static function ($d) {
 <?php if (empty($_features)): ?>
 				<div class="rfu-card"><div class="rfu-card-desc" style="margin:0;">No features tracked for this release yet.</div></div>
 <?php else: ?>
-<?php foreach ($_features as $_fi => $_feat): ?>
-<?php
-	$_kpis   = (isset($_feat['kpis'])   && is_array($_feat['kpis']))   ? $_feat['kpis']   : [];
-	$_charts = (isset($_feat['charts']) && is_array($_feat['charts'])) ? $_feat['charts'] : [];
-	$_links  = (isset($_feat['links'])  && is_array($_feat['links']))  ? $_feat['links']  : [];
-	/* Drop tiles with no items so the grid never renders empty. */
-	$_links  = array_values(array_filter($_links, static function ($_l) {
-		return is_array($_l) && !empty($_l['items']) && is_array($_l['items']);
-	}));
-?>
-				<div class="rfu-card">
-					<h3 class="rfu-card-title"><?=htmlspecialchars($_feat['title'] ?? ($_feat['key'] ?? 'Feature'))?></h3>
-<?php if (!empty($_feat['description'])): ?>
+<?php foreach ($_features as $_feat): ?>
+<?php [$_nKpis, $_nCharts, $_nLinks] = $_feat['shape']; ?>
+				<div class="rfu-card" data-rfu-card="<?=htmlspecialchars($_feat['key'])?>" aria-busy="true">
+					<h3 class="rfu-card-title"><?=htmlspecialchars($_feat['title'])?></h3>
 					<p class="rfu-card-desc"><?=htmlspecialchars($_feat['description'])?></p>
-<?php endif; ?>
-
-<?php if (!empty($_kpis)): ?>
-					<div class="rfu-kpis">
-<?php foreach ($_kpis as $_kpi): ?>
-<?php
-	$_val   = $_kpi['value'] ?? 0;
-	$_pct   = array_key_exists('pct', $_kpi) ? $_kpi['pct'] : null;
-	$_sfx   = (isset($_kpi['suffix']) && $_kpi['suffix'] !== '') ? $_kpi['suffix'] : '';
-	$_plbl  = (isset($_kpi['pctLabel']) && $_kpi['pctLabel'] !== '') ? $_kpi['pctLabel'] : 'of active players';
-	$_hint  = $_kpi['hint'] ?? null;
-	$_delta = (isset($_kpi['delta']) && $_kpi['delta'] !== '') ? $_kpi['delta'] : null;
-	$_ddir  = $_kpi['deltaDir'] ?? null;
-	$_dcls  = ($_ddir === 'up' || $_ddir === 'down') ? $_ddir : 'flat';
-	$_dicon = $_ddir === 'up' ? 'fa-arrow-up' : ($_ddir === 'down' ? 'fa-arrow-down' : 'fa-minus');
-	/* Rates/averages opt into a decimal place; counts stay whole. */
-	$_vdec  = (int)($_kpi['decimals'] ?? 0);
-?>
-						<div class="rfu-kpi">
-							<div class="rfu-kpi-value"><?=(is_numeric($_val) ? number_format((float)$_val, $_vdec) : htmlspecialchars((string)$_val)) . htmlspecialchars($_sfx)?></div>
-							<div class="rfu-kpi-label">
-								<span><?=htmlspecialchars($_kpi['label'] ?? '')?></span>
-<?php if ($_hint !== null && $_hint !== ''): ?>
-								<i class="rfu-hint" data-tip="<?=htmlspecialchars($_hint)?>">i</i>
-<?php endif; ?>
+					<div class="rfu-card-body">
+						<div class="rfu-skeleton" aria-hidden="true">
+							<div class="rfu-kpis">
+<?php for ($_i = 0; $_i < $_nKpis; $_i++): ?>
+								<div class="rfu-kpi rfu-sk-tile" style="--i:<?=$_i?>"><span class="rfu-sk rfu-sk-num"></span><span class="rfu-sk rfu-sk-label"></span><span class="rfu-sk rfu-sk-bar"></span></div>
+<?php endfor; ?>
 							</div>
-<?php if ($_pct !== null): ?>
-<?php $_pctClamped = max(0, min(100, (float)$_pct)); ?>
-							<div class="rfu-kpi-pct"><?=rtrim(rtrim(number_format((float)$_pct, 1), '0'), '.')?>% <?=htmlspecialchars($_plbl)?></div>
-							<div class="rfu-bar"><div class="rfu-bar-fill" style="width:<?=$_pctClamped?>%;"></div></div>
-<?php endif; ?>
-<?php if ($_delta !== null): ?>
-							<div class="rfu-delta rfu-delta-<?=$_dcls?>"><i class="fas <?=$_dicon?>"></i><?=htmlspecialchars((string)$_delta)?></div>
-<?php endif; ?>
-						</div>
-<?php endforeach; ?>
-					</div>
-<?php endif; ?>
-
-<?php if (!empty($_charts)): ?>
-					<div class="rfu-charts">
-<?php foreach ($_charts as $_chart): ?>
-<?php
-	$_cid = $_chart['id'] ?? ('rfu-chart-' . $_ri . '-' . $_fi . '-' . count($_rfu_charts));
-	/* Determine emptiness for graceful placeholder. */
-	$_type   = $_chart['type'] ?? 'column';
-	$_hasData = false;
-	if ($_type === 'pie') {
-		$_hasData = !empty($_chart['data']) && array_sum(array_map('floatval', $_chart['data'])) > 0;
-	} else {
-		foreach (($_chart['series'] ?? []) as $_s) {
-			if (!empty($_s['data']) && array_sum(array_map('floatval', $_s['data'])) > 0) { $_hasData = true; break; }
-		}
-	}
-	if ($_hasData) {
-		$_rfu_charts[] = $_chart + ['id' => $_cid];
-	}
-?>
-						<div>
-<?php if (!empty($_chart['title'])): ?>
-							<div class="rfu-chart-title"><?=htmlspecialchars($_chart['title'])?></div>
-<?php endif; ?>
-<?php if ($_hasData): ?>
-							<div id="<?=htmlspecialchars($_cid)?>" style="height:320px;"></div>
-<?php else: ?>
-							<div class="rfu-chart-empty"><i class="far fa-chart-bar"></i> No data yet</div>
-<?php endif; ?>
-						</div>
-<?php endforeach; ?>
-					</div>
-<?php endif; ?>
-
-<?php if (!empty($_links)): ?>
-						<div class="rfu-links">
-<?php foreach ($_links as $_link): ?>
-<?php
-	$_items = (isset($_link['items']) && is_array($_link['items'])) ? $_link['items'] : [];
-?>
-							<div class="rfu-link-tile">
-<?php if (!empty($_link['title'])): ?>
-								<div class="rfu-link-title"><?=htmlspecialchars($_link['title'])?></div>
-<?php endif; ?>
-<?php foreach ($_items as $_item): ?>
-<?php
-	$_route = (string)($_item['route'] ?? '');
-	$_lbl   = (string)($_item['label'] ?? '');
-	$_sub   = isset($_item['sub']) ? trim((string)$_item['sub']) : '';
-?>
-								<div class="rfu-link-item">
-									<a class="rfu-link-a" href="<?=htmlspecialchars(UIR . $_route)?>" target="_blank" rel="noopener">
-										<span><?=htmlspecialchars($_lbl)?></span>
-										<i class="fas fa-external-link-alt"></i>
-									</a>
-<?php if ($_sub !== ''): ?>
-									<div class="rfu-link-sub"><?=htmlspecialchars($_sub)?></div>
-<?php endif; ?>
+<?php if ($_nCharts > 0): ?>
+							<div class="rfu-charts">
+<?php for ($_i = 0; $_i < $_nCharts; $_i++): ?>
+								<div>
+									<span class="rfu-sk rfu-sk-title"></span>
+									<div class="rfu-sk-chart"><?php foreach ([46, 72, 58, 88, 64, 38, 52] as $_b => $_h): ?><span class="rfu-sk rfu-sk-col" style="--h:<?=$_h?>%;--i:<?=$_b?>"></span><?php endforeach; ?></div>
 								</div>
-<?php endforeach; ?>
+<?php endfor; ?>
 							</div>
-<?php endforeach; ?>
-						</div>
 <?php endif; ?>
+<?php if ($_nLinks > 0): ?>
+							<div class="rfu-links">
+<?php for ($_i = 0; $_i < $_nLinks; $_i++): ?>
+								<div class="rfu-link-tile rfu-sk-tile" style="--i:<?=$_i?>"><span class="rfu-sk rfu-sk-title"></span><span class="rfu-sk rfu-sk-line"></span><span class="rfu-sk rfu-sk-line"></span><span class="rfu-sk rfu-sk-line"></span></div>
+<?php endfor; ?>
+							</div>
+<?php endif; ?>
+						</div>
+					</div>
 				</div>
 <?php endforeach; ?>
 <?php endif; ?>
@@ -465,7 +435,7 @@ $rfu_fmt_date = static function ($d) {
 
 </div><!-- /.rp-root -->
 
-<?php if (!empty($_rfu_charts)): ?>
+<?php if (!empty($releases)): ?>
 <script src="https://code.highcharts.com/highcharts.js"></script>
 <script>
 (function () {
@@ -481,7 +451,7 @@ $rfu_fmt_date = static function ($d) {
 	/* Palette that reads in both themes. */
 	var RFU_COLORS = ['#6366f1', '#10b981', '#f59e0b', '#ef4444', '#06b6d4', '#a855f7', '#84cc16', '#ec4899'];
 
-	var specs = <?=json_encode(array_values($_rfu_charts))?>;
+	var specs = [];   // every chart drawn so far, for a redraw when the theme changes
 	var charts = [];
 
 	function buildOne(spec) {
@@ -536,19 +506,126 @@ $rfu_fmt_date = static function ($d) {
 		return new Highcharts.Chart(cfg);
 	}
 
-	function buildAll() {
-		specs.forEach(function (spec) {
-			if (document.getElementById(spec.id)) { charts.push(buildOne(spec)); }
-		});
+	function draw(spec) {
+		if (window.Highcharts && document.getElementById(spec.id)) { charts.push(buildOne(spec)); }
 	}
-	function rebuildAll() {
+	new MutationObserver(function () {
 		charts.forEach(function (c) { try { c.destroy(); } catch (e) {} });
 		charts = [];
-		buildAll();
+		specs.forEach(draw);
+	}).observe(document.documentElement, { attributeFilter: ['data-theme'] });
+
+	/* ── Loading: a card asks for its numbers once it is within a screen of view ── */
+	var URL_BASE = <?=json_encode(UIR . 'Reports/release_utilization_card/')?>;
+	var AT_ONCE  = 4;     // requests in flight
+	var SETTLE   = 120;   // ms a card must stay near, so a jump down the page skips what it flies past
+	var cards    = Array.prototype.slice.call(document.querySelectorAll('[data-rfu-card]'));
+	var near     = new Set();
+	var active   = 0;
+	var loadAll  = null;  // set while printing: called after each card
+
+	function ask(key) {
+		return fetch(URL_BASE + encodeURIComponent(key), { credentials: 'same-origin' }).then(function (r) {
+			if (r.redirected) { throw new Error('You have been signed out. Sign in again, then reload this page.'); }
+			return r.json().catch(function () { throw new Error(); });
+		}).then(function (d) {
+			if (d.status !== 0) { throw new Error(d.error || ''); }
+			return d;
+		});
 	}
 
-	buildAll();
-	new MutationObserver(rebuildAll).observe(document.documentElement, { attributeFilter: ['data-theme'] });
+	/* Swap a card's body. A card above the view changing height must not move what is
+	   being read; browsers with scroll anchoring see to that themselves. */
+	function swap(card, fill) {
+		var before = card.getBoundingClientRect();
+		fill(card.querySelector('.rfu-card-body'));
+		if (before.bottom < 0 && !(window.CSS && CSS.supports('overflow-anchor', 'auto'))) {
+			window.scrollBy(0, card.getBoundingClientRect().height - before.height);
+		}
+	}
+
+	function load(card) {
+		card.dataset.rfuState = 'loading';
+		active++;
+		ask(card.dataset.rfuCard).then(function (d) {
+			swap(card, function (body) {
+				body.innerHTML = d.html;
+				body.classList.add('rfu-in');
+				d.charts.forEach(function (spec) {
+					specs.push(spec);
+					try { draw(spec); } catch (e) { if (window.console) { console.error(e); } }
+				});
+			});
+			card.dataset.rfuState = 'done';
+		}).catch(function (e) {
+			swap(card, function (body) {
+				var box = document.createElement('div'), text = document.createElement('span'), again = document.createElement('button');
+				box.className = 'rfu-failed';
+				text.textContent = e.message && e.name === 'Error' ? e.message : 'These numbers did not load. Check your connection and try again.';
+				again.type = 'button'; again.className = 'rfu-retry'; again.textContent = 'Try again';
+				again.addEventListener('click', function () { again.disabled = true; again.textContent = 'Trying…'; load(card); });
+				box.append(text, again);
+				body.replaceChildren(box);
+			});
+			card.dataset.rfuState = 'failed';
+		}).then(function () {
+			card.removeAttribute('aria-busy');
+			active--;
+			if (loadAll) { loadAll(); }
+			pump();
+		});
+	}
+
+	/* Nearest to the top of the view first. */
+	function pump() {
+		var waiting = (loadAll ? cards : Array.from(near)).filter(function (c) { return !c.dataset.rfuState; });
+		if (!loadAll) {
+			waiting = waiting.map(function (c) { return [Math.abs(c.getBoundingClientRect().top), c]; })
+				.sort(function (a, b) { return a[0] - b[0]; }).map(function (x) { return x[1]; });
+		}
+		while (active < AT_ONCE && waiting.length) { load(waiting.shift()); }
+	}
+
+	if ('IntersectionObserver' in window) {
+		var timer = null, first = true;
+		var watcher = new IntersectionObserver(function (entries) {
+			entries.forEach(function (e) {
+				if (e.isIntersecting) { near.add(e.target); } else { near.delete(e.target); }
+			});
+			clearTimeout(timer);
+			timer = setTimeout(pump, first ? 0 : SETTLE);
+			first = false;
+		}, { rootMargin: '50% 0px 100% 0px' });
+		cards.forEach(function (c) { watcher.observe(c); });
+	} else {
+		cards.forEach(function (c) { near.add(c); });
+		pump();
+	}
+
+	ask('totals').then(function (d) { return d.totals; }, function () { return {}; }).then(function (totals) {
+		document.querySelectorAll('[data-rfu-total]').forEach(function (el) {
+			var n = totals[el.dataset.rfuTotal];
+			el.textContent = typeof n === 'number' ? n.toLocaleString('en-US') : '—';
+		});
+	});
+
+	/* The Print button loads whatever has not been scrolled to, then prints. */
+	var printBtn = document.getElementById('rfu-print');
+	printBtn.addEventListener('click', function () {
+		var label = printBtn.querySelector('span');
+		if (loadAll) { return; }
+		printBtn.disabled = true;
+		loadAll = function () {
+			var left = cards.filter(function (c) { return !c.dataset.rfuState || c.dataset.rfuState === 'loading'; }).length;
+			if (left) { label.textContent = 'Loading ' + (cards.length - left) + ' of ' + cards.length + '…'; return; }
+			loadAll = null;
+			printBtn.disabled = false;
+			label.textContent = 'Print';
+			setTimeout(function () { window.print(); }, 500);   // let the last tiles finish arriving
+		};
+		loadAll();
+		pump();
+	});
 
 	/* Print: Highcharts renders SVG at the on-screen container width, which
 	   clips on paper. Force a page-width render before printing, restore after. */

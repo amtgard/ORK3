@@ -20,7 +20,7 @@ if (!defined('ORK_VERSION')) {
 // version matches the ORK_VERSION above, and that the date is in YYYY-MM-DD format and matches the WHATS_NEW_VERSION above.
 $WHATS_NEW_ITEMS = [
     // 3.5.9 is still being assembled and 2026-12-31 is a placeholder date. At release,
-    // set the real date here and in WHATS_NEW_VERSION above.
+    // set the real date here, in WHATS_NEW_VERSION above and in ReleaseUtilization::HYDRA_II_DATE.
     ['version' => '3.5.9 Hydra II', 'date' => '2026-12-31', 'items' => [
         ['icon' => 'fas fa-book-open', 'title' => 'Help, Built Into the ORK', 'body' => 'The ORK now has its own help library. Open ORK Documentation from the book menu at the top of any page to search guides for players, officers and event staff, from signing in to running a court. Look for the small book buttons beside headings too: each one opens the guide to what you are looking at.'],
         ['icon' => 'fas fa-link', 'title' => 'Manage Your Beltline', 'body' => 'Add your peers and associates from My Amtgard, or relinquish or release one later. The other person confirms from their My Amtgard notification before anything shows on a profile, and a dot on your avatar tells you when a request is waiting. Knights take Squires, Men-at-Arms and Pages; Squires take Men-at-Arms and Pages; Men-at-Arms take Pages; Paragons take Apprentices. Kingdoms keep different traditions, so the ORK offers only these common pathways. Either of you can end an association later; it is kept as a revocation an officer can restore.'],
@@ -54,7 +54,7 @@ $WHATS_NEW_ITEMS = [
         ['icon' => 'fas fa-calendar-check', 'title' => 'Attendance Fixes', 'notes_only' => true, 'body' => 'Event sign-ins are dated to the event, not to the day an officer enters them. All Time attendance reports now ask before they run, say they are working and require you to be signed in.'],
         ['icon' => 'fas fa-plus-circle', 'title' => 'Also in Hydra II', 'notes_only' => true, 'body' => 'Principality members can be appointed to their kingdom\'s offices. Recommendation buttons you cannot use are now shown locked. Scrolls display correctly in Safari and on iOS. The Soon to Level badge now appears on the way to class level 6. Recommendation buttons on phones are spaced further apart, so they are harder to tap by mistake.'],
     ]],
-    // The 3.5.8 date also lives in Report::_rfuDragonIIRelease(); keep the two in step.
+    // The 3.5.8 date also lives in ReleaseUtilization::releases(); keep the two in step.
     ['version' => '3.5.8 Dragon II', 'date' => '2026-12-03', 'items' => [
         ['icon' => 'fas fa-scroll', 'title' => 'Welcome to the Scrollery', 'body' => 'The ORK now prints award certificates. Open Scrollery: Digital Scroll Builder under Reports and Utilities on the ORK home page. Recipient, rank, date, giver and issuing park all come from the award record, and all sixteen ladder orders have their own design, from Battle to Zodiac, with archery printed under your kingdom\'s own name for it.'],
         ['icon' => 'fas fa-print', 'title' => 'Print Your Own Scrolls', 'body' => 'Click Print My Scrolls on your profile to print any award on your record the Scrollery can draw. Knighthoods, masterhoods, paragons, noble titles and offices are left to your scribes on purpose, so an award with no Print button is not a fault.'],

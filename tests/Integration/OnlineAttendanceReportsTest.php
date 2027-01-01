@@ -1232,7 +1232,7 @@ final class OnlineAttendanceReportsTest extends TestCase
     public function testFeatureUtilizationOnlineSignInsMatchesSeededRows(): void
     {
         $find = function (): int {
-            foreach ($this->report->ReleaseFeatureUtilization()['releases'] as $release) {
+            foreach ((new \ReleaseUtilization())->Report()['releases'] as $release) {
                 foreach ($release['features'] as $feature) {
                     foreach ($feature['kpis'] as $kpi) {
                         if ($kpi['label'] === 'Online check-ins recorded (30d)') {

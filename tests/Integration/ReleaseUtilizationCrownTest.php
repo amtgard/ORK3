@@ -18,7 +18,6 @@ use PHPUnit\Framework\TestCase;
 final class ReleaseUtilizationCrownTest extends TestCase
 {
     private CourtFixture $fixture;
-    private \Report $report;
     private int $kingdomId = 0;
     private int $playerId = 0;
 
@@ -29,7 +28,6 @@ final class ReleaseUtilizationCrownTest extends TestCase
         }
 
         $this->fixture   = CourtFixture::create();
-        $this->report    = new \Report();
         $this->kingdomId = $this->fixture->firstKingdomId();
         $this->playerId  = $this->fixture->createPlayer('rfu', $this->kingdomId)['mundane_id'];
     }
@@ -44,7 +42,7 @@ final class ReleaseUtilizationCrownTest extends TestCase
     /** The Crown release block, or fail if the report does not carry one. */
     private function crown(): array
     {
-        foreach ($this->report->ReleaseFeatureUtilization()['releases'] as $release) {
+        foreach ((new \ReleaseUtilization())->Report()['releases'] as $release) {
             if ($release['version'] === '3.5.6') {
                 return $release;
             }
