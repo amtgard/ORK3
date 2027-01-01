@@ -21,7 +21,7 @@ class DuesNotice
     /**
      * @param string|null $duesUntil Y-m-d, '' or null when the player has no dues row
      * @param bool        $forLife   any non-revoked lifetime row
-     * @param string|null $today     Y-m-d, defaults to the PHP (Central) date, never CURDATE()
+     * @param string|null $today     Y-m-d, today in the player's home kingdom (Timezone::todayForMember)
      * @return array{State: string, Days: int, Until: string}|null
      *   State 'expiring' with Days left (0 = today), or 'lapsed' with Days since (1 = yesterday)
      */

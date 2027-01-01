@@ -6,7 +6,7 @@ $dues_for_life = 0;
 $suspended_ct  = 0;
 $unwaivered_ct = 0;
 $expiring_ct   = 0;
-$now           = time();
+$now           = strtotime('today');
 $soon          = strtotime('+30 days');
 
 foreach ($players as $p) {

@@ -167,7 +167,8 @@
 
 	// Pre-compute recurring park day occurrences for calendar (next 90 days)
 	$pkCalParkDays  = [];
-	$_pd_today      = new DateTime(); $_pd_today->setTime(0, 0, 0);
+	$parkLocalToday = Ork3::$Lib->timezone->todayFor((int)$park_id);
+	$_pd_today      = new DateTime($parkLocalToday);
 	$_pd_end        = (clone $_pd_today)->modify('+90 days');
 	$_pd_dayNames   = ['sunday','monday','tuesday','wednesday','thursday','friday','saturday'];
 	$_pd_colors     = ['park-day'=>'#38a169','fighter-practice'=>'#e53e3e','arts-day'=>'#805ad5','other'=>'#ed8936'];
@@ -234,21 +235,6 @@
 	if (!empty($_inPersonStarts)) {
 		sort($_inPersonStarts);
 		$nextParkDayDate = substr($_inPersonStarts[0], 0, 10);
-	}
-
-	// "Today" anchor for forecast-vs-current labelling.
-	// Open-Meteo returns dates in each park's local timezone (we use timezone=auto)
-	// so the right comparison is "today in this park's local time" — not server time
-	// (Chicago) and not the viewer's time (could be anywhere).
-	$parkLocalToday = date('Y-m-d');  // sensible fallback
-	if (!empty($park_weather['forecast_json'])) {
-		$_wxDecoded = @json_decode($park_weather['forecast_json'], true);
-		$_wxTz      = $_wxDecoded['timezone'] ?? null;
-		if ($_wxTz) {
-			try {
-				$parkLocalToday = (new DateTime('now', new DateTimeZone($_wxTz)))->format('Y-m-d');
-			} catch (Exception $e) { /* fall back to server-local */ }
-		}
 	}
 
 	// Active Players: last sign-in within the past 6 months — matches the Players tab subtitle
@@ -1968,6 +1954,7 @@ var PkConfig = {
 	uir:            '<?= UIR ?>',
 	httpService:    '<?= HTTP_SERVICE ?>',
 	parkId:         <?= (int)($park_id ?? 0) ?>,
+	timezone:       <?= json_encode(Ork3::$Lib->timezone->forPlace((int)($park_id ?? 0))) ?>,
 	parkName:       <?= json_encode($park_name ?? '') ?>,
 	kingdomId:      <?= (int)($kingdom_id ?? 0) ?>,
 	canManage:      <?= !empty($CanManagePark) ? 'true' : 'false' ?>,

@@ -188,7 +188,8 @@ class Attendance extends Ork3
                 $this->attendance->date = Event::ClampAttendanceDate(
                     $this->attendance->date,
                     $detail['CalendarEventDetails'][0]['EventStart'] ?? null,
-                    $detail['CalendarEventDetails'][0]['EventEnd'] ?? null
+                    $detail['CalendarEventDetails'][0]['EventEnd'] ?? null,
+                    Timezone::today(Ork3::$Lib->timezone->forEventDate((int)$request['EventCalendarDetailId']))
                 );
                 $this->attendance->event_id = $detail['CalendarEventDetails'][0]['EventId'];
                 $this->attendance->event_calendardetail_id = $request['EventCalendarDetailId'];
@@ -830,7 +831,7 @@ class Attendance extends Ork3
         }
 
         // Event-scoped link: use the event's date and resolve park/kingdom from event
-        $attendance_date = date('Y-m-d');
+        $attendance_date = Ork3::$Lib->timezone->todayFor($park_id, $kingdom_id);
         if (valid_id($event_id)) {
             $detail = Ork3::$Lib->event->GetEventDetail(['EventCalendarDetailId' => $event_calendardetail_id]);
             if (($detail['Status']['Status'] ?? 1) != 0) {
@@ -946,7 +947,7 @@ class Attendance extends Ork3
             // parent kingdom_id (resolved at insert time). (mundane_id, date,
             // park_id, event_id=0) is unique enough for the "did this player
             // already sign in here today?" question.
-            $today = date('Y-m-d');
+            $today = Ork3::$Lib->timezone->todayFor($park_id);
             $rs = $this->db->query(
                 'SELECT a.attendance_id, a.class_id, c.name AS class_name ' .
                 'FROM ' . DB_PREFIX . 'attendance a ' .

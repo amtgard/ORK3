@@ -2276,10 +2276,7 @@ if (PnConfig.recError) {
             gid('pn-dues-error').style.display = 'none';
             gid('pn-dues-error').textContent = '';
             // Reset to defaults
-            var today = new Date();
-            gid('pn-dues-from').value = today.getFullYear() + '-' +
-                String(today.getMonth() + 1).padStart(2, '0') + '-' +
-                String(today.getDate()).padStart(2, '0');
+            gid('pn-dues-from').value = OrkTz.today(PnConfig.kingdomTimezone);
             gid('pn-dues-months').value = duesPeriod;
             document.querySelectorAll('#pn-dues-overlay input[name="DuesForLife"]').forEach(function(r) {
                 r.checked = (r.value === '0');
@@ -2305,10 +2302,7 @@ if (PnConfig.recError) {
         // Live preview wiring — if date is cleared, restore to today
         gid('pn-dues-from').addEventListener('change', function() {
             if (!this.value) {
-                var t = new Date();
-                this.value = t.getFullYear() + '-' +
-                    String(t.getMonth() + 1).padStart(2, '0') + '-' +
-                    String(t.getDate()).padStart(2, '0');
+                this.value = OrkTz.today(PnConfig.kingdomTimezone);
             }
             updateDuesPreview();
         });
@@ -12050,7 +12044,7 @@ $(document).ready(function() {
     }
     function pkRenderCal() {
         var selected = gid('pk-att-date').value;
-        var todayIso = pkToIso(new Date());
+        var todayIso = OrkTz.today(PkConfig.timezone);
         gid('pk-att-cal-month').textContent = MONTHS_LONG[pkCalViewMonth] + ' ' + pkCalViewYear;
         var days = gid('pk-att-cal-days');
         days.innerHTML = '';
@@ -12074,7 +12068,7 @@ $(document).ready(function() {
     }
     function pkOpenCal() {
         var val = gid('pk-att-date').value;
-        var d = val ? pkDateFromValue(val) : new Date();
+        var d = pkDateFromValue(val || OrkTz.today(PkConfig.timezone));
         pkCalViewYear  = d.getFullYear();
         pkCalViewMonth = d.getMonth();
         pkRenderCal();
@@ -12139,7 +12133,7 @@ $(document).ready(function() {
 
     // --- Open / Close ---
     window.pkOpenAttendanceModal = function() {
-        var today = pkToIso(new Date());
+        var today = OrkTz.today(PkConfig.timezone);
         pkCloseCal();
         gid('pk-att-search-credits').value = pkGetSavedCredits();
         pkBuildClassOptions();
@@ -12370,7 +12364,7 @@ $(document).ready(function() {
     });
     gid('pk-att-cal-today').addEventListener('click', function(e) {
         e.stopPropagation();
-        pkSetDate(pkToIso(new Date()));
+        pkSetDate(OrkTz.today(PkConfig.timezone));
     });
     // Close calendar when clicking outside
     document.addEventListener('click', function(e) {
@@ -15287,7 +15281,7 @@ function setupPronounPicker(cfg) {
                 var el = gid(id); if (el) el.value = '';
             });
             var dateEl = gid('pn-note-date');
-            if (dateEl) dateEl.value = new Date().toISOString().slice(0, 10);
+            if (dateEl) dateEl.value = OrkTz.today(PnConfig.timezone);
         }
         var overlay = gid('pn-addnote-overlay');
         if (overlay) { overlay.classList.add('pn-open'); document.body.style.overflow = 'hidden'; }
@@ -17307,8 +17301,7 @@ window.pnCloseUnitCreateModal = function() {
     window.pnOpenPlayerAttModal = function() {
         var ov = gid('pn-player-att-overlay');
         if (!ov) return;
-        var _n = new Date();
-        var today = _n.getFullYear() + '-' + String(_n.getMonth() + 1).padStart(2, '0') + '-' + String(_n.getDate()).padStart(2, '0');
+        var today = OrkTz.today(PnConfig.timezone);
         gid('pn-player-att-date').value    = today;
         gid('pn-player-att-credits').value = '1';
         gid('pn-player-att-feedback').style.display = 'none';

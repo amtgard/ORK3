@@ -63,7 +63,7 @@ if (!empty($NotSupported)) {
 	$_display_ts = !empty($DisplayStartDate) ? strtotime($DisplayStartDate)
 	             : ($DaysWindow > 0 ? strtotime("-{$DaysWindow} days") : strtotime('-' . $MonthsWindow . ' months'));
 	$AttendanceSpan = 'Attendance from ' . $_fmt_span_date($_display_ts, $WeekOffset)
-	                . ' to ' . $_fmt_span_date(time(), $WeekOffset);
+	                . ' to ' . $_fmt_span_date(strtotime($Today ?? 'today'), $WeekOffset);
 	$total_active_members = 0;
 	foreach ($Players as $p) {
 		$total_active++;

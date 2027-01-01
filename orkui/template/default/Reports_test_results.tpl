@@ -7,6 +7,7 @@ $test_icon  = $test_icon  ?? 'fa-check';
 // Short qualification name for copy, e.g. "Corpora Test" -> "Corpora", "Reeve's Test" -> "Reeve's".
 $qual_name  = preg_replace('/\s*Test$/', '', $test_label);
 $now        = time();
+$today      = Ork3::$Lib->timezone->todayFor(0, (int)($ScopeId ?? 0));
 
 $qualPct = ($stats['ActivePlayers'] ?? 0) > 0
 	? round(($stats['ActiveQualified'] / $stats['ActivePlayers']) * 100, 1)
@@ -280,7 +281,7 @@ html[data-theme="dark"] .rp-filter-pill.rp-filter-active { background: #2b6cb0; 
 	// players who have never passed.
 	$passed   = !empty($row['Passed']);
 	$hasQual  = !empty($row['ExpiresAt']) && $row['ExpiresAt'] !== '0000-00-00 00:00:00';
-	$expired  = $hasQual && strtotime($row['ExpiresAt']) < $now;
+	$expired  = $hasQual && substr($row['ExpiresAt'], 0, 10) < $today;
 ?>
 				<tr class="<?=$expired ? 'rp-expired-row' : ''?>" data-passed="<?=$passed ? '1' : '0'?>">
 					<td data-order="<?=htmlspecialchars($row['PassedAt'])?>"><?=date('M j, Y', strtotime($row['PassedAt']))?></td>

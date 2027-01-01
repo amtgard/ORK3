@@ -551,6 +551,64 @@ class Timezone extends Ork3
         }
     }
 
+    // ---- "today" -----------------------------------------------------------
+
+    /** Tests set this to the moment they want it to be. */
+    public static ?int $now = null;
+
+    /** The date in a timezone right now. Without one, the server's. */
+    public static function today(?string $timezone): string
+    {
+        $now = self::$now ?? time();
+        try {
+            return (new DateTime("@$now"))->setTimezone(new DateTimeZone($timezone ?: date_default_timezone_get()))->format('Y-m-d');
+        } catch (Exception $e) {
+            return date('Y-m-d', $now);
+        }
+    }
+
+    /** Today at a park, or in a kingdom when there is no park. */
+    public function todayFor(int $park_id, int $kingdom_id = 0): string
+    {
+        return self::today($this->forPlace($park_id, $kingdom_id));
+    }
+
+    /** The park's timezone, else its kingdom's, else the given kingdom's. */
+    public function forPlace(int $park_id, int $kingdom_id = 0): ?string
+    {
+        return $this->zones("SELECT 1 AS id, COALESCE(
+                (SELECT COALESCE(p.timezone, k.timezone) FROM {p}park p LEFT JOIN {p}kingdom k ON k.kingdom_id = p.kingdom_id WHERE p.park_id = $park_id),
+                (SELECT timezone FROM {p}kingdom WHERE kingdom_id = $kingdom_id)) AS zone")[1] ?? null;
+    }
+
+    /** Today in a player's home kingdom, which decides their dues and tests. */
+    public function todayForMember(int $mundane_id): string
+    {
+        return self::today($this->zones("SELECT 1 AS id, k.timezone AS zone
+            FROM {p}mundane m JOIN {p}kingdom k ON k.kingdom_id = m.kingdom_id
+            WHERE m.mundane_id = $mundane_id")[1] ?? null);
+    }
+
+    /**
+     * Today in each row's own kingdom, as SQL to use in place of CURDATE().
+     *
+     * @param string $column holds the kingdom id, such as "d.kingdom_id"
+     */
+    public function todaySql(string $column): string
+    {
+        $usual = self::today(null);
+        $when  = '';
+        $dates = array();
+        foreach ($this->zones('SELECT kingdom_id AS id, timezone AS zone FROM {p}kingdom') as $kingdom_id => $zone) {
+            $dates[self::today($zone)][] = (int) $kingdom_id;
+        }
+        unset($dates[$usual]);
+        foreach ($dates as $date => $ids) {
+            $when .= " WHEN $column IN (" . implode(',', $ids) . ") THEN '$date'";
+        }
+        return $when === '' ? "'$usual'" : "(CASE$when ELSE '$usual' END)";
+    }
+
     /** A page must not fail for want of a label, so a failure is logged and nothing is known. */
     private function zones(string $sql): array
     {

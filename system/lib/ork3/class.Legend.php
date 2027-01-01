@@ -1131,7 +1131,7 @@ class Legend
              JOIN {$p}court c ON c.court_id = ca.court_id
              LEFT JOIN {$p}mundane m ON m.mundane_id = ca.mundane_id
              WHERE ca.given_by_mundane_id = {$mundaneId} AND c.status <> 'complete'
-               AND (ca.status IN ('planned', 'announced') OR (ca.status = 'staged' AND c.court_date > CURDATE()))
+               AND (ca.status IN ('planned', 'announced') OR (ca.status = 'staged' AND c.court_date > " . Ork3::$Lib->timezone->todaySql('c.kingdom_id') . "))
              ORDER BY ca.court_award_id"
         ) as $r) {
             $add('court_given_by', 'Giving an award to ' . $r['persona'] . ' at ' . self::onDate((string) $r['name'], (string) $r['court_date']), $r['court_award_id']);

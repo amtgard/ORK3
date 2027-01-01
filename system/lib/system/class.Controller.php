@@ -227,7 +227,11 @@ class Controller
             }
 
             $_standing = $this->Player->get_dues_standing($_uid);
-            $_notice   = DuesNotice::classify($_standing['DuesUntil'], (bool) $_standing['DuesForLife']);
+            $_notice   = DuesNotice::classify(
+                $_standing['DuesUntil'],
+                (bool) $_standing['DuesForLife'],
+                Ork3::$Lib->timezone->todayForMember((int) $_uid)
+            );
             if ($_notice !== null) {
                 $_notice['Message'] = DuesNotice::message($_notice);
                 $_notice['Key']     = DuesNotice::dismissKey($_notice);

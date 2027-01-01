@@ -102,5 +102,15 @@
         time.textContent += suffix(tz, info.event.startStr);
     }
 
-    return { describe: describe, suffix: suffix, apply: apply, calendarEntry: calendarEntry };
+    /** Today's date in tz as "2027-01-09", or on this device when tz is unknown. */
+    function today(tz, now) {
+        var t = now === undefined ? Date.now() : now;
+        try {
+            return new Date(t + offset(tz || deviceTz, t)).toISOString().slice(0, 10);
+        } catch (e) {
+            return new Date(t).toLocaleDateString('en-CA');
+        }
+    }
+
+    return { today: today, describe: describe, suffix: suffix, apply: apply, calendarEntry: calendarEntry };
 });

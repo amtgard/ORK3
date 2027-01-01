@@ -870,6 +870,7 @@ class Controller_Reports extends Controller
         $this->data['OfficeCountsAsDues'] = $result['OfficeCountsAsDues'] ?? false;
         $this->data['RequireKingdomEvent'] = $result['RequireKingdomEvent'] ?? false;
         $this->data['StartDate']              = $result['StartDate']              ?? '';
+        $this->data['Today']                  = $result['Today'] ?? date('Y-m-d');
         $this->data['DisplayStartDate']       = $result['DisplayStartDate']       ?? '';
         $this->data['AllKingdoms']            = $result['AllKingdoms']            ?? false;
         $this->data['MaxCreditsPerEvent']     = $result['MaxCreditsPerEvent']     ?? 0;

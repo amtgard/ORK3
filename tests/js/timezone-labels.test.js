@@ -47,3 +47,11 @@ test('nothing to say without a timezone, a time or a known place', () => {
   assert.equal(label('Mars/Olympus', WINTER, 'America/New_York'), '');
   assert.equal(label('America/Denver', WINTER, '', ''), '');
 });
+test('today is the place\'s date, or the device\'s without a place', () => {
+  const now = Date.UTC(2027, 1, 10, 5, 30);
+  const today = (tz) => viewer('America/Denver', '').today(tz, now);
+  assert.equal(today('America/New_York'), '2027-02-10');
+  assert.equal(today('America/Chicago'), '2027-02-09');
+  assert.equal(today(null), '2027-02-09');
+  assert.equal(viewer('Asia/Tokyo', '').today(null, now), '2027-02-10');
+});

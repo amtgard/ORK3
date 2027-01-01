@@ -630,13 +630,14 @@
         var mon, out, h, mi, d;
         if (!m) { return ''; }
         // A timed close is an instant: show it in the viewer's own clock
-        // (close_at is the server's wall time with no zone). An end-of-day
-        // close stays the nominal date the builder picked.
-        if (typeof ts === 'number' && isFinite(ts) && m[4] !== undefined && !(m[4] === '23' && m[5] === '59')) {
+        // (close_at is the server's wall time with no zone). 11:59 PM there is
+        // the end of that day; for anyone else it needs its time.
+        if (typeof ts === 'number' && isFinite(ts) && m[4] !== undefined) {
             d = new Date(ts * 1000);
             h = d.getHours();
             mi = ('0' + d.getMinutes()).slice(-2);
-            return MONTHS[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear() +
+            out = MONTHS[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear();
+            return h === 23 && mi === '59' ? out : out +
                 ' at ' + (h % 12 === 0 ? 12 : h % 12) + ':' + mi + ' ' + (h < 12 ? 'AM' : 'PM');
         }
         mon = parseInt(m[2], 10) - 1;

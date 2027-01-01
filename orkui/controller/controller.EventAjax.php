@@ -172,7 +172,7 @@ class Controller_EventAjax extends Controller
 
         // Credit the sign-in to a day the event actually ran; a stale or missing
         // client date falls back to today-during-the-event or the first day.
-        $attendanceDate = Event::ClampAttendanceDate($_POST['AttendanceDate'] ?? null, $detail['EventStart'] ?? null, $detail['EventEnd'] ?? null);
+        $attendanceDate = Event::ClampAttendanceDate($_POST['AttendanceDate'] ?? null, $detail['EventStart'] ?? null, $detail['EventEnd'] ?? null, Timezone::today($detail['Timezone'] ?? null));
 
         $r = $this->Attendance->add_attendance(
             $this->session->token,

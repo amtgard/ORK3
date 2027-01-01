@@ -920,14 +920,14 @@ class QualTest
         }
         $rv = $this->esc((string)$rules_version);
 
-        // Compute the expiry IN SQL so the stored value shares MySQL's clock with
-        // the NOW() it is later compared against (avoids PHP-host vs DB-host skew).
+        // Good through the end of a day in the kingdom; getPlayerResults() compares the date.
         // valid_until (a fixed date) takes precedence; otherwise roll forward from valid_days.
         if ($valid_until && preg_match('/^\d{4}-\d{2}-\d{2}$/', $valid_until)) {
             $expires_sql = '\'' . $valid_until . ' 23:59:59\'';
         } else {
             $valid_days  = max(1, (int)$valid_days);
-            $expires_sql = 'DATE_ADD(NOW(), INTERVAL ' . $valid_days . ' DAY)';
+            $last_day    = strtotime(Ork3::$Lib->timezone->todayFor(0, $kingdom_id) . ' +' . $valid_days . ' days');
+            $expires_sql = '\'' . date('Y-m-d', $last_day) . ' 23:59:59\'';
         }
 
         // Atomic upsert on the unique (player_id, kingdom_id, test_type) key — no
@@ -1319,7 +1319,7 @@ class QualTest
      * Write qualification outcome back to ork_mundane so the player sidebar card stays current.
      * Called ONLY on a passing submission — it sets the qualified flag and the
      * expiry date. Stale/expired qualifications are determined at read time by
-     * comparing expires_at to NOW() (see getPlayerResults), not by clearing this
+     * comparing expires_at to today (see getPlayerResults), not by clearing this
      * flag, so there is intentionally no un-qualify path here.
      */
     public function syncMundaneQual($player_id, $test_type, $expires_date)
@@ -1351,12 +1351,12 @@ class QualTest
     {
         $player_id  = (int)$player_id;
         $kingdom_id = (int)$kingdom_id;
-        // Compute expiry authoritatively in SQL (NOW() shares the DB session TZ
-        // with the stored expires_at) to avoid PHP-local-vs-time() skew.
+        // Good through the day of expires_at, until the kingdom's midnight: the same
+        // rule as the date syncMundaneQual() puts on the player.
         $this->db->Clear();
         $rs = $this->db->DataSet(
             'SELECT qual_result_id, test_type, score_percent, passed_at, expires_at,
-                    (expires_at <= NOW()) AS is_expired
+                    (DATE(expires_at) < \'' . Ork3::$Lib->timezone->todayFor(0, $kingdom_id) . '\') AS is_expired
              FROM ' . DB_PREFIX . 'qual_result
              WHERE player_id = ' . $player_id . '
                AND kingdom_id = ' . $kingdom_id
@@ -1944,7 +1944,6 @@ class QualTest
     {
         $kingdom_id = (int)$kingdom_id;
         $test_type  = $this->sanitizeType($test_type);
-        $now = date('Y-m-d H:i:s');
         $six_months_ago = date('Y-m-d H:i:s', strtotime('-6 months'));
 
         // Active players: signed in within the past 6 months
@@ -1959,7 +1958,7 @@ class QualTest
         );
         $activePlayers = ($rs && $rs->Next()) ? (int)$rs->cnt : 0;
 
-        // Currently qualified (expires_at > now)
+        // Currently qualified, by the rule in getPlayerResults()
         $this->db->Clear();
         $rs = $this->db->DataSet(
             'SELECT COUNT(*) AS cnt
@@ -1968,7 +1967,7 @@ class QualTest
              JOIN ' . DB_PREFIX . 'park pk ON pk.park_id = m.park_id
              WHERE r.kingdom_id = ' . $kingdom_id . '
                AND r.test_type = \'' . $test_type . '\'
-               AND r.expires_at > \'' . $now . '\'
+               AND DATE(r.expires_at) >= \'' . Ork3::$Lib->timezone->todayFor(0, $kingdom_id) . '\'
                AND pk.kingdom_id = ' . $kingdom_id
         );
         $activeQualified = ($rs && $rs->Next()) ? (int)$rs->cnt : 0;

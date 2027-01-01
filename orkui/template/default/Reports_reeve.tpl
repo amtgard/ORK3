@@ -2,7 +2,7 @@
 /* ── Pre-compute stats & scope ────────────────────────────── */
 $total        = 0;
 $expiring     = 0; // expires within 30 days
-$now          = time();
+$now          = strtotime('today');
 $soon         = strtotime('+30 days');
 $rp_kingdoms  = array(); // distinct KingdomName values in the result set
 

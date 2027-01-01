@@ -2126,7 +2126,7 @@ class Player extends Ork3
                 $this->mundane->active = $request['IsActive'];
                 $this->mundane->password_expires = date("Y-m-d H:i:s", time() + 60 * 60 * 24 * 365);
                 $this->mundane->password_salt = md5(rand().microtime());
-                $this->mundane->park_member_since = date('Y-m-d');
+                $this->mundane->park_member_since = Ork3::$Lib->timezone->todayFor((int)$request['ParkId']);
                 $this->mundane->token                = md5(uniqid(rand(), true));
                 $this->mundane->xtoken               = md5(uniqid(rand(), true));
                 $this->mundane->waiver_ext           = '';
@@ -2410,6 +2410,7 @@ class Player extends Ork3
         }
         $kingdom_id = (int)$park->kingdom_id;
         $park_name  = $park->name;
+        $today      = Ork3::$Lib->timezone->todayFor($park_id);
 
         // Username uniqueness
         $username = $this->unique_username(trim($request['UserName']), 4);
@@ -2437,7 +2438,7 @@ class Player extends Ork3
         $this->mundane->active            = 1;
         $this->mundane->password_expires  = date('Y-m-d H:i:s', time() + 60 * 60 * 24 * 365);
         $this->mundane->password_salt     = md5(rand() . microtime());
-        $this->mundane->park_member_since = date('Y-m-d');
+        $this->mundane->park_member_since = $today;
         $this->mundane->token             = md5(uniqid(rand(), true));
         $this->mundane->xtoken            = md5(uniqid(rand(), true));
         $this->mundane->waiver_ext        = '';
@@ -2460,7 +2461,6 @@ class Player extends Ork3
         $DB->Execute("UPDATE " . DB_PREFIX . "selfreg_link SET used_by = {$new_mundane_id}, used_at = '{$now}' WHERE selfreg_id = {$selfreg_id} AND used_by IS NULL");
 
         // Add Color attendance credit for date of registration
-        $today = date('Y-m-d');
         $DB->Clear();
         // Self-registration on first-ever signup: the new player gets one
         // attendance credit (Peasant class) as a welcome. entry_method tags
@@ -2938,7 +2938,7 @@ class Player extends Ork3
 
             $this->mundane->park_id = $request['ParkId'];
             $this->mundane->kingdom_id = $park->kingdom_id;
-            $this->mundane->park_member_since = date('Y-m-d');
+            $this->mundane->park_member_since = Ork3::$Lib->timezone->todayFor((int)$request['ParkId']);
             $this->mundane->waivered = $request['Waivered'] ? 1 : 0;
             $this->mundane->save();
             $this->bust_player_award_recs_cache((int)$request['MundaneId'], $_oldKid, $_oldPid);
@@ -4485,7 +4485,7 @@ class Player extends Ork3
         $dues->clear();
         $dues->mundane_id = $request['MundaneId'];
         $dues->created_by = $mundane_id;
-        $dues->created_on = date('Y-m-d');
+        $dues->created_on = Ork3::$Lib->timezone->todayFor(0, (int)$thePlayer['KingdomId']);
         // Stamp the row with the player's real scope so the park that actually
         // holds the player can see and revoke it.
         $dues->park_id = $thePlayer['ParkId'];
@@ -4546,24 +4546,17 @@ class Player extends Ork3
                 $sql .= " and revoked = 0";
             }
             if (!empty($request['Active'])) {
-                // ... wtf
-                //$this->dues->dues_until_conjunction = ' AND ( `dues_for_life` = 1 OR ';
-                //$this->dues->dues_until_term = "> '" . date('Y-m-d') . "') " . ' AND "" = ' ;
-                $sql .= " and (dues_for_life = 1 or dues_until > '" . date('Y-m-d') . "')";
+                // Paid through the last day, by the clock of the kingdom they were paid to.
+                $sql .= ' and (dues_for_life = 1 or dues_until >= ' . Ork3::$Lib->timezone->todaySql('kingdom_id') . ')';
             }
 
             $this->db->clear();
             $this->db->mundane_id = $request['MundaneId'];
-            $this->db->dues_until = date('Y-m-d');
             $dues = $this->db->query($sql);
 
             $duesReport = array();
-            $now = time();
             if ($dues->size() > 0) {
                 while ($dues->next()) {
-                    if (!empty($request['Active']) && $now > strtotime($dues->dues_until) && $dues->dues_for_life == 0) {
-                        continue;
-                    }
                     $duesReport[] = array(
                             'DuesId' => $dues->dues_id,
                             'KingdomId' => $dues->kingdom_id,
@@ -4605,7 +4598,7 @@ class Player extends Ork3
                     'dues_for_life' => (int)$dues->dues_for_life,
                 ];
                 $dues->revoked = 1;
-                $dues->revoked_on = date('Y-m-d');
+                $dues->revoked_on = Ork3::$Lib->timezone->todayFor(0, (int)$dues->kingdom_id);
                 $dues->revoked_by = $mundane_id;
                 $dues->save();
                 Ork3::$Lib->dangeraudit->audit(__CLASS__ . "::" . __FUNCTION__, $request, 'Player', (int)$dues->mundane_id, $prior_state);

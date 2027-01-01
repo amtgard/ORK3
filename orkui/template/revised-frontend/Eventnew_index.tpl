@@ -239,7 +239,7 @@
 	$isPastEvent  = $_refDateStr && (strtotime(date('Y-m-d', strtotime($_refDateStr))) < strtotime(date('Y-m-d')));
 	// Sign-in date for every check-in path on this page (Attendance tab form,
 	// RSVP quick check-in, RSVP check-in modal): today during the event, else day one.
-	$evAttendanceDate = Event::DefaultAttendanceDate($eventStart, $eventEnd);
+	$evAttendanceDate = Event::DefaultAttendanceDate($eventStart, $eventEnd, Timezone::today($cd['Timezone'] ?? null));
 	// 24-hour check-in window
 	$checkinOpenTs    = $eventStart ? Timezone::instant($eventStart, $cd['Timezone'] ?? null) - 86400 : 0;
 	$checkinOpen      = !$isUpcoming || !$checkinOpenTs || time() >= $checkinOpenTs;

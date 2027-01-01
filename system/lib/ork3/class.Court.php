@@ -314,7 +314,10 @@ class Court
             'IsKingdomCourt'        => self::isKingdomCourt($rs->park_id, $rs->issued_by),
             'Name'                  => $rs->name,
             'CourtDate'             => $rs->court_date,
-            'HeldBeforeToday'       => $this->dateBeforeToday($rs->court_date),
+            'HeldBeforeToday'       => $this->dateBeforeToday(
+                $rs->court_date,
+                $this->courtToday((int)$rs->kingdom_id, (int)$rs->park_id, (int)$rs->event_calendardetail_id)
+            ),
             'Status'                => $rs->status,
             'EventCalendarDetailId' => (int)$rs->event_calendardetail_id,
             'EventName'             => $rs->event_name,
@@ -2185,7 +2188,7 @@ class Court
         // (and printed it as "December 31, 1969" on the public report). Anything
         // that is not a real calendar date falls back to today, as an undated
         // court always has.
-        $date = $this->validDate((string)$row['CourtDate']) ?? date('Y-m-d');
+        $date = $this->validDate((string)$row['CourtDate']) ?? $this->courtToday((int)$row['KingdomId'], (int)$row['ParkId'], (int)$row['EventCalendarDetailId']);
         if ($this->ledgerAlreadyHasHonor($row['MundaneId'], $row['KingdomAwardId'], $row['Rank'], $date)) {
             // Cancel rather than revert to 'staged': a staged line would simply
             // re-attempt (and re-skip) on every later finalize. Same terminal state
@@ -2679,7 +2682,7 @@ class Court
 
         $live = $this->resolveLiveGiverOptions($kingdom_id, $park_id);
 
-        if ($snapshot !== null && $court_date !== null && $court_date < date('Y-m-d')) {
+        if ($snapshot !== null && $court_date !== null && $this->courtHeldBeforeToday($court_id)) {
             $snapshot['snapshot']     = true;
             $snapshot['live_default'] = $live['default'];
             return $snapshot;
@@ -4011,15 +4014,27 @@ class Court
     private function courtHeldBeforeToday($court_id)
     {
         $this->db->Clear();
-        $r = $this->db->DataSet('SELECT court_date FROM ' . DB_PREFIX . 'court WHERE court_id = ' . (int)$court_id . ' LIMIT 1');
-        return ($r && $r->Next()) ? $this->dateBeforeToday($r->court_date) : false;
+        $r = $this->db->DataSet('SELECT court_date, kingdom_id, park_id, event_calendardetail_id FROM ' . DB_PREFIX . 'court WHERE court_id = ' . (int)$court_id . ' LIMIT 1');
+        return ($r && $r->Next()) ? $this->dateBeforeToday(
+            $r->court_date,
+            $this->courtToday((int)$r->kingdom_id, (int)$r->park_id, (int)$r->event_calendardetail_id)
+        ) : false;
+    }
+
+    /** Today where a court is held: at its event, else its park, else its kingdom. */
+    private function courtToday(int $kingdom_id, int $park_id, int $event_calendardetail_id): string
+    {
+        $timezone = Ork3::$Lib->timezone;
+        $site     = $event_calendardetail_id > 0 ? $timezone->forEventDate($event_calendardetail_id) : null;
+
+        return Timezone::today($site ?? $timezone->forPlace($park_id, $kingdom_id));
     }
 
     /** The rule for courtHeldBeforeToday, given a court_date already in hand. */
-    private function dateBeforeToday($date)
+    private function dateBeforeToday($date, string $today)
     {
         $date = $this->validDate((string)$date);
-        return $date !== null && $date < date('Y-m-d');
+        return $date !== null && $date < $today;
     }
 
     /**
@@ -4102,9 +4117,9 @@ class Court
     public function getCourtReportList($kingdom_id, $park_id, $from_date, $until_date)
     {
         $from  = $this->validDate($from_date)  ?? date('Y-m-d', strtotime('-6 months'));
-        $until = $this->validDate($until_date) ?? date('Y-m-d');
         $kingdom_id = (int)$kingdom_id;
         $park_id    = (int)$park_id;
+        $until = $this->validDate($until_date) ?? Ork3::$Lib->timezone->todayFor($park_id, $kingdom_id);
 
         if ($park_id > 0) {
             // Park scope: GivenCount counts the given awards on each court that are
@@ -4305,16 +4320,17 @@ class Court
         $scope = $park_id > 0
             ? 'c.park_id = ' . $park_id
             : 'c.kingdom_id = ' . $kingdom_id . ' AND c.park_id = 0';
+        $today = Ork3::$Lib->timezone->todayFor($park_id, $kingdom_id);
 
         $this->db->Clear();
         $rs = $this->db->DataSet(
             'SELECT c.court_id, c.name, c.court_date, c.park_id, c.recorder_mundane_id,
                     CASE WHEN c.court_date IS NULL OR c.court_date = \'0000-00-00\'
-                         THEN 0 ELSE DATEDIFF(CURDATE(), c.court_date) END AS days_since
+                         THEN 0 ELSE DATEDIFF(\'' . $today . '\', c.court_date) END AS days_since
                FROM ' . DB_PREFIX . 'court c
               WHERE c.status = \'published\'
                 AND ' . $scope . '
-                AND (c.court_date IS NULL OR c.court_date = \'0000-00-00\' OR c.court_date < CURDATE())
+                AND (c.court_date IS NULL OR c.court_date = \'0000-00-00\' OR c.court_date < \'' . $today . '\')
                 AND NOT EXISTS (
                     SELECT 1 FROM ' . DB_PREFIX . 'court_award ca
                      WHERE ca.court_id = c.court_id
@@ -4370,6 +4386,7 @@ class Court
         $scope = $park_id > 0
             ? 'c.park_id = ' . $park_id
             : 'c.kingdom_id = ' . $kingdom_id . ' AND c.park_id = 0';
+        $today = Ork3::$Lib->timezone->todayFor($park_id, $kingdom_id);
 
         $this->db->Clear();
         $rs = $this->db->DataSet(
@@ -4378,12 +4395,12 @@ class Court
                     (SELECT COUNT(*) FROM ' . DB_PREFIX . 'court_award sca
                       WHERE sca.court_id = c.court_id AND sca.status = \'staged\') AS staged_count,
                     CASE WHEN c.court_date IS NULL OR c.court_date = \'0000-00-00\'
-                         THEN 0 ELSE DATEDIFF(CURDATE(), c.court_date) END AS days_since
+                         THEN 0 ELSE DATEDIFF(\'' . $today . '\', c.court_date) END AS days_since
                FROM ' . DB_PREFIX . 'court c
               WHERE c.status IN (\'published\', \'draft\')
                 AND ' . $scope . '
                 AND (c.court_date IS NULL OR c.court_date = \'0000-00-00\'
-                     OR c.court_date <= DATE_SUB(CURDATE(), INTERVAL ' . (int)$grace_days . ' DAY))
+                     OR c.court_date <= DATE_SUB(\'' . $today . '\', INTERVAL ' . (int)$grace_days . ' DAY))
                 AND EXISTS (
                     SELECT 1 FROM ' . DB_PREFIX . 'court_award ca
                      WHERE ca.court_id = c.court_id

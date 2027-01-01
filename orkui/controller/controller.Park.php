@@ -201,6 +201,7 @@ class Controller_Park extends Controller
             'other'            => 'Amtgard Gathering',
         );
         $_pdEvents = array();
+        $_pdToday  = Ork3::$Lib->timezone->todayFor((int)$park_id);
         foreach (($this->data['park_days']['ParkDays'] ?? array()) as $_pd) {
             if (!empty($_pd['Online'])) {
                 continue; // in-person occurrences only, matching the weather page
@@ -208,7 +209,7 @@ class Controller_Park extends Controller
             // Alternate-location park days carry their own address; default to
             // the park's.
             $_pdAlt = !empty($_pd['AlternateLocation']) && trim((string)($_pd['Address'] ?? '')) !== '';
-            foreach (ork_parkday_next_occurrences($_pd) as $_pdDate) {
+            foreach (ork_parkday_next_occurrences($_pd, $_pdToday) as $_pdDate) {
                 $_pdTime = trim((string)($_pd['Time'] ?? ''));
                 $_pdTimed = ($_pdTime !== '' && $_pdTime !== '00:00:00');
                 $_pdLd = ork_event_jsonld(array(

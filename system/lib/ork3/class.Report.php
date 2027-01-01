@@ -3420,7 +3420,7 @@ class Report extends Ork3
         if ($request['KingdomId'] > 0 || $request['ParkId'] > 0) {
             if ($request['DuesPaid']) {
                 // Check for non-revoked active or dues for life
-                $select_dues_paid = ', (SELECT COUNT(dues_id) FROM '  . DB_PREFIX . 'dues d WHERE d.mundane_id = attendance_summary.mundane_id AND d.kingdom_id = kingdom.kingdom_id AND d.revoked != 1 AND (d.dues_until >= CAST(CURRENT_TIMESTAMP AS DATE) OR d.dues_for_life = 1)) as duespaid';
+                $select_dues_paid = ', (SELECT COUNT(dues_id) FROM '  . DB_PREFIX . 'dues d WHERE d.mundane_id = attendance_summary.mundane_id AND d.kingdom_id = kingdom.kingdom_id AND d.revoked != 1 AND (d.dues_until >= ' . Ork3::$Lib->timezone->todaySql('d.kingdom_id') . ' OR d.dues_for_life = 1)) as duespaid';
                 $duespaid_order = 'duespaid desc, ';
             }
         }
@@ -3571,7 +3571,7 @@ class Report extends Ork3
 						m.suspended = 0 
 						and m.is_legend = 0
 						and m.reeve_qualified = 1
-						and m.reeve_qualified_until >= CAST(CURRENT_TIMESTAMP AS DATE) 
+						and m.reeve_qualified_until >= " . Ork3::$Lib->timezone->todaySql('m.kingdom_id') . " 
 						$where
 					order by m.kingdom_id, m.park_id, m.persona";
         $r = $this->db->query($sql);
@@ -3616,7 +3616,7 @@ class Report extends Ork3
 						m.suspended = 0 
 						and m.is_legend = 0
 						and m.corpora_qualified = 1
-						and m.corpora_qualified_until >= CAST(CURRENT_TIMESTAMP AS DATE) 
+						and m.corpora_qualified_until >= " . Ork3::$Lib->timezone->todaySql('m.kingdom_id') . " 
 						$where
 					order by m.kingdom_id, m.park_id, m.persona";
         $r = $this->db->query($sql);
@@ -3699,7 +3699,7 @@ class Report extends Ork3
 			where 
 				d.revoked = 0
 				AND m.is_legend = 0
-				AND (d.dues_until >= CAST(CURRENT_TIMESTAMP AS DATE) OR d.dues_for_life = 1)";
+				AND (d.dues_until >= " . Ork3::$Lib->timezone->todaySql('d.kingdom_id') . " OR d.dues_for_life = 1)";
         $sql .= $where;
         $sql .= "  group by d.mundane_id order by m.kingdom_id ASC, m.park_id ASC, m.persona ASC, d.dues_until DESC";
 
@@ -4260,7 +4260,7 @@ class Report extends Ork3
 					LEFT JOIN " . DB_PREFIX . "dues d ON d.mundane_id = a.mundane_id
 						AND d.kingdom_id = a.kingdom_id
 						AND d.revoked != 1
-						AND (d.dues_for_life = 1 OR d.dues_until >= CURDATE())
+						AND (d.dues_for_life = 1 OR d.dues_until >= " . Ork3::$Lib->timezone->todaySql('d.kingdom_id') . ")
 				WHERE a.park_id = '$park_id'
 					AND a.kingdom_id IN ($kidList)
 					AND a.date >= '$start_date'
@@ -4280,7 +4280,7 @@ class Report extends Ork3
                 $dues_paid = null;
                 if ($r->dues_for_life == 1) {
                     $dues_paid = 'Life';
-                } elseif ($r->dues_until && $r->dues_until >= date('Y-m-d')) {
+                } elseif ($r->dues_until) {
                     $dues_paid = $r->dues_until;
                 }
 
@@ -4919,6 +4919,16 @@ class Report extends Ork3
         $office_counts_as_dues   = !empty($request['OfficeCountsAsDues']); // holding any current Kingdom or park office stands in for dues (Blackspire)
         $require_kingdom_event   = !empty($request['RequireKingdomEvent']); // at least one counted sign-in must be at a Kingdom-sponsored event (ork_event.park_id = 0) (Blackspire)
 
+        // If only ParkId given, derive kingdom from the park record
+        if (!$kingdom_id && $park_id) {
+            $pr = $this->db->query("SELECT kingdom_id FROM " . DB_PREFIX . "park WHERE park_id = $park_id LIMIT 1");
+            if ($pr && $pr->size() > 0) {
+                $pr->next();
+                $kingdom_id = (int)$pr->kingdom_id;
+            }
+        }
+        $today = Ork3::$Lib->timezone->todayFor(0, $kingdom_id);
+
         // Compute start date.
         // display_start_date: shown in the report header (raw date for DaysWindow, snapped for MonthsWindow).
         // start_date: used in SQL — always snapped to week start when att_mode=weeks so the full
@@ -4926,8 +4936,8 @@ class Report extends Ork3
         if (!empty($request['StartDate'])) {
             $start_date = $display_start_date = mysql_real_escape_string($request['StartDate']);
         } else {
-            $_raw_ts         = $days_window > 0 ? strtotime("-{$days_window} days")
-                                                : strtotime("-{$months_win} months");
+            $_raw_ts         = $days_window > 0 ? strtotime("$today -{$days_window} days")
+                                                : strtotime("$today -{$months_win} months");
             $display_start_date = date('Y-m-d', $_raw_ts);
             // Snap SQL start to the first day of the Amtgard week when counting weeks,
             // or when WeekSnap=true (kingdoms that count sign-ins/days but align their
@@ -4945,14 +4955,6 @@ class Report extends Ork3
             }
         }
 
-        // If only ParkId given, derive kingdom from the park record
-        if (!$kingdom_id && $park_id) {
-            $pr = $this->db->query("SELECT kingdom_id FROM " . DB_PREFIX . "park WHERE park_id = $park_id LIMIT 1");
-            if ($pr && $pr->size() > 0) {
-                $pr->next();
-                $kingdom_id = (int)$pr->kingdom_id;
-            }
-        }
         if (!$kingdom_id) {
             return ['Players' => [], 'AttendanceRequired' => $att_req, 'MonthsWindow' => $months_win, 'MinMembershipMonths' => $min_mem_mo, 'ProvinceMode' => $province_mode];
         }
@@ -5237,7 +5239,7 @@ class Report extends Ork3
 					WHERE d.mundane_id = m.mundane_id
 					  AND $_dues_park_clause
 					  AND d.revoked != 1
-					  AND (d.dues_until >= CURDATE() OR d.dues_for_life = 1)
+					  AND (d.dues_until >= '$today' OR d.dues_for_life = 1)
 				) THEN 1 ELSE 0 END AS dues_paid,
 				(SELECT CASE WHEN MAX(d.dues_for_life) = 1 THEN '9999-12-31'
 				             ELSE MAX(d.dues_until) END
@@ -5245,7 +5247,7 @@ class Report extends Ork3
 				 WHERE d.mundane_id = m.mundane_id
 				   AND $_dues_park_clause
 				   AND d.revoked != 1
-				   AND (d.dues_until >= CURDATE() OR d.dues_for_life = 1)
+				   AND (d.dues_until >= '$today' OR d.dues_for_life = 1)
 				) AS dues_until
 			FROM " . DB_PREFIX . "mundane m
 				JOIN " . DB_PREFIX . "park    p ON p.park_id    = m.park_id
@@ -5277,6 +5279,7 @@ class Report extends Ork3
                      'MinAge' => $min_age,
                      'StartDate' => $start_date,
                      'DisplayStartDate' => $display_start_date,
+                     'Today' => $today,
                      'AllKingdoms' => $all_kingdoms,
                      'MaxCreditsPerEvent' => $max_credits_per_event,
                      'MaxOutsideKingdomCredits' => $max_outside_kingdom_creds,
@@ -5292,7 +5295,7 @@ class Report extends Ork3
             while ($r->next()) {
                 $_member_date    = $membership_mode === 'first_attendance' ? $r->first_att_date : $r->park_member_since;
                 $membership_ok   = empty($_member_date) || $_member_date === '0000-00-00'
-                    || strtotime($_member_date) <= strtotime("-{$min_mem_mo} months");
+                    || strtotime($_member_date) <= strtotime("$today -{$min_mem_mo} months");
                 $suspended       = (int)$r->suspended === 1;
                 $att_count       = (int)$r->att_count;
                 $in_office       = $office_counts_as_dues && (int)($r->in_office ?? 0) === 1;
@@ -9827,7 +9830,7 @@ class Report extends Ork3
         }
         $r = $this->db->query(
             'SELECT COUNT(DISTINCT a.mundane_id) AS c FROM ' . DB_PREFIX . "attendance a
-			 WHERE a.park_id = $park_id AND a.date = CURDATE()" . Attendance::TypeClause('in_person', 'a')
+			 WHERE a.park_id = $park_id AND a.date = '" . Ork3::$Lib->timezone->todayFor($park_id) . "'" . Attendance::TypeClause('in_person', 'a')
         );
         $count = 0;
         if ($r !== false && $r->size() > 0 && $r->next()) {

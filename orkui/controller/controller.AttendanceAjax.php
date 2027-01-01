@@ -20,7 +20,7 @@ class Controller_AttendanceAjax extends Controller
             $online    = (int)!empty($_POST['Online']);
             $r = $this->Attendance->add_attendance(
                 $this->session->token,
-                $_POST['AttendanceDate'] ?? date('Y-m-d'),
+                $_POST['AttendanceDate'] ?? Ork3::$Lib->timezone->todayFor($park_id),
                 $park_id,
                 null,
                 $mundaneId,
@@ -40,7 +40,7 @@ class Controller_AttendanceAjax extends Controller
             }
         } elseif ($action === 'daytype') {
             $this->load_model('Park');
-            $date = $_GET['date'] ?? date('Y-m-d');
+            $date = $_GET['date'] ?? Ork3::$Lib->timezone->todayFor($park_id);
             if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
                 echo json_encode(['status' => 1, 'error' => 'Invalid date']);
                 exit;
@@ -54,7 +54,7 @@ class Controller_AttendanceAjax extends Controller
             exit;
         } elseif ($action === 'getday') {
             $this->load_model('Attendance');
-            $date = $_GET['date'] ?? date('Y-m-d');
+            $date = $_GET['date'] ?? Ork3::$Lib->timezone->todayFor($park_id);
             if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
                 echo json_encode(['status' => 1, 'error' => 'Invalid date']);
                 exit;

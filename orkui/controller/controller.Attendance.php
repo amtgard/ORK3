@@ -100,7 +100,7 @@ class Controller_Attendance extends Controller
         logtrace('Attendance->park()', array($params, $id, $this->request, $this->request->Attendance_kingdom->AttendanceDate));
 
         if (!isset($this->data['AttendanceDate'])) {
-            $this->data['AttendanceDate'] = isset($this->request->AttendanceDate) ? $this->request->AttendanceDate : date('Y-m-d');
+            $this->data['AttendanceDate'] = isset($this->request->AttendanceDate) ? $this->request->AttendanceDate : Ork3::$Lib->timezone->todayFor(0, (int)$id);
         }
         $this->data['AttendanceReport'] = $this->Attendance->get_kingdom_attendance_for_date($id, $this->data['AttendanceDate']);
         $_aeKingdom = $this->Attendance->get_active_events_at_scope('kingdom', $id, $this->data['AttendanceDate']);
@@ -173,7 +173,7 @@ class Controller_Attendance extends Controller
                 break;
         }
         if (!isset($this->data['AttendanceDate'])) {
-            $this->data['AttendanceDate'] = isset($this->request->AttendanceDate) ? $this->request->AttendanceDate : date('Y-m-d');
+            $this->data['AttendanceDate'] = isset($this->request->AttendanceDate) ? $this->request->AttendanceDate : Ork3::$Lib->timezone->todayFor((int)($this->session->behold_park_id ?? 0));
         }
     }
 
@@ -244,7 +244,7 @@ class Controller_Attendance extends Controller
         logtrace('Attendance->park()', array($params, $id, $this->request, $this->request->Attendance_park->AttendanceDate));
 
         if (!isset($this->data['AttendanceDate'])) {
-            $this->data['AttendanceDate'] = isset($this->request->AttendanceDate) ? $this->request->AttendanceDate : date('Y-m-d');
+            $this->data['AttendanceDate'] = isset($this->request->AttendanceDate) ? $this->request->AttendanceDate : Ork3::$Lib->timezone->todayFor((int)$id);
         }
         $this->data['AttendanceReport']  = $this->Attendance->get_attendance_for_date($id, $this->data['AttendanceDate']);
         $_aePark = $this->Attendance->get_active_events_at_scope('park', $id, $this->data['AttendanceDate']);

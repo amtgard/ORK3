@@ -725,7 +725,7 @@ class PopulationExplorer extends Ork3
     /** Paid = GetDuesPaidList's predicate: dues_until >= today, or lifetime dues. */
     private function _duesPaidExists(array $ctx): string
     {
-        return 'EXISTS (SELECT 1 ' . $this->_duesFrom($ctx) . ' AND (d.dues_until >= CURDATE() OR d.dues_for_life = 1))';
+        return 'EXISTS (SELECT 1 ' . $this->_duesFrom($ctx) . ' AND (d.dues_until >= ' . Ork3::$Lib->timezone->todaySql('d.kingdom_id') . ' OR d.dues_for_life = 1))';
     }
 
     /**
@@ -856,7 +856,7 @@ class PopulationExplorer extends Ork3
     /** Reeve / Corpora qualified: mirrors Report::GetReeveQualified / GetCorporaQualified. */
     private function _qualifiedExpr(string $kind): string
     {
-        return "(m.suspended = 0 AND m.{$kind}_qualified = 1 AND COALESCE(m.{$kind}_qualified_until >= CURDATE(), 0))";
+        return "(m.suspended = 0 AND m.{$kind}_qualified = 1 AND COALESCE(m.{$kind}_qualified_until >= " . Ork3::$Lib->timezone->todaySql('m.kingdom_id') . ', 0))';
     }
 
     /**
