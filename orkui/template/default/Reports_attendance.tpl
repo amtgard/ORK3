@@ -232,22 +232,21 @@ if ($Type !== 'Event') {
 .rp-stat-tip-icon {
 	display: inline-flex; align-items: center; justify-content: center;
 	width: 15px; height: 15px; border-radius: 50%;
-	background: #e2e8f0; color: #718096;
-	font-size: 9px; font-weight: 700; cursor: default; user-select: none;
+	background: var(--ork-bg-tertiary); color: var(--ork-text-muted);
+	font-size: var(--ork-font-size-3xs); font-weight: 700; cursor: default; user-select: none;
 }
 .rp-charts-row.rp-charts-visible { display: flex; flex-direction: column; }
 .rp-view-toggle { display: flex; flex-direction: row; align-items: center; gap: 6px; margin-bottom: 10px; }
 .rp-view-btn {
 	display: inline-block; width: auto; padding: 4px 14px;
-	font-size: 12px; font-weight: 600; border: 1px solid var(--ork-input-border);
-	border-radius: 20px; background: var(--ork-card-bg); color: #4a5568;
+	font-size: var(--ork-font-size-sm); font-weight: 600; border: 1px solid var(--ork-input-border);
+	border-radius: var(--ork-radius-pill); background: var(--ork-card-bg); color: var(--ork-text-secondary);
 	cursor: pointer; white-space: nowrap;
 }
-.rp-view-btn-active { background: #4338ca; color: #fff; border-color: #4338ca; }
+.rp-view-btn-active { background: var(--ork-report-fill); color: var(--ork-text-on-accent); border-color: var(--ork-report-accent); }
 .rp-col-tip { margin-left: 3px; vertical-align: 1px; }
-.rp-att-key-ip { color: #4338ca; }
+.rp-att-key-ip { color: var(--ork-report-text); }
 .rp-att-key-on { color: #0369a1; }
-html[data-theme="dark"] .rp-att-key-ip { color: #a5b4fc; }
 html[data-theme="dark"] .rp-att-key-on { color: #7dd3fc; }
 </style>
 <link rel="stylesheet" href="https://cdn.datatables.net/1.13.8/css/jquery.dataTables.min.css">
@@ -263,7 +262,7 @@ html[data-theme="dark"] .rp-att-key-on { color: #7dd3fc; }
 				<i class="fas fa-users rp-header-icon"></i>
 				<h1 class="rp-header-title">Attendance</h1>
 <?php if ($_period_label): ?>
-				<span style="display:inline-flex;align-items:center;background:rgba(255,255,255,0.15);border:1px solid rgba(255,255,255,0.25);border-radius:20px;padding:3px 11px;font-size:0.78rem;font-weight:600;color:rgba(255,255,255,0.9);white-space:nowrap;"><?=htmlspecialchars($_period_label)?></span>
+				<span style="display:inline-flex;align-items:center;background:var(--ork-glass);border:1px solid var(--ork-glass-line);border-radius:var(--ork-radius-pill);padding:3px 11px;font-size:var(--ork-font-size-sm);font-weight:600;color:var(--ork-on-dark);white-space:nowrap;"><?=htmlspecialchars($_period_label)?></span>
 <?php endif; ?>
 			</div>
 <?php if ($scope_label): ?>
@@ -298,7 +297,7 @@ html[data-theme="dark"] .rp-att-key-on { color: #7dd3fc; }
 	<!-- Context strip -->
 	<div class="rp-context">
 		<i class="fas fa-info-circle rp-context-icon"></i>
-		<span>Attendance over time<?php if ($scope_label && $scope_noun !== 'scope' && $scope_noun !== 'global'): ?> for this <?=$scope_noun?><?php endif; ?>. <?php if ($_att_records > 0): ?>Bars show distinct players per week, stacked in-person and online-only<?php $has_events = in_array(true, $chart_is_event); if ($has_events): ?> — <strong style="color:#d97706;">amber bars</strong> indicate weeks with events<?php endif; ?>. The line shows the 4-week rolling average.<?php endif; ?></span>
+		<span>Attendance over time<?php if ($scope_label && $scope_noun !== 'scope' && $scope_noun !== 'global'): ?> for this <?=$scope_noun?><?php endif; ?>. <?php if ($_att_records > 0): ?>Bars show distinct players per week, stacked in-person and online-only<?php $has_events = in_array(true, $chart_is_event); if ($has_events): ?> — <strong style="color:#d97706;">amber bars</strong> indicate weeks with events<?php endif; ?>. The line shows the 4-week rolling average.<?php endif; ?></span><?php /* color-ok: matches the chart */ ?>
 	</div>
 
 	<!-- Stats row -->
@@ -331,10 +330,10 @@ html[data-theme="dark"] .rp-att-key-on { color: #7dd3fc; }
 			<div class="rp-stat-icon"><i class="fas fa-chart-line"></i></div>
 <?php if ($_trend_pct !== null): ?>
 			<div class="rp-stat-number" style="color:<?=$_trend_dir === 'up' ? '#059669' : ($_trend_dir === 'down' ? '#dc2626' : 'var(--rp-accent)')?>;">
-				<?=$_trend_dir === 'up' ? '<i class="fas fa-arrow-up" style="font-size:18px;"></i>' : ($_trend_dir === 'down' ? '<i class="fas fa-arrow-down" style="font-size:18px;"></i>' : '<i class="fas fa-minus" style="font-size:18px;"></i>')?> <?=number_format(abs($_trend_pct), 1)?>%
+				<?=$_trend_dir === 'up' ? '<i class="fas fa-arrow-up" style="font-size:var(--ork-font-size-2xl);"></i>' : ($_trend_dir === 'down' ? '<i class="fas fa-arrow-down" style="font-size:var(--ork-font-size-2xl);"></i>' : '<i class="fas fa-minus" style="font-size:var(--ork-font-size-2xl);"></i>')?> <?=number_format(abs($_trend_pct), 1)?>%
 			</div>
 <?php else: ?>
-			<div class="rp-stat-number" style="font-size:16px;color:var(--rp-text-hint);">—</div>
+			<div class="rp-stat-number" style="font-size:var(--ork-font-size-xl);color:var(--rp-text-hint);">—</div>
 <?php endif; ?>
 			<div class="rp-stat-label">Trend</div>
 		</div>
@@ -344,7 +343,7 @@ html[data-theme="dark"] .rp-att-key-on { color: #7dd3fc; }
 			<div class="rp-stat-number"><?=$_peak_count > 0 ? number_format($_peak_count) : '—'?></div>
 			<div class="rp-stat-label">Peak Week</div>
 <?php if ($_peak_date): ?>
-			<div style="font-size:10px;color:var(--rp-text-hint);margin-top:2px;"><?=$_peak_date?></div>
+			<div style="font-size:var(--ork-font-size-2xs);color:var(--rp-text-hint);margin-top:2px;"><?=$_peak_date?></div>
 <?php endif; ?>
 		</div>
 <?php if ($Type === 'Kingdom'): ?>
@@ -386,11 +385,11 @@ html[data-theme="dark"] .rp-att-key-on { color: #7dd3fc; }
 			<!-- About This Chart -->
 			<div class="rp-filter-card">
 				<div class="rp-filter-card-header"><i class="fas fa-info-circle"></i> Reading the Chart</div>
-				<div class="rp-filter-card-body" style="font-size:12px;line-height:1.55;color:var(--rp-text-body);">
+				<div class="rp-filter-card-body" style="font-size:var(--ork-font-size-sm);line-height:1.55;color:var(--rp-text-body);">
 					<p style="margin:0 0 8px;">Each <strong class="rp-att-key-ip">indigo bar</strong> shows distinct players for one week who signed in at least once in person.</p>
 					<p style="margin:0 0 8px;">The <strong class="rp-att-key-on">sky-blue segment</strong> stacked on top adds players who signed in only online that week, so the full bar is every distinct player.</p>
-					<p style="margin:0 0 8px;"><strong style="color:#d97706;">Amber bars</strong> highlight weeks that include an event — useful for seeing how events impact turnout.</p>
-					<p style="margin:0;">The <strong style="color:#059669;">green line</strong> is a 4-week rolling average that smooths out week-to-week noise so you can spot the real trend.</p>
+					<p style="margin:0 0 8px;"><strong style="color:#d97706;">Amber bars</strong> highlight weeks that include an event — useful for seeing how events impact turnout.</p><?php /* color-ok: matches the chart */ ?>
+					<p style="margin:0;">The <strong style="color:#059669;">green line</strong> is a 4-week rolling average that smooths out week-to-week noise so you can spot the real trend.</p><?php /* color-ok: matches the chart */ ?>
 				</div>
 			</div>
 
@@ -445,9 +444,9 @@ html[data-theme="dark"] .rp-att-key-on { color: #7dd3fc; }
 		<!-- Events in period -->
 		<div class="rp-table-area">
 			<div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;">
-				<i class="fas fa-calendar-alt" style="color:var(--rp-accent);font-size:14px;"></i>
-				<span style="font-size:13px;font-weight:700;color:var(--rp-text);">Events in Period</span>
-				<span style="font-size:12px;color:var(--rp-text-muted);">(<?=count($_event_rows)?>)</span>
+				<i class="fas fa-calendar-alt" style="color:var(--rp-accent);font-size:var(--ork-font-size-md);"></i>
+				<span style="font-size:var(--ork-font-size-base);font-weight:700;color:var(--rp-text);">Events in Period</span>
+				<span style="font-size:var(--ork-font-size-sm);color:var(--rp-text-muted);">(<?=count($_event_rows)?>)</span>
 			</div>
 			<table id="events-table" class="dataTable" style="width:100%">
 				<thead>
@@ -483,11 +482,11 @@ html[data-theme="dark"] .rp-att-key-on { color: #7dd3fc; }
 		<!-- Kingdom-level attendance -->
 		<div class="rp-table-area">
 			<div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;">
-				<i class="fas fa-chess-rook" style="color:var(--rp-accent);font-size:14px;"></i>
-				<span style="font-size:13px;font-weight:700;color:var(--rp-text);">Kingdom-Level Attendance</span>
-				<span style="font-size:12px;color:var(--rp-text-muted);">(<?=count($_kingdom_rows)?>)</span>
+				<i class="fas fa-chess-rook" style="color:var(--rp-accent);font-size:var(--ork-font-size-md);"></i>
+				<span style="font-size:var(--ork-font-size-base);font-weight:700;color:var(--rp-text);">Kingdom-Level Attendance</span>
+				<span style="font-size:var(--ork-font-size-sm);color:var(--rp-text-muted);">(<?=count($_kingdom_rows)?>)</span>
 			</div>
-			<p style="font-size:12px;color:var(--rp-text-muted);margin:0 0 10px;line-height:1.5;">These attendance records were entered at the kingdom level without a park or event. They may represent event credits or bulk entries that were not linked to a specific park.</p>
+			<p style="font-size:var(--ork-font-size-sm);color:var(--rp-text-muted);margin:0 0 10px;line-height:1.5;">These attendance records were entered at the kingdom level without a park or event. They may represent event credits or bulk entries that were not linked to a specific park.</p>
 			<table id="kingdom-att-table" class="dataTable" style="width:100%">
 				<thead>
 					<tr>
@@ -712,7 +711,7 @@ html[data-theme="dark"] .rp-att-key-on { color: #7dd3fc; }
 	   Online only segments, the Total (bar height), and, when it differs from the
 	   segment, how many players had any online sign-in (the tables' Online column). */
 	function attSplitTip(ip, on, onlineOnly, tot) {
-		var s = '<br/><span style="color:#4338ca">\u25A0</span> In-Person: <b>' + Highcharts.numberFormat(ip, 0) + '</b>'
+		var s = '<br/><span style="color:#4338ca">\u25A0</span> In-Person: <b>' + Highcharts.numberFormat(ip, 0) + '</b>' /* color-ok: matches the chart */
 			+ '<br/><span style="color:' + ATT_ONLINE_COLOR + '">\u25A0</span> Online only: <b>' + Highcharts.numberFormat(onlineOnly, 0) + '</b>'
 			+ '<br/>Total: <b>' + Highcharts.numberFormat(tot, 0) + '</b>';
 		if (on !== onlineOnly) {
@@ -764,7 +763,7 @@ html[data-theme="dark"] .rp-att-key-on { color: #7dd3fc; }
 				var i = this.points[0].point.x;
 				var s = '<b>' + this.x + '</b>';
 				if (chartIsEvent[i]) {
-					s += ' <span style="color:#d97706;font-style:italic;">(event week)</span>';
+					s += ' <span style="color:#d97706;font-style:italic;">(event week)</span>'; /* color-ok: matches the chart */
 				}
 				s += attSplitTip(chartInPerson[i], chartOnline[i], chartOnlineOnly[i], chartCounts[i]);
 				this.points.forEach(function (pt) {

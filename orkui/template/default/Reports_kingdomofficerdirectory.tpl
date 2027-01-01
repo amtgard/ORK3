@@ -34,17 +34,16 @@ foreach ($_od_rows as $_r) {
 <link rel="stylesheet" href="https://cdn.datatables.net/buttons/2.4.2/css/buttons.dataTables.min.css">
 
 <style>
-.od-vacant { color: var(--rp-text-hint); font-style: italic; font-size: 12px; }
 .od-officer-link { color: var(--rp-accent); text-decoration: none; font-weight: 500; }
 .od-officer-link:hover { color: var(--rp-accent-mid); text-decoration: underline; }
 .od-vacant-badge {
-	display: inline-block; padding: 1px 7px; border-radius: 9px;
-	font-size: 10px; font-weight: 700; text-transform: uppercase;
-	letter-spacing: 0.05em; background: #fff1f2; color: #be123c;
-	border: 1px solid #fecdd3;
+	display: inline-block; padding: 1px 7px; border-radius: var(--ork-radius-pill);
+	font-size: var(--ork-font-size-2xs); font-weight: 700; text-transform: uppercase;
+	letter-spacing: 0.05em; background: var(--ork-bg-danger-soft); color: var(--ork-status-danger);
+	border: 1px solid var(--ork-line-danger);
 }
-.od-real-name { display: block; font-size: 11px; color: var(--rp-text-muted); margin-top: 2px; }
-.od-email-link { display: block; font-size: 11px; color: var(--rp-text-muted); text-decoration: none; margin-top: 1px; }
+.od-real-name { display: block; font-size: var(--ork-font-size-xs); color: var(--rp-text-muted); margin-top: 2px; }
+.od-email-link { display: block; font-size: var(--ork-font-size-xs); color: var(--rp-text-muted); text-decoration: none; margin-top: 1px; }
 .od-email-link:hover { text-decoration: underline; }
 </style>
 
@@ -102,8 +101,8 @@ foreach ($_od_rows as $_r) {
 
 	<div class="rp-table-area">
 <?php if ($_od_total === 0): ?>
-		<div style="padding:32px 16px;text-align:center;color:var(--rp-text-muted);font-size:14px;">
-			<i class="fas fa-crown" style="font-size:28px;display:block;margin-bottom:10px;opacity:0.3;"></i>
+		<div style="padding:32px 16px;text-align:center;color:var(--rp-text-muted);font-size:var(--ork-font-size-md);">
+			<i class="fas fa-crown ork-empty-icon"></i>
 			No <?=strtolower($_od_label)?>s found.
 		</div>
 <?php else: ?>
@@ -136,10 +135,10 @@ foreach ($_od_rows as $_r) {
 
 <?php foreach ($_od_principalities as $_pr): ?>
 	<div class="rp-table-area" style="margin-top:24px;">
-		<div style="font-size:15px;font-weight:700;color:var(--rp-text);margin:0 0 8px;display:flex;align-items:center;gap:8px;">
+		<div style="font-size:var(--ork-font-size-lg);font-weight:700;color:var(--rp-text);margin:0 0 8px;display:flex;align-items:center;gap:8px;">
 			<i class="fas fa-shield-alt" style="color:var(--rp-accent);"></i>
 			<a href="<?=UIR?>Kingdom/profile/<?=(int)$_pr['KingdomId']?>" style="color:inherit;text-decoration:none;"><?=htmlspecialchars($_pr['Name'])?></a>
-			<span style="font-size:11px;font-weight:600;color:var(--rp-text-muted);text-transform:uppercase;letter-spacing:.05em;">Principality</span>
+			<span style="font-size:var(--ork-font-size-xs);font-weight:600;color:var(--rp-text-muted);text-transform:uppercase;letter-spacing:.05em;">Principality</span>
 		</div>
 		<table class="dataTable" style="width:100%">
 			<thead><tr><th>Park</th><th>Monarch</th><th>Regent</th><th>Prime Minister</th><th>Champion</th><th>GMR</th></tr></thead>

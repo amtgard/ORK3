@@ -35,13 +35,13 @@ $_cp_dist = function($mi) use ($MI_TO_KM) {
 	</div>
 
 <?php if (!empty($error)): ?>
-	<div style="padding:32px 16px;text-align:center;color:var(--rp-text-muted);font-size:14px;">
-		<i class="fas fa-exclamation-circle" style="font-size:28px;display:block;margin-bottom:10px;opacity:0.4;"></i>
+	<div style="padding:32px 16px;text-align:center;color:var(--rp-text-muted);font-size:var(--ork-font-size-md);">
+		<i class="fas fa-exclamation-circle ork-empty-icon"></i>
 		<?=htmlspecialchars($error)?>
 	</div>
 <?php elseif ($_cp_total === 0): ?>
-	<div style="padding:32px 16px;text-align:center;color:var(--rp-text-muted);font-size:14px;">
-		<i class="fas fa-map-marker-alt" style="font-size:28px;display:block;margin-bottom:10px;opacity:0.3;"></i>
+	<div style="padding:32px 16px;text-align:center;color:var(--rp-text-muted);font-size:var(--ork-font-size-md);">
+		<i class="fas fa-map-marker-alt ork-empty-icon"></i>
 		No nearby parks found. This park may not have geocoordinates on file.
 	</div>
 <?php else: ?>

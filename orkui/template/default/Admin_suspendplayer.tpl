@@ -133,7 +133,7 @@
 		</div>
 		<div>
 			<span></span>
-			<span><input type='submit' value='Set' name='Suspend Player' /></span>
+			<span><input class="ork-btn ork-btn-success" type='submit' value='Set' name='Suspend Player' /></span>
 		</div>
 		<input type='hidden' name='MundaneId' id='MundaneId' value='<?=$Admin_suspendplayer['MundaneId'] ?>' />
 		<input type='hidden' name='SuspendatorId' id='SuspendatorId' value='<?=$Admin_suspendplayer['SuspendatorId'] ?>' />

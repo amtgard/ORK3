@@ -214,11 +214,11 @@
 		float: right;
 	}
 	.past-calendar-event td {
-		background-color: #ddd;
-		color: #888;
+		background-color: var(--ork-border);
+		color: var(--ork-text-muted);
 	}
 	.past-calendar-event td a {
-		color: #666;
+		color: var(--ork-text-secondary);
 	}
 </style>
 
@@ -258,7 +258,7 @@
 		</div>
 		<div>
 			<span></span>
-			<span><input type='submit' value='Update' /></td></span>
+			<span><input class="ork-btn ork-btn-success" type='submit' value='Update' /></td></span>
 		</div>
 		<input type='hidden' name='KingdomId' value='<?=$Admin_event['KingdomId'] ?>' id='KingdomId' />
 		<input type='hidden' name='ParkId' value='<?=$Admin_event['ParkId'] ?>' id='ParkId' />
@@ -328,7 +328,7 @@
 		</div>
 		<div>
 			<span></span>
-			<span><input type='submit' value='Submit' /><button type='button' id='CancelButton'>Cancel</button></span>
+			<span><input class="ork-btn ork-btn-success" type='submit' value='Submit' /><button class="ork-btn ork-btn-neutral" type='button' id='CancelButton'>Cancel</button></span>
 		</div>
 		<input type='hidden' name='EventCalendarDetailId' value='<?=$Admin_event['EventCalendarDetailId'] ?>' id='EventCalendarDetailId' ?>
 	</form>
@@ -377,7 +377,7 @@
 					<form method='post' action='<?=UIR ?>Admin/event/<?=$EventDetails['EventInfo'][0]['EventId'] ?>/delete' style='margin:0'>
 						<input type='hidden' name='DetailId' value='<?=$detail['EventCalendarDetailId'] ?>' />
 						<button type='button' class='occ-del-arm' onclick='ArmDeleteOccurrence(this)' title='Delete this occurrence'>&times;</button>
-						<button type='submit' class='occ-del-go' style='display:none' title='Permanently delete this occurrence'>Confirm delete</button>
+						<button type='submit' class='occ-del-go ork-btn-danger' style='display:none' title='Permanently delete this occurrence'>Confirm delete</button>
 					</form>
 				</td>
 			</tr>

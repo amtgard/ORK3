@@ -28,19 +28,14 @@ $_type_note = ork_attendance_type_note($AttendanceType ?? 'all');
 <link rel="stylesheet" href="<?=HTTP_TEMPLATE?>default/style/reports.css?v=<?=filemtime(__DIR__.'/style/reports.css')?>">
 
 <style>
-.rp-param-form { display: flex; flex-direction: column; gap: 10px; }
-.rp-form-group { display: flex; flex-direction: column; gap: 3px; }
-.rp-form-group label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--rp-text-muted); }
-.rp-form-input { width: 100%; border: 1px solid var(--rp-border); border-radius: 5px; padding: 6px 8px; font-size: 13px; color: var(--rp-text); box-sizing: border-box; }
-.rp-form-input:focus { outline: none; border-color: #6366f1; }
-.rp-form-check { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--rp-text-body); cursor: pointer; }
-.rp-btn-run { width: 100%; padding: 8px 0; background: #4338ca; color: #fff; border: none; border-radius: 6px; font-size: 13px; font-weight: 700; cursor: pointer; transition: background 0.15s; }
-.rp-btn-run:hover { background: #3730a3; }
-.rp-rank-badge { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%; font-size: 11px; font-weight: 700; background: #e2e8f0; color: #4a5568; }
-.rp-rank-badge.rp-rank-1 { background: #fef3c7; color: #92400e; }
-.rp-rank-badge.rp-rank-2 { background: #f1f5f9; color: #475569; }
-.rp-rank-badge.rp-rank-3 { background: #fde8d8; color: #7c3d12; }
-.rp-filter-pill-active { display: inline-flex; align-items: center; gap: 4px; background: #ede9fe; color: #5b21b6; border-radius: 12px; padding: 2px 8px; font-size: 11px; font-weight: 600; margin: 2px; }
+.rp-form-input { width: 100%; border: 1px solid var(--rp-border); border-radius: var(--ork-radius-md); padding: 6px 8px; font-size: var(--ork-font-size-base); color: var(--rp-text); box-sizing: border-box; }
+.rp-form-input:focus { outline: none; border-color: var(--ork-report-accent); }
+.rp-form-check { display: flex; align-items: center; gap: 7px; font-size: var(--ork-font-size-base); color: var(--rp-text-body); cursor: pointer; }
+.rp-rank-badge { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%; font-size: var(--ork-font-size-xs); font-weight: 700; background: var(--ork-bg-tertiary); color: var(--ork-text-secondary); }
+.rp-rank-badge.rp-rank-1 { background: var(--ork-place-gold); color: var(--ork-place-ink); }
+.rp-rank-badge.rp-rank-2 { background: var(--ork-place-silver); color: var(--ork-place-ink); }
+.rp-rank-badge.rp-rank-3 { background: var(--ork-place-bronze); color: var(--ork-place-ink); }
+.rp-filter-pill-active { display: inline-flex; align-items: center; gap: 4px; background: var(--ork-report-tint); color: var(--ork-report-text); border-radius: var(--ork-radius-2xl); padding: 2px 8px; font-size: var(--ork-font-size-xs); font-weight: 600; margin: 2px; }
 details > summary { list-style: none; }
 details > summary::-webkit-details-marker { display: none; }
 </style>
@@ -96,7 +91,7 @@ details > summary::-webkit-details-marker { display: none; }
 		</div>
 		<div class="rp-stat-card">
 			<div class="rp-stat-icon"><i class="fas fa-medal"></i></div>
-			<div class="rp-stat-number" style="font-size:14px;line-height:1.2;"><?=htmlspecialchars($_top_name)?></div>
+			<div class="rp-stat-number" style="font-size:var(--ork-font-size-md);line-height:1.2;"><?=htmlspecialchars($_top_name)?></div>
 			<div class="rp-stat-label">#1 Park</div>
 		</div>
 	</div>
@@ -152,7 +147,7 @@ details > summary::-webkit-details-marker { display: none; }
 					<summary class="rp-filter-card-header" style="cursor:pointer;">
 						<i class="fas fa-info-circle"></i> About This Report
 					</summary>
-					<div class="rp-filter-card-body" style="font-size:12px;line-height:1.55;">
+					<div class="rp-filter-card-body" style="font-size:var(--ork-font-size-sm);line-height:1.55;">
 						<dl style="margin:0;color:var(--rp-text-body);">
 							<dt style="font-weight:700;margin-top:8px;color:var(--rp-text);">Weekly Average</dt>
 							<dd style="margin:2px 0 0 0;color:var(--rp-text-muted);">Total deduplicated attendance divided by weeks in range. Each player counts once per calendar week per park regardless of how many days they attended.</dd>
@@ -175,8 +170,8 @@ details > summary::-webkit-details-marker { display: none; }
 		<!-- Table area -->
 		<div class="rp-table-area">
 <?php if (!$_has_data): ?>
-			<div style="padding:32px 16px;text-align:center;color:var(--rp-text-muted);font-size:14px;">
-				<i class="fas fa-search" style="font-size:28px;display:block;margin-bottom:10px;opacity:0.4;"></i>
+			<div style="padding:32px 16px;text-align:center;color:var(--rp-text-muted);font-size:var(--ork-font-size-md);">
+				<i class="fas fa-search ork-empty-icon"></i>
 				No data available for the selected parameters.
 			</div>
 <?php else: ?>

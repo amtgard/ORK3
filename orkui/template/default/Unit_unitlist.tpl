@@ -6,130 +6,31 @@ $_scope_pid  = (int)($ScopeParkId    ?? 0);
 <link rel="stylesheet" href="<?=HTTP_TEMPLATE?>default/style/reports.css?v=<?=filemtime(__DIR__.'/style/reports.css')?>">
 <link rel="stylesheet" href="https://cdn.datatables.net/1.13.8/css/jquery.dataTables.min.css">
 
+<link rel="stylesheet" href="<?=HTTP_TEMPLATE?>default/style/unit-search.css?v=<?=filemtime(DIR_TEMPLATE.'default/style/unit-search.css')?>">
 <style>
-.ul-thumb {
-	width: 38px; height: 38px; border-radius: 5px;
-	object-fit: contain; border: 1px solid var(--rp-border);
-	background: transparent; display: block;
-}
-.ul-type-badge {
-	display: inline-block; padding: 2px 8px; border-radius: 10px;
-	font-size: 10px; font-weight: 700; text-transform: uppercase;
-	letter-spacing: 0.04em; margin-left: 6px; vertical-align: middle;
-}
-.ul-badge-company   { background: #e0e7ff; color: #3730a3; }
-.ul-badge-household { background: #d1fae5; color: #065f46; }
-.ul-badge-event     { background: #fef3c7; color: #92400e; }
-.ul-badge-inactive  { background: #fee2e2; color: #991b1b; }
-html[data-theme="dark"] .ul-badge-inactive { background: #450a0a; color: #fca5a5; }
-.ul-badge-retired  { background: #e5e7eb; color: #4b5563; }
-html[data-theme="dark"] .ul-badge-retired { background: var(--ork-bg-tertiary); color: #d1d5db; }
-.ul-name-link { font-weight: 600; color: var(--rp-accent); text-decoration: none; }
-.ul-name-link:hover { color: var(--rp-accent-mid); text-decoration: underline; }
-#ul-table td:first-child, #ul-table th:first-child { width: 50px; padding-right: 4px; }
+.ul-badge-inactive  { background: var(--ork-badge-red-bg); color: var(--ork-badge-red-text); }
+.ul-badge-retired  { background: var(--ork-badge-gray-bg); color: var(--ork-text-secondary); }
+html[data-theme="dark"] .ul-badge-retired { background: var(--ork-bg-tertiary); }
 
-.ul-search-bar {
-	display: flex; gap: 10px; align-items: center; margin-bottom: 14px;
-	max-width: 50%;
-}
-.ul-search-input {
-	flex: 1; padding: 8px 12px; border: 1.5px solid var(--ork-input-border); border-radius: 6px;
-	font-size: 14px; color: #2d3748; background: var(--ork-input-bg); box-sizing: border-box; font-family: inherit;
-	transition: border-color 0.15s;
-}
-.ul-search-input:focus { outline: none; background: var(--ork-card-bg); border-color: #3182ce; box-shadow: 0 0 0 2px rgba(49,130,206,0.12); }
-.ul-search-clear {
-	background: none; border: none; color: #a0aec0; cursor: pointer; font-size: 18px;
-	padding: 0 6px; line-height: 1; display: none;
-}
-.ul-search-clear:hover { color: #4a5568; }
-.ul-search-btn {
-	padding: 8px 18px; background: #38a169; color: #fff; border: none; border-radius: 6px;
-	font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap; font-family: inherit;
-	transition: background 0.15s;
-}
-.ul-search-btn:hover { background: #2f855a; }
 
 .ul-limit-warn {
 	display: none; align-items: flex-start; gap: 10px;
-	background: #fefce8; border: 1px solid #ca8a04; border-radius: 6px;
-	padding: 10px 14px; margin-bottom: 12px; font-size: 13px; color: #854d0e;
+	background: var(--ork-alert-warning-bg); border: 1px solid var(--ork-alert-warning-border); border-radius: var(--ork-radius-md);
+	padding: 10px 14px; margin-bottom: 12px; font-size: var(--ork-font-size-base); color: var(--ork-badge-gold-text);
 }
-.ul-limit-warn i { color: #ca8a04; margin-top: 2px; flex-shrink: 0; }
-.ul-default-note { display: flex; background: #ebf8ff; border-color: #bee3f8; color: #2c5282; }
-.ul-default-note i { color: #3182ce; }
+.ul-limit-warn i { color: var(--ork-status-warning); margin-top: 2px; flex-shrink: 0; }
+.ul-default-note { display: flex; background: var(--ork-alert-info-bg); border-color: var(--ork-line-info); color: var(--ork-blue-primary); }
+.ul-default-note i { color: var(--ork-blue-link); }
 html[data-theme="dark"] .ul-limit-warn { background: var(--ork-bg-secondary); border-color: var(--ork-border); color: var(--ork-text-secondary); }
 html[data-theme="dark"] .ul-default-note { background: var(--ork-bg-secondary); border-color: var(--ork-border); color: var(--ork-text-secondary); }
-html[data-theme="dark"] .ul-default-note i { color: var(--ork-link, #63b3ed); }
 
-.ul-loading { text-align: center; padding: 32px; color: var(--rp-text-muted); font-size: 14px; }
 
 /* Mobile */
-.rp-table-area { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 @media (max-width: 600px) {
-	.ul-col-leaders, .ul-col-web { display: none; }
-	.ul-thumb { width: 28px; height: 28px; }
 	.ul-search-bar { max-width: 100%; }
-	.rp-stats-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-	.rp-stat-card { flex: unset; }
 }
 
 /* Create Unit Modal */
-.uc-overlay {
-	position: fixed; inset: 0; background: rgba(0,0,0,0.45);
-	display: flex; align-items: center; justify-content: center;
-	z-index: 1000; opacity: 0; pointer-events: none; transition: opacity 0.18s;
-}
-.uc-overlay.uc-open { opacity: 1; pointer-events: auto; }
-.uc-modal {
-	background: var(--ork-card-bg); border-radius: 10px; width: 460px;
-	max-width: calc(100vw - 32px); box-shadow: 0 8px 32px rgba(0,0,0,0.18);
-	transform: translateY(12px); transition: transform 0.18s;
-}
-.uc-overlay.uc-open .uc-modal { transform: none; }
-.uc-modal-header {
-	display: flex; align-items: center; justify-content: space-between;
-	padding: 16px 20px; border-bottom: 1px solid var(--ork-divider);
-}
-.uc-modal-title {
-	font-size: 16px; font-weight: 700; color: #1a202c; margin: 0;
-	background: transparent !important; border: none !important; padding: 0 !important;
-	border-radius: 0 !important; text-shadow: none !important;
-}
-html[data-theme="dark"] .uc-modal-title,
-html:not([data-theme="light"]):not([data-theme="dark"]) .uc-modal-title {
-	background: transparent !important; border: none !important; color: #e2e8f0; text-shadow: none !important;
-}
-html[data-theme="dark"] .uc-modal { background: var(--ork-card-bg); }
-html[data-theme="dark"] .uc-modal-header { border-bottom-color: var(--ork-border); }
-html[data-theme="dark"] .uc-modal-footer { border-top-color: var(--ork-border); }
-html[data-theme="dark"] .uc-field label { color: var(--ork-text-muted); }
-html[data-theme="dark"] .uc-field input,
-html[data-theme="dark"] .uc-field select { background: var(--ork-bg-secondary); border-color: var(--ork-border); color: var(--ork-text); }
-html[data-theme="dark"] .uc-btn-secondary { background: var(--ork-bg-secondary); color: var(--ork-text-secondary); }
-html[data-theme="dark"] .uc-btn-secondary:hover { background: var(--ork-bg-tertiary); }
-html[data-theme="dark"] .uc-modal div[style*="background:#ebf8ff"] { background: rgba(66,153,225,0.1) !important; border-color: #4299e1 !important; color: #90cdf4 !important; }
-.uc-close-btn { background: none; border: none; font-size: 20px; color: #718096; cursor: pointer; line-height: 1; padding: 0 4px; }
-.uc-close-btn:hover { color: #2d3748; }
-.uc-modal-body { padding: 20px; display: flex; flex-direction: column; gap: 14px; }
-.uc-field label { display: block; font-size: 12px; font-weight: 600; color: #4a5568; margin-bottom: 5px; }
-.uc-field input, .uc-field select {
-	width: 100%; padding: 8px 10px; border: 1px solid var(--ork-input-border); border-radius: 6px;
-	font-size: 14px; color: #2d3748; background: var(--ork-input-bg); box-sizing: border-box; font-family: inherit;
-}
-.uc-field input:focus, .uc-field select:focus { outline: none; background: var(--ork-card-bg); border-color: #3182ce; box-shadow: 0 0 0 2px rgba(49,130,206,0.12); }
-.uc-modal-footer { display: flex; justify-content: flex-end; gap: 8px; padding: 14px 20px; border-top: 1px solid var(--ork-divider); }
-.uc-btn { border: none; border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer; padding: 7px 16px; }
-.uc-btn-secondary { background: #edf2f7; color: #4a5568; }
-.uc-btn-secondary:hover { background: #e2e8f0; }
-.uc-btn-primary { background: #3182ce; color: #fff; }
-.uc-btn-primary:hover { background: #2b6cb0; }
-.uc-new-btn {
-	display: inline-flex; align-items: center; gap: 6px;
-	background: #3182ce; color: #fff; border: none; border-radius: 6px;
-	font-size: 13px; font-weight: 600; padding: 6px 14px; cursor: pointer;
-}
-.uc-new-btn:hover { background: #2b6cb0; }
 </style>
 
 <div class="rp-root">
@@ -217,12 +118,12 @@ html[data-theme="dark"] .uc-modal div[style*="background:#ebf8ff"] { background:
 			<button class="rp-filter-pill" data-type="Company">Companies</button>
 			<button class="rp-filter-pill" data-type="Household">Households</button>
 			<button class="rp-filter-pill" id="ul-pill-inactive" data-inactive="0" style="margin-left:8px;">
-				<i class="fas fa-eye-slash" style="font-size:10px;"></i> Include Inactive/Retired
+				<i class="fas fa-eye-slash" style="font-size:var(--ork-font-size-2xs);"></i> Include Inactive/Retired
 			</button>
 		</div>
 
 		<div id="ul-loading" class="ul-loading">
-			<i class="fas fa-spinner fa-spin" style="font-size:22px;display:block;margin-bottom:8px;opacity:0.4;"></i>
+			<i class="fas fa-spinner fa-spin ork-empty-icon"></i>
 			Loading units…
 		</div>
 
@@ -295,7 +196,7 @@ html[data-theme="dark"] .uc-modal div[style*="background:#ebf8ff"] { background:
 	function webCell(url) {
 		if (!url) return '&nbsp;';
 		var safe = url.replace(/"/g, '&quot;');
-		return '<a href="' + safe + '" target="_blank" rel="noopener" title="' + safe + '"><i class="fas fa-external-link-alt" style="color:#3730a3;font-size:13px"></i></a>';
+		return '<a href="' + safe + '" target="_blank" rel="noopener" title="' + safe + '"><i class="fas fa-external-link-alt" style="color:var(--ork-link);font-size:var(--ork-font-size-base)"></i></a>';
 	}
 
 	function buildRow(u) {
@@ -385,7 +286,7 @@ html[data-theme="dark"] .uc-modal div[style*="background:#ebf8ff"] { background:
 
 	function loadData(q) {
 		defaultMode = !q;
-		$('#ul-loading').html('<i class="fas fa-spinner fa-spin" style="font-size:22px;display:block;margin-bottom:8px;opacity:0.4;"></i>Loading units…').show();
+		$('#ul-loading').html('<i class="fas fa-spinner fa-spin ork-empty-icon"></i>Loading units…').show();
 		$('#ul-table-wrap').hide();
 		$('#ul-limit-warn').hide();
 		if (q) $('#ul-default-note').hide();
@@ -399,7 +300,7 @@ html[data-theme="dark"] .uc-modal div[style*="background:#ebf8ff"] { background:
 			$('#ul-loading').hide();
 			if (!units || !units.length) {
 				$('#ul-table-wrap').hide();
-				$('#ul-loading').html('<i class="fas fa-search" style="font-size:22px;display:block;margin-bottom:8px;opacity:0.3;"></i>No units found.').show();
+				$('#ul-loading').html('<i class="fas fa-search ork-empty-icon"></i>No units found.').show();
 				updateStats([]);
 				return;
 			}
@@ -511,18 +412,18 @@ html[data-theme="dark"] .uc-modal div[style*="background:#ebf8ff"] { background:
 <div class="uc-overlay" id="uc-overlay">
 	<div class="uc-modal">
 		<div class="uc-modal-header">
-			<h3 class="uc-modal-title"><i class="fas fa-shield-alt" style="margin-right:8px;color:#3182ce"></i>Create Company or Household</h3>
+			<h3 class="uc-modal-title"><i class="fas fa-shield-alt" style="margin-right:8px;color:var(--ork-blue-link)"></i>Create Company or Household</h3>
 			<button class="uc-close-btn" id="uc-close-btn" aria-label="Close">&times;</button>
 		</div>
-		<div style="background:#ebf8ff;border-bottom:1px solid #bee3f8;padding:10px 16px;display:flex;align-items:flex-start;gap:8px;font-size:12px;color:#2c5282;line-height:1.5;">
-			<i class="fas fa-info-circle" style="margin-top:2px;flex-shrink:0;color:#3182ce;"></i>
+		<div style="background:var(--ork-alert-info-bg);border-bottom:1px solid var(--ork-line-info);padding:10px 16px;display:flex;align-items:flex-start;gap:8px;font-size:var(--ork-font-size-sm);color:var(--ork-text-info);line-height:1.5;">
+			<i class="fas fa-info-circle" style="margin-top:2px;flex-shrink:0;color:var(--ork-blue-link);"></i>
 			<span>This creates a <strong>brand new</strong> Company or Household with you as the manager. To join an existing unit, ask its manager to add you.</span>
 		</div>
 		<form method="post" action="<?=UIR?>Unit/create/<?=(int)$this->__session->user_id?>" id="uc-create-form">
 			<input type="hidden" name="Action" value="create">
 			<div class="uc-modal-body">
 				<div class="uc-field">
-					<label>Name <span style="color:#e53e3e">*</span></label>
+					<label>Name <span style="color:var(--ork-red-danger)">*</span></label>
 					<input type="text" name="Name" required placeholder="Enter a name…" id="uc-name-input" autocomplete="off">
 				</div>
 				<div class="uc-field">
@@ -533,7 +434,7 @@ html[data-theme="dark"] .uc-modal div[style*="background:#ebf8ff"] { background:
 					</select>
 				</div>
 				<div class="uc-field">
-					<label>Website URL <span style="font-weight:400;color:#a0aec0;">(optional)</span></label>
+					<label>Website URL <span style="font-weight:400;color:var(--ork-text-muted);">(optional)</span></label>
 					<input type="url" name="Url" placeholder="https://…">
 				</div>
 			</div>
@@ -547,11 +448,11 @@ html[data-theme="dark"] .uc-modal div[style*="background:#ebf8ff"] { background:
 <div class="uc-overlay" id="uc-confirm-overlay">
 	<div class="uc-modal" style="max-width:400px;">
 		<div class="uc-modal-header">
-			<h3 class="uc-modal-title"><i class="fas fa-shield-alt" style="margin-right:8px;color:#3182ce"></i>Confirm Creation</h3>
+			<h3 class="uc-modal-title"><i class="fas fa-shield-alt" style="margin-right:8px;color:var(--ork-blue-link)"></i>Confirm Creation</h3>
 		</div>
 		<div class="uc-modal-body">
-			<p style="margin:0 0 8px;font-size:14px;">You are about to create a new <strong id="uc-confirm-type"></strong> named <strong id="uc-confirm-name"></strong>.</p>
-			<p style="margin:0;font-size:13px;color:#718096;">You will become its manager. Other players must be added by a manager — they cannot join on their own.</p>
+			<p style="margin:0 0 8px;font-size:var(--ork-font-size-md);">You are about to create a new <strong id="uc-confirm-type"></strong> named <strong id="uc-confirm-name"></strong>.</p>
+			<p style="margin:0;font-size:var(--ork-font-size-base);color:var(--ork-text-muted);">You will become its manager. Other players must be added by a manager — they cannot join on their own.</p>
 		</div>
 		<div class="uc-modal-footer">
 			<button type="button" class="uc-btn uc-btn-secondary" id="uc-confirm-back">Go Back</button>

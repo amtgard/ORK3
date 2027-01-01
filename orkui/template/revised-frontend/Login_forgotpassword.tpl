@@ -13,8 +13,8 @@
 	max-width: 420px;
 	margin: 40px auto;
 	background: var(--ork-card-bg);
-	border-radius: 12px;
-	box-shadow: 0 8px 32px rgba(0,0,0,0.12);
+	border-radius: var(--ork-radius-2xl);
+	box-shadow: var(--ork-shadow-panel);
 	padding: 44px 40px 36px;
 }
 .fp-logo-row {
@@ -24,19 +24,19 @@
 	margin-bottom: 28px;
 }
 .fp-logo-icon {
-	font-size: 26px;
+	font-size: var(--ork-font-size-5xl);
 	color: var(--ork-blue-primary);
 }
 .fp-logo-text {
-	font-size: 18px;
+	font-size: var(--ork-font-size-2xl);
 	font-weight: 700;
-	color: #1a202c;
+	color: var(--ork-text-strong);
 }
 .fp-logo-text span { color: var(--ork-blue-primary); }
 .fp-heading {
-	font-size: 21px;
+	font-size: var(--ork-font-size-4xl);
 	font-weight: 700;
-	color: #1a202c;
+	color: var(--ork-text-strong);
 	margin: 0 0 6px 0;
 	background: transparent !important;
 	border: none !important;
@@ -45,7 +45,7 @@
 	text-shadow: none !important;
 }
 .fp-subheading {
-	font-size: 13px;
+	font-size: var(--ork-font-size-base);
 	color: var(--ork-text-muted);
 	margin: 0 0 24px 0;
 	line-height: 1.5;
@@ -55,7 +55,7 @@
 }
 .fp-label {
 	display: block;
-	font-size: 12px;
+	font-size: var(--ork-font-size-sm);
 	font-weight: 600;
 	color: var(--ork-text-body);
 	text-transform: uppercase;
@@ -66,17 +66,17 @@
 	width: 100%;
 	padding: 10px 12px;
 	border: 1px solid var(--ork-input-border);
-	border-radius: 6px;
-	font-size: 14px;
-	color: #2d3748;
+	border-radius: var(--ork-radius-md);
+	font-size: var(--ork-font-size-md);
+	color: var(--ork-text);
 	background: var(--ork-input-bg);
 	transition: border-color 0.15s, box-shadow 0.15s;
 	box-sizing: border-box;
 }
 .fp-input:focus {
 	outline: none;
-	border-color: #4299e1;
-	box-shadow: 0 0 0 3px rgba(66,153,225,0.15);
+	border-color: var(--ork-focus-ring);
+	box-shadow: var(--ork-shadow-focus-wide);
 	background: var(--ork-card-bg);
 }
 .fp-divider {
@@ -84,8 +84,8 @@
 	align-items: center;
 	gap: 10px;
 	margin: 14px 0;
-	color: var(--ork-text-hint);
-	font-size: 12px;
+	color: var(--ork-text-muted);
+	font-size: var(--ork-font-size-sm);
 }
 .fp-divider::before,
 .fp-divider::after {
@@ -97,22 +97,19 @@
 .fp-btn {
 	width: 100%;
 	padding: 11px;
-	background: var(--ork-blue-primary);
-	color: #fff;
 	border: none;
-	border-radius: 6px;
-	font-size: 15px;
+	border-radius: var(--ork-radius-md);
+	font-size: var(--ork-font-size-lg);
 	font-weight: 600;
 	cursor: pointer;
 	transition: background 0.15s;
 	margin-top: 20px;
 }
-.fp-btn:hover { background: #2a4a7f; }
 .fp-back {
 	display: block;
 	margin-top: 16px;
 	text-align: center;
-	font-size: 13px;
+	font-size: var(--ork-font-size-base);
 	color: var(--ork-blue-link);
 	text-decoration: none;
 }
@@ -120,19 +117,19 @@
 .fp-message {
 	margin-top: 16px;
 	padding: 10px 14px;
-	border-radius: 6px;
-	font-size: 13px;
+	border-radius: var(--ork-radius-md);
+	font-size: var(--ork-font-size-base);
 	line-height: 1.5;
 }
 .fp-message-success {
-	background: #f0fff4;
-	border: 1px solid #9ae6b4;
-	color: #276749;
+	background: var(--ork-alert-success-bg);
+	border: 1px solid var(--ork-alert-success-border);
+	color: var(--ork-status-success);
 }
 .fp-message-error {
-	background: #fff5f5;
-	border: 1px solid #fed7d7;
-	color: #c53030;
+	background: var(--ork-bg-danger-soft);
+	border: 1px solid var(--ork-line-danger-soft);
+	color: var(--ork-status-danger);
 }
 .fp-message-detail {
 	font-weight: 600;
@@ -142,63 +139,11 @@
 /* ===========================
    Dark Mode
    =========================== */
-html[data-theme="dark"] .fp-wrap {
-	background: var(--ork-card-bg);
-	box-shadow: 0 8px 32px rgba(0,0,0,0.4);
-}
-html[data-theme="dark"] .fp-logo-icon {
-	color: #90cdf4;
-}
-html[data-theme="dark"] .fp-logo-text {
-	color: var(--ork-text);
-}
-html[data-theme="dark"] .fp-logo-text span {
-	color: #90cdf4;
-}
-html[data-theme="dark"] .fp-heading {
-	color: var(--ork-text);
-}
-html[data-theme="dark"] .fp-subheading {
-	color: var(--ork-text-secondary);
-}
-html[data-theme="dark"] .fp-label {
-	color: var(--ork-text-secondary);
-}
 html[data-theme="dark"] .fp-input {
 	background: var(--ork-bg-secondary);
-	border-color: var(--ork-border);
-	color: var(--ork-text);
 }
 html[data-theme="dark"] .fp-input:focus {
 	background: var(--ork-bg-tertiary);
-	border-color: #63b3ed;
-	box-shadow: 0 0 0 3px rgba(99,179,237,0.2);
-}
-html[data-theme="dark"] .fp-divider {
-	color: var(--ork-text-muted);
-}
-html[data-theme="dark"] .fp-divider::before,
-html[data-theme="dark"] .fp-divider::after {
-	background: var(--ork-border);
-}
-html[data-theme="dark"] .fp-btn {
-	background: #2b4c7e;
-}
-html[data-theme="dark"] .fp-btn:hover {
-	background: #3a5f96;
-}
-html[data-theme="dark"] .fp-back {
-	color: #90cdf4;
-}
-html[data-theme="dark"] .fp-message-success {
-	background: #1c4532;
-	border-color: #276749;
-	color: #9ae6b4;
-}
-html[data-theme="dark"] .fp-message-error {
-	background: #742a2a;
-	border-color: #c53030;
-	color: #fed7d7;
 }
 </style>
 
@@ -240,6 +185,6 @@ html[data-theme="dark"] .fp-message-error {
 	<?php endif; ?>
 
 	<a href="<?= UIR ?>Login" class="fp-back">
-		<i class="fas fa-arrow-left" style="margin-right:5px;font-size:11px"></i> Back to sign in
+		<i class="fas fa-arrow-left" style="margin-right:5px;font-size:var(--ork-font-size-xs)"></i> Back to sign in
 	</a>
 </div>

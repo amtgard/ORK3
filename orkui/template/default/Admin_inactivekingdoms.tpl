@@ -65,8 +65,8 @@ details > summary::-webkit-details-marker { display: none; }
 		<!-- Table area (no sidebar needed — no filter params) -->
 		<div class="rp-table-area" style="width:100%">
 <?php if (!$_has_data): ?>
-			<div style="padding:32px 16px;text-align:center;color:var(--rp-text-muted);font-size:14px;">
-				<i class="fas fa-check-circle" style="font-size:28px;display:block;margin-bottom:10px;opacity:0.4;"></i>
+			<div style="padding:32px 16px;text-align:center;color:var(--rp-text-muted);font-size:var(--ork-font-size-md);">
+				<i class="fas fa-check-circle ork-empty-icon"></i>
 				No inactive kingdoms or principalities found.
 			</div>
 <?php else: ?>

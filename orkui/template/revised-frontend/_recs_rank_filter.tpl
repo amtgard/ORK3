@@ -32,7 +32,7 @@ if ($rkfHasLadder): ?>
 		<p class="rkf-hint" aria-live="polite">Tap a start rank, then an end rank.</p>
 		<label class="rkf-nl"><input type="checkbox" class="rkf-nl-box" checked> Include non-ladder <span class="rkf-sub">(knighthoods, titles&hellip;)</span></label>
 		<div class="rkf-foot">
-			<button type="button" class="rkf-fbtn rkf-reset">Reset</button>
+			<button type="button" class="rkf-fbtn rkf-reset ork-btn-danger-quiet">Reset</button>
 			<button type="button" class="rkf-fbtn rkf-fbtn-primary rkf-done">Done</button>
 		</div>
 	</div>

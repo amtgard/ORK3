@@ -28,7 +28,6 @@ if ($kingdom_id && !empty($knights)) {
 
 <style>
 /* ── Beltline Explorer specific styles ───────────────────── */
-.be-root { }
 
 .be-selector-bar {
 	display: flex;
@@ -36,14 +35,14 @@ if ($kingdom_id && !empty($knights)) {
 	gap: 12px;
 	background: var(--ork-card-bg);
 	border: 1px solid var(--ork-border);
-	border-radius: 8px;
+	border-radius: var(--ork-radius-lg);
 	padding: 14px 18px;
 	margin-bottom: 20px;
 	flex-wrap: wrap;
 }
 .be-selector-bar label {
 	font-weight: 600;
-	color: #3a3f5c;
+	color: var(--ork-text-secondary);
 	white-space: nowrap;
 }
 .be-selector-bar select {
@@ -51,16 +50,16 @@ if ($kingdom_id && !empty($knights)) {
 	min-width: 200px;
 	padding: 7px 10px;
 	border: 1px solid var(--ork-input-border);
-	border-radius: 6px;
-	font-size: 14px;
+	border-radius: var(--ork-radius-md);
+	font-size: var(--ork-font-size-md);
 	background: var(--ork-input-bg);
-	color: #3a3f5c;
+	color: var(--ork-text-secondary);
 }
 .be-selector-bar select:focus {
 	outline: none;
 	background: var(--ork-card-bg);
-	border-color: #7c8cf8;
-	box-shadow: 0 0 0 3px rgba(124,140,248,0.15);
+	border-color: var(--ork-report-accent);
+	box-shadow: var(--ork-shadow-focus-indigo);
 }
 .be-view-toggle {
 	display: flex;
@@ -68,30 +67,30 @@ if ($kingdom_id && !empty($knights)) {
 }
 .be-view-btn {
 	padding: 6px 12px;
-	border: 1px solid #c5cde0;
-	border-radius: 6px;
-	background: #f0f2f8;
-	color: #555;
+	border: 1px solid var(--ork-input-border);
+	border-radius: var(--ork-radius-md);
+	background: var(--ork-bg-secondary);
+	color: var(--ork-text-secondary);
 	cursor: pointer;
-	font-size: 13px;
+	font-size: var(--ork-font-size-base);
 	transition: all 0.15s;
 }
 .be-view-btn.active, .be-view-btn:hover {
-	background: #4f5bd5;
-	color: #fff;
-	border-color: #4f5bd5;
+	background: var(--ork-report-fill);
+	color: var(--ork-text-on-accent);
+	border-color: var(--ork-report-fill);
 }
 
 .be-empty-state {
 	text-align: center;
 	padding: 60px 20px;
-	color: var(--ork-text-on-ground);
+	color: var(--ork-text-muted);
 }
 .be-empty-state i {
 	font-size: 48px;
 	margin-bottom: 14px;
 	display: block;
-	color: #c5cde0;
+	color: var(--ork-text-muted);
 }
 .be-empty-state h3 {
 	background: transparent !important;
@@ -99,22 +98,23 @@ if ($kingdom_id && !empty($knights)) {
 	padding: 0 !important;
 	border-radius: 0 !important;
 	text-shadow: none !important;
-	color: #5a6282;
+	color: var(--ork-text-muted);
 	margin-bottom: 8px;
 }
 
 /* ── Tree view ───────────────────────────────────────────── */
-.be-tree-wrap {
+.be-tree-wrap,
+.be-table-wrap {
 	background: var(--ork-card-bg);
 	border: 1px solid var(--ork-border);
-	border-radius: 8px;
+	border-radius: var(--ork-radius-lg);
 	padding: 20px 24px;
 	overflow-x: auto;
 }
 .be-tree-title {
-	font-size: 13px;
+	font-size: var(--ork-font-size-base);
 	font-weight: 600;
-	color: #8a93b2;
+	color: var(--ork-text-muted);
 	text-transform: uppercase;
 	letter-spacing: 0.06em;
 	margin-bottom: 16px;
@@ -137,7 +137,7 @@ if ($kingdom_id && !empty($knights)) {
 	left: 10px;
 	top: 0;
 	bottom: 12px;
-	border-left: 2px solid #d8dcea;
+	border-left: 2px solid var(--ork-border);
 }
 .be-tree li {
 	position: relative;
@@ -149,7 +149,7 @@ if ($kingdom_id && !empty($knights)) {
 	left: 0;
 	top: 14px;
 	width: 20px;
-	border-top: 2px solid #d8dcea;
+	border-top: 2px solid var(--ork-border);
 }
 /* Root node has no connector */
 .be-tree > li::before,
@@ -162,79 +162,63 @@ if ($kingdom_id && !empty($knights)) {
 	align-items: center;
 	gap: 7px;
 	padding: 5px 10px;
-	border-radius: 6px;
+	border-radius: var(--ork-radius-md);
 	background: var(--ork-bg-inset);
 	border: 1px solid var(--ork-border);
 	margin: 2px 0;
 	transition: background 0.12s;
 }
 .be-node:hover {
-	background: #eef0fc;
+	background: var(--ork-report-tint);
 }
 .be-node.be-node-root {
-	background: #fff8e1;
-	border-color: #f0c040;
+	background: var(--ork-alert-warning-bg);
+	border-color: var(--ork-alert-warning-border);
 }
 .be-node.be-node-selected {
-	background: #e8edfc;
-	border-color: #7c8cf8;
-	box-shadow: 0 0 0 2px rgba(124,140,248,0.25);
+	background: var(--ork-report-tint);
+	border-color: var(--ork-report-accent);
+	box-shadow: 0 0 0 2px color-mix(in srgb, var(--ork-link) 25%, transparent);
 }
 .be-node.be-node-selected .be-persona {
 	font-weight: 700;
 }
 
 .be-persona {
-	color: #3a3f5c;
+	color: var(--ork-text-secondary);
 	text-decoration: none;
-	font-size: 14px;
+	font-size: var(--ork-font-size-md);
 }
 .be-persona:hover {
-	color: #4f5bd5;
+	color: var(--ork-report-accent);
 	text-decoration: underline;
 }
 
 .be-knight-types {
-	font-size: 11px;
-	color: #7a6000;
+	font-size: var(--ork-font-size-xs);
+	color: var(--ork-alert-warning-text);
 	font-style: italic;
 }
 
 .be-title-badge {
-	font-size: 11px;
+	font-size: var(--ork-font-size-xs);
 	font-weight: 600;
 	padding: 2px 7px;
-	border-radius: 20px;
+	border-radius: var(--ork-radius-pill);
 	letter-spacing: 0.03em;
 	white-space: nowrap;
 }
-.be-badge-squire    { background: #fff3cd; color: #856404; border: 1px solid #ffc107; }
-.be-badge-manatarms { background: #cce5ff; color: #004085; border: 1px solid #7abaff; }
-.be-badge-page      { background: #d4edda; color: #155724; border: 1px solid #5cb85c; }
-.be-badge-lordspage  { background: #d1ecf1; color: #0c5460; border: 1px solid #5bc0de; }
-.be-badge-womanatarms { background: #f3e8ff; color: #5b2d8e; border: 1px solid #c084fc; }
+.be-badge-squire    { background: var(--ork-badge-gold-bg); color: var(--ork-badge-gold-text); border: 1px solid var(--ork-star); }
+.be-badge-manatarms { background: var(--ork-badge-blue-bg); color: var(--ork-badge-blue-text); border: 1px solid var(--ork-line-info); }
+.be-badge-page      { background: var(--ork-badge-green-bg); color: var(--ork-badge-green-text); border: 1px solid var(--ork-success-bright); }
+.be-badge-lordspage  { background: var(--ork-badge-teal-bg); color: var(--ork-badge-teal-text); border: 1px solid var(--ork-teal-accent); }
+.be-badge-womanatarms { background: var(--ork-badge-purple-bg); color: var(--ork-badge-purple-text); border: 1px solid var(--ork-line-purple); }
 
 .be-date {
-	font-size: 11px;
-	color: #9aa1bc;
+	font-size: var(--ork-font-size-xs);
+	color: var(--ork-text-muted);
 }
 
-/* ── Table view ──────────────────────────────────────────── */
-.be-table-wrap {
-	background: var(--ork-card-bg);
-	border: 1px solid var(--ork-border);
-	border-radius: 8px;
-	padding: 20px 24px;
-	overflow-x: auto;
-}
-
-/* ── No-lineage notice ───────────────────────────────────── */
-.be-no-lineage {
-	text-align: center;
-	padding: 30px;
-	color: #8a93b2;
-	font-style: italic;
-}
 </style>
 
 <div class="rp-root be-root">

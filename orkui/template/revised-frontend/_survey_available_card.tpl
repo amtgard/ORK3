@@ -24,15 +24,15 @@ static $_svcCssDone = false;
 ?>
 <?php if (!$_svcCssDone): $_svcCssDone = true; ?>
 <style>
-.svc-list .pna-feed-row{display:flex;flex-direction:column;align-items:stretch;gap:2px;padding:5px 0;border-bottom:1px solid var(--ork-divider);font-size:12.5px}
+.svc-list .pna-feed-row{display:flex;flex-direction:column;align-items:stretch;gap:2px;padding:5px 0;border-bottom:1px solid var(--ork-divider);font-size:var(--ork-font-size-sm)}
 .svc-list .pna-feed-row:last-child{border-bottom:none}
-.svc-list .pna-feed-label{flex:0 0 auto;color:var(--ork-text,#2d3748);font-weight:500;min-width:0;white-space:normal}
-.svc-list .pna-survey-credit{display:inline-flex;align-self:flex-start;align-items:center;gap:4px;padding:1px 8px;border:1px solid var(--ork-border);border-radius:8px;font-size:11px;font-weight:600;background:var(--ork-surface-hover);color:var(--ork-text-secondary)}
+.svc-list .pna-feed-label{flex:0 0 auto;color:var(--ork-text);font-weight:500;min-width:0;white-space:normal}
+.svc-list .pna-survey-credit{display:inline-flex;align-self:flex-start;align-items:center;gap:4px;padding:1px 8px;border:1px solid var(--ork-border);border-radius:var(--ork-radius-lg);font-size:var(--ork-font-size-xs);font-weight:600;background:var(--ork-surface-hover);color:var(--ork-text-secondary)}
 .svc-list .pna-survey-meta{display:flex;align-items:center;gap:8px;min-height:44px}
-.svc-list .pna-survey-meta .pna-feed-sub{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;color:var(--ork-text-muted);font-size:11px}
+.svc-list .pna-survey-meta .pna-feed-sub{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;color:var(--ork-text-muted);font-size:var(--ork-font-size-xs)}
 .svc-list .pna-survey-meta .pna-survey-scope{flex:0 1 auto}
 .svc-list .pna-survey-meta .pna-survey-close{flex:0 0 auto;overflow:visible;text-overflow:clip}
-.svc-list .pna-survey-cta{margin-left:auto;flex-shrink:0;display:inline-flex;align-items:center;min-height:44px;padding:0 10px;font-weight:600;font-size:12px;color:var(--ork-link);text-decoration:none}
+.svc-list .pna-survey-cta{margin-left:auto;flex-shrink:0;display:inline-flex;align-items:center;min-height:44px;padding:0 10px;font-weight:600;font-size:var(--ork-font-size-sm);color:var(--ork-link);text-decoration:none}
 .svc-list .pna-survey-cta:hover{text-decoration:underline}
 </style>
 <?php endif; ?>

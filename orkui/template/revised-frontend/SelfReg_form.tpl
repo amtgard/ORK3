@@ -16,18 +16,18 @@
 	max-width: 520px;
 	margin: 32px auto;
 	background: var(--ork-card-bg);
-	border-radius: 12px;
-	box-shadow: 0 4px 24px rgba(0,0,0,0.12);
+	border-radius: var(--ork-radius-2xl);
+	box-shadow: var(--ork-shadow-panel);
 	overflow: hidden;
 }
 .sr-header {
-	background: linear-gradient(135deg, #276749 0%, #1a4a30 100%);
+	background: linear-gradient(135deg, var(--ork-btn-success-bg) 0%, var(--ork-btn-success-hover-bg) 100%);
 	padding: 32px 32px 28px;
-	color: #fff;
+	color: var(--ork-text-on-accent);
 	text-align: center;
 }
 .sr-header .sr-eyebrow {
-	font-size: 11px;
+	font-size: var(--ork-font-size-xs);
 	font-weight: 700;
 	letter-spacing: 0.12em;
 	text-transform: uppercase;
@@ -36,76 +36,76 @@
 }
 .sr-header h1 {
 	margin: 0 0 6px;
-	font-size: 28px;
+	font-size: var(--ork-font-size-5xl);
 	font-weight: 800;
 	background: transparent;
 	border: none;
 	padding: 0;
 	border-radius: 0;
 	text-shadow: 0 2px 6px rgba(0,0,0,0.25);
-	color: #fff;
+	color: var(--ork-text-on-accent);
 	line-height: 1.15;
 }
 .sr-header h2 {
 	margin: 0 0 4px;
-	font-size: 22px;
+	font-size: var(--ork-font-size-4xl);
 	font-weight: 700;
 	background: transparent;
 	border: none;
 	padding: 0;
 	border-radius: 0;
 	text-shadow: 0 1px 3px rgba(0,0,0,0.2);
-	color: #fff;
+	color: var(--ork-text-on-accent);
 }
 .sr-header p {
 	margin: 0;
-	font-size: 13px;
+	font-size: var(--ork-font-size-base);
 	opacity: 0.85;
 }
 .sr-intro {
 	background: var(--ork-bg-inset);
 	border: 1px solid var(--ork-border);
-	border-left: 4px solid #276749;
-	border-radius: 6px;
+	border-left: 4px solid var(--ork-btn-success-bg);
+	border-radius: var(--ork-radius-md);
 	padding: 14px 16px;
 	margin-bottom: 22px;
-	font-size: 13px;
+	font-size: var(--ork-font-size-base);
 	line-height: 1.55;
-	color: #2d3748;
+	color: var(--ork-text);
 }
-.sr-intro strong { color: #1a4a30; }
+.sr-intro strong { color: var(--ork-status-success); }
 .sr-intro ul {
 	margin: 8px 0 0 0;
 	padding: 0 0 0 18px;
-	color: #4a5568;
+	color: var(--ork-text-secondary);
 }
 .sr-intro li { margin-bottom: 4px; }
 .sr-body {
 	padding: 28px 32px 32px;
 }
 .sr-error {
-	background: #fff5f5;
-	border: 1px solid #fc8181;
-	color: #c53030;
-	border-radius: 6px;
+	background: var(--ork-alert-danger-bg);
+	border: 1px solid var(--ork-alert-danger-border);
+	color: var(--ork-status-danger);
+	border-radius: var(--ork-radius-md);
 	padding: 10px 14px;
 	margin-bottom: 20px;
-	font-size: 13px;
+	font-size: var(--ork-font-size-base);
 }
 .sr-field {
 	margin-bottom: 16px;
 }
 .sr-field label {
 	display: block;
-	font-size: 11px;
+	font-size: var(--ork-font-size-xs);
 	font-weight: 700;
-	color: #718096;
+	color: var(--ork-text-muted);
 	text-transform: uppercase;
 	letter-spacing: 0.04em;
 	margin-bottom: 4px;
 }
 .sr-field label .sr-req {
-	color: #c53030;
+	color: var(--ork-status-danger);
 }
 .sr-field input[type=text],
 .sr-field input[type=email],
@@ -114,20 +114,20 @@
 	padding: 10px 12px;
 	border: 1px solid var(--ork-input-border);
 	background: var(--ork-input-bg);
-	border-radius: 6px;
+	border-radius: var(--ork-radius-md);
 	font-size: 16px;
 	box-sizing: border-box;
 	transition: border-color 0.15s;
 }
 .sr-field input:focus {
 	background: var(--ork-card-bg);
-	border-color: #276749;
+	border-color: var(--ork-success-bright);
 	outline: none;
-	box-shadow: 0 0 0 3px rgba(39,103,73,0.1);
+	box-shadow: var(--ork-shadow-focus-green);
 }
 .sr-field-hint {
-	font-size: 11px;
-	color: #a0aec0;
+	font-size: var(--ork-font-size-xs);
+	color: var(--ork-text-muted);
 	margin-top: 4px;
 }
 .sr-field-row {
@@ -140,11 +140,9 @@
 .sr-btn-primary {
 	width: 100%;
 	padding: 14px;
-	background: #276749;
-	color: #fff;
 	border: none;
-	border-radius: 8px;
-	font-size: 16px;
+	border-radius: var(--ork-radius-lg);
+	font-size: var(--ork-font-size-xl);
 	font-weight: 600;
 	cursor: pointer;
 	transition: background 0.15s;
@@ -152,20 +150,19 @@
 	touch-action: manipulation;
 	margin-top: 8px;
 }
-.sr-btn-primary:hover:not(:disabled) { background: #22543d; }
-.sr-btn-primary:disabled { background: #a0aec0; cursor: default; }
+.sr-btn-primary:disabled { background: var(--ork-btn-muted-bg); cursor: default; }
 .sr-expired-wrap {
 	text-align: center;
 	padding: 40px 20px;
 }
 .sr-expired-wrap i {
 	font-size: 48px;
-	color: #c53030;
+	color: var(--ork-status-danger);
 	margin-bottom: 16px;
 }
 .sr-expired-wrap h3 {
-	font-size: 18px;
-	color: #2d3748;
+	font-size: var(--ork-font-size-2xl);
+	color: var(--ork-text);
 	margin: 12px 0 8px;
 	background: transparent;
 	border: none;
@@ -174,38 +171,38 @@
 	text-shadow: none;
 }
 .sr-expired-wrap p {
-	color: #718096;
-	font-size: 14px;
+	color: var(--ork-text-muted);
+	font-size: var(--ork-font-size-md);
 }
 /* A5: Client-side countdown timer */
 .sr-timer {
 	text-align: center;
 	padding: 8px 14px;
 	margin-bottom: 16px;
-	font-size: 14px;
+	font-size: var(--ork-font-size-md);
 	font-weight: 600;
-	color: #2d3748;
-	background: #edf2f7;
-	border-radius: 6px;
+	color: var(--ork-text);
+	background: var(--ork-bg-tertiary);
+	border-radius: var(--ork-radius-md);
 }
 .sr-timer.sr-timer-warning {
-	background: #fffbeb;
-	color: #c05621;
+	background: var(--ork-alert-warning-bg);
+	color: var(--ork-badge-gold-text);
 }
 .sr-timer.sr-timer-expired {
-	background: #fff5f5;
-	color: #c53030;
+	background: var(--ork-bg-danger-soft);
+	color: var(--ork-badge-red-text);
 }
 /* A15: Inline password mismatch error */
 .sr-inline-error {
-	background: #fff5f5;
-	border: 1px solid #fc8181;
-	color: #c53030;
-	border-radius: 6px;
+	background: var(--ork-alert-danger-bg);
+	border: 1px solid var(--ork-alert-danger-border);
+	color: var(--ork-status-danger);
+	border-radius: var(--ork-radius-md);
 	padding: 8px 12px;
 	margin-top: 8px;
 	margin-bottom: 8px;
-	font-size: 13px;
+	font-size: var(--ork-font-size-base);
 	display: none;
 }
 /* A16: Full-bleed mobile pattern */
@@ -217,77 +214,20 @@
 }
 
 /* Dark mode */
-html[data-theme="dark"] .sr-wrap { background: var(--ork-card-bg, #2d3748); box-shadow: 0 4px 24px rgba(0,0,0,0.4); }
+/* The site gives dark headings a grey box; these sit on their own background. */
 html[data-theme="dark"] .sr-intro {
-	background: var(--ork-bg-secondary, #2d3748);
-	border-color: var(--ork-border, #4a5568);
-	border-left-color: #38a169;
-	color: var(--ork-text, #e2e8f0);
+	border-color: var(--ork-border);
+	border-left-color: var(--ork-success-bright);
 }
-html[data-theme="dark"] .sr-intro strong { color: #9ae6b4; }
-html[data-theme="dark"] .sr-intro ul { color: var(--ork-text-secondary, #cbd5e0); }
-html[data-theme="dark"] .sr-intro div { color: var(--ork-text-muted, #a0aec0) !important; }
+html[data-theme="dark"] .sr-intro div { color: var(--ork-text-muted) !important; }
 html[data-theme="dark"] .sr-error,
 html[data-theme="dark"] .sr-inline-error {
-	background: var(--ork-alert-danger-bg, #742a2a);
-	border-color: var(--ork-alert-danger-border, #9b2c2c);
-	color: var(--ork-alert-danger-text, #feb2b2);
+	color: var(--ork-alert-danger-text);
 }
-html[data-theme="dark"] .sr-field label { color: var(--ork-text-muted, #a0aec0); }
-html[data-theme="dark"] .sr-field label .sr-req { color: #fc8181; }
-html[data-theme="dark"] .sr-field input[type=text],
-html[data-theme="dark"] .sr-field input[type=email],
-html[data-theme="dark"] .sr-field input[type=password] {
-	background: var(--ork-input-bg, #374151);
-	border-color: var(--ork-input-border, #4a5568);
-	color: var(--ork-text, #e2e8f0);
-}
-html[data-theme="dark"] .sr-field input:focus {
-	border-color: #38a169;
-	box-shadow: 0 0 0 3px rgba(56,161,105,0.2);
-}
-html[data-theme="dark"] .sr-field-hint { color: var(--ork-text-lighter, #718096); }
-html[data-theme="dark"] .sr-btn-primary { background: #38a169; color: #fff; }
-html[data-theme="dark"] .sr-btn-primary:hover:not(:disabled) { background: #48bb78; }
-html[data-theme="dark"] .sr-btn-primary:disabled { background: var(--ork-bg-tertiary, #4a5568); color: var(--ork-text-muted, #a0aec0); }
-html[data-theme="dark"] .sr-expired-wrap i { color: #fc8181; }
-html[data-theme="dark"] .sr-expired-wrap h3 { color: var(--ork-text, #e2e8f0) !important; }
-html[data-theme="dark"] .sr-expired-wrap p { color: var(--ork-text-muted, #a0aec0); }
-html[data-theme="dark"] .sr-timer { background: var(--ork-bg-tertiary, #374151); color: var(--ork-text, #e2e8f0); }
-html[data-theme="dark"] .sr-timer.sr-timer-warning { background: #744210; color: #fbd38d; }
-html[data-theme="dark"] .sr-timer.sr-timer-expired { background: var(--ork-alert-danger-bg, #742a2a); color: var(--ork-alert-danger-text, #feb2b2); }
+html[data-theme="dark"] .sr-field-hint { color: var(--ork-text-muted); }
+html[data-theme="dark"] .sr-btn-primary:disabled { background: var(--ork-bg-tertiary); color: var(--ork-text-muted); }
+html[data-theme="dark"] .sr-timer.sr-timer-expired { background: var(--ork-alert-danger-bg); color: var(--ork-alert-danger-text); }
 
-/* prefers-color-scheme fallback (when no manual theme set) */
-@media (prefers-color-scheme: dark) {
-	html:not([data-theme="light"]) .sr-wrap { background: #2d3748; box-shadow: 0 4px 24px rgba(0,0,0,0.4); }
-	html:not([data-theme="light"]) .sr-intro {
-		background: #2d3748; border-color: #4a5568; border-left-color: #38a169; color: #e2e8f0;
-	}
-	html:not([data-theme="light"]) .sr-intro strong { color: #9ae6b4; }
-	html:not([data-theme="light"]) .sr-intro ul { color: #cbd5e0; }
-	html:not([data-theme="light"]) .sr-intro div { color: #a0aec0 !important; }
-	html:not([data-theme="light"]) .sr-error,
-	html:not([data-theme="light"]) .sr-inline-error { background: #742a2a; border-color: #9b2c2c; color: #feb2b2; }
-	html:not([data-theme="light"]) .sr-field label { color: #a0aec0; }
-	html:not([data-theme="light"]) .sr-field label .sr-req { color: #fc8181; }
-	html:not([data-theme="light"]) .sr-field input[type=text],
-	html:not([data-theme="light"]) .sr-field input[type=email],
-	html:not([data-theme="light"]) .sr-field input[type=password] {
-		background: #374151; border-color: #4a5568; color: #e2e8f0;
-	}
-	html:not([data-theme="light"]) .sr-field input:focus {
-		border-color: #38a169; box-shadow: 0 0 0 3px rgba(56,161,105,0.2);
-	}
-	html:not([data-theme="light"]) .sr-field-hint { color: #718096; }
-	html:not([data-theme="light"]) .sr-btn-primary:hover:not(:disabled) { background: #48bb78; }
-	html:not([data-theme="light"]) .sr-btn-primary:disabled { background: #4a5568; color: #a0aec0; }
-	html:not([data-theme="light"]) .sr-expired-wrap i { color: #fc8181; }
-	html:not([data-theme="light"]) .sr-expired-wrap h3 { color: #e2e8f0 !important; }
-	html:not([data-theme="light"]) .sr-expired-wrap p { color: #a0aec0; }
-	html:not([data-theme="light"]) .sr-timer { background: #374151; color: #e2e8f0; }
-	html:not([data-theme="light"]) .sr-timer.sr-timer-warning { background: #744210; color: #fbd38d; }
-	html:not([data-theme="light"]) .sr-timer.sr-timer-expired { background: #742a2a; color: #feb2b2; }
-}
 </style>
 
 <?php if (!empty($already_logged_in)): ?>
@@ -298,7 +238,7 @@ html[data-theme="dark"] .sr-timer.sr-timer-expired { background: var(--ork-alert
 	</div>
 	<div class="sr-body">
 		<div class="sr-expired-wrap" style="color:inherit">
-			<i class="fas fa-check-circle" style="color:#38a169"></i>
+			<i class="fas fa-check-circle" style="color:var(--ork-success-bright)"></i>
 			<h3>Signed in as <?= htmlspecialchars($current_user['persona'] ?: 'your account') ?></h3>
 			<?php
 			$_locParts = array_filter([
@@ -307,11 +247,11 @@ html[data-theme="dark"] .sr-timer.sr-timer-expired { background: var(--ork-alert
 			], 'strlen');
 			?>
 			<?php if ($_locParts): ?>
-			<p style="margin-top:6px;color:#718096"><?= htmlspecialchars(implode(' · ', $_locParts)) ?></p>
+			<p style="margin-top:6px;color:var(--ork-text-muted)"><?= htmlspecialchars(implode(' · ', $_locParts)) ?></p>
 			<?php endif; ?>
 			<p style="margin-top:14px">Self-registration links are for new players. You already have an ORK account, so you don't need to register again.</p>
 			<p style="margin-top:18px">
-				<a href="<?= UIR ?>Player/profile/<?= (int)$current_user['mundane_id'] ?>" class="sr-btn-primary" style="display:inline-block;background:#3182ce;color:#fff;padding:9px 18px;border-radius:6px;text-decoration:none;font-weight:600">Go to my profile</a>
+				<a href="<?= UIR ?>Player/profile/<?= (int)$current_user['mundane_id'] ?>" class="sr-btn-primary" style="display:inline-block;padding:9px 18px;border-radius:var(--ork-radius-md);text-decoration:none;font-weight:600">Go to my profile</a>
 			</p>
 		</div>
 	</div>
@@ -328,7 +268,7 @@ html[data-theme="dark"] .sr-timer.sr-timer-expired { background: var(--ork-alert
 			<i class="fas fa-exclamation-circle"></i>
 			<h3>Registration Link Unavailable</h3>
 			<p><?= htmlspecialchars($error) ?></p>
-			<p style="margin-top:16px;font-size:13px;color:#a0aec0;">Please ask the park officer to generate a new QR code.</p>
+			<p style="margin-top:16px;font-size:var(--ork-font-size-base);color:var(--ork-text-muted);">Please ask the park officer to generate a new QR code.</p>
 		</div>
 	</div>
 </div>
@@ -350,7 +290,7 @@ html[data-theme="dark"] .sr-timer.sr-timer-expired { background: var(--ork-alert
 				<li>RSVP to events and stay in the loop with your park</li>
 				<li>Show your kingdom officers you're an active player</li>
 			</ul>
-			<div style="margin-top:8px;font-size:12px;color:#718096">It only takes about a minute. After you register, you'll be automatically signed in and added to the park.</div>
+			<div style="margin-top:8px;font-size:var(--ork-font-size-sm);color:var(--ork-text-muted)">It only takes about a minute. After you register, you'll be automatically signed in and added to the park.</div>
 		</div>
 		<!-- A5: Client-side countdown timer -->
 		<div class="sr-timer" id="sr-timer" aria-live="polite">Time remaining: <span id="sr-timer-value">--:--</span></div>

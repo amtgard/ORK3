@@ -115,7 +115,7 @@ if (isset($this->__session->park_id) && !empty($players)) {
 					<i class="fas fa-filter"></i> Filters
 				</div>
 				<div class="rp-filter-card-body">
-					<p style="font-size:0.8rem; color:var(--rp-text-muted); margin:0 0 8px;">Toggle row groups on or off:</p>
+					<p style="font-size:var(--ork-font-size-base); color:var(--rp-text-muted); margin:0 0 8px;">Toggle row groups on or off:</p>
 					<div class="rp-filter-pills">
 						<button class="rp-filter-pill active" data-filter="unwaivered">Unwaivered</button>
 						<button class="rp-filter-pill active" data-filter="duesforlife">Dues for Life</button>
@@ -141,7 +141,7 @@ if (isset($this->__session->park_id) && !empty($players)) {
 <?php endif; ?>
 					<div class="rp-col-guide-item">
 						<span class="rp-col-guide-name">Waivered</span>
-						<span class="rp-col-guide-desc">Whether a signed waiver is on file. <span style="color:#744210;background:#fffbeb;border-radius:3px;padding:1px 5px;font-size:0.85em;">Unwaivered players are marked in yellow.</span></span>
+						<span class="rp-col-guide-desc">Whether a signed waiver is on file. <span style="color:var(--ork-alert-warning-text);background:var(--ork-alert-warning-bg);border-radius:var(--ork-radius-xs);padding:1px 5px;font-size:0.85em;">Unwaivered players are marked in yellow.</span></span>
 					</div>
 					<div class="rp-col-guide-item">
 						<span class="rp-col-guide-name">Suspended</span>

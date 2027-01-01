@@ -1,0 +1,138 @@
+{
+  "_about": "Hardcoded colours that are deliberate because the colour itself carries meaning. Read by bin/check-css-colors.js, which ignores these rules. Paths are relative to orkui/template; selectors are regular expressions. docs/css-colors.md describes how to use this file.",
+  "entries": [
+    {
+      "id": "ladder-rank-ramp",
+      "group": "Awards and ranks",
+      "name": "Ladder rank pill",
+      "meaning": "Rank 1 to 10 as a teal to gold ramp, M inverted. Deliberately avoids true green and red so a rank never reads as approved or rejected.",
+      "files": [
+        "revised-frontend/style/rank-pill.css"
+      ],
+      "selectors": [
+        "\\.ladder-rank"
+      ],
+      "later": "Already one shared component."
+    },
+    {
+      "id": "calendar-crowns",
+      "group": "Categories and types",
+      "name": "Calendar crowns",
+      "meaning": "Kingdom monarch gold, kingdom regent silver, principality monarch steel blue (matching the map pins), principality regent light steel.",
+      "files": [
+        "revised-frontend/Kingdomnew_index.tpl"
+      ],
+      "selectors": [
+        "\\.kn-crown-(km|kr|pm|pr)\\b",
+        "\\.kn-royal-(monarch|regent)\\b"
+      ]
+    },
+    {
+      "id": "calendar-types",
+      "group": "Categories and types",
+      "name": "Calendar item types",
+      "meaning": "Filter buttons coloured by what they show: park events purple, calendar items slate, park days gold.",
+      "files": [
+        "revised-frontend/Parknew_index.tpl",
+        "revised-frontend/Kingdomnew_index.tpl"
+      ],
+      "selectors": [
+        "\\.(kn|pk)-filter-toggle\\[data-filter=",
+        "\\.ci-swatch\\b"
+      ]
+    },
+    {
+      "id": "map-pins",
+      "group": "Categories and types",
+      "name": "Kingdom map details",
+      "meaning": "Dark red for kingdom parks and steel blue for principality parks, matching the map pins.",
+      "files": [
+        "revised-frontend/style/revised.css"
+      ],
+      "selectors": [
+        "\\.kn-map-popover-(prinz .*)?meta i$"
+      ]
+    },
+    {
+      "id": "attendance-key",
+      "group": "Categories and types",
+      "name": "In-person and online attendance",
+      "meaning": "Indigo in person, sky blue online.",
+      "files": [
+        "default/Reports_attendance.tpl"
+      ],
+      "selectors": [
+        "\\.rp-att-key-(ip|on)\\b"
+      ]
+    },
+    {
+      "id": "scrollery-certificates",
+      "group": "Artwork",
+      "name": "Scrollery certificates",
+      "meaning": "Printed parchment and ink. A certificate looks the same in every theme.",
+      "files": [
+        "revised-frontend/style/scrollery.css",
+        "revised-frontend/style/scrollery-hand.css",
+        "revised-frontend/style/scrollery-signature.css",
+        "revised-frontend/scroll/"
+      ],
+      "wholeFile": true
+    },
+    {
+      "id": "profile-design",
+      "group": "Artwork",
+      "name": "Profile designer",
+      "meaning": "The colours players can pick, and small sample pictures of what each option does.",
+      "files": [
+        "revised-frontend/Playernew_index.tpl"
+      ],
+      "selectors": [
+        "\\.pn-color-swatch\\b",
+        "\\.pn-amtpride-(swatch|active-badge)\\b",
+        "\\.pn-wc-(blue|purple|gold|teal|rose)\\b",
+        "\\.pn-welcome-icon\\b",
+        "\\.pn-wm-",
+        "\\.pn-welcome-(hero|tips)(?![\\w-])"
+      ]
+    },
+    {
+      "id": "map-directions",
+      "group": "Artwork",
+      "name": "Kingdom map directions",
+      "meaning": "Parchment panel that matches the old-map frame. The same in both themes.",
+      "files": [
+        "revised-frontend/style/revised.css"
+      ],
+      "selectors": [
+        "^#kn-map(-directions( h4)?)?$",
+        "^\\.kn-map-directions-wrap \\.kn-card$"
+      ]
+    },
+    {
+      "id": "google-brand",
+      "group": "Artwork",
+      "name": "Google Calendar button",
+      "meaning": "Google's own blue.",
+      "files": [
+        "revised-frontend/Kingdomnew_index.tpl"
+      ],
+      "selectors": [
+        "\\.kn-sub-gcal-btn\\b"
+      ]
+    }
+  ],
+  "scripts": [
+    {
+      "file": "default/script/survey-results.js",
+      "meaning": "Chart series, sequential and diverging palettes, with light and dark versions."
+    },
+    {
+      "file": "revised-frontend/script/revised.js",
+      "meaning": "Kingdom and principality map pins, and contrast picks for hero colours. It also has ordinary greys that are not deliberate."
+    },
+    {
+      "file": "revised-frontend/script/event-board/evb-image.js",
+      "meaning": "The exported schedule image, always drawn in light colours."
+    }
+  ]
+}

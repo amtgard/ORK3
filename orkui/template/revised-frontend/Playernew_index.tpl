@@ -327,56 +327,56 @@ if (!in_array($_pnNameFont, $_pnFontAllowed)) $_pnNameFont = '';
 <style>
 /* ===== My Amtgard Dashboard ===== */
 .pna-alerts{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
-.pna-alert{display:flex;align-items:flex-start;gap:9px;padding:9px 13px;border-radius:6px;font-size:12.5px;line-height:1.4}
+.pna-alert{display:flex;align-items:flex-start;gap:9px;padding:9px 13px;border-radius:var(--ork-radius-md);font-size:var(--ork-font-size-sm);line-height:1.4}
 .pna-alert i{flex-shrink:0;margin-top:2px}
 .pna-alert-action{color:inherit;font-weight:600;text-decoration:underline;cursor:pointer;margin-left:4px}
 .pna-alert-action:hover{text-decoration:none}
-.pna-alert-warning{background:#fffbeb;border:1px solid #f6e05e;color:#744210}
-.pna-alert-danger{background:#fff5f5;border:1px solid #fc8181;color:#742a2a}
-.pna-alert-info{background:#ebf8ff;border:1px solid #90cdf4;color:#2a4365}
+.pna-alert-warning{background:var(--ork-alert-warning-bg);border:1px solid var(--ork-alert-warning-border);color:var(--ork-alert-warning-text)}
+.pna-alert-danger{background:var(--ork-alert-danger-bg);border:1px solid var(--ork-alert-danger-border);color:var(--ork-alert-danger-text)}
+.pna-alert-info{background:var(--ork-alert-info-bg);border:1px solid var(--ork-alert-info-border);color:var(--ork-badge-blue-text)}
 .pna-layout{display:flex;gap:16px;align-items:flex-start}
 .pna-sidebar{flex:0 0 260px;display:flex;flex-direction:column;gap:12px}
 .pna-feed{flex:1;display:flex;flex-direction:column;gap:12px;min-width:0}
-.pna-card{background:var(--ork-bg-inset);border:1px solid var(--ork-border);border-radius:8px;padding:14px 16px}
-.pna-card-title{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--ork-text-muted);margin-bottom:10px;display:flex;align-items:center;gap:6px}
-.pna-card-title a.pna-card-more{margin-left:auto;font-weight:600;font-size:11px;color:#4299e1;text-decoration:none;text-transform:none;letter-spacing:0}
+.pna-card{background:var(--ork-bg-inset);border:1px solid var(--ork-border);border-radius:var(--ork-radius-lg);padding:14px 16px}
+.pna-card-title{font-size:var(--ork-font-size-xs);font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--ork-text-muted);margin-bottom:10px;display:flex;align-items:center;gap:6px}
+.pna-card-title a.pna-card-more{margin-left:auto;font-weight:600;font-size:var(--ork-font-size-xs);color:var(--ork-link-bright);text-decoration:none;text-transform:none;letter-spacing:0}
 .pna-card-title a.pna-card-more:hover{text-decoration:underline}
 .pna-tenure{text-align:center;padding:6px 0 2px}
 .pna-tenure-years{font-size:44px;font-weight:800;color:var(--ork-blue-primary);line-height:1}
-.pna-tenure-label{font-size:13px;color:var(--ork-text-muted);margin-top:2px}
-.pna-tenure-since{font-size:11px;color:var(--ork-text-hint);margin-top:6px}
-.pna-tenure-info-btn{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:#ebf4ff;color:#2b6cb0;font-size:10px;cursor:help;border:1px solid #bee3f8;position:relative;z-index:10;flex-shrink:0;margin-top:8px;vertical-align:middle}
-.pna-tenure-info-btn .pna-tenure-info-text{display:none;position:fixed;width:260px;background:var(--ork-bg-dark);color:#fff;font-size:12px;font-weight:400;line-height:1.5;padding:8px 10px;border-radius:6px;pointer-events:none;z-index:9999;white-space:normal;box-shadow:0 4px 12px rgba(0,0,0,.3)}
-@keyframes pna-card-glow{0%,100%{box-shadow:0 0 10px 3px #f687b360,0 1px 3px rgba(0,0,0,.07)}25%{box-shadow:0 0 10px 3px #63b3ed60,0 1px 3px rgba(0,0,0,.07)}50%{box-shadow:0 0 10px 3px #68d39160,0 1px 3px rgba(0,0,0,.07)}75%{box-shadow:0 0 10px 3px #f6ad5560,0 1px 3px rgba(0,0,0,.07)}}
+.pna-tenure-label{font-size:var(--ork-font-size-base);color:var(--ork-text-muted);margin-top:2px}
+.pna-tenure-since{font-size:var(--ork-font-size-xs);color:var(--ork-text-muted);margin-top:6px}
+.pna-tenure-info-btn{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:var(--ork-alert-info-bg);color:var(--ork-link);font-size:var(--ork-font-size-2xs);cursor:help;border:1px solid var(--ork-line-info);position:relative;z-index:10;flex-shrink:0;margin-top:8px;vertical-align:middle}
+.pna-tenure-info-btn .pna-tenure-info-text{display:none;position:fixed;width:260px;background:var(--ork-bg-dark);color:var(--ork-text-on-accent);font-size:var(--ork-font-size-sm);font-weight:400;line-height:1.5;padding:8px 10px;border-radius:var(--ork-radius-md);pointer-events:none;z-index:9999;white-space:normal;box-shadow:var(--ork-shadow-tooltip)}
+@keyframes pna-card-glow{0%,100%{box-shadow:0 0 10px 3px #f687b360,0 1px 3px rgba(0,0,0,.07)}25%{box-shadow:0 0 10px 3px #63b3ed60,0 1px 3px rgba(0,0,0,.07)}50%{box-shadow:0 0 10px 3px #68d39160,0 1px 3px rgba(0,0,0,.07)}75%{box-shadow:0 0 10px 3px #f6ad5560,0 1px 3px rgba(0,0,0,.07)}} /* color-ok: rainbow glow */
 .pna-card-anni{animation:pna-card-glow 3s ease infinite}
 /* Survey alert link → the Available Surveys card pulses twice to say "here". */
 @keyframes pna-survey-pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--ork-link) 75%,transparent)}45%{box-shadow:0 0 0 7px color-mix(in srgb,var(--ork-link) 40%,transparent)}100%{box-shadow:0 0 0 14px color-mix(in srgb,var(--ork-link) 0%,transparent)}}
 /* ID-scoped so it beats the themed .pna-card border in light and dark. */
 #pna-surveys-body .pna-survey-pulse{animation:pna-survey-pulse 1s ease-out 2;border-color:var(--ork-link);transition:border-color .2s}
 @media (prefers-reduced-motion:reduce){#pna-surveys-body .pna-survey-pulse{animation:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--ork-link) 45%,transparent)}}
-.pna-anni-banner{font-size:12px;font-weight:700;color:#744210;text-align:center;margin-bottom:8px;letter-spacing:.02em}
+.pna-anni-banner{font-size:var(--ork-font-size-sm);font-weight:700;color:var(--ork-badge-gold-text);text-align:center;margin-bottom:8px;letter-spacing:.02em}
 .pna-class-row{margin-bottom:10px}
 .pna-class-row:last-child{margin-bottom:0}
 .pna-class-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
-.pna-class-name{font-size:12px;font-weight:600;color:#2d3748}
-.pna-class-level{font-size:11px;font-weight:700;color:#276749}
-.pna-bar-wrap{height:6px;background:var(--ork-surface-hover);border-radius:4px;overflow:hidden}
-.pna-bar{height:100%;background:linear-gradient(90deg,#48bb78,#276749);border-radius:4px;transition:width .4s ease}
-.pna-bar-max{background:linear-gradient(90deg,#f6ad55,#dd6b20)}
-.pna-class-credits{font-size:10px;color:var(--ork-text-hint);margin-top:3px}
-.pna-paragon-dot{color:#b7791f;font-size:10px;margin-left:3px}
+.pna-class-name{font-size:var(--ork-font-size-sm);font-weight:600;color:var(--ork-text)}
+.pna-class-level{font-size:var(--ork-font-size-xs);font-weight:700;color:var(--ork-status-success)}
+.pna-bar-wrap{height:6px;background:var(--ork-surface-hover);border-radius:var(--ork-radius-sm);overflow:hidden}
+.pna-bar{height:100%;background:linear-gradient(90deg,var(--ork-success-bright),var(--ork-success-bright));border-radius:var(--ork-radius-sm);transition:width .4s ease}
+.pna-bar-max{background:linear-gradient(90deg,var(--ork-text-warn),var(--ork-text-warn))}
+.pna-class-credits{font-size:var(--ork-font-size-2xs);color:var(--ork-text-muted);margin-top:3px}
+.pna-paragon-dot{color:var(--ork-badge-gold-text);font-size:var(--ork-font-size-2xs);margin-left:3px}
 .pna-officer-row{display:flex;flex-direction:column;padding:6px 0;border-bottom:1px solid var(--ork-divider)}
 .pna-officer-row:last-child{border-bottom:none}
-.pna-officer-title{font-size:12px;font-weight:600;color:#2d3748}
-.pna-officer-entity{font-size:11px;color:#4299e1;text-decoration:none}
+.pna-officer-title{font-size:var(--ork-font-size-sm);font-weight:600;color:var(--ork-text)}
+.pna-officer-entity{font-size:var(--ork-font-size-xs);color:var(--ork-link-bright);text-decoration:none}
 .pna-officer-entity:hover{text-decoration:underline}
-.pna-assoc-group{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--ork-text-hint);padding:8px 0 3px;margin-top:4px;border-top:1px solid var(--ork-divider)}.pna-assoc-group:first-child{border-top:none;margin-top:0;padding-top:2px}.pna-feed-row{display:flex;align-items:baseline;gap:8px;padding:5px 0;border-bottom:1px solid var(--ork-divider);font-size:12.5px}
+.pna-assoc-group{font-size:var(--ork-font-size-2xs);font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--ork-text-muted);padding:8px 0 3px;margin-top:4px;border-top:1px solid var(--ork-divider)}.pna-assoc-group:first-child{border-top:none;margin-top:0;padding-top:2px}.pna-feed-row{display:flex;align-items:baseline;gap:8px;padding:5px 0;border-bottom:1px solid var(--ork-divider);font-size:var(--ork-font-size-sm)}
 .pna-feed-row:last-child{border-bottom:none}
-.pna-feed-date{flex-shrink:0;color:var(--ork-text-hint);font-size:11px;min-width:46px}
-.pna-feed-label{flex:1;color:#2d3748;font-weight:500;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pna-feed-label a{color:#2d3748;text-decoration:none}
+.pna-feed-date{flex-shrink:0;color:var(--ork-text-muted);font-size:var(--ork-font-size-xs);min-width:46px}
+.pna-feed-label{flex:1;color:var(--ork-text);font-weight:500;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pna-feed-label a{color:var(--ork-text);text-decoration:none}
 .pna-feed-label a:hover{text-decoration:underline}
-.pna-feed-sub{flex-shrink:0;color:var(--ork-text-muted);font-size:11px}
+.pna-feed-sub{flex-shrink:0;color:var(--ork-text-muted);font-size:var(--ork-font-size-xs)}
 /* Survey rows carry a full kingdom name in .pna-feed-sub, which the other feeds
    never do; on one baseline row that un-shrinkable subtitle crushes the title
    (the only flexible child) to 0-28px. Stack them instead. */
@@ -392,36 +392,35 @@ if (!in_array($_pnNameFont, $_pnFontAllowed)) $_pnNameFont = '';
 /* The generic .pna-feed-sub is display:none under 420px; the survey row is the
    mobile entry point for the module and its scope + close date is the whole
    subtitle, so it stays visible (two-class rule wins the cascade). */
-.pna-survey-cta{margin-left:auto;flex-shrink:0;display:inline-flex;align-items:center;min-height:44px;padding:0 10px;font-weight:600;font-size:12px;color:var(--ork-link);text-decoration:none}
+.pna-survey-cta{margin-left:auto;flex-shrink:0;display:inline-flex;align-items:center;min-height:44px;padding:0 10px;font-weight:600;font-size:var(--ork-font-size-sm);color:var(--ork-link);text-decoration:none}
 .pna-survey-cta:hover{text-decoration:underline}
-.pna-feed-rank{display:inline-block;background:#e9d8fd;color:#553c9a;border-radius:10px;font-size:10px;font-weight:700;padding:1px 6px;margin-left:4px;vertical-align:middle}
+.pna-feed-rank{display:inline-block;background:var(--ork-badge-purple-bg);color:var(--ork-badge-purple-text);border-radius:var(--ork-radius-xl);font-size:var(--ork-font-size-2xs);font-weight:700;padding:1px 6px;margin-left:4px;vertical-align:middle}
 /* The row is a column flex box, so the chip sits on its own line under the
    title and must not stretch to the full width. Hover surface + border
    tokens both swap in dark mode, so the pill edge shows on either card. */
-.pna-survey-credit{display:inline-flex;align-self:flex-start;align-items:center;gap:4px;padding:1px 8px;border:1px solid var(--ork-border);border-radius:8px;font-size:11px;font-weight:600;background:var(--ork-surface-hover);color:var(--ork-text-secondary)}
-.pna-feed-more{font-size:11px;color:var(--ork-text-muted);padding-top:6px;text-align:center}
-.pna-congrats-banner{background:linear-gradient(90deg,#fffff0,#fefcbf);border:1px solid #f6e05e;border-radius:6px;padding:9px 13px;font-size:12.5px;font-weight:600;color:#744210;margin-bottom:10px;display:flex;align-items:center;gap:8px}
-.pna-welcome-banner{background:linear-gradient(135deg,#1a3d2b,#276749);border-radius:10px;padding:20px 24px;margin-bottom:18px;color:#fff;display:flex;align-items:flex-start;gap:16px}
-.pna-welcome-banner-icon{font-size:32px;flex-shrink:0;line-height:1}
+.pna-survey-credit{display:inline-flex;align-self:flex-start;align-items:center;gap:4px;padding:1px 8px;border:1px solid var(--ork-border);border-radius:var(--ork-radius-lg);font-size:var(--ork-font-size-xs);font-weight:600;background:var(--ork-surface-hover);color:var(--ork-text-secondary)}
+.pna-congrats-banner{background:linear-gradient(90deg,var(--ork-alert-warning-bg),var(--ork-badge-gold-bg));border:1px solid var(--ork-alert-warning-border);border-radius:var(--ork-radius-md);padding:9px 13px;font-size:var(--ork-font-size-base);font-weight:600;color:var(--ork-badge-gold-text);margin-bottom:10px;display:flex;align-items:center;gap:8px}
+.pna-welcome-banner{background:linear-gradient(135deg,var(--ork-hero-bg),var(--ork-btn-success-bg));border-radius:var(--ork-radius-xl);padding:20px 24px;margin-bottom:18px;color:var(--ork-text-on-accent);display:flex;align-items:flex-start;gap:16px}
+.pna-welcome-banner-icon{font-size:var(--ork-font-size-6xl);flex-shrink:0;line-height:1}
 .pna-welcome-banner-body{flex:1;min-width:0}
-.pna-welcome-banner-title{font-size:18px;font-weight:800;margin-bottom:4px;letter-spacing:-.01em}
-.pna-welcome-banner-sub{font-size:13px;opacity:.85;line-height:1.5}
+.pna-welcome-banner-title{font-size:var(--ork-font-size-2xl);font-weight:800;margin-bottom:4px;letter-spacing:-.01em}
+.pna-welcome-banner-sub{font-size:var(--ork-font-size-base);opacity:.85;line-height:1.5}
 .pna-welcome-banner-tips{margin-top:12px;display:flex;flex-wrap:wrap;gap:8px}
-.pna-welcome-tip{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2);border-radius:6px;padding:5px 10px;font-size:12px;display:flex;align-items:center;gap:5px}
+.pna-welcome-tip{background:var(--ork-glass);border:1px solid var(--ork-glass-line);border-radius:var(--ork-radius-md);padding:5px 10px;font-size:var(--ork-font-size-sm);display:flex;align-items:center;gap:5px}
 .pna-sparkline{display:flex;gap:3px;align-items:flex-end;height:34px;margin-bottom:2px}
-.pna-spark-week{flex:1;border-radius:2px;min-width:0}
-.pna-spark-legend{display:flex;align-items:center;gap:8px;margin-top:7px;font-size:11px;color:var(--ork-text-muted);flex-wrap:wrap}
-.pna-spark-swatch{width:12px;height:12px;display:inline-block;border-radius:2px;vertical-align:middle}
-.pna-spark-on{background:#48bb78}
+.pna-spark-week{flex:1;border-radius:var(--ork-radius-xs);min-width:0}
+.pna-spark-legend{display:flex;align-items:center;gap:8px;margin-top:7px;font-size:var(--ork-font-size-xs);color:var(--ork-text-muted);flex-wrap:wrap}
+.pna-spark-swatch{width:12px;height:12px;display:inline-block;border-radius:var(--ork-radius-xs);vertical-align:middle}
+.pna-spark-on{background:var(--ork-btn-success-bg)}
 .pna-spark-off{background:var(--ork-surface-hover);border:1px solid var(--ork-border)}
-.pna-spark-swatch-on{background:#48bb78}
-.pna-spark-swatch-off{background:var(--ork-surface-hover);border:1px solid #cbd5e0}
+.pna-spark-swatch-on{background:var(--ork-btn-success-bg)}
+.pna-spark-swatch-off{background:var(--ork-surface-hover);border:1px solid var(--ork-border-dark)}
 .pna-ev-cols{display:flex;gap:10px}
 .pna-ev-col{flex:1;min-width:0}
-.pna-ev-col-hdr{font-size:11px;font-weight:700;color:var(--ork-text-body);text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px;padding-bottom:4px;border-bottom:1px solid var(--ork-divider)}
-.pna-ev-park{color:var(--ork-text-muted);font-size:11px;font-weight:500;margin-left:2px}
+.pna-ev-col-hdr{font-size:var(--ork-font-size-xs);font-weight:700;color:var(--ork-text-body);text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px;padding-bottom:4px;border-bottom:1px solid var(--ork-divider)}
+.pna-ev-park{color:var(--ork-text-muted);font-size:var(--ork-font-size-xs);font-weight:500;margin-left:2px}
 .pna-spark-months{display:flex;gap:3px;margin-top:2px}
-.pna-spark-month-lbl{flex:1;font-size:9px;color:var(--ork-text-hint);text-align:left;white-space:nowrap;overflow:hidden;min-width:0}
+.pna-spark-month-lbl{flex:1;font-size:var(--ork-font-size-3xs);color:var(--ork-text-muted);text-align:left;white-space:nowrap;overflow:hidden;min-width:0}
 /* Profile tab layouts switch on the TAB PANEL's width, not the viewport: a
    4:3 foldable or small tablet keeps the profile's 300px sidebar beside the
    tabs, leaving a ~480px panel that a viewport query still split in two
@@ -434,18 +433,18 @@ if (!in_array($_pnNameFont, $_pnFontAllowed)) $_pnNameFont = '';
 .pna-ev-cols{flex-direction:column}
 .pna-ev-col+.pna-ev-col{margin-top:12px;padding-top:12px;border-top:1px solid var(--ork-divider)}
 .pna-card{padding:12px 13px}
-.pna-tenure-years{font-size:36px}
+.pna-tenure-years{font-size:var(--ork-font-size-7xl)}
 }
 @media(max-width:420px){
 .pna-feed-sub{display:none}
 .pna-spark-month-lbl{font-size:8px}
 .pna-card{padding:10px 11px}
-.pna-tenure-years{font-size:30px}
-.pna-congrats-banner{font-size:11.5px;padding:7px 10px}
+.pna-tenure-years{font-size:var(--ork-font-size-5xl)}
+.pna-congrats-banner{font-size:var(--ork-font-size-sm);padding:7px 10px}
 }
 .pn-givenby-warn{display:inline-flex;align-items:center;gap:4px;cursor:default;position:relative}
-.pn-givenby-warn .pn-tip-icon{color:var(--ork-red-danger);font-size:11px;font-weight:700;font-style:normal;border:1px solid var(--ork-red-danger);border-radius:50%;width:14px;height:14px;display:inline-flex;align-items:center;justify-content:center;line-height:1;flex-shrink:0}
-.pn-givenby-warn .pn-tip-box{display:none;position:absolute;bottom:calc(100% + 6px);left:0;background:var(--ork-bg-dark);color:#fff;font-size:12px;line-height:1.4;padding:7px 10px;border-radius:5px;width:260px;white-space:normal;z-index:200;pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,.3)}
+.pn-givenby-warn .pn-tip-icon{color:var(--ork-red-danger);font-size:var(--ork-font-size-xs);font-weight:700;font-style:normal;border:1px solid var(--ork-red-danger);border-radius:50%;width:14px;height:14px;display:inline-flex;align-items:center;justify-content:center;line-height:1;flex-shrink:0}
+.pn-givenby-warn .pn-tip-box{display:none;position:absolute;bottom:calc(100% + 6px);left:0;background:var(--ork-bg-dark);color:var(--ork-text-on-accent);font-size:var(--ork-font-size-sm);line-height:1.4;padding:7px 10px;border-radius:var(--ork-radius-md);width:260px;white-space:normal;z-index:200;pointer-events:none;box-shadow:var(--ork-shadow-tooltip)}
 .pn-givenby-warn:hover .pn-tip-box{display:block}
 
 /* ===================================================================
@@ -457,214 +456,155 @@ if (!in_array($_pnNameFont, $_pnFontAllowed)) $_pnNameFont = '';
 .required-indicator { color: var(--ork-red-danger); }
 
 /* Inline danger buttons — light default, dark override below */
-.btn-danger-confirm { background: #c53030; color: #fff; border: none; cursor: pointer; }
+.btn-danger-confirm { border: none; cursor: pointer; }
 
 /* ============================================================
    html[data-theme="dark"] overrides
    ============================================================ */
-html[data-theme="dark"] .pn-avatar { border-color: rgba(255,255,255,0.2); }
-html[data-theme="dark"] .pn-stat-card { background: var(--ork-card-bg); border-color: var(--ork-border); }
-html[data-theme="dark"] .pn-stat-number { color: #90cdf4; }
-html[data-theme="dark"] .pn-stat-icon { color: var(--ork-text-muted); }
+html[data-theme="dark"] .pn-avatar { border-color: var(--ork-glass-line); }
+html[data-theme="dark"] .pn-stat-card { border-color: var(--ork-border); }
+html[data-theme="dark"] .pn-stat-number { color: var(--ork-link-bright); }
 html[data-theme="dark"] .pn-stat-label { color: var(--ork-text-secondary); }
-html[data-theme="dark"] .pn-card { background: var(--ork-card-bg); border-color: var(--ork-border); color: var(--ork-text); }
-html[data-theme="dark"] .pn-card h4 { color: var(--ork-text); background: transparent; border: none; border-bottom: 1px solid var(--ork-border); padding: 0 0 8px 0; border-radius: 0; text-shadow: none; }
-html[data-theme="dark"] .pn-detail-label { color: var(--ork-text-muted); }
-html[data-theme="dark"] .pn-detail-value { color: var(--ork-text); }
+html[data-theme="dark"] .pn-card h4 { padding: 0 0 8px 0; border-radius: 0; }
 html[data-theme="dark"] .pn-detail-row { border-color: var(--ork-border); }
-html[data-theme="dark"] .pn-tab-nav { background: var(--ork-bg-secondary); border-color: var(--ork-border); }
+html[data-theme="dark"] .pn-tab-nav { border-color: var(--ork-border); }
 html[data-theme="dark"] .pn-tab-nav li { color: var(--ork-text-secondary); }
-html[data-theme="dark"] .pn-tab-nav li.pn-tab-active { background: var(--ork-card-bg); color: var(--pn-accent, var(--ork-link-bright)); /* keep accent color on active tab + let light rule supply --pn-accent bottom border */ }
-html[data-theme="dark"] .pn-tab-nav li:hover:not(.pn-tab-active) { background: var(--ork-bg-tertiary); color: var(--ork-text); }
-html[data-theme="dark"] .pn-tab-count { color: var(--ork-text-muted); }
+html[data-theme="dark"] .pn-tab-nav li.pn-tab-active { color: var(--pn-accent, var(--ork-link-bright)); /* keep accent color on active tab + let light rule supply --pn-accent bottom border */ }
+html[data-theme="dark"] .pn-tab-nav li:hover:not(.pn-tab-active) { color: var(--ork-text); }
 html[data-theme="dark"] .pn-mini-table { background: var(--ork-card-bg); border-color: var(--ork-border); }
 html[data-theme="dark"] .pn-mini-table th { background: var(--ork-bg-secondary); color: var(--ork-text-secondary); border-color: var(--ork-border); }
 html[data-theme="dark"] .pn-mini-table td { color: var(--ork-text); border-color: var(--ork-border); }
 html[data-theme="dark"] .pn-mini-table tbody tr:hover { background: var(--ork-bg-tertiary); }
-html[data-theme="dark"] .pn-badge-green { background: var(--ork-badge-green-bg, #1c4532); color: var(--ork-badge-green-text, #9ae6b4); }
-html[data-theme="dark"] .pn-badge-red { background: var(--ork-badge-red-bg, #742a2a); color: var(--ork-badge-red-text, #feb2b2); }
-html[data-theme="dark"] .pn-badge-gray { background: var(--ork-bg-tertiary); color: var(--ork-text-hint); }
-html[data-theme="dark"] .pn-badge-blue { background: #1a365d; color: #90cdf4; }
-html[data-theme="dark"] .pn-badge-yellow { background: #744210; color: #fbd38d; }
-html[data-theme="dark"] .pn-badge-orange { background: #7b341e; color: #fbd38d; }
-html[data-theme="dark"] .pn-badge-gold { background: #744210; color: #fbd38d; }
-html[data-theme="dark"] .pn-badge-purple { background: #44337a; color: #d6bcfa; }
-html[data-theme="dark"] .pn-modal-box { background: var(--ork-card-bg); border-color: var(--ork-border); color: var(--ork-text); }
+html[data-theme="dark"] .pn-badge-gray { background: var(--ork-bg-tertiary); color: var(--ork-text-muted); }
+html[data-theme="dark"] .pn-badge-blue { background: var(--ork-bg-navy); }
+html[data-theme="dark"] .pn-badge-yellow { background: var(--ork-badge-gold-bg); color: var(--ork-badge-orange-text); }
+html[data-theme="dark"] .pn-badge-gold { color: var(--ork-badge-orange-text); }
+html[data-theme="dark"] .pn-modal-box { border-color: var(--ork-border); }
 html[data-theme="dark"] .pn-modal-header { border-color: var(--ork-border); background: var(--ork-bg-secondary); }
-html[data-theme="dark"] .pn-modal-title { color: var(--ork-text); }
-html[data-theme="dark"] .pn-modal-body { background: var(--ork-card-bg); color: var(--ork-text); }
+html[data-theme="dark"] .pn-modal-body { background: var(--ork-card-bg); }
 html[data-theme="dark"] .pn-modal-footer { background: var(--ork-bg-secondary); border-color: var(--ork-border); }
-html[data-theme="dark"] .pn-modal-close-btn { color: var(--ork-text-muted); }
 html[data-theme="dark"] .pn-modal-close-btn:hover { color: var(--ork-text); background: var(--ork-bg-tertiary); }
-html[data-theme="dark"] .pn-overlay { background: rgba(0,0,0,0.7); }
-html[data-theme="dark"] .pn-acct-field label { color: var(--ork-text-secondary); }
-html[data-theme="dark"] .pn-acct-field input[type="text"],
-html[data-theme="dark"] .pn-acct-field input[type="date"],
-html[data-theme="dark"] .pn-acct-field input[type="number"],
-html[data-theme="dark"] .pn-acct-field input[type="url"],
-html[data-theme="dark"] .pn-acct-field input[type="password"],
-html[data-theme="dark"] .pn-acct-field select,
-html[data-theme="dark"] .pn-acct-field textarea { background: var(--ork-input-bg); border-color: var(--ork-input-border); color: var(--ork-text); }
 /* Profile cards (My Amtgard dashboard, About tab sidebar + My Story quote):
    light mode sets them off the white panel with --ork-bg-inset, which is the
    panel colour in dark mode; --ork-bg-tertiary is dark mode's one-step-up
    layer (the same token every other nested dark surface uses). */
 html[data-theme="dark"] .pna-card,
 html[data-theme="dark"] .pn-belt-card,
-html[data-theme="dark"] .pn-cms-card { background: var(--ork-bg-tertiary); border-color: var(--ork-border); }
+html[data-theme="dark"] .pn-cms-card { background: var(--ork-bg-tertiary); }
 html[data-theme="dark"] .pn-about-content blockquote { background: var(--ork-bg-tertiary); } /* keeps its accent left border */
-html[data-theme="dark"] .pna-card-title { color: var(--ork-text-muted); }
-html[data-theme="dark"] .pna-tenure-years { color: var(--ork-link); }
-html[data-theme="dark"] .pna-tenure-label,
-html[data-theme="dark"] .pna-tenure-since { color: var(--ork-text-muted); }
-html[data-theme="dark"] .pna-class-name { color: var(--ork-text); }
-html[data-theme="dark"] .pna-class-level { color: #68d391; }
 /* On the raised (bg-tertiary) cards, tracks and empty cells recess to the panel colour. */
 html[data-theme="dark"] .pna-bar-wrap { background: var(--ork-card-bg); }
-html[data-theme="dark"] .pna-bar { background: linear-gradient(90deg,#48bb78,#38a169) !important; }
-html[data-theme="dark"] .pna-bar-max { background: linear-gradient(90deg,#f6ad55,#c05621) !important; }
-html[data-theme="dark"] .pna-class-credits { color: var(--ork-text-muted); }
-html[data-theme="dark"] .pna-officer-title { color: var(--ork-text); }
-html[data-theme="dark"] .pna-officer-row { border-color: var(--ork-border); }
-html[data-theme="dark"] .pna-feed-row { border-color: var(--ork-border); }
-html[data-theme="dark"] .pna-feed-date { color: var(--ork-text-muted); }
-html[data-theme="dark"] .pna-feed-label { color: var(--ork-text); }
 html[data-theme="dark"] .pna-feed-label a { color: var(--ork-link); }
-html[data-theme="dark"] .pna-feed-sub { color: var(--ork-text-muted); }
-html[data-theme="dark"] .pna-ev-col-hdr { color: var(--ork-text-secondary); border-color: var(--ork-border); }
-html[data-theme="dark"] .pna-ev-park { color: var(--ork-text-muted); }
-html[data-theme="dark"] .pna-assoc-group { color: var(--ork-text-muted); border-color: var(--ork-border); }
-html[data-theme="dark"] .pna-alert-warning { background: var(--ork-alert-warning-bg, #744210); border-color: var(--ork-alert-warning-border, #975a16); color: var(--ork-alert-warning-text, #fbd38d); }
-html[data-theme="dark"] .pna-alert-danger { background: var(--ork-alert-danger-bg, #742a2a); border-color: var(--ork-alert-danger-border, #9b2c2c); color: var(--ork-alert-danger-text, #feb2b2); }
-html[data-theme="dark"] .pna-alert-info { background: var(--ork-alert-info-bg, #1a365d); border-color: var(--ork-alert-info-border, #2a4365); color: var(--ork-alert-info-text, #90cdf4); }
+html[data-theme="dark"] .pna-alert-info { color: var(--ork-alert-info-text); }
 html[data-theme="dark"] .pna-spark-off,
-html[data-theme="dark"] .pna-spark-swatch-off { background: var(--ork-card-bg); border-color: var(--ork-border); }
+html[data-theme="dark"] .pna-spark-swatch-off { background: var(--ork-card-bg); }
 html[data-theme="dark"] .pna-card .pna-survey-credit { background: var(--ork-card-bg); }
-html[data-theme="dark"] .pna-spark-legend { color: var(--ork-text-muted); }
-html[data-theme="dark"] .pna-congrats-banner { background: linear-gradient(90deg,#3d3300,#4a3c00); border-color: #975a16; color: #fbd38d; }
-html[data-theme="dark"] .pna-anni-banner { color: #fbd38d; }
-html[data-theme="dark"] .pna-tenure-info-btn { background: #1a365d; color: #90cdf4; border-color: #2a4365; }
-html[data-theme="dark"] .pn-ladder-item { background: var(--ork-bg-secondary); border-color: var(--ork-border); }
+html[data-theme="dark"] .pna-tenure-info-btn { background: var(--ork-bg-navy); }
 html[data-theme="dark"] .pn-ladder-name { color: var(--ork-text); }
-html[data-theme="dark"] .pn-ladder-rank { color: var(--ork-text-muted); }
-html[data-theme="dark"] .pn-ladder-bar-track { background: var(--ork-bg-tertiary); }
-html[data-theme="dark"] .pn-table { background: var(--ork-card-bg); border-color: var(--ork-border); }
 html[data-theme="dark"] .pn-table th { background: var(--ork-bg-secondary); color: var(--ork-text-secondary); border-color: var(--ork-border); }
-html[data-theme="dark"] .pn-table td { color: var(--ork-text); border-color: var(--ork-border); }
-html[data-theme="dark"] .pn-table tbody tr:hover { background: var(--ork-bg-tertiary); }
-html[data-theme="dark"] .pn-empty { color: var(--ork-text-muted); }
-html[data-theme="dark"] .pn-unit-link { color: var(--ork-link); }
-html[data-theme="dark"] .pn-unit-type { color: var(--ork-text-muted); }
+html[data-theme="dark"] .pn-table td { border-color: var(--ork-border); }
 html[data-theme="dark"] .pn-unit-row { border-color: var(--ork-border); }
-html[data-theme="dark"] .pn-suspended-detail { background: #742a2a; color: #feb2b2; border-color: #9b2c2c; }
-html[data-theme="dark"] .pn-revoke-all-warning { background: #742a2a; border-color: #9b2c2c; color: #feb2b2; }
-html[data-theme="dark"] .pn-move-warning { background: #744210; border-color: #975a16; color: #fbd38d; }
-html[data-theme="dark"] .pn-mp-player-locked { background: var(--ork-bg-secondary); border-color: var(--ork-border); color: var(--ork-text-secondary); }
-html[data-theme="dark"] .pn-mp-toggle-btn { background: var(--ork-bg-secondary); color: var(--ork-text-secondary); border-color: var(--ork-border); }
+html[data-theme="dark"] .pn-suspended-detail { background: var(--ork-alert-danger-bg); color: var(--ork-badge-red-text); border-color: var(--ork-line-danger); }
+html[data-theme="dark"] .pn-revoke-all-warning { background: var(--ork-alert-danger-bg); color: var(--ork-badge-red-text); }
+html[data-theme="dark"] .pn-move-warning { color: var(--ork-badge-orange-text); }
 html[data-theme="dark"] .pn-mp-toggle-btn:hover { border-color: var(--ork-text-muted); }
-html[data-theme="dark"] .pn-mp-toggle-btn.pn-mp-active { background: var(--ork-link); color: #fff; border-color: var(--ork-link); }
-html[data-theme="dark"] .pn-mp-cascade-sel { background: var(--ork-input-bg); color: var(--ork-text); border-color: var(--ork-input-border); }
-html[data-theme="dark"] .pn-mp-cascade-sel:disabled { background: var(--ork-bg-tertiary); color: var(--ork-text-muted); }
-html[data-theme="dark"] .btn-danger-confirm { background: #fc8181; color: #1a202c; }
-html[data-theme="dark"] .pn-char-count { color: var(--ork-text-muted); }
-html[data-theme="dark"] .pn-revoke-award-name { color: var(--ork-text); }
-html[data-theme="dark"] .pn-form-error { background: var(--ork-alert-danger-bg, #742a2a); color: var(--ork-alert-danger-text, #feb2b2); }
+html[data-theme="dark"] .pn-mp-toggle-btn.pn-mp-active { border-color: var(--ork-btn-primary-bg); }
+html[data-theme="dark"] .pn-mp-cascade-sel { color: var(--ork-text); }
+html[data-theme="dark"] .pn-mp-cascade-sel:disabled { color: var(--ork-text-muted); }
+html[data-theme="dark"] .pn-form-error { background: var(--ork-alert-danger-bg); color: var(--ork-alert-danger-text); }
 html[data-theme="dark"] .pn-tab-toolbar { border-color: var(--ork-border); }
-html[data-theme="dark"] .required-indicator { color: #feb2b2; }
-html[data-theme="dark"] .pn-ac-results { background: var(--ork-card-bg); border-color: var(--ork-border); box-shadow: 0 4px 12px rgba(0,0,0,0.4); }
-html[data-theme="dark"] .pn-ac-item { color: var(--ork-text); border-bottom-color: var(--ork-border); }
+html[data-theme="dark"] .required-indicator { color: var(--ork-badge-red-text); }
+html[data-theme="dark"] .pn-ac-item { border-bottom-color: var(--ork-border); }
 html[data-theme="dark"] .pn-ac-item:hover,
 html[data-theme="dark"] .pn-ac-item:focus,
 html[data-theme="dark"] .pn-ac-item.pn-ac-focused { background: var(--ork-bg-tertiary); color: var(--ork-link-bright); }
-html[data-theme="dark"] .pn-award-type-btn { background: var(--ork-bg-secondary); border-color: var(--ork-border); color: var(--ork-text-secondary); }
-html[data-theme="dark"] .pn-award-type-btn:hover { background: var(--ork-bg-tertiary); color: var(--ork-text); }
-html[data-theme="dark"] .pn-award-type-btn.pn-active { background: #2b6cb0; border-color: #2b6cb0; color: #fff; }
-html[data-theme="dark"] .pn-officer-chip { background: var(--ork-bg-secondary); border-color: var(--ork-border); color: var(--ork-text-secondary); }
-html[data-theme="dark"] .pn-officer-chip span { color: var(--ork-text-muted); }
-html[data-theme="dark"] .pn-officer-chip:hover { background: var(--ork-bg-tertiary); border-color: var(--ork-link); color: var(--ork-link); }
-html[data-theme="dark"] .pn-officer-chip.pn-selected { background: var(--ork-bg-tertiary); border-color: var(--ork-link); color: var(--ork-link); font-weight: 600; }
-html[data-theme="dark"] .pn-active-tab-label { background: var(--ork-card-bg); color: var(--ork-text); }
-html[data-theme="dark"] .pn-persona { color: #fff !important; background: transparent !important; border: none !important; padding: 0 !important; border-radius: 0 !important; text-shadow: 0 1px 3px rgba(0,0,0,0.4) !important; }
+html[data-theme="dark"] .pn-award-type-btn:hover { color: var(--ork-text); }
+html[data-theme="dark"] .pn-award-type-btn.pn-active { background: var(--ork-btn-primary-bg); border-color: var(--ork-btn-primary-bg); color: var(--ork-text-on-accent); }
+html[data-theme="dark"] .pn-officer-chip { background: var(--ork-bg-secondary); color: var(--ork-text-secondary); }
+html[data-theme="dark"] .pn-officer-chip:hover { background: var(--ork-bg-tertiary); color: var(--ork-link); }
+html[data-theme="dark"] .pn-officer-chip.pn-selected { background: var(--ork-bg-tertiary); color: var(--ork-link); font-weight: 600; }
+html[data-theme="dark"] .pn-active-tab-label { color: var(--ork-text); }
+html[data-theme="dark"] .pn-persona { color: var(--ork-text-on-accent) !important; background: transparent !important; border: none !important; padding: 0 !important; border-radius: 0 !important; text-shadow: 0 1px 3px rgba(0,0,0,0.4) !important; }
 
 /* ===== About Tab ===== */
 .pn-about-section{margin-bottom:24px}
-.pn-about-heading{font-size:18px;font-weight:700;color:#2d3748;margin:0 0 12px;background:transparent;border:none;padding:0;border-radius:0;text-shadow:none}
-.pn-about-content{font-size:14px;line-height:1.7;color:#4a5568}
-.pn-about-content h1,.pn-about-content h2,.pn-about-content h3,.pn-about-content h4,.pn-about-content h5,.pn-about-content h6{background:transparent;border:none;padding:0;border-radius:0;text-shadow:none;color:#2d3748;margin:16px 0 8px}
+.pn-about-heading{font-size:var(--ork-font-size-2xl);font-weight:700;color:var(--ork-text);margin:0 0 12px;background:transparent;border:none;padding:0;border-radius:0;text-shadow:none}
+.pn-about-content{font-size:var(--ork-font-size-md);line-height:1.7;color:var(--ork-text-secondary)}
+.pn-about-content h1,.pn-about-content h2,.pn-about-content h3,.pn-about-content h4,.pn-about-content h5,.pn-about-content h6{background:transparent;border:none;padding:0;border-radius:0;text-shadow:none;color:var(--ork-text);margin:16px 0 8px}
 .pn-about-content p{margin:0 0 12px}
 .pn-about-content a{color:var(--pn-accent,#4299e1)}
-.pn-about-content blockquote{border-left:3px solid var(--pn-accent,#4299e1);margin:12px 0;padding:8px 16px;color:#718096;background:var(--ork-bg-inset);border-radius:0 4px 4px 0}
-.pn-about-content code{background:#edf2f7;padding:2px 6px;border-radius:3px;font-size:13px}
-.pn-about-content pre{background:#2d3748;color:#e2e8f0;padding:14px;border-radius:6px;overflow-x:auto;margin:12px 0}
+.pn-about-content blockquote{border-left:3px solid var(--pn-accent,#4299e1);margin:12px 0;padding:8px 16px;color:var(--ork-text-muted);background:var(--ork-bg-inset);border-radius:0 var(--ork-radius-sm) var(--ork-radius-sm) 0}
+.pn-about-content code{background:var(--ork-bg-tertiary);padding:2px 6px;border-radius:var(--ork-radius-xs);font-size:var(--ork-font-size-base)}
+.pn-about-content pre{background:#2d3748;color:#e2e8f0;padding:14px;border-radius:var(--ork-radius-md);overflow-x:auto;margin:12px 0} /* color-ok: code samples are dark in both themes */
 .pn-about-content pre code{background:transparent;padding:0;color:inherit}
-.pn-about-content img{max-width:100%;height:auto;border-radius:6px}
+.pn-about-content img{max-width:100%;height:auto;border-radius:var(--ork-radius-md)}
 .pn-about-content ul,.pn-about-content ol{margin:8px 0;padding-left:24px}
-.pn-hero-subline{font-size:13px;color:rgba(255,255,255,0.7);margin-bottom:4px;display:flex;align-items:center;flex-wrap:wrap;gap:0}
-.pn-sub-pronunciation{font-style:italic;color:rgba(255,255,255,0.6);letter-spacing:.02em}
-.pn-sub-pronouns{font-style:italic;color:rgba(255,255,255,0.6)}
-.pn-sub-sep{margin:0 6px;color:rgba(255,255,255,0.4);font-size:10px}
+.pn-hero-subline{font-size:var(--ork-font-size-base);color:var(--ork-on-dark-soft);margin-bottom:4px;display:flex;align-items:center;flex-wrap:wrap;gap:0}
+.pn-sub-pronunciation{font-style:italic;color:var(--ork-on-dark-muted);letter-spacing:.02em}
+.pn-sub-pronouns{font-style:italic;color:var(--ork-on-dark-muted)}
+.pn-sub-sep{margin:0 6px;color:var(--ork-on-dark-faint);font-size:var(--ork-font-size-2xs)}
 .pn-tooltip-trigger{position:relative;display:inline-flex;align-items:center}
 .pn-tooltip-trigger .pn-tooltip-text{display:none} /* text is shown via the fixed-position .pn-acct-help-bubble (revised.js) so the modal cannot clip it */
-.pn-about-empty{text-align:center;padding:40px 20px;color:#a0aec0;font-size:14px}
+.pn-about-empty{text-align:center;padding:40px 20px;color:var(--ork-text-muted);font-size:var(--ork-font-size-md)}
 .pn-about-layout{display:flex;gap:24px;align-items:flex-start}
 .pn-about-main{flex:1;min-width:0;position:relative}
-.pn-about-edit-btn{position:absolute;top:0;right:0;width:30px;height:30px;border:1px solid var(--ork-input-border);border-radius:6px;background:#fff;color:#4299e1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;font-size:13px;transition:background 0.15s,color 0.15s;z-index:5}
-.pn-about-edit-btn:hover,.pn-about-edit-btn:focus{background:#4299e1;color:#fff;border-color:#4299e1;outline:none}
-html[data-theme="dark"] .pn-about-edit-btn{background:var(--ork-card-bg);border-color:var(--ork-border);color:var(--pn-accent,#63b3ed)}
+.pn-about-edit-btn{position:absolute;top:0;right:0;width:30px;height:30px;border:1px solid var(--ork-input-border);border-radius:var(--ork-radius-md);background:var(--ork-card-bg);color:var(--ork-link-bright);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;font-size:var(--ork-font-size-base);transition:background 0.15s,color 0.15s;z-index:5}
+.pn-about-edit-btn:hover,.pn-about-edit-btn:focus{background:var(--ork-btn-primary-bg);color:var(--ork-text-on-accent);border-color:var(--ork-btn-primary-bg);outline:none}
+html[data-theme="dark"] .pn-about-edit-btn{color:var(--pn-accent,#63b3ed)}
 html[data-theme="dark"] .pn-about-edit-btn:hover,html[data-theme="dark"] .pn-about-edit-btn:focus{background:var(--pn-accent,#63b3ed);color:var(--ork-card-bg);border-color:var(--pn-accent,#63b3ed)}
 .pn-about-sidebar{flex:0 0 240px}
-.pn-belt-card{background:var(--ork-bg-inset);border:1px solid var(--ork-border);border-radius:8px;padding:14px 16px;margin-bottom:12px}
-.pn-belt-card-title{font-size:13px;font-weight:700;color:#2d3748;margin-bottom:10px;display:flex;align-items:center;gap:6px}
-.pn-belt-card-title i{color:var(--pn-accent,#4299e1);font-size:12px}
-.pn-belt-group{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#a0aec0;padding:8px 0 3px;margin-top:4px;border-top:1px solid #f7fafc}
+.pn-belt-card{background:var(--ork-bg-inset);border:1px solid var(--ork-border);border-radius:var(--ork-radius-lg);padding:14px 16px;margin-bottom:12px}
+.pn-belt-card-title{font-size:var(--ork-font-size-base);font-weight:700;color:var(--ork-text);margin-bottom:10px;display:flex;align-items:center;gap:6px}
+.pn-belt-card-title i{color:var(--pn-accent,#4299e1);font-size:var(--ork-font-size-sm)}
+.pn-belt-group{font-size:var(--ork-font-size-2xs);font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--ork-text-muted);padding:8px 0 3px;margin-top:4px;border-top:1px solid var(--ork-bg-secondary)}
 .pn-belt-group:first-of-type{border-top:none;margin-top:0;padding-top:0}
 .pn-belt-row{display:flex;align-items:baseline;justify-content:space-between;padding:4px 0;gap:8px}
-.pn-belt-name{font-size:13px;font-weight:600;color:var(--pn-accent,#4299e1);text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pn-belt-name{font-size:var(--ork-font-size-base);font-weight:600;color:var(--pn-accent,#4299e1);text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pn-belt-name:hover{text-decoration:underline}
-.pn-belt-title{font-size:11px;color:#718096;white-space:nowrap;flex-shrink:0}
+.pn-belt-title{font-size:var(--ork-font-size-xs);color:var(--ork-text-muted);white-space:nowrap;flex-shrink:0}
 /* Hero belt row (own knighthood belts) — matches the single white belt.svg icon sizing */
 .pn-hero-belts{display:inline-flex;align-items:center;gap:8px;margin-left:10px;vertical-align:middle}
 .pn-hero-belts .pn-belt-icon-own{height:1.2em;width:auto;display:inline-block;filter:drop-shadow(0 1px 2px rgba(0,0,0,0.35))}
 /* Icons tab — design modal preview strip */
-.pn-icons-preview{background:var(--ork-bg-inset);border:1px solid var(--ork-border);border-radius:6px;padding:14px 16px;display:flex;align-items:center;justify-content:center;gap:8px;min-height:56px}
+.pn-icons-preview{background:var(--ork-bg-inset);border:1px solid var(--ork-border);border-radius:var(--ork-radius-md);padding:14px 16px;display:flex;align-items:center;justify-content:center;gap:8px;min-height:56px}
 .pn-icons-preview img{height:32px;width:auto}
-.pn-icons-preview-empty{font-size:12px;color:#a0aec0;font-style:italic}
-.pn-icons-option{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border:1px solid var(--ork-border);border-radius:6px;margin-bottom:8px;cursor:pointer;transition:border-color .12s}
+.pn-icons-preview-empty{font-size:var(--ork-font-size-sm);color:var(--ork-text-muted);font-style:italic}
+.pn-icons-option{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border:1px solid var(--ork-border);border-radius:var(--ork-radius-md);margin-bottom:8px;cursor:pointer;transition:border-color .12s}
 .pn-icons-option:hover{border-color:var(--pn-accent,#4299e1)}
 .pn-icons-option input[type="radio"]{margin-top:3px;accent-color:var(--pn-accent,#4299e1)}
 .pn-icons-option-body{flex:1;min-width:0}
-.pn-icons-option-title{font-size:13px;font-weight:600;color:#2d3748;margin-bottom:2px}
-.pn-icons-option-desc{font-size:11px;color:#718096;line-height:1.35}
+.pn-icons-option-title{font-size:var(--ork-font-size-base);font-weight:600;color:var(--ork-text);margin-bottom:2px}
+.pn-icons-option-desc{font-size:var(--ork-font-size-xs);color:var(--ork-text-muted);line-height:1.35}
 @container pn-tab (max-width:560px){.pn-about-layout{flex-direction:column}.pn-about-main{width:100%}.pn-about-sidebar{flex:none;width:100%}}
 /* ===== Milestones Timeline ===== */
 .pn-timeline-section{margin-top:32px;padding-top:24px;border-top:1px solid var(--ork-divider)}
-.pn-timeline-heading{font-size:18px;font-weight:700;color:#2d3748;margin:0 0 20px;background:transparent;border:none;padding:0;border-radius:0;text-shadow:none;display:flex;align-items:center;gap:8px}
-.pn-timeline-heading i{color:var(--pn-accent,#4299e1);font-size:16px}
+.pn-timeline-heading{font-size:var(--ork-font-size-2xl);font-weight:700;color:var(--ork-text);margin:0 0 20px;background:transparent;border:none;padding:0;border-radius:0;text-shadow:none;display:flex;align-items:center;gap:8px}
+.pn-timeline-heading i{color:var(--pn-accent,#4299e1);font-size:var(--ork-font-size-xl)}
 .pn-timeline{position:relative;padding:10px 0 10px;margin:0}
-.pn-timeline::before{content:'';position:absolute;left:50%;top:0;bottom:0;width:2px;background:#e2e8f0;transform:translateX(-50%)}
+.pn-timeline::before{content:'';position:absolute;left:50%;top:0;bottom:0;width:2px;background:var(--ork-bg-tertiary);transform:translateX(-50%)}
 .pn-tl-item{position:relative;display:flex;align-items:center;justify-content:space-between;margin-bottom:24px}
 .pn-tl-item:last-child{margin-bottom:0}
 .pn-tl-left{width:calc(50% - 24px);text-align:right;padding-right:16px}
 .pn-tl-right{width:calc(50% - 24px);text-align:left;padding-left:16px}
-.pn-tl-node{position:absolute;left:50%;top:50%;width:36px;height:36px;border-radius:50%;background:#fff;border:2px solid var(--pn-accent,#4299e1);display:flex;align-items:center;justify-content:center;transform:translate(-50%,-50%);z-index:1;font-size:14px;color:var(--pn-accent,#4299e1)}
-.pn-tl-date{font-size:12px;color:var(--pn-accent,#4299e1);font-weight:600;line-height:1.4}
-.pn-tl-desc{font-size:13px;color:#2d3748;font-weight:500;line-height:1.4}
+.pn-tl-node{position:absolute;left:50%;top:50%;width:36px;height:36px;border-radius:50%;background:var(--ork-card-bg);border:2px solid var(--pn-accent,#4299e1);display:flex;align-items:center;justify-content:center;transform:translate(-50%,-50%);z-index:1;font-size:var(--ork-font-size-md);color:var(--pn-accent,#4299e1)}
+.pn-tl-date{font-size:var(--ork-font-size-sm);color:var(--pn-accent,#4299e1);font-weight:600;line-height:1.4}
+.pn-tl-desc{font-size:var(--ork-font-size-base);color:var(--ork-text);font-weight:500;line-height:1.4}
 .pn-tl-item:nth-child(odd) .pn-tl-left{order:1}
 .pn-tl-item:nth-child(odd) .pn-tl-right{order:3}
 .pn-tl-item:nth-child(odd) .pn-tl-node{order:2}
 .pn-tl-item:nth-child(even) .pn-tl-left{order:3;text-align:left;padding-left:16px;padding-right:0}
 .pn-tl-item:nth-child(even) .pn-tl-right{order:1;text-align:right;padding-right:16px;padding-left:0}
 .pn-tl-item:nth-child(even) .pn-tl-node{order:2}
-.pn-tl-empty{text-align:center;padding:24px 16px;color:#a0aec0;font-size:13px}
+.pn-tl-empty{text-align:center;padding:24px 16px;color:var(--ork-text-muted);font-size:var(--ork-font-size-base)}
 @container pn-tab (max-width:560px){
 .pn-timeline::before{left:18px}
 .pn-tl-item{flex-wrap:nowrap}
-.pn-tl-node{position:relative;left:auto;top:auto;transform:none;flex-shrink:0;order:1!important;width:32px;height:32px;font-size:12px}
+.pn-tl-node{position:relative;left:auto;top:auto;transform:none;flex-shrink:0;order:1!important;width:32px;height:32px;font-size:var(--ork-font-size-sm)}
 .pn-tl-left{display:none}
 .pn-tl-right{order:2!important;width:auto;flex:1;text-align:left!important;padding-left:12px!important;padding-right:0!important}
 .pn-tl-item:nth-child(even) .pn-tl-left{display:none}
 .pn-tl-item:nth-child(even) .pn-tl-right{order:2!important;text-align:left!important;padding-left:12px!important;padding-right:0!important}
-.pn-tl-date-mobile{display:block;font-size:11px;color:var(--pn-accent,#4299e1);margin-top:2px;opacity:.8}
+.pn-tl-date-mobile{display:block;font-size:var(--ork-font-size-xs);color:var(--pn-accent,#4299e1);margin-top:2px;opacity:.8}
 }
 @container pn-tab (min-width:561px){.pn-tl-date-mobile{display:none}}
 /* Browsers without container queries (Safari/iOS before 16, 2022) ignore every
@@ -678,89 +618,89 @@ html[data-theme="dark"] .pn-about-edit-btn:hover,html[data-theme="dark"] .pn-abo
 .pna-ev-cols{flex-direction:column}
 .pna-ev-col+.pna-ev-col{margin-top:12px;padding-top:12px;border-top:1px solid var(--ork-divider)}
 .pna-card{padding:12px 13px}
-.pna-tenure-years{font-size:36px}
+.pna-tenure-years{font-size:var(--ork-font-size-7xl)}
 .pn-about-layout{flex-direction:column}.pn-about-main{width:100%}.pn-about-sidebar{flex:none;width:100%}
 .pn-timeline::before{left:18px}
 .pn-tl-item{flex-wrap:nowrap}
-.pn-tl-node{position:relative;left:auto;top:auto;transform:none;flex-shrink:0;order:1!important;width:32px;height:32px;font-size:12px}
+.pn-tl-node{position:relative;left:auto;top:auto;transform:none;flex-shrink:0;order:1!important;width:32px;height:32px;font-size:var(--ork-font-size-sm)}
 .pn-tl-left{display:none}
 .pn-tl-right{order:2!important;width:auto;flex:1;text-align:left!important;padding-left:12px!important;padding-right:0!important}
 .pn-tl-item:nth-child(even) .pn-tl-left{display:none}
 .pn-tl-item:nth-child(even) .pn-tl-right{order:2!important;text-align:left!important;padding-left:12px!important;padding-right:0!important}
-.pn-tl-date-mobile{display:block;font-size:11px;color:var(--pn-accent,#4299e1);margin-top:2px;opacity:.8}
+.pn-tl-date-mobile{display:block;font-size:var(--ork-font-size-xs);color:var(--pn-accent,#4299e1);margin-top:2px;opacity:.8}
 }
 @media(min-width:701px){.pn-tl-date-mobile{display:none}}
 }
 /* ===== Milestones Config (Design Modal) ===== */
 .pn-ms-toggle-list{display:flex;flex-direction:column;gap:8px;margin-bottom:20px}
-.pn-ms-toggle{display:flex;align-items:center;gap:10px;font-size:13px;color:#4a5568}
+.pn-ms-toggle{display:flex;align-items:center;gap:10px;font-size:var(--ork-font-size-base);color:var(--ork-text-secondary)}
 .pn-ms-toggle input[type=checkbox]{width:16px;height:16px;accent-color:var(--pn-accent,#4299e1)}
-.pn-ms-toggle i{width:20px;text-align:center;color:#718096;font-size:14px}
+.pn-ms-toggle i{width:20px;text-align:center;color:var(--ork-text-muted);font-size:var(--ork-font-size-md)}
 .pn-ms-custom-list{margin-top:12px;display:flex;flex-direction:column;gap:8px}
-.pn-ms-custom-row{display:flex;align-items:center;gap:8px;padding:8px 10px;background:var(--ork-bg-inset);border:1px solid var(--ork-border);border-radius:6px;font-size:12px}
-.pn-ms-custom-row i{color:var(--pn-accent,#4299e1);font-size:14px;width:20px;text-align:center;flex-shrink:0}
-.pn-ms-custom-desc{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#2d3748;font-weight:500}
-.pn-ms-custom-date{color:#718096;font-size:11px;flex-shrink:0}
+.pn-ms-custom-row{display:flex;align-items:center;gap:8px;padding:8px 10px;background:var(--ork-bg-inset);border:1px solid var(--ork-border);border-radius:var(--ork-radius-md);font-size:var(--ork-font-size-sm)}
+.pn-ms-custom-row i{color:var(--pn-accent,#4299e1);font-size:var(--ork-font-size-md);width:20px;text-align:center;flex-shrink:0}
+.pn-ms-custom-desc{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ork-text);font-weight:500}
+.pn-ms-custom-date{color:var(--ork-text-muted);font-size:var(--ork-font-size-xs);flex-shrink:0}
 .pn-ms-custom-actions{display:flex;gap:4px;flex-shrink:0}
-.pn-ms-custom-actions button{background:none;border:none;cursor:pointer;font-size:12px;color:#718096;padding:2px 4px;border-radius:3px}
-.pn-ms-custom-actions button:hover{background:#e2e8f0;color:#2d3748}
-.pn-ms-add-form{margin-top:16px;padding:14px;background:var(--ork-bg-inset);border:1px solid var(--ork-border);border-radius:8px}
+.pn-ms-custom-actions button{background:none;border:none;cursor:pointer;font-size:var(--ork-font-size-sm);color:var(--ork-text-muted);padding:2px 4px;border-radius:var(--ork-radius-xs)}
+.pn-ms-custom-actions button:hover{background:var(--ork-btn-secondary-hover-bg);color:var(--ork-text)}
+.pn-ms-add-form{margin-top:16px;padding:14px;background:var(--ork-bg-inset);border:1px solid var(--ork-border);border-radius:var(--ork-radius-lg)}
 .pn-ms-add-row{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}
 .pn-ms-add-row .pn-ms-field{display:flex;flex-direction:column;gap:3px}
-.pn-ms-add-row .pn-ms-field label{font-size:11px;font-weight:600;color:#718096;text-transform:uppercase;letter-spacing:.04em}
-.pn-ms-add-row .pn-ms-field input,.pn-ms-add-row .pn-ms-field select{font-size:12px;padding:6px 8px;border:1px solid var(--ork-input-border);border-radius:4px;background:var(--ork-card-bg)}
+.pn-ms-add-row .pn-ms-field label{font-size:var(--ork-font-size-xs);font-weight:600;color:var(--ork-text-muted);text-transform:uppercase;letter-spacing:.04em}
+.pn-ms-add-row .pn-ms-field input,.pn-ms-add-row .pn-ms-field select{font-size:var(--ork-font-size-sm);padding:6px 8px;border:1px solid var(--ork-input-border);border-radius:var(--ork-radius-sm);background:var(--ork-card-bg)}
 .pn-ms-add-row .pn-ms-field input[type=text]{width:180px}
 .pn-ms-add-row .pn-ms-field input[type=date]{width:130px}
-.pn-ms-add-btn{padding:6px 12px;font-size:12px;font-weight:600;background:var(--pn-accent,#4299e1);color:#fff;border:none;border-radius:4px;cursor:pointer;white-space:nowrap}
+.pn-ms-add-btn{padding:6px 12px;font-size:var(--ork-font-size-sm);font-weight:600;border:none;border-radius:var(--ork-radius-sm);cursor:pointer;white-space:nowrap}
 .pn-ms-add-btn:hover{opacity:.9}
-.pn-ms-error{color:#e53e3e;font-size:12px;margin-top:6px;display:none}
+.pn-ms-error{color:var(--ork-red-danger);font-size:var(--ork-font-size-sm);margin-top:6px;display:none}
 .pn-ms-icon-grid{display:flex;flex-wrap:wrap;gap:4px}
-.pn-ms-icon-opt{width:32px;height:32px;display:flex;align-items:center;justify-content:center;border:2px solid var(--ork-input-border);border-radius:6px;cursor:pointer;font-size:14px;color:#718096;background:#fff;transition:all .15s}
-.pn-ms-icon-opt:hover{border-color:#a0aec0;color:#4a5568;background:#f7fafc}
-.pn-ms-icon-opt.pn-ms-icon-active{border-color:var(--pn-accent,#4299e1);color:var(--pn-accent,#4299e1);background:#ebf8ff}
+.pn-ms-icon-opt{width:32px;height:32px;display:flex;align-items:center;justify-content:center;border:2px solid var(--ork-input-border);border-radius:var(--ork-radius-md);cursor:pointer;font-size:var(--ork-font-size-md);color:var(--ork-text-muted);background:var(--ork-card-bg);transition:all .15s}
+.pn-ms-icon-opt:hover{border-color:var(--ork-border-strong);color:var(--ork-text-secondary);background:var(--ork-bg-secondary)}
+.pn-ms-icon-opt.pn-ms-icon-active{border-color:var(--pn-accent,#4299e1);color:var(--pn-accent,#4299e1);background:var(--ork-alert-info-bg)}
 /* ===== Compact Milestones Sidebar ===== */
-.pn-cms-card{background:var(--ork-bg-inset);border:1px solid var(--ork-border);border-radius:8px;padding:12px 14px;margin-top:12px}
-.pn-cms-title{font-size:13px;font-weight:700;color:#2d3748;margin-bottom:8px;display:flex;align-items:center;gap:6px;background:transparent;border:none;padding:0;border-radius:0;text-shadow:none}
-.pn-cms-title i{color:var(--pn-accent,#4299e1);font-size:12px}
-.pn-cms-item{display:flex;align-items:center;gap:7px;padding:4px 0;border-bottom:1px solid #f0f4f8;font-size:12px}
+.pn-cms-card{background:var(--ork-bg-inset);border:1px solid var(--ork-border);border-radius:var(--ork-radius-lg);padding:12px 14px;margin-top:12px}
+.pn-cms-title{font-size:var(--ork-font-size-base);font-weight:700;color:var(--ork-text);margin-bottom:8px;display:flex;align-items:center;gap:6px;background:transparent;border:none;padding:0;border-radius:0;text-shadow:none}
+.pn-cms-title i{color:var(--pn-accent,#4299e1);font-size:var(--ork-font-size-sm)}
+.pn-cms-item{display:flex;align-items:center;gap:7px;padding:4px 0;border-bottom:1px solid var(--ork-divider);font-size:var(--ork-font-size-sm)}
 .pn-cms-item:last-child{border-bottom:none;padding-bottom:0}
-.pn-cms-icon{color:var(--pn-accent,#4299e1);font-size:12px;flex-shrink:0;width:16px;display:inline-flex;align-items:center;justify-content:center}
-.pn-cms-line{flex:1;min-width:0;color:#4a5568;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pn-cms-line strong{color:#718096;font-weight:500;margin-right:2px}
+.pn-cms-icon{color:var(--pn-accent,#4299e1);font-size:var(--ork-font-size-sm);flex-shrink:0;width:16px;display:inline-flex;align-items:center;justify-content:center}
+.pn-cms-line{flex:1;min-width:0;color:var(--ork-text-secondary);line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pn-cms-line strong{color:var(--ork-text-muted);font-weight:500;margin-right:2px}
 /* ===== Design My Profile Modal ===== */
 .pn-design-tabs-wrap{position:relative}
 .pn-design-tabs{display:flex;border-bottom:2px solid var(--ork-divider);margin-bottom:18px;gap:0;scrollbar-width:none;-ms-overflow-style:none}
 .pn-design-tabs::-webkit-scrollbar{display:none}
-.pn-design-tabs-chev{display:none;position:absolute;top:0;bottom:2px;width:36px;align-items:center;justify-content:center;border:none;cursor:pointer;color:#4a5568;font-size:13px;padding:0;z-index:2}
+.pn-design-tabs-chev{display:none;position:absolute;top:0;bottom:2px;width:36px;align-items:center;justify-content:center;border:none;cursor:pointer;color:var(--ork-text-secondary);font-size:var(--ork-font-size-base);padding:0;z-index:2}
 .pn-design-tabs-chev.pn-show{display:flex}
-.pn-design-tabs-chev-left{left:0;background:linear-gradient(to right,#fff 55%,rgba(255,255,255,0))}
-.pn-design-tabs-chev-right{right:0;background:linear-gradient(to left,#fff 55%,rgba(255,255,255,0))}
+.pn-design-tabs-chev-left{left:0;background:linear-gradient(to right,var(--ork-card-bg) 55%,transparent)}
+.pn-design-tabs-chev-right{right:0;background:linear-gradient(to left,var(--ork-card-bg) 55%,transparent)}
 .pn-design-tabs-chev:hover{color:var(--pn-accent,#4299e1)}
-.pn-design-tab{padding:10px 18px;font-size:13px;font-weight:600;color:#718096;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-2px;background:none;border-top:none;border-left:none;border-right:none;white-space:nowrap}
-.pn-design-tab:hover{color:#2d3748}
-.pn-design-tab.pn-active{color:var(--pn-accent,#4299e1);border-bottom-color:var(--pn-accent,#4299e1)}
+.pn-design-tab{padding:10px 18px;font-size:var(--ork-font-size-base);font-weight:600;color:var(--ork-text-muted);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-2px;background:none;border-top:none;border-left:none;border-right:none;white-space:nowrap}
+.pn-design-tab:hover{color:var(--ork-text)}
+.pn-design-tab.pn-active{color:var(--ork-link);border-bottom-color:var(--ork-link)}
 .pn-design-panel{display:none}
 .pn-design-panel.pn-active{display:block}
 .pn-design-field{margin-bottom:16px}
-.pn-design-field label{display:block;font-size:12px;font-weight:600;color:#4a5568;margin-bottom:5px}
-.pn-design-field textarea{width:100%;min-height:100px;background:var(--ork-input-bg);border:1px solid var(--ork-input-border);border-radius:6px;padding:10px 12px;font-size:14px;font-family:inherit;resize:vertical;box-sizing:border-box}
-.pn-design-field textarea:focus{background:var(--ork-card-bg);outline:none;border-color:var(--pn-accent,#4299e1);box-shadow:0 0 0 3px rgba(66,153,225,0.15)}
-.pn-design-field input[type="text"],.pn-design-field select{width:100%;background:var(--ork-input-bg);border:1px solid var(--ork-input-border);border-radius:6px;padding:8px 12px;font-size:14px;box-sizing:border-box}
-.pn-design-field input[type="text"]:focus,.pn-design-field select:focus{background:var(--ork-card-bg);outline:none;border-color:var(--pn-accent,#4299e1);box-shadow:0 0 0 3px rgba(66,153,225,0.15)}
-.pn-design-hint{font-size:11px;color:#a0aec0;margin-top:4px}
-.pn-design-preview-label{font-size:11px;font-weight:700;color:#718096;text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px}
+.pn-design-field label{display:block;font-size:var(--ork-font-size-sm);font-weight:600;color:var(--ork-text-secondary);margin-bottom:5px}
+.pn-design-field textarea{width:100%;min-height:100px;background:var(--ork-input-bg);border:1px solid var(--ork-input-border);border-radius:var(--ork-radius-md);padding:10px 12px;font-size:var(--ork-font-size-md);font-family:inherit;resize:vertical;box-sizing:border-box}
+.pn-design-field textarea:focus{background:var(--ork-card-bg);outline:none;border-color:var(--pn-accent,#4299e1);box-shadow:var(--ork-shadow-focus-wide)}
+.pn-design-field input[type="text"],.pn-design-field select{width:100%;background:var(--ork-input-bg);border:1px solid var(--ork-input-border);border-radius:var(--ork-radius-md);padding:8px 12px;font-size:var(--ork-font-size-md);box-sizing:border-box}
+.pn-design-field input[type="text"]:focus,.pn-design-field select:focus{background:var(--ork-card-bg);outline:none;border-color:var(--pn-accent,#4299e1);box-shadow:var(--ork-shadow-focus-wide)}
+.pn-design-hint{font-size:var(--ork-font-size-xs);color:var(--ork-text-muted);margin-top:4px}
+.pn-design-preview-label{font-size:var(--ork-font-size-xs);font-weight:700;color:var(--ork-text-muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px}
 .pn-color-presets{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
 .pn-color-swatch{width:36px;height:36px;border-radius:50%;border:3px solid transparent;cursor:pointer;transition:border-color .15s,transform .15s}
 .pn-color-swatch:hover{transform:scale(1.1)}
-.pn-color-swatch.pn-selected{border-color:#2d3748;box-shadow:0 0 0 2px #fff,0 0 0 4px #2d3748}
+.pn-color-swatch.pn-selected{border-color:var(--ork-text);box-shadow:0 0 0 2px var(--ork-card-bg),0 0 0 4px var(--ork-text)}
 .pn-color-row{display:flex;gap:16px;align-items:flex-start;margin-bottom:12px}
 .pn-color-col{flex:1;min-width:0}
 .pn-color-input-wrap{display:flex;align-items:center;gap:8px}
-.pn-color-input-wrap input[type="color"]{width:40px;height:34px;border:1px solid #e2e8f0;border-radius:6px;padding:2px;cursor:pointer;background:#fff}
-.pn-color-input-wrap input[type="text"]{width:80px;font-family:monospace;font-size:13px;border:1px solid var(--ork-input-border);border-radius:6px;padding:6px 10px;box-sizing:border-box;background:var(--ork-input-bg);color:#2d3748}
-.pn-color-input-wrap input[type="text"]:focus{background:var(--ork-card-bg);outline:none;border-color:var(--pn-accent,#4299e1);box-shadow:0 0 0 3px rgba(66,153,225,0.15)}
-.pn-hero-preview{border-radius:8px;padding:16px 20px;color:#fff;margin:12px 0;position:relative;overflow:hidden;min-height:60px}
-.pn-hero-preview-name{font-size:18px;font-weight:700;text-shadow:0 1px 3px rgba(0,0,0,0.4)}
+.pn-color-input-wrap input[type="color"]{width:40px;height:34px;border:1px solid var(--ork-divider);border-radius:var(--ork-radius-md);padding:2px;cursor:pointer;background:var(--ork-card-bg)}
+.pn-color-input-wrap input[type="text"]{width:80px;font-family:monospace;font-size:var(--ork-font-size-base);border:1px solid var(--ork-input-border);border-radius:var(--ork-radius-md);padding:6px 10px;box-sizing:border-box;background:var(--ork-input-bg);color:var(--ork-text)}
+.pn-color-input-wrap input[type="text"]:focus{background:var(--ork-card-bg);outline:none;border-color:var(--pn-accent,#4299e1);box-shadow:var(--ork-shadow-focus-wide)}
+.pn-hero-preview{border-radius:var(--ork-radius-lg);padding:16px 20px;color:var(--ork-text-on-accent);margin:12px 0;position:relative;overflow:hidden;min-height:60px}
+.pn-hero-preview-name{font-size:var(--ork-font-size-2xl);font-weight:700;text-shadow:0 1px 3px rgba(0,0,0,0.4)}
 /* Amtpride: darken the name drop shadow ~20% (0.4 -> 0.6 alpha) so it stays legible over light flag stops.
    Legibility contract: any future hero surface (kn-/pk-) that gains a pride gradient must replicate this
    crisp-halo text-shadow on its name element, since light flag stops wash out a soft single shadow.
@@ -771,14 +711,14 @@ html[data-theme="dark"] .pn-about-edit-btn:hover,html[data-theme="dark"] .pn-abo
 html[data-theme="dark"] .pn-hero-pride .pn-persona{text-shadow:0 0 2px rgba(0,0,0,.55),1px 1px 1px rgba(0,0,0,.5),-1px 1px 1px rgba(0,0,0,.5),1px -1px 1px rgba(0,0,0,.5),-1px -1px 1px rgba(0,0,0,.5),0 2px 4px rgba(0,0,0,.45)!important}
 /* Amtpride / name-shadow: lift the translucent subline text so it reads over light flag stops (text-shadow inherits to children).
    The breadcrumb uses self-contained .pn-crumb pills (dark bg) so it needs no pride-specific shadow. */
-.pn-hero-pride .pn-hero-subline,.pn-hero-name-shadow .pn-hero-subline{color:rgba(255,255,255,0.95);text-shadow:0 1px 3px rgba(0,0,0,0.6)}
-.pn-hero-pride .pn-sub-pronunciation,.pn-hero-pride .pn-sub-pronouns,.pn-hero-name-shadow .pn-sub-pronunciation,.pn-hero-name-shadow .pn-sub-pronouns{color:rgba(255,255,255,0.9)}
-.pn-hero-pride .pn-sub-sep,.pn-hero-name-shadow .pn-sub-sep{color:rgba(255,255,255,0.85);opacity:1}
+.pn-hero-pride .pn-hero-subline,.pn-hero-name-shadow .pn-hero-subline{color:var(--ork-on-dark);text-shadow:0 1px 3px rgba(0,0,0,0.6)}
+.pn-hero-pride .pn-sub-pronunciation,.pn-hero-pride .pn-sub-pronouns,.pn-hero-name-shadow .pn-sub-pronunciation,.pn-hero-name-shadow .pn-sub-pronouns{color:var(--ork-on-dark)}
+.pn-hero-pride .pn-sub-sep,.pn-hero-name-shadow .pn-sub-sep{color:var(--ork-on-dark);opacity:1}
 /* Amtpride / name-shadow: dark translucent backing box behind the subline so it reads over light flag stops.
    0.22 was too faint over a bright-yellow stop (small text needs a real panel, not a halo); 0.45
    gives the white subline a reliable dark surface on any flag while staying clearly translucent. */
-.pn-hero-pride .pn-hero-subline,.pn-hero-name-shadow .pn-hero-subline{display:flex;width:fit-content;align-items:center;background:rgba(0,0,0,0.45);padding:2px 9px;border-radius:6px}
-.pn-hero-preview-sub{font-size:12px;opacity:0.7;margin-top:4px}
+.pn-hero-pride .pn-hero-subline,.pn-hero-name-shadow .pn-hero-subline{display:flex;width:fit-content;align-items:center;background:var(--ork-scrim);padding:2px 9px;border-radius:var(--ork-radius-md)}
+.pn-hero-preview-sub{font-size:var(--ork-font-size-sm);opacity:0.7;margin-top:4px}
 /* Design-modal preview: heraldry-overlay layers mirror the production hero so the
    Low/Med/High/Vignette buttons preview live. Driven by a preview-scoped opacity var
    so the real hero's --pn-overlay-opacity is untouched. */
@@ -788,132 +728,132 @@ html[data-theme="dark"] .pn-hero-pride .pn-persona{text-shadow:0 0 2px rgba(0,0,
 .pn-preview-vignette .pn-preview-bg-base{-webkit-mask-image:radial-gradient(ellipse at center,rgba(0,0,0,0) 20%,rgba(0,0,0,1) 60%);mask-image:radial-gradient(ellipse at center,rgba(0,0,0,0) 20%,rgba(0,0,0,1) 60%)}
 .pn-preview-vignette .pn-preview-bg-sharp{opacity:0.30;-webkit-mask-image:radial-gradient(ellipse at center,rgba(0,0,0,1) 20%,rgba(0,0,0,0) 60%);mask-image:radial-gradient(ellipse at center,rgba(0,0,0,1) 20%,rgba(0,0,0,0) 60%)}
 .pn-hero-preview-content{position:relative;z-index:1}
-.pn-overlay-btn{padding:8px 20px;border:2px solid var(--ork-input-border);border-radius:6px;background:#fff;font-size:12px;font-weight:600;color:#4a5568;cursor:pointer;transition:all .15s}
-.pn-overlay-btn:hover{border-color:#a0aec0}
-.pn-overlay-btn.pn-active{border-color:var(--pn-accent,#4299e1);background:var(--pn-accent,#4299e1);color:#fff}
-.pn-comma-toggle{width:32px;height:32px;border:2px solid #cbd5e0;border-radius:6px;background:#f7fafc;font-size:16px;font-weight:700;color:#a0aec0;cursor:pointer;transition:all .15s;font-family:inherit;line-height:1;display:flex;align-items:center;justify-content:center;padding:0}
-.pn-comma-toggle:hover{border-color:#a0aec0;background:var(--ork-bg-tertiary)}
-.pn-comma-toggle.pn-active{border-color:var(--pn-accent,#4299e1);background:var(--pn-accent,#4299e1);color:#fff}
+.pn-overlay-btn{padding:8px 20px;border:2px solid var(--ork-input-border);border-radius:var(--ork-radius-md);background:var(--ork-card-bg);font-size:var(--ork-font-size-sm);font-weight:600;color:var(--ork-text-secondary);cursor:pointer;transition:all .15s}
+.pn-overlay-btn:hover{border-color:var(--ork-border-strong)}
+.pn-overlay-btn.pn-active{border-color:var(--pn-accent,#4299e1);background:var(--pn-accent,#4299e1);color:var(--ork-text-on-accent)}
+.pn-comma-toggle{width:32px;height:32px;border:2px solid var(--ork-border-dark);border-radius:var(--ork-radius-md);background:var(--ork-bg-secondary);font-size:var(--ork-font-size-xl);font-weight:700;color:var(--ork-text-muted);cursor:pointer;transition:all .15s;font-family:inherit;line-height:1;display:flex;align-items:center;justify-content:center;padding:0}
+.pn-comma-toggle:hover{border-color:var(--ork-border-strong);background:var(--ork-bg-tertiary)}
+.pn-comma-toggle.pn-active{border-color:var(--pn-accent,#4299e1);background:var(--pn-accent,#4299e1);color:var(--ork-text-on-accent)}
 .pn-name-parts{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}
 .pn-name-part{flex:1;min-width:120px}
 .pn-name-core{flex:1.8;min-width:160px}
 .pn-name-comma-sep{flex:0 0 auto;padding-bottom:4px;align-self:flex-end}
-.pn-name-constructed{margin-top:12px;padding:10px 14px;background:var(--ork-bg-inset);border:1px solid var(--ork-border);border-radius:6px;font-size:15px;font-weight:600;color:#2d3748}
+.pn-name-constructed{margin-top:12px;padding:10px 14px;background:var(--ork-bg-inset);border:1px solid var(--ork-border);border-radius:var(--ork-radius-md);font-size:var(--ork-font-size-lg);font-weight:600;color:var(--ork-text)}
 .pn-focus-canvas-wrap{position:relative;display:inline-block;max-width:100%;margin:10px auto;text-align:center}
-.pn-focus-canvas-wrap canvas{display:block;max-width:100%;cursor:move;border-radius:6px}
+.pn-focus-canvas-wrap canvas{display:block;max-width:100%;cursor:move;border-radius:var(--ork-radius-md)}
 .pn-md-preview-toggle{display:flex;gap:10px;margin-bottom:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .pn-md-toggle-group{display:flex;gap:0}
-.pn-md-toggle-btn{padding:5px 12px;font-size:11px;font-weight:600;cursor:pointer;border:1px solid var(--ork-input-border);background:#fff;color:#718096}
-.pn-md-toggle-group .pn-md-toggle-btn:first-child{border-radius:4px 0 0 4px}
-.pn-md-toggle-group .pn-md-toggle-btn:last-child{border-radius:0 4px 4px 0;border-left:0}
-.pn-md-toggle-btn.pn-active{background:var(--pn-accent,#4299e1);color:#fff;border-color:var(--pn-accent,#4299e1)}
+.pn-md-toggle-btn{padding:5px 12px;font-size:var(--ork-font-size-xs);font-weight:600;cursor:pointer;border:1px solid var(--ork-input-border);background:var(--ork-card-bg);color:var(--ork-text-muted)}
+.pn-md-toggle-group .pn-md-toggle-btn:first-child{border-radius:var(--ork-radius-sm) 0 0 var(--ork-radius-sm)}
+.pn-md-toggle-group .pn-md-toggle-btn:last-child{border-radius:0 var(--ork-radius-sm) var(--ork-radius-sm) 0;border-left:0}
+.pn-md-toggle-btn.pn-active{background:var(--ork-btn-primary-bg);color:var(--ork-text-on-accent);border-color:var(--ork-btn-primary-bg)}
 .pn-md-quick-add{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
-.pn-md-quick-add-label{font-size:11px;font-weight:700;color:#718096;text-transform:uppercase;letter-spacing:.05em}
-.pn-md-quick-btn{padding:5px 10px;font-size:11px;font-weight:600;border:1px solid var(--pn-accent,#4299e1);background:#fff;color:var(--pn-accent,#4299e1);border-radius:4px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
-.pn-md-quick-btn:hover{background:var(--pn-accent,#4299e1);color:#fff}
-.pn-md-preview{min-height:100px;border:1px solid var(--ork-border);border-radius:6px;padding:10px 12px;font-size:14px;line-height:1.7;color:#4a5568;background:var(--ork-bg-inset)}
+.pn-md-quick-add-label{font-size:var(--ork-font-size-xs);font-weight:700;color:var(--ork-text-muted);text-transform:uppercase;letter-spacing:.05em}
+.pn-md-quick-btn{padding:5px 10px;font-size:var(--ork-font-size-xs);font-weight:600;border:1px solid var(--pn-accent,#4299e1);background:var(--ork-card-bg);color:var(--pn-accent,#4299e1);border-radius:var(--ork-radius-sm);cursor:pointer;display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.pn-md-quick-btn:hover{background:var(--pn-accent,#4299e1);color:var(--ork-text-on-accent)}
+.pn-md-preview{min-height:100px;border:1px solid var(--ork-border);border-radius:var(--ork-radius-md);padding:10px 12px;font-size:var(--ork-font-size-md);line-height:1.7;color:var(--ork-text-secondary);background:var(--ork-bg-inset)}
 .pn-md-preview h1,.pn-md-preview h2,.pn-md-preview h3,.pn-md-preview h4,.pn-md-preview h5,.pn-md-preview h6{background:transparent;border:none;padding:0;border-radius:0;text-shadow:none}
 /* ===== Welcome Panel ===== */
-.pn-welcome-hero{display:flex;gap:14px;align-items:flex-start;background:linear-gradient(135deg,#ebf8ff,#faf5ff);border:1px solid var(--ork-border);border-radius:10px;padding:16px 18px;margin-bottom:16px}
-.pn-welcome-icon{flex:0 0 auto;width:52px;height:52px;border-radius:12px;background:linear-gradient(135deg,#4299e1,#9f7aea);color:#fff;display:flex;align-items:center;justify-content:center;font-size:24px;box-shadow:0 4px 12px rgba(102,126,234,0.25)}
-.pn-welcome-hero-text h4{margin:0 0 6px 0;font-size:17px;font-weight:700;color:#2d3748;background:transparent;border:none;padding:0;border-radius:0;text-shadow:none}
-.pn-welcome-hero-text p{margin:0;font-size:13px;line-height:1.55;color:#4a5568}
+.pn-welcome-hero{display:flex;gap:14px;align-items:flex-start;background:linear-gradient(135deg,var(--ork-alert-info-bg),var(--ork-soft-purple));border:1px solid var(--ork-border);border-radius:var(--ork-radius-xl);padding:16px 18px;margin-bottom:16px}
+.pn-welcome-icon{flex:0 0 auto;width:52px;height:52px;border-radius:var(--ork-radius-2xl);background:linear-gradient(135deg,var(--ork-btn-primary-bg),var(--ork-badge-purple-bg));color:var(--ork-text-on-accent);display:flex;align-items:center;justify-content:center;font-size:var(--ork-font-size-4xl);box-shadow:0 4px 12px color-mix(in srgb, var(--ork-link) 25%, transparent)}
+.pn-welcome-hero-text h4{margin:0 0 6px 0;font-size:var(--ork-font-size-xl);font-weight:700;color:var(--ork-text);background:transparent;border:none;padding:0;border-radius:0;text-shadow:none}
+.pn-welcome-hero-text p{margin:0;font-size:var(--ork-font-size-base);line-height:1.55;color:var(--ork-text-secondary)}
 .pn-welcome-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;margin-bottom:16px}
-.pn-welcome-card{border:1px solid var(--ork-border);border-radius:10px;padding:14px;background:var(--ork-bg-inset);display:flex;flex-direction:column;gap:10px;cursor:pointer;transition:border-color .15s,box-shadow .15s,transform .15s}
-.pn-welcome-card:hover{background:var(--ork-card-bg);border-color:var(--pn-accent,#4299e1);box-shadow:0 4px 14px rgba(66,153,225,0.15);transform:translateY(-1px)}
+.pn-welcome-card{border:1px solid var(--ork-border);border-radius:var(--ork-radius-xl);padding:14px;background:var(--ork-bg-inset);display:flex;flex-direction:column;gap:10px;cursor:pointer;transition:border-color .15s,box-shadow .15s,transform .15s}
+.pn-welcome-card:hover{background:var(--ork-card-bg);border-color:var(--pn-accent,#4299e1);box-shadow:0 4px 14px color-mix(in srgb, var(--ork-link) 25%, transparent);transform:translateY(-1px)}
 .pn-welcome-card-head{display:flex;align-items:center;gap:10px}
-.pn-welcome-card-icon{width:34px;height:34px;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:14px;flex-shrink:0}
+.pn-welcome-card-icon{width:34px;height:34px;border-radius:var(--ork-radius-lg);display:flex;align-items:center;justify-content:center;color:var(--ork-text-on-accent);font-size:var(--ork-font-size-md);flex-shrink:0}
 .pn-wc-blue{background:linear-gradient(135deg,#4299e1,#2c5282)}
 .pn-wc-purple{background:linear-gradient(135deg,#9f7aea,#553c9a)}
 .pn-wc-gold{background:linear-gradient(135deg,#ecc94b,#975a16)}
 .pn-wc-teal{background:linear-gradient(135deg,#38b2ac,#234e52)}
 .pn-wc-rose{background:linear-gradient(135deg,#fc8181,#9b2c2c)}
-.pn-welcome-card-title{font-size:14px;font-weight:700;color:#2d3748}
-.pn-welcome-card-body{font-size:12px;line-height:1.5;color:#4a5568;flex:1}
-.pn-welcome-mock{background:var(--ork-card-bg);border:1px solid #edf2f7;border-radius:6px;padding:10px;display:flex;align-items:center;justify-content:center;min-height:48px}
+.pn-welcome-card-title{font-size:var(--ork-font-size-md);font-weight:700;color:var(--ork-text)}
+.pn-welcome-card-body{font-size:var(--ork-font-size-sm);line-height:1.5;color:var(--ork-text-secondary);flex:1}
+.pn-welcome-mock{background:var(--ork-card-bg);border:1px solid var(--ork-divider);border-radius:var(--ork-radius-md);padding:10px;display:flex;align-items:center;justify-content:center;min-height:48px}
 .pn-wm-about{flex-direction:column;align-items:stretch;gap:5px;padding:10px 12px}
-.pn-wm-line{height:6px;border-radius:3px;background:#cbd5e0}
-.pn-wm-line-h{height:8px;width:55%;background:#a0aec0}
+.pn-wm-line{height:6px;border-radius:var(--ork-radius-xs);background:var(--ork-badge-gray-bg)}
+.pn-wm-line-h{height:8px;width:55%;background:var(--ork-border-strong)}
 .pn-wm-line-short{width:70%}
 .pn-wm-colors{gap:6px}
-.pn-wm-colors span{width:20px;height:20px;border-radius:50%;display:inline-block;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,0.08)}
+.pn-wm-colors span{width:20px;height:20px;border-radius:50%;display:inline-block;border:2px solid var(--ork-text-on-accent);box-shadow:0 0 0 1px rgba(0,0,0,0.08)}
 .pn-wm-name{gap:6px;flex-wrap:wrap}
-.pn-wm-pill{font-size:10px;font-weight:600;padding:3px 8px;border-radius:10px;background:#bee3f8;color:#2c5282}
-.pn-wm-name-core{font-family:Georgia,serif;font-size:14px;font-weight:700;color:#2d3748}
-.pn-wm-focus-frame{width:60px;height:40px;border-radius:4px;background:linear-gradient(135deg,#cbd5e0,#a0aec0);position:relative;overflow:hidden}
-.pn-wm-focus-target{position:absolute;top:50%;left:50%;width:18px;height:18px;border:2px solid #fff;border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 0 0 1px rgba(0,0,0,0.3)}
+.pn-wm-pill{font-size:var(--ork-font-size-2xs);font-weight:600;padding:3px 8px;border-radius:var(--ork-radius-xl);background:var(--ork-badge-blue-bg);color:var(--ork-badge-blue-text)}
+.pn-wm-name-core{font-family:Georgia,serif;font-size:var(--ork-font-size-md);font-weight:700;color:var(--ork-text)}
+.pn-wm-focus-frame{width:60px;height:40px;border-radius:var(--ork-radius-sm);background:linear-gradient(135deg,var(--ork-badge-gray-bg),var(--ork-border-strong));position:relative;overflow:hidden}
+.pn-wm-focus-target{position:absolute;top:50%;left:50%;width:18px;height:18px;border:2px solid var(--ork-text-on-accent);border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 0 0 1px rgba(0,0,0,0.3)}
 .pn-wm-milestones{position:relative;height:36px;padding:0}
-.pn-wm-ms-line{position:absolute;left:6%;right:6%;top:50%;height:2px;background:#cbd5e0;transform:translateY(-50%)}
-.pn-wm-ms-dot{position:absolute;top:50%;width:10px;height:10px;border-radius:50%;background:var(--pn-accent,#4299e1);transform:translate(-50%,-50%);box-shadow:0 0 0 2px #fff}
-.pn-welcome-card-cta{margin-top:auto;align-self:flex-start;background:none;border:none;color:var(--pn-accent,#4299e1);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;cursor:pointer;padding:0;display:inline-flex;align-items:center;gap:5px}
-.pn-welcome-card-cta i{font-size:10px;transition:transform .15s}
+.pn-wm-ms-line{position:absolute;left:6%;right:6%;top:50%;height:2px;background:var(--ork-badge-gray-bg);transform:translateY(-50%)}
+.pn-wm-ms-dot{position:absolute;top:50%;width:10px;height:10px;border-radius:50%;background:var(--pn-accent,#4299e1);transform:translate(-50%,-50%);box-shadow:0 0 0 2px var(--ork-card-bg)}
+.pn-welcome-card-cta{margin-top:auto;align-self:flex-start;background:none;border:none;color:var(--pn-accent,#4299e1);font-size:var(--ork-font-size-xs);font-weight:700;text-transform:uppercase;letter-spacing:.04em;cursor:pointer;padding:0;display:inline-flex;align-items:center;gap:5px}
+.pn-welcome-card-cta i{font-size:var(--ork-font-size-2xs);transition:transform .15s}
 .pn-welcome-card:hover .pn-welcome-card-cta i{transform:translateX(3px)}
-.pn-welcome-tips{background:#fffbeb;border:1px solid #fef3c7;border-left:4px solid #f6ad55;border-radius:8px;padding:12px 14px}
-.pn-welcome-tips-title{font-size:12px;font-weight:700;color:#975a16;text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px}
+.pn-welcome-tips{background:var(--ork-alert-warning-bg);border:1px solid var(--ork-alert-warning-border);border-left:4px solid var(--ork-star);border-radius:var(--ork-radius-lg);padding:12px 14px}
+.pn-welcome-tips-title{font-size:var(--ork-font-size-sm);font-weight:700;color:var(--ork-status-warning);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px}
 .pn-welcome-tips-title i{margin-right:5px}
-.pn-welcome-tips ul{margin:0;padding-left:18px;font-size:12px;line-height:1.6;color:#744210}
+.pn-welcome-tips ul{margin:0;padding-left:18px;font-size:var(--ork-font-size-sm);line-height:1.6;color:var(--ork-badge-gold-text)}
 .pn-welcome-tips li{margin-bottom:2px}
 /* ===== Accent color applied to stat cards ===== */
 .pn-stat-card{border-top:3px solid var(--pn-accent,#4299e1)}
 .pn-tab-nav li.pn-tab-active{color:var(--pn-accent,#4299e1);border-bottom-color:var(--pn-accent,#4299e1)}
 .pn-font-picker{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin-top:4px}
-.pn-font-card{border:2px solid var(--ork-border);border-radius:8px;padding:10px 8px;cursor:pointer;text-align:center;transition:border-color .15s,box-shadow .15s;background:var(--ork-bg-inset);user-select:none}
-.pn-font-card:hover{border-color:#a0aec0;background:var(--ork-card-bg)}
-.pn-font-card.pn-active{border-color:var(--pn-accent,#4299e1);box-shadow:0 0 0 2px rgba(66,153,225,0.2);background:#ebf8ff}
-.pn-font-card-sample{font-size:16px;line-height:1.3;margin-bottom:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 4px}
-.pn-font-card-label{font-size:10px;font-weight:600;color:#718096;text-transform:uppercase;letter-spacing:.04em}
+.pn-font-card{border:2px solid var(--ork-border);border-radius:var(--ork-radius-lg);padding:10px 8px;cursor:pointer;text-align:center;transition:border-color .15s,box-shadow .15s;background:var(--ork-bg-inset);user-select:none}
+.pn-font-card:hover{border-color:var(--ork-border-strong);background:var(--ork-card-bg)}
+.pn-font-card.pn-active{border-color:var(--pn-accent,#4299e1);box-shadow:0 0 0 2px color-mix(in srgb, var(--ork-link) 25%, transparent);background:var(--ork-alert-info-bg)}
+.pn-font-card-sample{font-size:var(--ork-font-size-xl);line-height:1.3;margin-bottom:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 4px}
+.pn-font-card.pn-active .pn-font-card-label{color:var(--ork-alert-info-text)}
+.pn-font-card-label{font-size:var(--ork-font-size-2xs);font-weight:600;color:var(--ork-text-muted);text-transform:uppercase;letter-spacing:.04em}
 /* Bonus credits on the Class Levels tab */
-.pn-bonus-badge{display:inline-flex;align-items:center;gap:4px;margin-left:6px;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:600;background:#fefcbf;color:#744210;vertical-align:middle;white-space:nowrap}
-.pn-bonus-badge i{font-size:10px;color:#d69e2e}
+.pn-bonus-badge{display:inline-flex;align-items:center;gap:4px;margin-left:6px;padding:1px 7px;border-radius:var(--ork-radius-pill);font-size:var(--ork-font-size-xs);font-weight:600;background:var(--ork-badge-gold-bg);color:var(--ork-badge-gold-text);vertical-align:middle;white-space:nowrap}
+.pn-bonus-badge i{font-size:var(--ork-font-size-2xs);color:var(--ork-star)}
 .pn-bonus-section{margin-top:22px}
-#theme_container .pn-bonus-heading,.pn-bonus-heading{margin:0 0 4px;padding:0;font-size:14px;font-weight:700;display:flex;align-items:center;gap:8px;background:none;border:0;box-shadow:none;text-shadow:none;color:inherit}
-.pn-bonus-heading i{color:#d69e2e}
-.pn-bonus-hint{margin:0 0 10px;font-size:12px;color:var(--ork-text-muted,#718096)}
-.pn-bonus-scope{font-size:12px;color:var(--ork-text-muted,#718096)}
-.pn-bonus-note{font-size:12px;color:var(--ork-text-muted,#718096)}
-.pn-bonus-revoke{background:none;border:0;color:#c53030;cursor:pointer;font-size:12px;padding:2px 6px}
+#theme_container .pn-bonus-heading,.pn-bonus-heading{margin:0 0 4px;padding:0;font-size:var(--ork-font-size-md);font-weight:700;display:flex;align-items:center;gap:8px;background:none;border:0;box-shadow:none;text-shadow:none;color:inherit}
+.pn-bonus-heading i{color:var(--ork-star)}
+.pn-bonus-hint{margin:0 0 10px;font-size:var(--ork-font-size-sm);color:var(--ork-text-muted)}
+.pn-bonus-scope{font-size:var(--ork-font-size-sm);color:var(--ork-text-muted)}
+.pn-bonus-note{font-size:var(--ork-font-size-sm);color:var(--ork-text-muted)}
+.pn-bonus-revoke{background:none;border:0;color:var(--ork-status-danger);cursor:pointer;font-size:var(--ork-font-size-sm);padding:2px 6px}
 .pn-bonus-revoke:hover{text-decoration:underline}
-.pn-bonus-edit,.pn-bonus-save,.pn-bonus-cancel{background:none;border:0;color:#2b6cb0;cursor:pointer;font-size:12px;padding:2px 6px}
+.pn-bonus-edit,.pn-bonus-save,.pn-bonus-cancel{background:none;border:0;color:var(--ork-link);cursor:pointer;font-size:var(--ork-font-size-sm);padding:2px 6px}
 .pn-bonus-edit:hover,.pn-bonus-save:hover,.pn-bonus-cancel:hover{text-decoration:underline}
-.pn-bonus-inline{font:inherit;font-size:12px;padding:2px 4px;max-width:9em}
+.pn-bonus-inline{font:inherit;font-size:var(--ork-font-size-sm);padding:2px 4px;max-width:9em}
 .pn-bonus-inline-num{width:4.5em;text-align:right}
 .pn-bonus-actions{white-space:nowrap}
-html[data-theme="dark"] .pn-bonus-badge{background:#4a3f12;color:#fbd38d}
 
 /* Shared yellow warning banner (about visibility, milestones accuracy, name entitlement, reconcile) */
 .pn-about-visibility-warn,
-.pn-warn-banner{margin-bottom:16px;padding:10px 12px;background:#fffaf0;border:1px solid #f6e05e;border-radius:6px;font-size:12px;color:#744210;line-height:1.5}
+.pn-warn-banner{margin-bottom:16px;padding:10px 12px;background:var(--ork-alert-warning-bg);border:1px solid var(--ork-alert-warning-border);border-radius:var(--ork-radius-md);font-size:var(--ork-font-size-sm);color:var(--ork-alert-warning-text);line-height:1.5}
 .pn-about-visibility-warn i,
-.pn-warn-banner i{color:#d69e2e;margin-right:8px}
-.pn-name-custom-warn{margin-top:6px;padding:8px 10px;background:#fffaf0;border:1px solid #f6e05e;border-radius:6px;font-size:11.5px;color:#744210;line-height:1.4}
-.pn-name-custom-warn i{color:#d69e2e;margin-right:6px}
-.pn-reconcile-banner{margin-bottom:16px;padding:12px 14px;background:#fffbeb;border:1px solid #f6e05e;border-radius:6px}
-.pn-reconcile-banner > label{display:flex;align-items:flex-start;gap:10px;cursor:pointer;margin:0;font-weight:600;color:#744210}
+.pn-warn-banner i{color:var(--ork-star);margin-right:8px}
+.pn-name-custom-warn{margin-top:6px;padding:8px 10px;background:var(--ork-alert-warning-bg);border:1px solid var(--ork-alert-warning-border);border-radius:var(--ork-radius-md);font-size:var(--ork-font-size-sm);color:var(--ork-alert-warning-text);line-height:1.4}
+.pn-name-custom-warn i{color:var(--ork-star);margin-right:6px}
+.pn-reconcile-banner{margin-bottom:16px;padding:12px 14px;background:var(--ork-alert-warning-bg);border:1px solid var(--ork-alert-warning-border);border-radius:var(--ork-radius-md)}
+.pn-reconcile-banner > label{display:flex;align-items:flex-start;gap:10px;cursor:pointer;margin:0;font-weight:600;color:var(--ork-alert-warning-text)}
 .pn-reconcile-banner > label input[type="checkbox"]{margin-top:3px;flex-shrink:0}
-.pn-reconcile-fields{margin-top:14px;border-top:1px solid #f6e05e;padding-top:12px}
-.pn-ms-custom-heading{font-size:13px;font-weight:700;color:#2d3748;margin-bottom:10px;background:transparent;border:none;padding:0;border-radius:0;text-shadow:none}
+.pn-reconcile-fields{margin-top:14px;border-top:1px solid var(--ork-alert-warning-border);padding-top:12px}
+.pn-ms-custom-heading{font-size:var(--ork-font-size-base);font-weight:700;color:var(--ork-text);margin-bottom:10px;background:transparent;border:none;padding:0;border-radius:0;text-shadow:none}
 .pn-ms-custom-wrap{border-top:1px solid var(--ork-divider);padding-top:16px;margin-top:8px}
 /* Colors-tab custom-color field labels + gradient toggle */
-.pn-color-field-label{font-size:11px;font-weight:600;color:#4a5568;margin-bottom:4px;display:block}
+.pn-color-field-label{font-size:var(--ork-font-size-xs);font-weight:600;color:var(--ork-text-secondary);margin-bottom:4px;display:block}
 .pn-gradient-toggle-col{display:flex;flex-direction:column;justify-content:flex-end}
-.pn-gradient-toggle-label{display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12px;font-weight:600;color:#4a5568}
+.pn-gradient-toggle-label{display:flex;align-items:center;gap:8px;cursor:pointer;font-size:var(--ork-font-size-sm);font-weight:600;color:var(--ork-text-secondary)}
 .pn-gradient-toggle-label input[type="checkbox"]{width:16px;height:16px;accent-color:var(--pn-accent,#4299e1)}
 /* Amtpride Nameplate subsection */
-.pn-amtpride-section{margin-top:14px;border:1px solid var(--ork-border);border-radius:8px;background:var(--ork-bg-inset)}
-.pn-amtpride-toggle{width:100%;display:flex;align-items:center;gap:8px;padding:10px 12px;background:transparent;border:0;border-radius:7px;cursor:pointer;font-size:12px;font-weight:700;color:#4a5568;text-transform:uppercase;letter-spacing:.04em}
-.pn-amtpride-section.pn-amtpride-open .pn-amtpride-toggle{border-radius:7px 7px 0 0}
-.pn-amtpride-toggle:hover{background:rgba(66,153,225,0.06)}
-.pn-amtpride-chev{transition:transform .2s ease;font-size:11px;color:#a0aec0}
+.pn-amtpride-section{margin-top:14px;border:1px solid var(--ork-border);border-radius:var(--ork-radius-lg);background:var(--ork-bg-inset)}
+.pn-amtpride-toggle{width:100%;display:flex;align-items:center;gap:8px;padding:10px 12px;background:transparent;border:0;border-radius:var(--ork-radius-lg);cursor:pointer;font-size:var(--ork-font-size-sm);font-weight:700;color:var(--ork-text-secondary);text-transform:uppercase;letter-spacing:.04em}
+.pn-amtpride-section.pn-amtpride-open .pn-amtpride-toggle{border-radius:var(--ork-radius-lg) var(--ork-radius-lg) 0 0}
+.pn-amtpride-toggle:hover{background:var(--ork-wash-blue)}
+.pn-amtpride-chev{transition:transform .2s ease;font-size:var(--ork-font-size-xs);color:var(--ork-text-muted)}
 .pn-amtpride-section.pn-amtpride-open .pn-amtpride-chev{transform:rotate(90deg)}
-.pn-amtpride-active-badge{margin-left:auto;font-size:10px;font-weight:700;padding:2px 8px;border-radius:10px;background:linear-gradient(90deg,#e40303,#ff8c00,#ffed00,#008026,#004dff,#750787);color:#fff;text-shadow:0 1px 1px rgba(0,0,0,0.5);letter-spacing:.03em}
+.pn-amtpride-active-badge{margin-left:auto;font-size:var(--ork-font-size-2xs);font-weight:700;padding:2px 8px;border-radius:var(--ork-radius-xl);background:linear-gradient(90deg,#e40303,#ff8c00,#ffed00,#008026,#004dff,#750787);color:#fff;text-shadow:0 1px 1px rgba(0,0,0,0.5);letter-spacing:.03em}
 .pn-amtpride-body{display:none;padding:4px 12px 12px}
 .pn-amtpride-section.pn-amtpride-open .pn-amtpride-body{display:block}
 .pn-amtpride-presets{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:4px}
-.pn-amtpride-swatch{width:42px;height:24px;border-radius:4px;border:2px solid transparent;cursor:pointer;position:relative;transition:transform .15s,border-color .15s;box-shadow:0 1px 2px rgba(0,0,0,0.08)}
+.pn-amtpride-swatch{width:42px;height:24px;border-radius:var(--ork-radius-sm);border:2px solid transparent;cursor:pointer;position:relative;transition:transform .15s,border-color .15s;box-shadow:0 1px 2px rgba(0,0,0,0.08)}
 .pn-amtpride-swatch:hover{transform:scale(1.08)}
-.pn-amtpride-swatch.pn-selected{border-color:#2d3748;box-shadow:0 0 0 2px #fff,0 0 0 3px #2d3748}
-.pn-amtpride-swatch[data-tip]:hover::after{content:attr(data-tip);position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);background:#2d3748;color:#fff;padding:4px 8px;border-radius:4px;font-size:11px;font-weight:600;white-space:nowrap;pointer-events:none;z-index:10;box-shadow:0 2px 6px rgba(0,0,0,0.2)}
-.pn-amtpride-swatch[data-tip]:hover::before{content:'';position:absolute;bottom:100%;left:50%;transform:translateX(-50%);border:4px solid transparent;border-top-color:#2d3748;pointer-events:none;z-index:10}
+.pn-amtpride-swatch.pn-selected{border-color:var(--ork-text);box-shadow:0 0 0 2px var(--ork-card-bg),0 0 0 3px var(--ork-text)}
+.pn-amtpride-swatch[data-tip]:hover::after{content:attr(data-tip);position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);background:var(--ork-fill-gray);color:var(--ork-text-on-accent);padding:4px 8px;border-radius:var(--ork-radius-sm);font-size:var(--ork-font-size-xs);font-weight:600;white-space:nowrap;pointer-events:none;z-index:10;box-shadow:var(--ork-shadow-tooltip)}
+.pn-amtpride-swatch[data-tip]:hover::before{content:'';position:absolute;bottom:100%;left:50%;transform:translateX(-50%);border:4px solid transparent;border-top-color:var(--ork-text);pointer-events:none;z-index:10}
 /* Known limit: tooltip uses position:absolute and can clip at the top edge of
    the modal viewport on very short screens. Acceptable given short flag names
    and the swatch's visible gradient already identifies the flag. */
@@ -928,17 +868,17 @@ html[data-theme="dark"] .pn-bonus-badge{background:#4a3f12;color:#fbd38d}
 .pn-design-panel.pn-pride-active #pn-color-presets:hover,
 .pn-design-panel.pn-pride-active #pn-gradient-presets:hover{opacity:1}
 /* Shared section heading + checkbox toggle label inside Design panels */
-.pn-section-heading{font-size:13px;font-weight:700;color:#2d3748;margin-bottom:12px;background:transparent;border:none;padding:0;border-radius:0;text-shadow:none}
-.pn-section-toggle-label{display:flex;align-items:center;gap:10px;cursor:pointer;font-size:13px;font-weight:600;color:#4a5568}
+.pn-section-heading{font-size:var(--ork-font-size-base);font-weight:700;color:var(--ork-text);margin-bottom:12px;background:transparent;border:none;padding:0;border-radius:0;text-shadow:none}
+.pn-section-toggle-label,
+.pn-about-beltline-toggle > label {display:flex;align-items:center;gap:10px;cursor:pointer;font-size:var(--ork-font-size-base);font-weight:600;color:var(--ork-text-secondary)}
 /* Design modal title icon + About → Show Beltline toggle (theme-aware) */
 .pn-modal-title-icon{margin-right:8px;color:var(--pn-accent,#2c5282)}
 .pn-about-beltline-toggle{margin-top:16px;padding-top:16px;border-top:1px solid var(--ork-divider)}
-.pn-about-beltline-toggle > label{display:flex;align-items:center;gap:10px;cursor:pointer;font-size:13px;font-weight:600;color:#4a5568}
 .pn-about-beltline-toggle input[type="checkbox"]{width:18px;height:18px;accent-color:var(--pn-accent,#4299e1)}
 /* Dark-mode heads-up banner (info tone, used inside Design tabs) */
-.pn-dm-hint{display:flex;gap:10px;align-items:flex-start;background:#ebf8ff;border:1px solid #bee3f8;border-left:4px solid #4299e1;border-radius:6px;padding:10px 12px;font-size:12px;line-height:1.5;color:#2c5282;margin-bottom:14px}
-.pn-dm-hint i{color:#3182ce;margin-top:2px;flex-shrink:0}
-.pn-dm-hint strong{color:#1a365d}
+.pn-dm-hint{display:flex;gap:10px;align-items:flex-start;background:var(--ork-alert-info-bg);border:1px solid var(--ork-line-info);border-left:4px solid var(--ork-link-bright);border-radius:var(--ork-radius-md);padding:10px 12px;font-size:var(--ork-font-size-sm);line-height:1.5;color:var(--ork-blue-primary);margin-bottom:14px}
+.pn-dm-hint i{color:var(--ork-blue-link);margin-top:2px;flex-shrink:0}
+.pn-dm-hint strong{color:var(--ork-badge-blue-text)}
 @media(max-width:600px){
 .pn-design-tabs{overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch}
 .pn-name-part{flex:0 0 100%;min-width:0}
@@ -946,255 +886,142 @@ html[data-theme="dark"] .pn-bonus-badge{background:#4a3f12;color:#fbd38d}
 .pn-color-row{flex-direction:column;gap:8px}
 }
 
-
 /* ============================================================
    DARK MODE — About tab, Timeline, Design Modal (Welcome, Name,
    Hero, Colors, Font, Milestones), and related previews.
    ============================================================ */
 /* About tab */
-html[data-theme="dark"] .pn-about-heading { color: var(--ork-text); }
-html[data-theme="dark"] .pn-about-content { color: var(--ork-text-secondary); }
-html[data-theme="dark"] .pn-about-content h1,
-html[data-theme="dark"] .pn-about-content h2,
-html[data-theme="dark"] .pn-about-content h3,
-html[data-theme="dark"] .pn-about-content h4,
-html[data-theme="dark"] .pn-about-content h5,
-html[data-theme="dark"] .pn-about-content h6 { color: var(--ork-text); }
-html[data-theme="dark"] .pn-about-content blockquote { color: var(--ork-text-muted); /* background: the profile-cards rule; --pn-accent flows through from the light rule */ }
-html[data-theme="dark"] .pn-about-content code { background: var(--ork-bg-tertiary); color: var(--ork-text); }
-html[data-theme="dark"] .pn-about-content pre { background: #1a202c; color: #e2e8f0; }
-html[data-theme="dark"] .pn-about-empty { color: var(--ork-text-muted); }
-html[data-theme="dark"] .pn-belt-card-title { color: var(--ork-text); }
-html[data-theme="dark"] .pn-belt-group { color: var(--ork-text-muted); border-top-color: var(--ork-border); }
-html[data-theme="dark"] .pn-belt-title { color: var(--ork-text-muted); }
+html[data-theme="dark"] .pn-about-content code { color: var(--ork-text); }
+html[data-theme="dark"] .pn-about-content pre { background: var(--ork-bg); }
+html[data-theme="dark"] .pn-belt-group { border-top-color: var(--ork-border); }
 
 /* Icons tab — design modal preview + option cards */
-html[data-theme="dark"] .pn-icons-preview { background: var(--ork-bg-secondary); border-color: var(--ork-border); }
-html[data-theme="dark"] .pn-icons-preview-empty { color: var(--ork-text-muted); }
-html[data-theme="dark"] .pn-icons-option { border-color: var(--ork-border); background: var(--ork-card-bg); }
-html[data-theme="dark"] .pn-icons-option-title { color: var(--ork-text); }
-html[data-theme="dark"] .pn-icons-option-desc { color: var(--ork-text-muted); }
+html[data-theme="dark"] .pn-icons-option { background: var(--ork-card-bg); }
 
 /* Award-alias subtitle */
 html[data-theme="dark"] .pn-award-alias-sub { color: var(--ork-text-muted); }
 
 /* Timeline (My Milestones) */
-html[data-theme="dark"] .pn-timeline-section { border-top-color: var(--ork-border); }
-html[data-theme="dark"] .pn-timeline-heading { color: var(--ork-text); }
 html[data-theme="dark"] .pn-timeline::before { background: var(--ork-border); }
-html[data-theme="dark"] .pn-tl-node { background: var(--ork-card-bg); }
-html[data-theme="dark"] .pn-tl-desc { color: var(--ork-text); }
-html[data-theme="dark"] .pn-tl-empty { color: var(--ork-text-muted); }
 
 /* Design My Profile — tabs */
-html[data-theme="dark"] .pn-design-tabs { border-bottom-color: var(--ork-border); }
-html[data-theme="dark"] .pn-design-tab { color: var(--ork-text-muted); }
-html[data-theme="dark"] .pn-design-tab:hover { color: var(--ork-text); }
-html[data-theme="dark"] .pn-design-tabs-chev { color: var(--ork-text-secondary); }
-html[data-theme="dark"] .pn-design-tabs-chev-left { background: linear-gradient(to right, var(--ork-card-bg) 55%, rgba(0,0,0,0)); }
-html[data-theme="dark"] .pn-design-tabs-chev-right { background: linear-gradient(to left, var(--ork-card-bg) 55%, rgba(0,0,0,0)); }
 html[data-theme="dark"] .pn-design-tabs-chev:hover { color: var(--pn-accent, #4299e1); }
 
-/* Design My Profile — field chrome */
-html[data-theme="dark"] .pn-design-field label { color: var(--ork-text-secondary); }
-html[data-theme="dark"] .pn-design-field textarea,
-html[data-theme="dark"] .pn-design-field input[type="text"],
-html[data-theme="dark"] .pn-design-field select { background: var(--ork-input-bg); border-color: var(--ork-input-border); color: var(--ork-text); }
-html[data-theme="dark"] .pn-design-hint { color: var(--ork-text-muted); }
-html[data-theme="dark"] .pn-design-preview-label { color: var(--ork-text-muted); }
-
 /* Colors tab — swatch selection indicator (flip #fff/#2d3748 contrast) */
-html[data-theme="dark"] .pn-color-swatch.pn-selected { border-color: var(--ork-text); box-shadow: 0 0 0 2px var(--ork-card-bg), 0 0 0 4px var(--ork-text); }
-html[data-theme="dark"] .pn-color-input-wrap input[type="color"] { background: var(--ork-input-bg); border-color: var(--ork-input-border); }
-html[data-theme="dark"] .pn-color-input-wrap input[type="text"] { background: var(--ork-input-bg); border-color: var(--ork-input-border); color: var(--ork-text); }
+html[data-theme="dark"] .pn-color-input-wrap input[type="color"] { background: var(--ork-input-bg); }
 
 /* Overlay-strength buttons (heraldry + gradient) */
-html[data-theme="dark"] .pn-overlay-btn { background: var(--ork-card-bg); border-color: var(--ork-border); color: var(--ork-text-secondary); }
 html[data-theme="dark"] .pn-overlay-btn:hover { border-color: var(--ork-text-muted); }
-html[data-theme="dark"] .pn-overlay-btn.pn-active { background: var(--pn-accent, #4299e1); border-color: var(--pn-accent, #4299e1); color: #fff; }
 
 /* Name builder — comma toggle + constructed preview */
-html[data-theme="dark"] .pn-comma-toggle { background: var(--ork-bg-secondary); border-color: var(--ork-border); color: var(--ork-text-muted); }
-html[data-theme="dark"] .pn-comma-toggle:hover { background: var(--ork-bg-tertiary); border-color: var(--ork-text-muted); }
-html[data-theme="dark"] .pn-name-constructed { background: var(--ork-bg-tertiary); border-color: var(--ork-border); color: var(--ork-text); }
+html[data-theme="dark"] .pn-comma-toggle:hover { border-color: var(--ork-text-muted); }
+html[data-theme="dark"] .pn-name-constructed { background: var(--ork-bg-tertiary); }
 
 /* Markdown preview (About tab split-pane preview) */
-html[data-theme="dark"] .pn-md-toggle-btn { background: var(--ork-card-bg); border-color: var(--ork-border); color: var(--ork-text-muted); }
-html[data-theme="dark"] .pn-md-preview { background: var(--ork-bg-secondary); border-color: var(--ork-border); color: var(--ork-text-secondary); }
-html[data-theme="dark"] .pn-md-quick-add-label { color: var(--ork-text-muted); }
-html[data-theme="dark"] .pn-md-quick-btn { background: var(--ork-card-bg); }
 html[data-theme="dark"] .pn-md-quick-btn:hover { color: var(--ork-text); }
 
 /* Welcome tab */
-html[data-theme="dark"] .pn-welcome-hero { background: linear-gradient(135deg, #2a4365, #44337a); border-color: var(--ork-border); }
-html[data-theme="dark"] .pn-welcome-hero-text h4 { color: var(--ork-text); }
-html[data-theme="dark"] .pn-welcome-hero-text p { color: var(--ork-text-secondary); }
-html[data-theme="dark"] .pn-welcome-card { background: var(--ork-card-bg); border-color: var(--ork-border); }
-html[data-theme="dark"] .pn-welcome-card-title { color: var(--ork-text); }
-html[data-theme="dark"] .pn-welcome-card-body { color: var(--ork-text-secondary); }
-html[data-theme="dark"] .pn-welcome-mock { background: var(--ork-bg-tertiary); border-color: var(--ork-border); }
-html[data-theme="dark"] .pn-wm-name-core { color: var(--ork-text); }
-html[data-theme="dark"] .pn-wm-pill { background: var(--ork-badge-blue-bg); color: var(--ork-badge-blue-text); }
+html[data-theme="dark"] .pn-welcome-mock { background: var(--ork-bg-tertiary); }
 html[data-theme="dark"] .pn-wm-colors span { border-color: var(--ork-card-bg); }
-html[data-theme="dark"] .pn-welcome-tips { background: #3d3300; border-color: #744210; border-left-color: #d69e2e; }
-html[data-theme="dark"] .pn-welcome-tips-title { color: #fbd38d; }
-html[data-theme="dark"] .pn-welcome-tips ul { color: #f6d8a6; }
+html[data-theme="dark"] .pn-welcome-tips { border-left-color: var(--ork-alert-warning-border); }
+html[data-theme="dark"] .pn-welcome-tips-title { color: var(--ork-badge-orange-text); }
 
 /* Font picker cards */
-html[data-theme="dark"] .pn-font-card { background: var(--ork-card-bg); border-color: var(--ork-border); }
 html[data-theme="dark"] .pn-font-card:hover { background: var(--ork-bg-tertiary); border-color: var(--ork-text-muted); }
-html[data-theme="dark"] .pn-font-card.pn-active { background: var(--ork-bg-tertiary); /* --pn-accent border + ring flow through from light rule */ }
-html[data-theme="dark"] .pn-font-card-sample { color: var(--ork-text); }
-html[data-theme="dark"] .pn-font-card-label { color: var(--ork-text-muted); }
 
 /* Milestones — toggle list, custom list, add form, icon picker */
-html[data-theme="dark"] .pn-ms-toggle { color: var(--ork-text-secondary); }
-html[data-theme="dark"] .pn-ms-toggle i { color: var(--ork-text-muted); }
-html[data-theme="dark"] .pn-ms-custom-row { background: var(--ork-bg-tertiary); border-color: var(--ork-border); }
-html[data-theme="dark"] .pn-ms-custom-desc { color: var(--ork-text); }
-html[data-theme="dark"] .pn-ms-custom-date { color: var(--ork-text-muted); }
-html[data-theme="dark"] .pn-ms-custom-actions button { color: var(--ork-text-muted); }
-html[data-theme="dark"] .pn-ms-custom-actions button:hover { background: var(--ork-bg-secondary); color: var(--ork-text); }
-html[data-theme="dark"] .pn-ms-add-form { background: var(--ork-bg-tertiary); border-color: var(--ork-border); }
-html[data-theme="dark"] .pn-ms-add-row .pn-ms-field label { color: var(--ork-text-muted); }
+html[data-theme="dark"] .pn-ms-custom-row { background: var(--ork-bg-tertiary); }
+html[data-theme="dark"] .pn-ms-custom-actions button:hover { background: var(--ork-bg-secondary); }
+html[data-theme="dark"] .pn-ms-add-form { background: var(--ork-bg-tertiary); }
 html[data-theme="dark"] .pn-ms-add-row .pn-ms-field input,
-html[data-theme="dark"] .pn-ms-add-row .pn-ms-field select { background: var(--ork-input-bg); border-color: var(--ork-input-border); color: var(--ork-text); }
-html[data-theme="dark"] .pn-ms-icon-opt { background: var(--ork-card-bg); border-color: var(--ork-border); color: var(--ork-text-muted); }
-html[data-theme="dark"] .pn-ms-icon-opt:hover { background: var(--ork-bg-tertiary); border-color: var(--ork-text-muted); color: var(--ork-text-secondary); }
-html[data-theme="dark"] .pn-ms-icon-opt.pn-ms-icon-active { background: var(--ork-bg-tertiary); border-color: var(--pn-accent, #4299e1); color: var(--pn-accent, #4299e1); }
+html[data-theme="dark"] .pn-ms-add-row .pn-ms-field select { background: var(--ork-input-bg); }
+html[data-theme="dark"] .pn-ms-icon-opt:hover { background: var(--ork-bg-tertiary); border-color: var(--ork-text-muted); }
 
 /* Yellow warning banners share an alert-warning palette in dark mode */
 html[data-theme="dark"] .pn-about-visibility-warn,
 html[data-theme="dark"] .pn-warn-banner,
 html[data-theme="dark"] .pn-name-custom-warn,
-html[data-theme="dark"] .pn-reconcile-banner { background: var(--ork-alert-warning-bg, #3d3300); border-color: var(--ork-alert-warning-border, #975a16); color: var(--ork-alert-warning-text, #fbd38d); }
+html[data-theme="dark"] .pn-reconcile-banner { color: var(--ork-alert-warning-text); }
 html[data-theme="dark"] .pn-about-visibility-warn i,
 html[data-theme="dark"] .pn-warn-banner i,
-html[data-theme="dark"] .pn-name-custom-warn i { color: #f6ad55; }
-html[data-theme="dark"] .pn-reconcile-banner > label { color: var(--ork-alert-warning-text, #fbd38d); }
-html[data-theme="dark"] .pn-reconcile-fields { border-top-color: var(--ork-alert-warning-border, #975a16); }
+html[data-theme="dark"] .pn-name-custom-warn i { color: var(--ork-text-warn); }
 
-html[data-theme="dark"] .pn-ms-custom-heading { color: var(--ork-text); }
-html[data-theme="dark"] .pn-ms-custom-wrap { border-top-color: var(--ork-border); }
-
-/* Colors-tab field labels — promote to secondary text so they stay legible */
-html[data-theme="dark"] .pn-color-field-label { color: var(--ork-text-secondary); }
-html[data-theme="dark"] .pn-gradient-toggle-label { color: var(--ork-text-secondary); }
 /* Amtpride Nameplate — dark mode */
-html[data-theme="dark"] .pn-amtpride-section { background: var(--ork-card-bg); border-color: var(--ork-border); }
-html[data-theme="dark"] .pn-amtpride-toggle { color: var(--ork-text-secondary); }
-html[data-theme="dark"] .pn-amtpride-toggle:hover { background: rgba(255,255,255,0.04); }
-html[data-theme="dark"] .pn-amtpride-swatch.pn-selected { border-color: var(--ork-text); box-shadow: 0 0 0 2px var(--ork-card-bg), 0 0 0 3px var(--ork-text); }
 html[data-theme="dark"] .pn-amtpride-swatch[data-tip]:hover::after { background: var(--ork-text); color: var(--ork-card-bg); }
-html[data-theme="dark"] .pn-amtpride-swatch[data-tip]:hover::before { border-top-color: var(--ork-text); }
-html[data-theme="dark"] .pn-section-heading { color: var(--ork-text); }
-html[data-theme="dark"] .pn-section-toggle-label { color: var(--ork-text-secondary); }
 
 /* Design modal title icon + About→Beltline toggle */
-/* .pn-modal-title-icon already uses --pn-accent via the light rule; no dark override needed */
-html[data-theme="dark"] .pn-about-beltline-toggle { border-top-color: var(--ork-border); }
-html[data-theme="dark"] .pn-about-beltline-toggle > label { color: var(--ork-text-secondary); }
 
 /* Dark-mode heads-up hint banner */
-html[data-theme="dark"] .pn-dm-hint { background: var(--ork-alert-info-bg, #1a365d); border-color: var(--ork-alert-info-border, #2a4365); border-left-color: var(--ork-link-bright); color: var(--ork-alert-info-text, #90cdf4); }
-html[data-theme="dark"] .pn-dm-hint i { color: var(--ork-link-bright); }
+html[data-theme="dark"] .pn-dm-hint { border-color: var(--ork-alert-info-border); color: var(--ork-alert-info-text); }
 html[data-theme="dark"] .pn-dm-hint strong { color: var(--ork-text); }
 
-/* Currently-active milestones summary card */
-html[data-theme="dark"] .pn-cms-title { color: var(--ork-text); }
-html[data-theme="dark"] .pn-cms-item { border-bottom-color: var(--ork-border); }
-html[data-theme="dark"] .pn-cms-line { color: var(--ork-text-secondary); }
-html[data-theme="dark"] .pn-cms-line strong { color: var(--ork-text-muted); }
-
 /* ===== Dietary Preferences Card ===== */
-.dp-intro{font-size:11.5px;color:#718096;line-height:1.45;margin:0 0 12px}
-.dp-section-hdr{font-size:12.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#718096;margin:14px 0 6px;display:flex;align-items:center;gap:5px}
+.dp-intro{font-size:var(--ork-font-size-sm);color:var(--ork-text-muted);line-height:1.45;margin:0 0 12px}
+.dp-section-hdr{font-size:var(--ork-font-size-sm);font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--ork-text-muted);margin:14px 0 6px;display:flex;align-items:center;gap:5px}
 .dp-section-hdr:first-of-type{margin-top:0}
-.dp-info-btn{flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;width:15px;height:15px;border-radius:50%;background:#e2e8f0;color:#718096;font-size:9px;font-weight:700;border:none;cursor:pointer;text-transform:none;letter-spacing:0;line-height:1;transition:background .1s}
-.dp-info-btn:hover{background:#cbd5e0}
-#dp-info-pop{position:fixed;z-index:10300;width:290px;background:var(--ork-card-bg);border:1px solid var(--ork-input-border);border-radius:8px;box-shadow:var(--ork-shadow-dropdown);padding:13px 15px;font-size:12px;line-height:1.55;color:#4a5568;display:none}
+.dp-info-btn{flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;width:15px;height:15px;border-radius:50%;background:var(--ork-bg-tertiary);color:var(--ork-text-muted);font-size:var(--ork-font-size-3xs);font-weight:700;border:none;cursor:pointer;text-transform:none;letter-spacing:0;line-height:1;transition:background .1s}
+.dp-info-btn:hover{background:var(--ork-btn-secondary-hover-bg)}
+#dp-info-pop{position:fixed;z-index:10300;width:290px;background:var(--ork-card-bg);border:1px solid var(--ork-input-border);border-radius:var(--ork-radius-lg);box-shadow:var(--ork-shadow-dropdown);padding:13px 15px;font-size:var(--ork-font-size-sm);line-height:1.55;color:var(--ork-text-secondary);display:none}
 #dp-info-pop.dp-pop-open{display:block}
-#dp-info-pop .dp-pop-title{font-size:12.5px;font-weight:700;color:#2d3748;margin:0 0 7px}
+#dp-info-pop .dp-pop-title{font-size:var(--ork-font-size-sm);font-weight:700;color:var(--ork-text);margin:0 0 7px}
 #dp-info-pop p{margin:0 0 8px}
 #dp-info-pop p:last-child{margin-bottom:0}
-#dp-info-pop a{color:#4299e1;text-decoration:none}
+#dp-info-pop a{color:var(--ork-link-bright);text-decoration:none}
 #dp-info-pop a:hover{text-decoration:underline}
-.dp-sev-legend{font-size:11px;color:#718096;margin:0 0 10px;line-height:1.8}
-.dp-sl-eg{display:inline-block;padding:1px 8px;border-radius:4px;font-size:11px;font-weight:600}
-.dp-sl-none{background:#e2e8f0;color:#2d3748}
-.dp-sl-mild{background:#fef3c7;color:#92400e}
-.dp-sl-severe{background:#fee2e2;color:#9b1c1c}
-html[data-theme="dark"] .dp-info-btn{background:#4a5568;color:#a0aec0}
-html[data-theme="dark"] .dp-info-btn:hover{background:#718096;color:#e2e8f0}
-html[data-theme="dark"] #dp-info-pop{background:#2d3748;border-color:#4a5568;color:#e2e8f0}
-html[data-theme="dark"] #dp-info-pop .dp-pop-title{color:#f7fafc}
-html[data-theme="dark"] #dp-info-pop a{color:#63b3ed}
-html[data-theme="dark"] .dp-sev-legend{color:#a0aec0}
-html[data-theme="dark"] .dp-sl-none{background:#4a5568;color:#e2e8f0}
-html[data-theme="dark"] .dp-sl-mild{background:#78350f;color:#fde68a}
-html[data-theme="dark"] .dp-sl-severe{background:#7f1d1d;color:#fca5a5}
+.dp-sev-legend{font-size:var(--ork-font-size-xs);color:var(--ork-text-muted);margin:0 0 10px;line-height:1.8}
+.dp-sl-eg{display:inline-block;padding:1px 8px;border-radius:var(--ork-radius-sm);font-size:var(--ork-font-size-xs);font-weight:600}
+.dp-sl-none{background:var(--ork-badge-gray-bg);color:var(--ork-badge-gray-text)}
+.dp-sl-mild{background:var(--ork-badge-gold-bg);color:var(--ork-badge-gold-text)}
+.dp-sl-severe{background:var(--ork-badge-red-bg);color:var(--ork-badge-red-text)}
+html[data-theme="dark"] .dp-info-btn{background:var(--ork-toggle-off);}
+html[data-theme="dark"] .dp-info-btn:hover{background:var(--ork-btn-neutral-hover-bg);color:var(--ork-text-strong)}
+html[data-theme="dark"] #dp-info-pop{color:var(--ork-text-strong)}
+html[data-theme="dark"] #dp-info-pop a{color:var(--ork-link)}
 .dp-toggles{display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px 10px;margin-bottom:2px}
 .dp-toggle-row{display:flex;align-items:center;gap:8px;cursor:pointer;padding:3px 0}
-.dp-toggle-label{font-size:12.5px;color:var(--ork-text)}
-.dp-toggle-sw{flex-shrink:0;width:34px;height:20px;border-radius:10px;background:#cbd5e0;position:relative;cursor:pointer;transition:background .15s}
-.dp-toggle-sw::after{content:'';position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:#fff;transition:left .15s;box-shadow:0 1px 3px rgba(0,0,0,.2)}
-.dp-toggle-sw.dp-on{background:#48bb78}
+.dp-toggle-label{font-size:var(--ork-font-size-sm);color:var(--ork-text)}
+.dp-toggle-sw{flex-shrink:0;width:34px;height:20px;border-radius:var(--ork-radius-xl);background:var(--ork-toggle-off);position:relative;cursor:pointer;transition:background .15s}
+.dp-toggle-sw::after{content:'';position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:var(--ork-toggle-knob);transition:left .15s;box-shadow:var(--ork-shadow-knob)}
+.dp-toggle-sw.dp-on{background:var(--ork-toggle-on)}
 .dp-toggle-sw.dp-on::after{left:17px}
 .dp-anon-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0 10px;border-bottom:1px solid var(--ork-divider);margin-bottom:4px}
-.dp-anon-label{font-size:13px;font-weight:600;color:var(--ork-text)}
-.dp-anon-sub{font-size:11px;color:#a0aec0;margin-top:1px}
+.dp-anon-label{font-size:var(--ork-font-size-base);font-weight:600;color:var(--ork-text)}
+.dp-anon-sub{font-size:var(--ork-font-size-xs);color:var(--ork-text-muted);margin-top:1px}
 .dp-allergens{display:flex;flex-direction:column;gap:6px}
 .dp-al-row{display:flex;align-items:center;gap:10px}
-.dp-al-name{font-size:12.5px;color:var(--ork-text);width:80px;flex-shrink:0}
-.dp-al-slider{flex:1;display:flex;border-radius:6px;padding:2px;gap:0}
-.dp-al-seg{flex:1;padding:5px 0;font-size:11.5px;border:none;background:transparent;cursor:pointer;border-radius:4px;color:#718096;font-weight:500;text-align:center;transition:background .15s,color .15s,box-shadow .15s}
-.dp-al-seg.dp-active[data-v="0"]{background:#e2e8f0;color:#2d3748;box-shadow:0 1px 3px rgba(0,0,0,.12)}
-.dp-al-seg.dp-active[data-v="1"]{background:#fef3c7;color:#92400e;box-shadow:0 1px 3px rgba(0,0,0,.1)}
-.dp-al-seg.dp-active[data-v="2"]{background:#fee2e2;color:#9b1c1c;box-shadow:0 1px 3px rgba(0,0,0,.1)}
-html[data-theme="dark"] .dp-intro{color:var(--ork-text-secondary)}
-html[data-theme="dark"] .dp-section-hdr{color:#a0aec0}
-html[data-theme="dark"] .dp-toggle-label{color:var(--ork-text)}
-html[data-theme="dark"] .dp-toggle-sw{background:#4a5568}
-html[data-theme="dark"] .dp-toggle-sw.dp-on{background:#48bb78}
-html[data-theme="dark"] .dp-al-slider{background:#2d3748}
-html[data-theme="dark"] .dp-al-seg{color:#a0aec0}
-html[data-theme="dark"] .dp-al-seg.dp-active[data-v="0"]{background:#4a5568;color:#e2e8f0;box-shadow:none}
-html[data-theme="dark"] .dp-al-seg.dp-active[data-v="1"]{background:#78350f;color:#fde68a}
-html[data-theme="dark"] .dp-al-seg.dp-active[data-v="2"]{background:#7f1d1d;color:#fca5a5}
-html[data-theme="dark"] .dp-anon-label{color:var(--ork-text)}
-html[data-theme="dark"] .dp-anon-row{border-bottom-color:var(--ork-border)}
-.dp-no-restrict-row{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:6px;background:var(--ork-bg-inset);border:1px solid var(--ork-border);margin:8px 0 12px;cursor:pointer;transition:background .15s}
+.dp-al-name{font-size:var(--ork-font-size-base);color:var(--ork-text);width:80px;flex-shrink:0}
+.dp-al-slider{flex:1;display:flex;border-radius:var(--ork-radius-md);padding:2px;gap:0}
+.dp-al-seg{flex:1;padding:5px 0;font-size:var(--ork-font-size-sm);border:none;background:transparent;cursor:pointer;border-radius:var(--ork-radius-sm);color:var(--ork-text-muted);font-weight:500;text-align:center;transition:background .15s,color .15s,box-shadow .15s}
+.dp-al-seg.dp-active[data-v="0"]{background:var(--ork-badge-gray-bg);color:var(--ork-badge-gray-text);box-shadow:var(--ork-shadow-raised)}
+.dp-al-seg.dp-active[data-v="1"]{background:var(--ork-badge-gold-bg);color:var(--ork-badge-gold-text);box-shadow:var(--ork-shadow-raised)}
+.dp-al-seg.dp-active[data-v="2"]{background:var(--ork-badge-red-bg);color:var(--ork-badge-red-text);box-shadow:var(--ork-shadow-raised)}
+html[data-theme="dark"] .dp-al-slider{background:var(--ork-card-bg)}
+html[data-theme="dark"] .dp-al-seg.dp-active[data-v="0"]{box-shadow:none}
+.dp-no-restrict-row{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:var(--ork-radius-md);background:var(--ork-bg-inset);border:1px solid var(--ork-border);margin:8px 0 12px;cursor:pointer;transition:background .15s}
 .dp-no-restrict-row:hover{background:var(--ork-bg-tertiary)}
-.dp-no-restrict-label{font-size:13px;font-weight:600;color:var(--ork-text)}
-.dp-no-restrict-sub{font-size:11px;color:#a0aec0;margin-top:1px}
+.dp-no-restrict-label{font-size:var(--ork-font-size-base);font-weight:600;color:var(--ork-text)}
+.dp-no-restrict-sub{font-size:var(--ork-font-size-xs);color:var(--ork-text-muted);margin-top:1px}
 #dp-prefs-body{transition:opacity .15s}
 #dp-prefs-body.dp-locked{opacity:.35;pointer-events:none;user-select:none}
-html[data-theme="dark"] .dp-no-restrict-row{background:var(--ork-bg-tertiary);border-color:var(--ork-border)}
+html[data-theme="dark"] .dp-no-restrict-row{background:var(--ork-bg-tertiary);}
 html[data-theme="dark"] .dp-no-restrict-row:hover{background:var(--ork-border)}
 .pna-notif-card { padding: 0; overflow: hidden; }
-.pna-notif-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; border-bottom: 1px solid #e2e8f0; }
-.pna-notif-title { font-weight: 700; font-size: 14px; color: #2d3748; }
-.pna-notif-title i { color: #b7791f; margin-right: 5px; }
-.pna-notif-count { display: inline-block; min-width: 18px; height: 18px; line-height: 18px; text-align: center; background: #c53030; color: #fff; border-radius: 9px; font-size: 11px; font-weight: 700; padding: 0 5px; margin-left: 4px; }
-.pna-notif-clearall { background: none; border: none; color: #718096; font-size: 12px; cursor: pointer; padding: 2px 4px; }
-.pna-notif-clearall:hover { color: #2b6cb0; text-decoration: underline; }
+.pna-notif-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; border-bottom: 1px solid var(--ork-divider); }
+.pna-notif-title { font-weight: 700; font-size: var(--ork-font-size-md); color: var(--ork-text); }
+.pna-notif-title i { color: var(--ork-status-warning); margin-right: 5px; }
+.pna-notif-count { display: inline-block; min-width: 18px; height: 18px; line-height: 18px; text-align: center; background: var(--ork-btn-danger-bg); color: var(--ork-text-on-accent); border-radius: var(--ork-radius-pill); font-size: var(--ork-font-size-xs); font-weight: 700; padding: 0 5px; margin-left: 4px; }
+.pna-notif-clearall { background: none; border: none; color: var(--ork-text-muted); font-size: var(--ork-font-size-sm); cursor: pointer; padding: 2px 4px; }
+.pna-notif-clearall:hover { color: var(--ork-link); text-decoration: underline; }
 .pna-notif-list { list-style: none; margin: 0; padding: 0; }
-.pna-notif-item { display: flex; align-items: center; gap: 9px; padding: 10px 14px; border-bottom: 1px solid #edf2f7; font-size: 13px; }
+.pna-notif-item { display: flex; align-items: center; gap: 9px; padding: 10px 14px; border-bottom: 1px solid var(--ork-divider); font-size: var(--ork-font-size-base); }
 .pna-notif-item:last-child { border-bottom: none; }
-.pna-notif-unread { background: #ebf8ff; box-shadow: inset 3px 0 0 #2b6cb0; }
-.pna-notif-icon { color: #b7791f; flex-shrink: 0; }
-.pna-notif-msg { flex: 1; color: #2d3748; text-decoration: none; }
+.pna-notif-unread { background: var(--ork-alert-info-bg); box-shadow: inset 3px 0 0 var(--ork-link); }
+.pna-notif-icon { color: var(--ork-status-warning); flex-shrink: 0; }
+.pna-notif-msg { flex: 1; color: var(--ork-text); text-decoration: none; }
 a.pna-notif-msg:hover { text-decoration: underline; }
-.pna-notif-time { color: #a0aec0; font-size: 11px; white-space: nowrap; }
-.pna-notif-x { background: none; border: none; color: #a0aec0; font-size: 18px; line-height: 1; cursor: pointer; padding: 0 2px; }
-.pna-notif-x:hover { color: #c53030; }
-/* dark mode */
-html[data-theme="dark"] .pna-notif-head { border-color: #2d3748; }
-html[data-theme="dark"] .pna-notif-title { color: #e2e8f0; }
-html[data-theme="dark"] .pna-notif-item { border-color: #1f2733; }
-html[data-theme="dark"] .pna-notif-unread { background: #1a2740; box-shadow: inset 3px 0 0 #2b6cb0; }
-html[data-theme="dark"] .pna-notif-msg { color: #e2e8f0; }
-html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
+.pna-notif-time { color: var(--ork-text-muted); font-size: var(--ork-font-size-xs); white-space: nowrap; }
+.pna-notif-x { background: none; border: none; color: var(--ork-text-muted); font-size: var(--ork-font-size-2xl); line-height: 1; cursor: pointer; padding: 0 2px; }
+.pna-notif-x:hover { color: var(--ork-status-danger); }
 </style>
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>revised-frontend/style/revised.css?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/style/revised.css') ?>">
 <link rel="stylesheet" href="https://cdn.datatables.net/1.13.8/css/jquery.dataTables.min.css">
@@ -1439,9 +1266,9 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 			   visitor was handed a valid login name plus the fact that its password had
 			   expired. Gated to the player themselves and their monarchy/admin. */ ?>
 			<?php if ($canSeeAccount && !$isLegend): ?>
-			<div class="pn-detail-row"<?= ($passwordExpired || $passwordSoon) ? ' style="background:var(--ork-alert-warning-bg,#fffbe6);border-left:3px solid var(--ork-alert-warning-border,#f6ad55);padding-left:6px;margin-left:-6px;"' : '' ?>>
+			<div class="pn-detail-row"<?= ($passwordExpired || $passwordSoon) ? ' style="background:var(--ork-alert-warning-bg);border-left:3px solid var(--ork-alert-warning-border);padding-left:6px;margin-left:-6px;"' : '' ?>>
 				<span class="pn-detail-label">Password Expires</span>
-				<span class="pn-detail-value" style="<?= $passwordExpired ? 'color:#c53030;font-weight:600;' : ($passwordSoon ? 'color:#b7791f;font-weight:600;' : '') ?>"><?= $passwordExpiring ?><?= $passwordSoon ? ' <i class="fas fa-exclamation-triangle" style="margin-left:5px;font-size:12px;" title="Expires within 2 weeks"></i>' : '' ?></span>
+				<span class="pn-detail-value" style="<?= $passwordExpired ? 'color:#c53030;font-weight:600;' : ($passwordSoon ? 'color:#b7791f;font-weight:600;' : '') ?>"><?= $passwordExpiring ?><?= $passwordSoon ? ' <i class="fas fa-exclamation-triangle" style="margin-left:5px;font-size:var(--ork-font-size-sm);" title="Expires within 2 weeks"></i>' : '' ?></span>
 			</div>
 			<?php endif; ?>
 			<div class="pn-detail-row">
@@ -1465,11 +1292,11 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 				$pnRecoveryWhy = empty($Player['Email']) ? 'No email on file, so the forgot-password email cannot reach them.'
 					: ($passwordExpired ? 'Their password has expired.' : '');
 			?>
-			<div class="pn-detail-row pn-recovery-row"<?= $pnRecoveryWhy !== '' ? ' style="background:var(--ork-alert-info-bg,#ebf8ff);border-left:3px solid var(--ork-alert-info-border,#63b3ed);padding-left:6px;margin-left:-6px;"' : '' ?>>
+			<div class="pn-detail-row pn-recovery-row"<?= $pnRecoveryWhy !== '' ? ' style="background:var(--ork-alert-info-bg);border-left:3px solid var(--ork-alert-info-border);padding-left:6px;margin-left:-6px;"' : '' ?>>
 				<span class="pn-detail-label">Can't log in?</span>
 				<span class="pn-detail-value"><a href="#" onclick="pnOpenRecoveryModal();return false;" title="Show a QR code the player scans to set a new password and email"><i class="fas fa-qrcode" style="margin-right:4px"></i>Reset with QR code</a></span>
 			</div>
-			<div style="font-size:12px;color:#718096;margin:6px 0 8px;line-height:1.4"><?= $pnRecoveryWhy !== '' ? htmlspecialchars($pnRecoveryWhy) . ' ' : '' ?>Scanning the code lets them set a new password and email in person.</div>
+			<div style="font-size:var(--ork-font-size-sm);color:var(--ork-text-muted);margin:6px 0 8px;line-height:1.4"><?= $pnRecoveryWhy !== '' ? htmlspecialchars($pnRecoveryWhy) . ' ' : '' ?>Scanning the code lets them set a new password and email in person.</div>
 			<?php endif; ?>
 		</div>
 
@@ -1478,12 +1305,12 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 			<h4><i class="fas fa-image"></i> Heraldry</h4>
 			<div style="text-align: center;">
 				<?php if ($canEditImages): ?>
-				<div class="pn-editable-img" style="border-radius:4px;max-width:100%;">
-					<img class="heraldry-img" src="<?= htmlspecialchars($heraldryUrl) ?>" alt="Heraldry" style="max-width: 100%; max-height: 160px; border-radius: 4px; object-fit: contain; display: block;" />
+				<div class="pn-editable-img" style="border-radius:var(--ork-radius-sm);max-width:100%;">
+					<img class="heraldry-img" src="<?= htmlspecialchars($heraldryUrl) ?>" alt="Heraldry" style="max-width: 100%; max-height: 160px; border-radius: var(--ork-radius-sm); object-fit: contain; display: block;" />
 					<button class="pn-img-edit-btn" onclick="pnOpenImgModal('heraldry')" title="Update heraldry"><i class="fas fa-camera"></i></button>
 				</div>
 				<?php else: ?>
-				<img class="heraldry-img" src="<?= htmlspecialchars($heraldryUrl) ?>" alt="Heraldry" style="max-width: 100%; max-height: 160px; border-radius: 4px; object-fit: contain;" />
+				<img class="heraldry-img" src="<?= htmlspecialchars($heraldryUrl) ?>" alt="Heraldry" style="max-width: 100%; max-height: 160px; border-radius: var(--ork-radius-sm); object-fit: contain;" />
 				<?php endif; ?>
 			</div>
 		</div>
@@ -1613,7 +1440,7 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 						<td>
 							<form method="post" action="<?= UIR ?>Player/profile/<?= $Player['MundaneId'] ?>" style="margin:0">
 								<input type="hidden" name="cancel_rsvp_detail_id" value="<?= $rsvp['EventCalendarDetailId'] ?>">
-								<button type="submit" class="pn-btn pn-btn-sm pn-btn-danger">Cancel RSVP</button>
+								<button type="submit" class="pn-btn pn-btn-sm pn-btn-danger ork-btn-danger-quiet">Cancel RSVP</button>
 							</form>
 						</td>
 						<?php endif; ?>
@@ -2020,7 +1847,7 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 									</div>
 									<?php endforeach; ?>
 									<?php else: ?>
-									<div style="font-size:11px;color:#a0aec0;">No upcoming RSVPs.</div>
+									<div style="font-size:var(--ork-font-size-xs);color:var(--ork-text-muted);">No upcoming RSVPs.</div>
 									<?php endif; ?>
 								</div>
 								<div class="pna-ev-col">
@@ -2033,7 +1860,7 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 									</div>
 									<?php endforeach; ?>
 									<?php else: ?>
-									<div style="font-size:11px;color:#a0aec0;">No other upcoming events.</div>
+									<div style="font-size:var(--ork-font-size-xs);color:var(--ork-text-muted);">No other upcoming events.</div>
 									<?php endif; ?>
 								</div>
 							</div>
@@ -2064,7 +1891,7 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 							<!-- Feast Preferences (compact trigger) -->
 							<div class="pna-card" id="pna-dp-card">
 								<div class="pna-card-title"><i class="fas fa-utensils"></i> Feast Preferences</div>
-								<div id="pna-dp-summary" style="font-size:12px;color:#718096;margin:0 0 10px;min-height:16px"></div>
+								<div id="pna-dp-summary" style="font-size:var(--ork-font-size-sm);color:var(--ork-text-muted);margin:0 0 10px;min-height:16px"></div>
 								<button type="button" class="pn-btn pn-btn-secondary pn-btn-sm" onclick="dpOpen()">
 									<i class="fas fa-pencil-alt"></i> Edit Preferences
 								</button>
@@ -2080,7 +1907,7 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 			<div class="pn-overlay" id="pn-dp-overlay">
 				<div class="pn-modal-box" style="width:500px;max-width:calc(100vw - 40px)">
 					<div class="pn-modal-header">
-						<h3 class="pn-modal-title"><i class="fas fa-utensils" style="margin-right:8px;color:#718096"></i>Feast Preferences</h3>
+						<h3 class="pn-modal-title"><i class="fas fa-utensils" style="margin-right:8px;color:var(--ork-text-muted)"></i>Feast Preferences</h3>
 						<button class="pn-modal-close-btn" id="pn-dp-close-btn" aria-label="Close">&times;</button>
 					</div>
 					<div class="pn-modal-body">
@@ -2183,11 +2010,11 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 						</div><!-- /#dp-prefs-body -->
 					</div><!-- /.pn-modal-body -->
 					<div class="pn-modal-footer" style="align-items:center">
-						<span id="pn-dp-dirty-warn" style="display:none;color:#e53e3e;font-size:12px;margin-right:auto">
+						<span id="pn-dp-dirty-warn" style="display:none;color:var(--ork-red-danger);font-size:var(--ork-font-size-sm);margin-right:auto">
 							<i class="fas fa-exclamation-circle"></i> Unsaved changes
 						</span>
 						<button type="button" class="pn-btn pn-btn-secondary" id="pn-dp-cancel-btn">Cancel</button>
-						<button type="button" class="pn-btn pn-btn-primary" id="pn-dp-save-btn" disabled>
+						<button type="button" class="pn-btn pn-btn-primary ork-btn-success" id="pn-dp-save-btn" disabled>
 							<i class="fas fa-save"></i> Save
 						</button>
 					</div>
@@ -2226,7 +2053,7 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 							<?php endif; ?>
 							<?php if (!$_hasAboutPersona && !$_hasAboutStory && $isOwnProfile && !$_hasBeltline && !$_hasMilestones): ?>
 							<div class="pn-about-empty">
-								<i class="fas fa-scroll" style="font-size:28px;color:#cbd5e0;margin-bottom:10px"></i>
+								<i class="fas fa-scroll" style="font-size:var(--ork-font-size-5xl);color:var(--ork-text-muted);margin-bottom:10px"></i>
 								<p>Your About section is empty. Click <strong>Design My Profile</strong> above to add a bio and tell your story!</p>
 							</div>
 							<?php endif; ?>
@@ -2262,7 +2089,7 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 								<?php else: ?>
 								<div class="pn-timeline" id="pn-timeline-empty-target"></div>
 								<div class="pn-tl-empty" id="pn-timeline-empty-state">
-									<i class="fas fa-stream" style="font-size:24px;color:#cbd5e0;margin-bottom:8px;display:block"></i>
+									<i class="fas fa-stream ork-empty-icon"></i>
 									<?= $isOwnProfile ? 'No milestones to display yet. As you play, milestones will appear here automatically!' : 'No milestones to display yet.' ?>
 								</div>
 								<?php endif; ?>
@@ -2351,17 +2178,17 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 							<div class="pn-belt-card">
 								<div class="pn-belt-card-title"><i class="fas fa-utensils"></i> <?= $isOwnProfile ? 'My' : htmlspecialchars($Player['Persona'] ?? 'Their') . "'s" ?> Feast Preferences</div>
 								<?php if ((int)$_fp['NoRestrictions'] === 1): ?>
-									<div class="pn-belt-row" style="justify-content:flex-start;color:var(--ork-text-secondary,#4a5568);font-style:italic">No dietary restrictions.</div>
+									<div class="pn-belt-row" style="justify-content:flex-start;color:var(--ork-text-secondary);font-style:italic">No dietary restrictions.</div>
 								<?php else: ?>
 									<?php if (!empty($_fpDiets)): ?>
 									<div class="pn-belt-group">Diet</div>
-									<div class="pn-belt-row" style="justify-content:flex-start;flex-wrap:wrap;gap:6px;color:var(--ork-text-secondary,#4a5568)">
+									<div class="pn-belt-row" style="justify-content:flex-start;flex-wrap:wrap;gap:6px;color:var(--ork-text-secondary)">
 										<?= htmlspecialchars(implode(', ', array_keys($_fpDiets))) ?>
 									</div>
 									<?php endif; ?>
 									<?php if (!empty($_fpRestricts)): ?>
 									<div class="pn-belt-group">Won't eat</div>
-									<div class="pn-belt-row" style="justify-content:flex-start;flex-wrap:wrap;gap:6px;color:var(--ork-text-secondary,#4a5568)">
+									<div class="pn-belt-row" style="justify-content:flex-start;flex-wrap:wrap;gap:6px;color:var(--ork-text-secondary)">
 										<?= htmlspecialchars(implode(', ', array_keys($_fpRestricts))) ?>
 									</div>
 									<?php endif; ?>
@@ -2412,12 +2239,12 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 					<button class="pn-btn pn-btn-primary pn-btn-sm" onclick="pnOpenAwardModal('awards')"><i class="fas fa-plus"></i> Add Award</button>
 					<?php if ($hasHistorical): ?>
 				<a href="<?= UIR ?>Player/reconcile/<?= (int)$Player['MundaneId'] ?>"
-				   class="pn-btn pn-btn-sm" style="background:#6b46c1;color:#fff;margin-left:8px">
+				   class="pn-btn pn-btn-sm" style="background:#6b46c1;color:#fff;margin-left:8px"><?php /* color-ok: purple marks reconciling */ ?>
 					<i class="fas fa-history"></i> Reconcile Historical Awards
 				</a>
 				<?php endif; ?>
 				<?php if (!empty($awardsList) && $canEditAwards): ?>
-				<button class="pn-btn pn-btn-sm btn-danger-confirm" style="margin-left:8px" onclick="pnOpenRevokeAllModal()"><i class="fas fa-ban"></i> Revoke All</button>
+				<button class="pn-btn pn-btn-sm ork-btn-danger-quiet" style="margin-left:8px" onclick="pnOpenRevokeAllModal()"><i class="fas fa-ban"></i> Revoke All</button>
 				<?php endif; ?>
 				<?php if ($isOwnProfile): ?>
 				<?php /* An officer on their own profile takes this branch, not the one below,
@@ -2431,7 +2258,7 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 				<div class="pn-tab-toolbar">
 					<?php if ($hasHistoricalTip): ?>
 					<a href="<?= UIR ?>Player/reconcile/<?= (int)$Player['MundaneId'] ?>"
-					   class="pn-btn pn-btn-sm" style="background:#2b6cb0;color:#fff">
+					   class="pn-btn pn-btn-sm ork-btn-primary">
 						<i class="fas fa-history"></i> View Historical Awards
 					</a>
 					<?php endif; ?>
@@ -2469,7 +2296,7 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 											<?php if ($lp['HasMaster']): ?>
 												<span class="pn-ladder-master" title="Master title earned"><i class="fas fa-star"></i> M</span>
 											<?php endif; ?>
-											<span class="pn-ladder-rank"><?php if ($lp['Approx']): ?><span style="color:#b7791f">~</span><?php endif; ?><strong><?= $lp['Rank'] ?></strong> / <?= $maxRank ?></span>
+											<span class="pn-ladder-rank"><?php if ($lp['Approx']): ?><span style="color:var(--ork-status-warning)">~</span><?php endif; ?><strong><?= $lp['Rank'] ?></strong> / <?= $maxRank ?></span>
 										</span>
 									</div>
 									<div class="pn-ladder-bar-track">
@@ -3041,15 +2868,15 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 				<small>JPG, GIF, PNG &middot; Max 1&nbsp;MB (larger images auto-resized)</small>
 			</label>
 			<input type="file" id="pn-img-file-input" accept=".jpg,.jpeg,.gif,.png,image/jpeg,image/gif,image/png" style="display:none;" />
-			<div id="pn-img-resize-notice" style="font-size:12px;color:#888;min-height:16px;"></div>
+			<div id="pn-img-resize-notice" style="font-size:var(--ork-font-size-sm);color:var(--ork-text-muted);min-height:16px;"></div>
 			<div class="pn-form-error" id="pn-img-error"></div>
 			<div style="text-align:center;margin-top:10px">
-				<button class="pn-btn" id="pn-img-remove-btn" type="button" style="background:transparent;color:#e53e3e;border:1px solid #feb2b2;font-size:12px;padding:4px 14px;"><i class="fas fa-trash"></i> <span id="pn-img-remove-label">Remove Image</span></button>
-				<div id="pn-img-remove-confirm" style="display:none;margin-top:10px;padding:10px;background:#fff5f5;border:1px solid #fed7d7;border-radius:6px;font-size:13px;color:#c53030;text-align:left">
+				<button class="pn-btn ork-btn-danger-quiet" id="pn-img-remove-btn" type="button" style="font-size:var(--ork-font-size-sm);padding:4px 14px"><i class="fas fa-trash"></i> <span id="pn-img-remove-label">Remove Image</span></button>
+				<div id="pn-img-remove-confirm" style="display:none;margin-top:10px;padding:10px;background:var(--ork-bg-danger-soft);border:1px solid var(--ork-line-danger-soft);border-radius:var(--ork-radius-md);font-size:var(--ork-font-size-base);color:var(--ork-status-danger);text-align:left">
 					<span id="pn-img-remove-confirm-text">Remove this image?</span>
 					<div style="margin-top:8px;display:flex;gap:8px">
 						<button type="button" class="pn-btn pn-btn-ghost pn-btn-sm" onclick="document.getElementById('pn-img-remove-confirm').style.display='none'">Cancel</button>
-						<button type="button" class="pn-btn pn-btn-sm" id="pn-img-remove-confirm-btn" style="background:#e53e3e;color:#fff">Yes, Remove</button>
+						<button type="button" class="pn-btn pn-btn-sm ork-btn-danger" id="pn-img-remove-confirm-btn">Yes, Remove</button>
 					</div>
 				</div>
 			</div>
@@ -3057,7 +2884,7 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 
 		<!-- Step: crop -->
 		<div class="pn-modal-body" id="pn-img-step-crop" style="display:none;">
-			<p style="margin:0 0 10px;font-size:13px;color:#718096;">Drag inside the crop box to reposition it, or drag the corner handles to resize.</p>
+			<p style="margin:0 0 10px;font-size:var(--ork-font-size-base);color:var(--ork-text-muted);">Drag inside the crop box to reposition it, or drag the corner handles to resize.</p>
 			<div class="pn-crop-wrap">
 				<canvas id="pn-crop-canvas"></canvas>
 			</div>
@@ -3069,14 +2896,14 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 
 		<!-- Step: uploading -->
 		<div class="pn-modal-body" id="pn-img-step-uploading" style="display:none;text-align:center;padding:40px 20px;">
-			<i class="fas fa-spinner fa-spin" style="font-size:32px;color:#4299e1;"></i>
-			<p style="margin-top:12px;color:#718096;">Uploading&hellip;</p>
+			<i class="fas fa-spinner fa-spin" style="font-size:var(--ork-font-size-6xl);color:var(--ork-link-bright);"></i>
+			<p style="margin-top:12px;color:var(--ork-text-muted);">Uploading&hellip;</p>
 		</div>
 
 		<!-- Step: success -->
 		<div class="pn-modal-body" id="pn-img-step-success" style="display:none;text-align:center;padding:40px 20px;">
-			<i class="fas fa-check-circle" style="font-size:32px;color:#48bb78;"></i>
-			<p style="margin-top:12px;color:#48bb78;font-weight:600;">Image updated! Refreshing&hellip;</p>
+			<i class="fas fa-check-circle" style="font-size:var(--ork-font-size-6xl);color:var(--ork-success-bright);"></i>
+			<p style="margin-top:12px;color:var(--ork-success-bright);font-weight:600;">Image updated! Refreshing&hellip;</p>
 		</div>
 	</div>
 </div>
@@ -3114,7 +2941,7 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 			<div class="pn-acct-field"<?= $_lgHide ?>>
 				<label for="pn-acct-email">Email</label>
 				<input type="email" id="pn-acct-email" name="Email" value="<?= htmlspecialchars($Player['Email'] ?? '') ?>" />
-				<div id="pn-acct-email-warn" style="display:none;color:#e53e3e;font-size:0.82rem;margin-top:4px;">Double check the format of your email address.</div>
+				<div id="pn-acct-email-warn" style="display:none;color:var(--ork-red-danger);font-size:var(--ork-font-size-base);margin-top:4px;">Double check the format of your email address.</div>
 				<div id="pn-acct-email-suggestion" class="esc-suggestion" role="alert">
 					<i class="fas fa-magic"></i>
 					<span class="esc-suggestion-text">Did you mean <strong></strong>?</span>
@@ -3250,11 +3077,11 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 			<?php if ($canIssueRecovery || $canMovePlayer): ?>
 			<div class="pn-acct-footer-left">
 				<?php if ($canIssueRecovery): ?><button class="pn-btn pn-btn-ghost" id="pn-acct-recovery-btn"><i class="fas fa-qrcode"></i> Account Helper</button><?php endif; ?>
-				<?php if ($canMovePlayer): ?><button class="pn-btn pn-btn-ghost" id="pn-acct-move-player-btn" style="color:#c53030;border-color:#feb2b2;"><i class="fas fa-arrows-alt"></i> Move Player</button><?php endif; ?>
+				<?php if ($canMovePlayer): ?><button class="pn-btn pn-btn-ghost" id="pn-acct-move-player-btn"><i class="fas fa-arrows-alt"></i> Move Player</button><?php endif; ?>
 			</div>
 			<?php endif; ?>
 			<button class="pn-btn pn-btn-secondary" id="pn-acct-cancel">Cancel</button>
-			<button class="pn-btn pn-btn-primary" id="pn-acct-save"><i class="fas fa-save"></i> Save Changes</button>
+			<button class="pn-btn pn-btn-primary ork-btn-success" id="pn-acct-save"><i class="fas fa-save"></i> Save Changes</button>
 		</div>
 	</div>
 </div>
@@ -3338,18 +3165,15 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
      ============================================= -->
 <?php if ($canEditAdmin): ?>
 <style>
-/* Dark mode renders the native date picker and its radios as light widgets on
-   the navy form; color-scheme is scoped to this modal rather than set globally. */
-html[data-theme="dark"] #pn-qual-overlay { color-scheme: dark; }
 html[data-theme="dark"] #pn-qual-overlay input[type="radio"],
-html[data-theme="dark"] #pn-qual-overlay input[type="date"] { accent-color: #63b3ed; }
+html[data-theme="dark"] #pn-qual-overlay input[type="date"] { accent-color: var(--ork-link); }
 @media (max-width: 600px) {
 	/* Yes/No were 19px tall and 15px apart — the control that grants or revokes
 	   a qualification. Box them so each is a 44px target. */
 	#pn-qual-overlay .pn-acct-radio-group { flex-wrap: wrap; gap: 10px; }
 	#pn-qual-overlay .pn-acct-radio-group label {
 		min-height: 44px; padding: 0 12px; gap: 8px;
-		border: 1px solid var(--ork-border, #e2e8f0); border-radius: 6px;
+		border: 1px solid var(--ork-border); border-radius: var(--ork-radius-md);
 	}
 	#pn-qual-overlay .pn-btn { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
 	/* Sole route to editing a qualification on a phone; it measured 17x14. Grow the
@@ -3419,7 +3243,7 @@ html[data-theme="dark"] #pn-qual-overlay input[type="date"] { accent-color: #63b
 
 		<div class="pn-modal-footer">
 			<button class="pn-btn pn-btn-secondary" id="pn-qual-cancel">Cancel</button>
-			<button class="pn-btn pn-btn-primary" id="pn-qual-save"><i class="fas fa-save"></i> Save Changes</button>
+			<button class="pn-btn pn-btn-primary ork-btn-success" id="pn-qual-save"><i class="fas fa-save"></i> Save Changes</button>
 		</div>
 	</div>
 </div>
@@ -3479,7 +3303,7 @@ html[data-theme="dark"] #pn-qual-overlay input[type="date"] { accent-color: #63b
 
 			<!-- Alias dropdown (shown only for "Custom Title") -->
 			<div class="pn-acct-field" id="pn-award-alias-row" style="display:none">
-				<label for="pn-award-alias">Alias of <span style="color:var(--ork-text-lighter);font-weight:400;font-size:11px">(optional)</span></label>
+				<label for="pn-award-alias">Alias of <span style="color:var(--ork-text-muted);font-weight:400;font-size:var(--ork-font-size-xs)">(optional)</span></label>
 				<select name="AliasAwardId" id="pn-award-alias">
 					<option value="0">— None —</option>
 					<?php if (!empty($CustomTitleAliasOptions['Peerage'])): ?>
@@ -3497,12 +3321,12 @@ html[data-theme="dark"] #pn-qual-overlay input[type="date"] { accent-color: #63b
 					</optgroup>
 					<?php endif; ?>
 				</select>
-				<div style="font-size:11px;color:var(--ork-text-muted);margin-top:4px">Aliasing makes this title count as the selected core award for belt relationships and reports.</div>
+				<div style="font-size:var(--ork-font-size-xs);color:var(--ork-text-muted);margin-top:4px">Aliasing makes this title count as the selected core award for belt relationships and reports.</div>
 			</div>
 
 			<!-- Rank Picker (only for ladder awards) -->
 			<div class="pn-acct-field" id="pn-award-rank-row" style="display:none">
-				<label><span id="pn-rank-label">Rank</span> <span id="pn-rank-hint" style="color:#a0aec0;font-weight:400;font-size:11px">— Select the rank that was given. Green ranks have already been awarded.</span></label>
+				<label><span id="pn-rank-label">Rank</span> <span id="pn-rank-hint" style="color:var(--ork-text-muted);font-weight:400;font-size:var(--ork-font-size-xs)">— Select the rank that was given. Green ranks have already been awarded.</span></label>
 				<?php /* `for` cannot point at a <div> — it is only valid on a labelable element,
 				         so this bare <label> named nothing and the pill group had no accessible
 				         name: a screen reader met a row of ten (twelve, on zodiac) unrelated toggle buttons. role="group" named
@@ -3538,7 +3362,7 @@ html[data-theme="dark"] #pn-qual-overlay input[type="date"] { accent-color: #63b
 				<input type="text" id="pn-award-givenby-text" placeholder="Or search by persona…" autocomplete="off" />
 				<input type="hidden" name="GivenById" id="pn-award-givenby-id" value="" />
 				<div class="pn-ac-results" id="pn-award-givenby-results"></div>
-				<div id="pn-award-givenby-note" style="display:none;margin-top:6px;padding:8px 12px;background:#ebf8ff;border:1px solid #bee3f8;border-radius:6px;color:#2b6cb0;font-size:12px;line-height:1.5;"><i class="fas fa-info-circle" style="margin-right:5px"></i>This should reflect the person granting the association. For example, if a Knight is taking a Squire, enter the Knight's name here.</div>
+				<div id="pn-award-givenby-note" style="display:none;margin-top:6px;padding:8px 12px;background:var(--ork-alert-info-bg);border:1px solid var(--ork-line-info);border-radius:var(--ork-radius-md);color:var(--ork-text-info);font-size:var(--ork-font-size-sm);line-height:1.5;"><i class="fas fa-info-circle" style="margin-right:5px"></i>This should reflect the person granting the association. For example, if a Knight is taking a Squire, enter the Knight's name here.</div>
 			</div>
 
 			<!-- Given At -->
@@ -3556,7 +3380,7 @@ html[data-theme="dark"] #pn-qual-overlay input[type="date"] { accent-color: #63b
 
 			<!-- Note -->
 			<div class="pn-acct-field">
-				<label for="pn-award-note">Note <span style="color:#a0aec0;font-weight:400;font-size:11px">(optional)</span></label>
+				<label for="pn-award-note">Note <span style="color:var(--ork-text-muted);font-weight:400;font-size:var(--ork-font-size-xs)">(optional)</span></label>
 				<textarea name="Note" id="pn-award-note" rows="3" maxlength="400"
 				          placeholder="What was this award given for?"></textarea>
 				<span class="pn-char-count" id="pn-award-char-count">400 characters remaining</span>
@@ -3616,7 +3440,7 @@ html[data-theme="dark"] #pn-qual-overlay input[type="date"] { accent-color: #63b
 						</select>
 					</div>
 					<div class="pn-acct-field" id="pn-edit-reconcile-rank-row" style="display:none;">
-						<label><span id="pn-edit-reconcile-rank-label">Rank</span> <span id="pn-edit-reconcile-rank-hint" style="font-weight:400;color:#a0aec0;font-size:11px">— click to select</span></label>
+						<label><span id="pn-edit-reconcile-rank-label">Rank</span> <span id="pn-edit-reconcile-rank-hint" style="font-weight:400;color:var(--ork-text-muted);font-size:var(--ork-font-size-xs)">— click to select</span></label>
 						<?php /* `for` cannot point at a <div> — it is only valid on a labelable element,
 						         so this bare <label> named nothing and the pill group had no accessible
 						         name: a screen reader met a row of ten (twelve, on zodiac) unrelated toggle buttons. role="group" named
@@ -3628,7 +3452,7 @@ html[data-theme="dark"] #pn-qual-overlay input[type="date"] { accent-color: #63b
 						     aria-labelledby="pn-edit-reconcile-rank-label" aria-describedby="pn-edit-reconcile-rank-hint"></div>
 						<input type="hidden" id="pn-edit-reconcile-rank-val" value="">
 					</div>
-					<div style="font-size:11px;color:#975a16;margin-top:4px;">
+					<div style="font-size:var(--ork-font-size-xs);color:var(--ork-status-warning);margin-top:4px;">
 						Reconciliation links this legacy import to a real award record. The date, note, and location you enter below will be saved.
 					</div>
 				</div>
@@ -3656,7 +3480,7 @@ html[data-theme="dark"] #pn-qual-overlay input[type="date"] { accent-color: #63b
 				<input type="text" id="pn-edit-custom-name" maxlength="64" />
 			</div>
 			<div class="pn-acct-field" id="pn-edit-alias-row" style="display:none">
-				<label for="pn-edit-alias">Alias of <span style="color:var(--ork-text-lighter);font-weight:400;font-size:11px">(optional)</span></label>
+				<label for="pn-edit-alias">Alias of <span style="color:var(--ork-text-muted);font-weight:400;font-size:var(--ork-font-size-xs)">(optional)</span></label>
 				<select id="pn-edit-alias">
 					<option value="0">— None —</option>
 					<?php if (!empty($CustomTitleAliasOptions['Peerage'])): ?>
@@ -3674,11 +3498,11 @@ html[data-theme="dark"] #pn-qual-overlay input[type="date"] { accent-color: #63b
 					</optgroup>
 					<?php endif; ?>
 				</select>
-				<div style="font-size:11px;color:var(--ork-text-muted);margin-top:4px">Aliasing makes this title count as the selected core award for belt relationships and reports.</div>
+				<div style="font-size:var(--ork-font-size-xs);color:var(--ork-text-muted);margin-top:4px">Aliasing makes this title count as the selected core award for belt relationships and reports.</div>
 			</div>
 
 			<div class="pn-acct-field" id="pn-edit-rank-row" style="display:none">
-				<label><span id="pn-edit-rank-label">Rank</span> <span id="pn-edit-rank-hint" style="color:#a0aec0;font-weight:400;font-size:11px">— click to select</span></label>
+				<label><span id="pn-edit-rank-label">Rank</span> <span id="pn-edit-rank-hint" style="color:var(--ork-text-muted);font-weight:400;font-size:var(--ork-font-size-xs)">— click to select</span></label>
 				<?php /* `for` cannot point at a <div> — it is only valid on a labelable element,
 				         so this bare <label> named nothing and the pill group had no accessible
 				         name: a screen reader met a row of ten (twelve, on zodiac) unrelated toggle buttons. role="group" named
@@ -3724,14 +3548,14 @@ html[data-theme="dark"] #pn-qual-overlay input[type="date"] { accent-color: #63b
 			</div>
 
 			<div class="pn-acct-field">
-				<label for="pn-edit-award-note">Note <span style="color:#a0aec0;font-weight:400;font-size:11px">(optional)</span></label>
+				<label for="pn-edit-award-note">Note <span style="color:var(--ork-text-muted);font-weight:400;font-size:var(--ork-font-size-xs)">(optional)</span></label>
 				<textarea id="pn-edit-award-note" rows="3" maxlength="400" placeholder="What was this award given for?"></textarea>
 				<span class="pn-char-count" id="pn-edit-award-char-count">400 characters remaining</span>
 			</div>
 		</div>
 		<div class="pn-modal-footer">
 			<button class="pn-btn pn-btn-ghost" id="pn-edit-award-cancel">Cancel</button>
-			<button class="pn-btn pn-btn-primary" id="pn-edit-award-save"><i class="fas fa-save"></i> Save Changes</button>
+			<button class="pn-btn pn-btn-primary ork-btn-success" id="pn-edit-award-save"><i class="fas fa-save"></i> Save Changes</button>
 		</div>
 	</div>
 </div>
@@ -3806,12 +3630,12 @@ html[data-theme="dark"] #pn-qual-overlay input[type="date"] { accent-color: #63b
 							Pick a preset, build a gradient, or set custom hex colors for your hero, tabs, and stat cards.
 						</div>
 						<div class="pn-welcome-mock pn-wm-colors">
-							<span style="background:#2c5282"></span>
-							<span style="background:#276749"></span>
-							<span style="background:#9b2c2c"></span>
-							<span style="background:#553c9a"></span>
-							<span style="background:#975a16"></span>
-							<span style="background:linear-gradient(135deg,#1a365d,#553c9a)"></span>
+							<span style="background:#2c5282"></span><?php /* color-ok: sample swatch */ ?>
+							<span style="background:#276749"></span><?php /* color-ok: sample swatch */ ?>
+							<span style="background:#9b2c2c"></span><?php /* color-ok: sample swatch */ ?>
+							<span style="background:#553c9a"></span><?php /* color-ok: sample swatch */ ?>
+							<span style="background:#975a16"></span><?php /* color-ok: sample swatch */ ?>
+							<span style="background:linear-gradient(135deg,#1a365d,#553c9a)"></span><?php /* color-ok: sample swatch */ ?>
 						</div>
 						<button class="pn-welcome-card-cta" type="button">Open Colors <i class="fas fa-arrow-right"></i></button>
 					</div>
@@ -4035,7 +3859,7 @@ html[data-theme="dark"] #pn-qual-overlay input[type="date"] { accent-color: #63b
 					<button class="pn-overlay-btn<?= $_pnOverlay === 'vignette' ? ' pn-active' : '' ?>" data-overlay="vignette">Vignette</button>
 				</div>
 				<input type="hidden" id="pn-hero-overlay" value="<?= $_pnOverlay ?>" />
-				<button class="pn-btn pn-btn-ghost pn-btn-sm" id="pn-color-reset" style="margin-top:12px"><i class="fas fa-undo"></i> Reset to Default</button>
+				<button class="pn-btn pn-btn-sm ork-btn-danger-quiet" id="pn-color-reset" style="margin-top:12px"><i class="fas fa-undo"></i> Reset to Default</button>
 			</div>
 
 			<!-- Name Panel -->
@@ -4105,13 +3929,13 @@ html[data-theme="dark"] #pn-qual-overlay input[type="date"] { accent-color: #63b
 					<label class="pn-section-toggle-label">
 						<input type="checkbox" id="pn-name-shadow" <?= !empty($Player['NameShadow']) ? 'checked' : '' ?> style="width:18px;height:18px;accent-color:var(--pn-accent,#4299e1)" />
 						Name shadow / outline
-						<span class="pn-tooltip-trigger" tabindex="0"><i class="fas fa-question-circle" style="color:#a0aec0;font-size:13px;cursor:help"></i><span class="pn-tooltip-text">Adds a dark outline and shadow to your persona name, improving legibility over banner images or light-colored backgrounds. Applied automatically when an AmtPride gradient is active.</span></span>
+						<span class="pn-tooltip-trigger" tabindex="0"><i class="fas fa-question-circle" style="color:var(--ork-text-muted);font-size:var(--ork-font-size-base);cursor:help"></i><span class="pn-tooltip-text">Adds a dark outline and shadow to your persona name, improving legibility over banner images or light-colored backgrounds. Applied automatically when an AmtPride gradient is active.</span></span>
 					</label>
 				</div>
 				<div style="margin-top:18px;padding-top:16px;border-top:1px solid var(--ork-divider)">
 					<div class="pn-section-heading">Persona Display Controls</div>
 					<?php if ($_isRestricted): ?>
-					<div class="pn-design-hint" style="margin-bottom:10px;padding:8px 10px;background:#fef5e7;border:1px solid #f6ad55;border-radius:6px;color:#7b341e">
+					<div class="pn-design-hint" style="margin-bottom:10px;padding:8px 10px;background:var(--ork-alert-warning-bg);border:1px solid var(--ork-alert-warning-border);border-radius:var(--ork-radius-md);color:var(--ork-alert-warning-text)">
 						<i class="fas fa-lock" style="margin-right:4px"></i>
 						<strong>Restrict Mundane Name Visibility</strong> is on, so these toggles are disabled. While restricted, only kingdom officers and ORK admins can see your mundane name and email — even if these are checked.
 					</div>
@@ -4120,21 +3944,21 @@ html[data-theme="dark"] #pn-qual-overlay input[type="date"] { accent-color: #63b
 						<label class="pn-section-toggle-label" <?= $_isRestricted ? 'style="opacity:0.5"' : '' ?>>
 							<input type="checkbox" id="pn-design-show-first" <?= ((int)($Player['ShowMundaneFirst'] ?? 0)) ? 'checked' : '' ?> <?= $_isRestricted ? 'disabled' : '' ?> style="width:18px;height:18px;accent-color:var(--pn-accent,#4299e1)" />
 							Show Mundane First Name
-							<span class="pn-tooltip-trigger" tabindex="0"><i class="fas fa-question-circle" style="color:#a0aec0;font-size:13px;cursor:help"></i><span class="pn-tooltip-text">Monarchy and administrators can always see your real name. Set this to yes to show it to any logged-in user.</span></span>
+							<span class="pn-tooltip-trigger" tabindex="0"><i class="fas fa-question-circle" style="color:var(--ork-text-muted);font-size:var(--ork-font-size-base);cursor:help"></i><span class="pn-tooltip-text">Monarchy and administrators can always see your real name. Set this to yes to show it to any logged-in user.</span></span>
 						</label>
 					</div>
 					<div class="pn-design-field" style="margin-bottom:10px">
 						<label class="pn-section-toggle-label" <?= $_isRestricted ? 'style="opacity:0.5"' : '' ?>>
 							<input type="checkbox" id="pn-design-show-last" <?= ((int)($Player['ShowMundaneLast'] ?? 0)) ? 'checked' : '' ?> <?= $_isRestricted ? 'disabled' : '' ?> style="width:18px;height:18px;accent-color:var(--pn-accent,#4299e1)" />
 							Show Mundane Last Name
-							<span class="pn-tooltip-trigger" tabindex="0"><i class="fas fa-question-circle" style="color:#a0aec0;font-size:13px;cursor:help"></i><span class="pn-tooltip-text">Monarchy and administrators can always see your real name. Set this to yes to show it to any logged-in user.</span></span>
+							<span class="pn-tooltip-trigger" tabindex="0"><i class="fas fa-question-circle" style="color:var(--ork-text-muted);font-size:var(--ork-font-size-base);cursor:help"></i><span class="pn-tooltip-text">Monarchy and administrators can always see your real name. Set this to yes to show it to any logged-in user.</span></span>
 						</label>
 					</div>
 					<div class="pn-design-field">
 						<label class="pn-section-toggle-label" <?= $_isRestricted ? 'style="opacity:0.5"' : '' ?>>
 							<input type="checkbox" id="pn-design-show-email" <?= ((int)($Player['ShowEmail'] ?? 0)) ? 'checked' : '' ?> <?= $_isRestricted ? 'disabled' : '' ?> style="width:18px;height:18px;accent-color:var(--pn-accent,#4299e1)" />
 							Show Email Address
-							<span class="pn-tooltip-trigger" tabindex="0"><i class="fas fa-question-circle" style="color:#a0aec0;font-size:13px;cursor:help"></i><span class="pn-tooltip-text">Monarchy and administrators can always see your email address. Set this to yes to show it to any logged-in user.</span></span>
+							<span class="pn-tooltip-trigger" tabindex="0"><i class="fas fa-question-circle" style="color:var(--ork-text-muted);font-size:var(--ork-font-size-base);cursor:help"></i><span class="pn-tooltip-text">Monarchy and administrators can always see your email address. Set this to yes to show it to any logged-in user.</span></span>
 						</label>
 					</div>
 				</div>
@@ -4153,7 +3977,7 @@ html[data-theme="dark"] #pn-qual-overlay input[type="date"] { accent-color: #63b
 				<input type="hidden" id="pn-focus-size" value="<?= (int)($Player['PhotoFocusSize'] ?? 100) ?>" />
 				<?php else: ?>
 				<div class="pn-about-empty">
-					<i class="fas fa-camera" style="font-size:28px;color:#cbd5e0;margin-bottom:10px"></i>
+					<i class="fas fa-camera" style="font-size:var(--ork-font-size-5xl);color:var(--ork-text-muted);margin-bottom:10px"></i>
 					<p>Upload a player photo first, then come back here to set the focus area.</p>
 				</div>
 				<?php endif; ?>
@@ -4279,7 +4103,7 @@ html[data-theme="dark"] #pn-qual-overlay input[type="date"] { accent-color: #63b
 
 		<div class="pn-modal-footer">
 			<button class="pn-btn pn-btn-secondary" id="pn-design-cancel">Cancel</button>
-			<button class="pn-btn pn-btn-primary" id="pn-design-save"><i class="fas fa-save"></i> Save Changes</button>
+			<button class="pn-btn pn-btn-primary ork-btn-success" id="pn-design-save"><i class="fas fa-save"></i> Save Changes</button>
 		</div>
 	</div>
 </div>
@@ -4288,7 +4112,7 @@ html[data-theme="dark"] #pn-qual-overlay input[type="date"] { accent-color: #63b
 <div id="pn-md-help-overlay" onclick="if(event.target===this)this.classList.remove('kn-open')">
 	<div class="kn-modal-box" style="width:420px;max-width:calc(100vw - 40px)">
 		<div class="kn-modal-header">
-			<h3 class="kn-modal-title"><i class="fas fa-hashtag" style="margin-right:8px;color:#2b6cb0"></i>Markdown Reference</h3>
+			<h3 class="kn-modal-title"><i class="fas fa-hashtag" style="margin-right:8px;color:var(--ork-link)"></i>Markdown Reference</h3>
 			<button class="kn-modal-close-btn" onclick="document.getElementById('pn-md-help-overlay').classList.remove('kn-open')">&times;</button>
 		</div>
 		<div class="kn-modal-body" style="padding:16px 20px">
@@ -4336,7 +4160,7 @@ html[data-theme="dark"] #pn-qual-overlay input[type="date"] { accent-color: #63b
 					<div id="pn-rec-award-desc" class="pn-rec-award-desc" style="display:none"></div>
 				</div>
 				<div class="pn-rec-field" id="pn-rec-rank-row" style="display:none">
-					<label><span id="pn-rec-rank-label">Rank</span> <span id="pn-rec-rank-hint" style="color:#a0aec0;font-weight:400;font-size:11px">— Select a rank of the award to recommend. Green ranks have already been awarded. You can suggest a rank higher than their next if you believe they have achieved it.</span></label>
+					<label><span id="pn-rec-rank-label">Rank</span> <span id="pn-rec-rank-hint" style="color:var(--ork-text-muted);font-weight:400;font-size:var(--ork-font-size-xs)">— Select a rank of the award to recommend. Green ranks have already been awarded. You can suggest a rank higher than their next if you believe they have achieved it.</span></label>
 					<?php /* `for` cannot point at a <div> — it is only valid on a labelable element,
 					         so this bare <label> named nothing and the pill group had no accessible
 					         name: a screen reader met a row of ten (twelve, on zodiac) unrelated toggle buttons. role="group" named
@@ -4359,7 +4183,7 @@ html[data-theme="dark"] #pn-qual-overlay input[type="date"] { accent-color: #63b
 						<input type="checkbox" name="Anonymous" id="pn-rec-anon" value="1" style="width:16px;height:16px;cursor:pointer">
 						<span>Submit Anonymously</span>
 					</label>
-					<div style="font-size:11px;color:#718096;margin-top:3px;padding-left:24px">Your name will not be visible to others on this recommendation</div>
+					<div style="font-size:var(--ork-font-size-xs);color:var(--ork-text-muted);margin-top:3px;padding-left:24px">Your name will not be visible to others on this recommendation</div>
 				</div>
 				<?php if (!empty($CanMonarchyOnlyRec)): ?>
 				<div style="margin-top:12px">
@@ -4374,7 +4198,7 @@ html[data-theme="dark"] #pn-qual-overlay input[type="date"] { accent-color: #63b
 		</div>
 		<div class="pn-modal-footer">
 			<button class="pn-btn pn-btn-secondary" id="pn-rec-cancel" type="button">Cancel</button>
-			<button class="pn-btn pn-btn-primary" id="pn-rec-submit" type="button"><i class="fas fa-paper-plane"></i> Submit Recommendation</button>
+			<button class="pn-btn pn-btn-primary ork-btn-success" id="pn-rec-submit" type="button"><i class="fas fa-paper-plane"></i> Submit Recommendation</button>
 		</div>
 	</div>
 </div>
@@ -4694,11 +4518,11 @@ var PnBannerConfig = {
 		</div>
 
 		<div class="pn-img-modal-body" id="pn-banner-step-select">
-			<p style="margin:0 0 12px;font-size:13px;line-height:1.5">
+			<p style="margin:0 0 12px;font-size:var(--ork-font-size-base);line-height:1.5">
 				Banners are full-bleed across the player profile header. Recommended size <strong>1800 &times; 240&nbsp;px</strong> (7.5:1). The shaded zones below are reserved for the logo, title, badges, and crumb — keep important art on the right side so it isn't covered by overlays.
 			</p>
 			<p style="margin:0 0 12px">
-				<a href="/assets/images/banner-template.png" download="ork-banner-template.png" style="font-size:13px;color:#4299e1;text-decoration:none;display:inline-flex;align-items:center;gap:5px">
+				<a href="/assets/images/banner-template.png" download="ork-banner-template.png" style="font-size:var(--ork-font-size-base);color:var(--ork-link-bright);text-decoration:none;display:inline-flex;align-items:center;gap:5px">
 					<i class="fas fa-download"></i> Download blank template (1800 &times; 240 px PNG)
 				</a>
 			</p>
@@ -4781,16 +4605,16 @@ var PnBannerConfig = {
 				<small>JPG, PNG &middot; Max 1&nbsp;MB (larger images auto-resized)</small>
 			</label>
 			<input type="file" id="pn-banner-file-input" accept=".jpg,.jpeg,.png,image/jpeg,image/png" style="display:none;" />
-			<div id="pn-banner-resize-notice" style="font-size:12px;min-height:16px;margin-top:6px;"></div>
+			<div id="pn-banner-resize-notice" style="font-size:var(--ork-font-size-sm);min-height:16px;margin-top:6px;"></div>
 			<div class="pn-img-form-error" id="pn-banner-error" style="display:none;"></div>
 
 			<div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;gap:12px;flex-wrap:wrap">
 				<?php if ($hasBanner): ?>
 				<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-					<button class="pn-btn pn-btn-outline" id="pn-banner-adjust-btn" type="button" style="font-size:12px;padding:5px 14px"><i class="fas fa-arrows-alt"></i> Adjust Image Framing</button>
-					<button class="pn-btn pn-btn-outline" id="pn-banner-save-config-btn" type="button" style="font-size:12px;padding:5px 14px"><i class="fas fa-save"></i> Save settings only</button>
+					<button class="pn-btn pn-btn-outline" id="pn-banner-adjust-btn" type="button" style="font-size:var(--ork-font-size-sm);padding:5px 14px"><i class="fas fa-arrows-alt"></i> Adjust Image Framing</button>
+					<button class="pn-btn pn-btn-outline" id="pn-banner-save-config-btn" type="button" style="font-size:var(--ork-font-size-sm);padding:5px 14px"><i class="fas fa-save"></i> Save settings only</button>
 				</div>
-				<button class="pn-btn pn-btn-outline pn-btn-danger" id="pn-banner-remove-btn" type="button" style="font-size:12px;padding:5px 14px;border-color:#feb2b2;"><i class="fas fa-trash"></i> Remove Banner</button>
+				<button class="pn-btn pn-btn-danger" id="pn-banner-remove-btn" type="button" style="font-size:var(--ork-font-size-sm);padding:5px 14px;border-color:var(--ork-line-danger);"><i class="fas fa-trash"></i> Remove Banner</button>
 				<?php else: ?>
 				<span class="pn-field-hint">Upload an image to enable banner display settings.</span>
 				<?php endif; ?>
@@ -4798,7 +4622,7 @@ var PnBannerConfig = {
 		</div>
 
 		<div class="pn-img-modal-body" id="pn-banner-step-position" style="display:none;">
-			<p style="margin:0 0 10px;font-size:13px;line-height:1.5">
+			<p style="margin:0 0 10px;font-size:var(--ork-font-size-base);line-height:1.5">
 				Drag your image to set what shows through. The translucent shapes on top are where the logo, title, badges, and crumb will land — anything behind them will be partly covered.
 			</p>
 			<div class="pn-banner-position-wrap">
@@ -4839,18 +4663,18 @@ var PnBannerConfig = {
 			</p>
 			<div class="pn-img-form-error" id="pn-banner-position-error" style="display:none;"></div>
 			<div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;gap:12px">
-				<button class="pn-btn pn-btn-outline" id="pn-banner-position-back-btn" type="button" style="font-size:12px;padding:5px 14px"><i class="fas fa-arrow-left"></i> Back</button>
-				<button class="pn-btn pn-btn-white" id="pn-banner-position-confirm-btn" type="button" style="font-size:13px;padding:7px 18px">Use This View <i class="fas fa-check"></i></button>
+				<button class="pn-btn pn-btn-outline" id="pn-banner-position-back-btn" type="button" style="font-size:var(--ork-font-size-sm);padding:5px 14px"><i class="fas fa-arrow-left"></i> Back</button>
+				<button class="pn-btn pn-btn-white" id="pn-banner-position-confirm-btn" type="button" style="font-size:var(--ork-font-size-base);padding:7px 18px">Use This View <i class="fas fa-check"></i></button>
 			</div>
 		</div>
 
 		<div class="pn-img-modal-body" id="pn-banner-step-uploading" style="display:none;text-align:center;padding:40px 20px;">
-			<i class="fas fa-spinner fa-spin" style="font-size:32px;color:#4299e1;"></i>
+			<i class="fas fa-spinner fa-spin" style="font-size:var(--ork-font-size-6xl);color:var(--ork-link-bright);"></i>
 			<p style="margin-top:12px;">Uploading…</p>
 		</div>
 		<div class="pn-img-modal-body" id="pn-banner-step-success" style="display:none;text-align:center;padding:40px 20px;">
-			<i class="fas fa-check-circle" style="font-size:32px;color:#48bb78;"></i>
-			<p style="margin-top:12px;color:#48bb78;font-weight:600;">Updated! Refreshing&hellip;</p>
+			<i class="fas fa-check-circle" style="font-size:var(--ork-font-size-6xl);color:var(--ork-success-bright);"></i>
+			<p style="margin-top:12px;color:var(--ork-success-bright);font-weight:600;">Updated! Refreshing&hellip;</p>
 		</div>
 	</div>
 </div>
@@ -5774,7 +5598,7 @@ var PnBannerConfig = {
 			return newestFirst ? bd.localeCompare(ad) : ad.localeCompare(bd);
 		});
 		if (customData.length === 0) {
-			customList.innerHTML = '<div style="font-size:12px;color:#a0aec0;padding:8px 0">No custom milestones yet.</div>';
+			customList.innerHTML = '<div style="font-size:var(--ork-font-size-sm);color:var(--ork-text-muted);padding:8px 0">No custom milestones yet.</div>';
 			return;
 		}
 		var html = '';
@@ -6242,7 +6066,7 @@ function pnaDismissAllNotifs() {
 <?php if ($isOwnProfile && (!empty($QualTestReeveEnabled) || !empty($QualTestCorporaEnabled))): ?>
 <style>
 .pn-qt-cards { display: flex; flex-direction: row; gap: 14px; margin-top: 8px; flex-wrap: wrap; }
-.pn-qt-card { background: var(--ork-bg-inset); border: 1px solid var(--ork-border); border-radius: 8px; padding: 16px 18px; flex: 1 1 260px; min-width: 220px; }
+.pn-qt-card { background: var(--ork-bg-inset); border: 1px solid var(--ork-border); border-radius: var(--ork-radius-lg); padding: 16px 18px; flex: 1 1 260px; min-width: 220px; }
 @media (max-width: 600px) {
 .pn-qt-cards { flex-direction: column; }
 .pn-qt-card { flex: unset; min-width: 0; }
@@ -6254,147 +6078,114 @@ function pnaDismissAllNotifs() {
 #pn-qt-chooser-close-btn,
 .pn-qt-history-panel-close { min-width: 44px; min-height: 44px; }
 }
-.pn-qt-card-title { font-weight: 700; font-size: 1rem; color: #2d3748; margin-bottom: 8px; }
-.pn-qt-status { font-size: 0.88rem; font-weight: 600; margin-bottom: 6px; }
-.pn-qt-status-pass   { color: #276749; }
-.pn-qt-status-expired{ color: #b7791f; }
-.pn-qt-status-none   { color: #718096; }
-.pn-qt-detail { font-size: 0.8rem; color: #718096; margin-bottom: 10px; }
-.pn-qt-meta { font-size: 0.78rem; color: #718096; line-height: 1.5; margin-bottom: 10px; }
-.pn-qt-meta strong { color: #2d3748; font-weight: 600; }
+.pn-qt-card-title { font-weight: 700; font-size: var(--ork-font-size-xl); color: var(--ork-text); margin-bottom: 8px; }
+.pn-qt-status { font-size: var(--ork-font-size-md); font-weight: 600; margin-bottom: 6px; }
+.pn-qt-status-pass   { color: var(--ork-badge-green-text); }
+.pn-qt-status-expired{ color: var(--ork-badge-gold-text); }
+.pn-qt-status-none   { color: var(--ork-text-muted); }
+.pn-qt-detail { font-size: var(--ork-font-size-base); color: var(--ork-text-muted); margin-bottom: 10px; }
+.pn-qt-meta { font-size: var(--ork-font-size-sm); color: var(--ork-text-muted); line-height: 1.5; margin-bottom: 10px; }
+.pn-qt-meta strong { color: var(--ork-text); font-weight: 600; }
 .pn-qt-take-btn { margin-top: 4px; }
-.pn-qt-retake-warning { margin-top: 6px; padding: 7px 10px; background: #fff5f5; border: 1px solid #feb2b2; border-radius: 5px; font-size: 0.8rem; color: #9b2c2c; line-height: 1.4; }
+.pn-qt-retake-warning { margin-top: 6px; padding: 7px 10px; background: var(--ork-alert-danger-bg); border: 1px solid var(--ork-line-danger); border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-base); color: var(--ork-badge-red-text); line-height: 1.4; }
 .pn-qt-retake-warning i { margin-right: 5px; }
 .pn-qt-reset-retakes-btn { margin-top: 4px; }
 /* Past-attempts history (player + manager view) */
-.pn-qt-history { font-size: 0.8rem; }
+.pn-qt-history { font-size: var(--ork-font-size-base); }
 /* Full-width review panel below the cards (uses the whole modal width). */
-.pn-qt-history-panel { margin-top: 16px; border: 1px solid var(--ork-border); border-radius: 10px; background: var(--ork-bg-inset); overflow: hidden; font-size: 0.85rem; }
-.pn-qt-history-panel-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; background: var(--ork-card-bg); border-bottom: 1px solid #edf2f7; }
-.pn-qt-history-panel-title { font-weight: 700; font-size: 0.92rem; color: #2d3748; }
-.pn-qt-history-panel-close { background: none; border: 0; font-size: 1.4rem; line-height: 1; color: #718096; cursor: pointer; padding: 0 4px; }
-.pn-qt-history-panel-close:hover { color: #2d3748; }
+.pn-qt-history-panel { margin-top: 16px; border: 1px solid var(--ork-border); border-radius: var(--ork-radius-xl); background: var(--ork-bg-inset); overflow: hidden; font-size: var(--ork-font-size-md); }
+.pn-qt-history-panel-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; background: var(--ork-card-bg); border-bottom: 1px solid var(--ork-divider); }
+.pn-qt-history-panel-title { font-weight: 700; font-size: var(--ork-font-size-lg); color: var(--ork-text); }
+.pn-qt-history-panel-close { background: none; border: 0; font-size: var(--ork-font-size-4xl); line-height: 1; color: var(--ork-text-muted); cursor: pointer; padding: 0 4px; }
+.pn-qt-history-panel-close:hover { color: var(--ork-text); }
 /* Third nested scroller inside the modal body — give it a floor so it doesn't
    collapse to 179px in landscape, and a dvh pass for mobile browser chrome. */
 #pn-qt-history-panel-body { padding: 12px 14px; max-height: max(220px, 46vh); max-height: max(220px, 46dvh); overflow-y: auto; overscroll-behavior: contain; }
-html[data-theme="dark"] .pn-qt-history-panel { background: #252d3a; border-color: #4a5568; }
-html[data-theme="dark"] .pn-qt-history-panel-head { background: #2d3748; border-color: #4a5568; }
-html[data-theme="dark"] .pn-qt-history-panel-title { color: #e2e8f0; }
-.pn-qt-hist-empty { color: #718096; padding: 4px 2px; }
-.pn-qt-hist-row { border: 1px solid var(--ork-border); border-radius: 7px; overflow: hidden; margin-bottom: 6px; }
-.pn-qt-hist-row.pass { border-left: 3px solid #48bb78; }
-.pn-qt-hist-row.fail { border-left: 3px solid #f56565; }
+.pn-qt-hist-empty { color: var(--ork-text-muted); padding: 4px 2px; }
+.pn-qt-hist-row { border: 1px solid var(--ork-border); border-radius: var(--ork-radius-lg); overflow: hidden; margin-bottom: 6px; }
+.pn-qt-hist-row.pass { border-left: 3px solid var(--ork-success-bright); }
+.pn-qt-hist-row.fail { border-left: 3px solid var(--ork-line-danger); }
 .pn-qt-hist-toggle { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 11px; background: var(--ork-card-bg); border: 0; cursor: pointer; font: inherit; text-align: left; }
 .pn-qt-hist-toggle:hover { background: var(--ork-bg-secondary); }
-.pn-qt-hist-badge { font-weight: 700; font-size: 0.8rem; }
-.pn-qt-hist-row.pass .pn-qt-hist-badge { color: #276749; }
-.pn-qt-hist-row.fail .pn-qt-hist-badge { color: #9b2c2c; }
-.pn-qt-hist-score { font-weight: 600; color: #2d3748; }
-.pn-qt-hist-when { margin-left: auto; font-size: 0.76rem; color: #718096; }
+.pn-qt-hist-badge { font-weight: 700; font-size: var(--ork-font-size-base); }
+.pn-qt-hist-row.pass .pn-qt-hist-badge { color: var(--ork-badge-green-text); }
+.pn-qt-hist-row.fail .pn-qt-hist-badge { color: var(--ork-badge-red-text); }
+.pn-qt-hist-score { font-weight: 600; color: var(--ork-text); }
+.pn-qt-hist-when { margin-left: auto; font-size: var(--ork-font-size-sm); color: var(--ork-text-muted); }
 .pn-qt-hist-detail { padding: 8px 11px 10px; background: var(--ork-bg-inset); border-top: 1px solid var(--ork-divider); }
-.pn-qt-rev-q { border: 1px solid var(--ork-border); border-radius: 6px; padding: 8px 10px; margin-bottom: 6px; background: var(--ork-card-bg); }
-.pn-qt-rev-q.ok  .pn-qt-rev-qh { color: #276749; }
-.pn-qt-rev-q.bad .pn-qt-rev-qh { color: #9b2c2c; }
+.pn-qt-rev-q { border: 1px solid var(--ork-border); border-radius: var(--ork-radius-md); padding: 8px 10px; margin-bottom: 6px; background: var(--ork-card-bg); }
+.pn-qt-rev-q.ok  .pn-qt-rev-qh { color: var(--ork-badge-green-text); }
+.pn-qt-rev-q.bad .pn-qt-rev-qh { color: var(--ork-badge-red-text); }
 .pn-qt-rev-qh { font-weight: 600; margin-bottom: 5px; }
-.pn-qt-rev-opt { padding: 3px 7px; border-radius: 4px; color: #4a5568; margin: 2px 0; font-size: 0.78rem; }
-.pn-qt-rev-opt.correct { background: #f0fff4; color: #276749; }
-.pn-qt-rev-opt.wrong   { background: #fff5f5; color: #9b2c2c; }
-.pn-qt-rev-opt em { font-style: normal; font-size: 0.7rem; text-transform: uppercase; letter-spacing: .03em; opacity: .75; }
-html[data-theme="dark"] .pn-qt-hist-toggle, html[data-theme="dark"] .pn-qt-rev-q { background: #2d3748; }
-html[data-theme="dark"] .pn-qt-hist-row, html[data-theme="dark"] .pn-qt-rev-q { border-color: #4a5568; }
-html[data-theme="dark"] .pn-qt-hist-detail { background: #252d3a; }
-html[data-theme="dark"] .pn-qt-hist-score { color: #e2e8f0; }
-/* Attempt-row meta: dim #718096 timestamp and light-mode pass/fail badges are
-   too faint on the navy row — lift to readable brights. */
-html[data-theme="dark"] .pn-qt-hist-when { color: #a0aec0; }
-html[data-theme="dark"] .pn-qt-hist-row.pass .pn-qt-hist-badge { color: #68d391; }
-html[data-theme="dark"] .pn-qt-hist-row.fail .pn-qt-hist-badge { color: #fc8181; }
+.pn-qt-rev-opt { padding: 3px 7px; border-radius: var(--ork-radius-sm); color: var(--ork-text-secondary); margin: 2px 0; font-size: var(--ork-font-size-sm); }
+.pn-qt-rev-opt.correct { background: var(--ork-alert-success-bg); color: var(--ork-badge-green-text); }
+.pn-qt-rev-opt.wrong   { background: var(--ork-bg-danger-soft); color: var(--ork-badge-red-text); }
+.pn-qt-rev-opt em { font-style: normal; font-size: var(--ork-font-size-xs); text-transform: uppercase; letter-spacing: .03em; opacity: .75; }
 /* Dark: clearly-filled pills with near-white text + left accent, matching the
    reeve/corpora results report — high contrast for both answer and label. */
-html[data-theme="dark"] .pn-qt-rev-opt.correct { background: #24503c; color: #eafff4; border-left: 3px solid #48bb78; }
-html[data-theme="dark"] .pn-qt-rev-opt.wrong   { background: #532a2e; color: #ffe9e9; border-left: 3px solid #f56565; }
-html[data-theme="dark"] .pn-qt-rev-opt em { opacity: 1; color: #cbd5e0; }
-/* Un-picked options (neither correct nor the player's pick): the base #4a5568 is
-   near-invisible on the navy card — lift to a readable muted grey. */
-html[data-theme="dark"] .pn-qt-rev-opt { color: #a0aec0; }
-/* Question headers: the light-mode green/red are too dark on the navy card. */
-html[data-theme="dark"] .pn-qt-rev-q.ok  .pn-qt-rev-qh { color: #68d391; }
-html[data-theme="dark"] .pn-qt-rev-q.bad .pn-qt-rev-qh { color: #fc8181; }
+html[data-theme="dark"] .pn-qt-rev-opt.correct { border-left: 3px solid var(--ork-alert-success-border); }
+html[data-theme="dark"] .pn-qt-rev-opt.wrong   { border-left: 3px solid var(--ork-line-danger); }
+html[data-theme="dark"] .pn-qt-rev-opt em { opacity: 1; }
 /* Chooser modal */
 #pn-qt-chooser-overlay .pn-modal-box { width: 720px; max-width: calc(100vw - 40px); }
-.pn-qt-chooser-prompt { font-size: 0.92rem; color: #4a5568; margin-bottom: 14px; }
-.pn-qt-chooser-empty { padding: 18px; text-align: center; color: #718096; font-size: 0.9rem; }
+.pn-qt-chooser-prompt { font-size: var(--ork-font-size-lg); color: var(--ork-text-secondary); margin-bottom: 14px; }
+.pn-qt-chooser-empty { padding: 18px; text-align: center; color: var(--ork-text-muted); font-size: var(--ork-font-size-md); }
 
 /* Dark mode — chooser cards */
-html[data-theme="dark"] .pn-qt-card {
-	background: var(--ork-bg-secondary, #2d3748);
-	border-color: var(--ork-border, #4a5568);
-}
-html[data-theme="dark"] .pn-qt-card-title { color: var(--ork-text, #e2e8f0); }
-html[data-theme="dark"] .pn-qt-status-pass    { color: #9ae6b4; }
-html[data-theme="dark"] .pn-qt-status-expired { color: #fbd38d; }
-html[data-theme="dark"] .pn-qt-status-none    { color: var(--ork-text-muted, #a0aec0); }
-html[data-theme="dark"] .pn-qt-detail,
-html[data-theme="dark"] .pn-qt-meta { color: var(--ork-text-muted, #a0aec0); }
-html[data-theme="dark"] .pn-qt-meta strong { color: var(--ork-text, #e2e8f0); }
 html[data-theme="dark"] .pn-qt-retake-warning {
-	background: #742a2a;
-	border-color: #fc8181;
-	color: #feb2b2;
+	border-color: var(--ork-alert-danger-border);
 }
 html[data-theme="dark"] .pn-qt-reset-retakes-btn {
-	background: #44337a !important;
-	border-color: #553c9a !important;
-	color: #d6bcfa !important;
+	background: var(--ork-badge-purple-bg) !important;
+	border-color: var(--ork-badge-purple-text) !important;
+	color: var(--ork-badge-purple-text) !important;
 }
-html[data-theme="dark"] .pn-qt-chooser-prompt { color: var(--ork-text-secondary, #cbd5e0); }
-html[data-theme="dark"] .pn-qt-chooser-empty  { color: var(--ork-text-muted, #a0aec0); }
 /* Quiz modal */
 #pn-quiz-overlay .pn-modal-box { width: 640px; max-width: calc(100vw - 40px); }
 
 /* Segmented progress bar */
 .pn-quiz-progress-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-.pn-quiz-progress { font-size: 0.8rem; font-weight: 600; color: #718096; }
-.pn-quiz-progress-score { font-size: 0.78rem; color: #a0aec0; }
+.pn-quiz-progress { font-size: var(--ork-font-size-base); font-weight: 600; color: var(--ork-text-muted); }
+.pn-quiz-progress-score { font-size: var(--ork-font-size-sm); color: var(--ork-text-muted); }
 .pn-quiz-progress-segments { display: flex; gap: 3px; margin-bottom: 20px; }
-.pn-quiz-progress-seg { flex: 1; height: 7px; border-radius: 4px; background: #e2e8f0; transition: background 0.3s; }
-.pn-quiz-progress-seg-done { background: #38a169; }
-.pn-quiz-progress-seg-current { background: #2b6cb0; box-shadow: 0 0 0 2px rgba(43, 108, 176, 0.2); }
+.pn-quiz-progress-seg { flex: 1; height: 7px; border-radius: var(--ork-radius-sm); background: var(--ork-bg-tertiary); transition: background 0.3s; }
+.pn-quiz-progress-seg-done { background: var(--ork-btn-success-bg); }
+.pn-quiz-progress-seg-current { background: var(--ork-btn-primary-bg); box-shadow: 0 0 0 2px color-mix(in srgb, var(--ork-link) 25%, transparent); }
 
 /* Question text */
-.pn-quiz-q-text { font-size: 1.08rem; font-weight: 600; color: #2d3748; margin-bottom: 18px; line-height: 1.55; padding-bottom: 14px; border-bottom: 1px solid var(--ork-divider); }
+.pn-quiz-q-text { font-size: var(--ork-font-size-2xl); font-weight: 600; color: var(--ork-text); margin-bottom: 18px; line-height: 1.55; padding-bottom: 14px; border-bottom: 1px solid var(--ork-divider); }
 
 /* Answer labels — card style with radio indicator */
 .pn-quiz-answers { list-style: none; padding: 0; margin: 0 0 16px; }
 .pn-quiz-answer-item { margin-bottom: 8px; }
 .pn-quiz-answer-label { display: flex; align-items: flex-start; gap: 12px; padding: 12px 16px;
-                         border: 2px solid var(--ork-border); border-radius: 8px; cursor: pointer;
-                         font-size: 0.92rem; color: #2d3748; background: var(--ork-bg-inset); transition: background 0.15s, border-color 0.15s, box-shadow 0.15s, transform 0.15s; line-height: 1.45; }
-.pn-quiz-answer-radio { width: 18px; height: 18px; border-radius: 50%; border: 2px solid #cbd5e0; flex-shrink: 0; margin-top: 1px;
+                         border: 2px solid var(--ork-border); border-radius: var(--ork-radius-lg); cursor: pointer;
+                         font-size: var(--ork-font-size-lg); color: var(--ork-text); background: var(--ork-bg-inset); transition: background 0.15s, border-color 0.15s, box-shadow 0.15s, transform 0.15s; line-height: 1.45; }
+.pn-quiz-answer-radio { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--ork-border-dark); flex-shrink: 0; margin-top: 1px;
                          display: flex; align-items: center; justify-content: center; transition: border-color 0.15s, background 0.15s; }
 .pn-quiz-answer-radio-inner { width: 9px; height: 9px; border-radius: 50%; background: transparent; transition: background 0.15s; }
 .pn-quiz-answer-label:hover:not(.pn-quiz-disabled):not(.pn-quiz-correct):not(.pn-quiz-wrong) {
-    background: var(--ork-card-bg); border-color: #bee3f8; box-shadow: 0 2px 6px rgba(0,0,0,0.05); transform: translateY(-1px); }
-.pn-quiz-answer-label:hover:not(.pn-quiz-disabled):not(.pn-quiz-correct):not(.pn-quiz-wrong) .pn-quiz-answer-radio { border-color: #2b6cb0; }
-.pn-quiz-answer-label.pn-quiz-selected:not(.pn-quiz-correct):not(.pn-quiz-wrong) { border-color: #2b6cb0; background: #ebf8ff; }
-.pn-quiz-answer-label.pn-quiz-selected:not(.pn-quiz-correct):not(.pn-quiz-wrong) .pn-quiz-answer-radio { border-color: #2b6cb0; }
-.pn-quiz-answer-label.pn-quiz-selected:not(.pn-quiz-correct):not(.pn-quiz-wrong) .pn-quiz-answer-radio-inner { background: #2b6cb0; }
-.pn-quiz-answer-label.pn-quiz-correct  { background: #f0fff4; border-color: #38a169; color: #276749; pointer-events: none; }
-.pn-quiz-answer-label.pn-quiz-correct .pn-quiz-answer-radio { border-color: #38a169; background: #38a169; }
-.pn-quiz-answer-label.pn-quiz-correct .pn-quiz-answer-radio-inner { background: #fff; }
-.pn-quiz-answer-label.pn-quiz-wrong    { background: #fff5f5; border-color: #e53e3e; color: #9b2c2c; pointer-events: none; }
-.pn-quiz-answer-label.pn-quiz-wrong .pn-quiz-answer-radio { border-color: #e53e3e; background: #e53e3e; }
-.pn-quiz-answer-label.pn-quiz-wrong .pn-quiz-answer-radio-inner { background: #fff; }
+    background: var(--ork-card-bg); border-color: var(--ork-line-info); box-shadow: var(--ork-shadow-card); transform: translateY(-1px); }
+.pn-quiz-answer-label:hover:not(.pn-quiz-disabled):not(.pn-quiz-correct):not(.pn-quiz-wrong) .pn-quiz-answer-radio { border-color: var(--ork-link); }
+.pn-quiz-answer-label.pn-quiz-selected:not(.pn-quiz-correct):not(.pn-quiz-wrong) { border-color: var(--ork-link); background: var(--ork-alert-info-bg); }
+.pn-quiz-answer-label.pn-quiz-selected:not(.pn-quiz-correct):not(.pn-quiz-wrong) .pn-quiz-answer-radio { border-color: var(--ork-link); }
+.pn-quiz-answer-label.pn-quiz-selected:not(.pn-quiz-correct):not(.pn-quiz-wrong) .pn-quiz-answer-radio-inner { background: var(--ork-link); }
+.pn-quiz-answer-label.pn-quiz-correct  { background: var(--ork-alert-success-bg); border-color: var(--ork-success-bright); color: var(--ork-badge-green-text); pointer-events: none; }
+.pn-quiz-answer-label.pn-quiz-correct .pn-quiz-answer-radio { border-color: var(--ork-success-bright); background: var(--ork-success-bright); }
+.pn-quiz-answer-label.pn-quiz-correct .pn-quiz-answer-radio-inner { background: var(--ork-text-on-accent); }
+.pn-quiz-answer-label.pn-quiz-wrong    { background: var(--ork-bg-danger-soft); border-color: var(--ork-red-danger); color: var(--ork-badge-red-text); pointer-events: none; }
+.pn-quiz-answer-label.pn-quiz-wrong .pn-quiz-answer-radio { border-color: var(--ork-red-danger); background: var(--ork-red-danger); }
+.pn-quiz-answer-label.pn-quiz-wrong .pn-quiz-answer-radio-inner { background: var(--ork-text-on-accent); }
 .pn-quiz-answer-label.pn-quiz-disabled { pointer-events: none; opacity: 0.55; }
 .pn-quiz-answer-label.pn-quiz-correct, .pn-quiz-answer-label.pn-quiz-wrong { opacity: 1; }
 
 /* Feedback bar with slide animation */
-.pn-quiz-feedback { padding: 0; border-radius: 6px; font-size: 0.92rem; font-weight: 600; margin-top: 0;
+.pn-quiz-feedback { padding: 0; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-lg); font-weight: 600; margin-top: 0;
                      overflow: hidden; max-height: 0; opacity: 0; transition: max-height 0.3s ease, opacity 0.3s ease, padding 0.3s ease, margin 0.3s ease; }
 /* Cap in em, not px — at 200% text zoom a 70px cap clipped 52px of the message. */
 .pn-quiz-feedback.pn-quiz-feedback-show { max-height: 8em; opacity: 1; padding: 10px 14px; margin-top: 12px; }
-.pn-quiz-fb-correct { background: #c6f6d5; color: #276749; }
-.pn-quiz-fb-wrong   { background: #fed7d7; color: #9b2c2c; }
+.pn-quiz-fb-correct { background: var(--ork-alert-success-bg); color: var(--ork-badge-green-text); }
+.pn-quiz-fb-wrong   { background: var(--ork-alert-danger-bg); color: var(--ork-badge-red-text); }
 .pn-quiz-nav { display: flex; justify-content: flex-end; align-items: center; margin-top: 12px; gap: 8px; }
 /* Spacing moved off the inline style so the sticky rule below can override it. */
 #pn-quiz-multi-submit-row { margin: 0 0 12px; }
@@ -6402,135 +6193,77 @@ html[data-theme="dark"] .pn-qt-chooser-empty  { color: var(--ork-text-muted, #a0
 /* Result view */
 .pn-quiz-result { text-align: center; padding: 28px 0 20px; }
 .pn-quiz-result-icon { font-size: 3.5rem; margin-bottom: 12px; }
-.pn-quiz-result-pass { color: #276749; }
-.pn-quiz-result-fail { color: #9b2c2c; }
-.pn-quiz-result-heading { font-size: 1.2rem; font-weight: 700; margin: 0 0 6px;
+.pn-quiz-result-pass { color: var(--ork-badge-green-text); }
+.pn-quiz-result-fail { color: var(--ork-badge-red-text); }
+.pn-quiz-result-heading { font-size: var(--ork-font-size-3xl); font-weight: 700; margin: 0 0 6px;
     background: transparent; border: none; padding: 0; border-radius: 0; text-shadow: none; }
-.pn-quiz-result-heading-pass { color: #276749; }
-.pn-quiz-result-heading-fail { color: #9b2c2c; }
-.pn-quiz-result-score { font-size: 2.4rem; font-weight: 800; margin-bottom: 6px; line-height: 1.1; }
-.pn-quiz-result-breakdown { font-size: 0.88rem; color: #4a5568; margin-bottom: 4px; }
-.pn-quiz-result-detail { font-size: 0.85rem; color: #718096; margin-bottom: 12px; }
+.pn-quiz-result-heading-pass { color: var(--ork-badge-green-text); }
+.pn-quiz-result-heading-fail { color: var(--ork-badge-red-text); }
+.pn-quiz-result-score { font-size: var(--ork-font-size-7xl); font-weight: 800; margin-bottom: 6px; line-height: 1.1; }
+.pn-quiz-result-breakdown { font-size: var(--ork-font-size-md); color: var(--ork-text-secondary); margin-bottom: 4px; }
+.pn-quiz-result-detail { font-size: var(--ork-font-size-md); color: var(--ork-text-muted); margin-bottom: 12px; }
 .pn-quiz-result-expiry-badge { display: inline-flex; align-items: center; gap: 6px; padding: 6px 16px;
-    border-radius: 20px; font-size: 0.85rem; font-weight: 600; background: #c6f6d5; color: #276749; margin-bottom: 16px; }
+    border-radius: var(--ork-radius-pill); font-size: var(--ork-font-size-md); font-weight: 600; background: var(--ork-badge-green-bg); color: var(--ork-status-success); margin-bottom: 16px; }
 
 /* Loading / error / instructions */
-.pn-quiz-loading { text-align: center; padding: 40px 0; color: #718096; }
-.pn-quiz-error-msg { background: #fed7d7; border: 1px solid #fc8181; color: #9b2c2c;
-                     padding: 10px 14px; border-radius: 6px; font-size: 0.88rem; margin-bottom: 12px; display: none; }
+.pn-quiz-loading { text-align: center; padding: 40px 0; color: var(--ork-text-muted); }
+.pn-quiz-error-msg { background: var(--ork-badge-red-bg); border: 1px solid var(--ork-alert-danger-border); color: var(--ork-badge-red-text);
+                     padding: 10px 14px; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-md); margin-bottom: 12px; display: none; }
 .pn-quiz-instructions { padding: 20px 0; }
-.pn-quiz-instructions-icon { text-align: center; font-size: 2.5rem; color: #2b6cb0; margin-bottom: 14px; }
-.pn-quiz-instructions-body { padding: 12px 16px; background: #ebf4ff; border: 1px solid #bee3f8; border-left: 4px solid #2b6cb0;
-    border-radius: 0 6px 6px 0; font-size: 0.92rem; color: #2c5282; line-height: 1.65; margin-bottom: 18px; white-space: pre-line; }
-.pn-quiz-instructions-meta { font-size: 0.85rem; color: #718096; margin-bottom: 20px; text-align: center; }
-.pn-quiz-instructions-meta strong { color: #2d3748; }
+.pn-quiz-instructions-icon { text-align: center; font-size: 2.5rem; color: var(--ork-link); margin-bottom: 14px; }
+.pn-quiz-instructions-body { padding: 12px 16px; background: var(--ork-alert-info-bg); border: 1px solid var(--ork-line-info); border-left: 4px solid var(--ork-accent);
+    border-radius: 0 var(--ork-radius-md) var(--ork-radius-md) 0; font-size: var(--ork-font-size-lg); color: var(--ork-blue-primary); line-height: 1.65; margin-bottom: 18px; white-space: pre-line; }
+.pn-quiz-instructions-meta { font-size: var(--ork-font-size-md); color: var(--ork-text-muted); margin-bottom: 20px; text-align: center; }
+.pn-quiz-instructions-meta strong { color: var(--ork-text); }
 .pn-quiz-begin-row { text-align: center; }
 
 /* ── Dark mode — quiz modal contents ──────────────────── */
-html[data-theme="dark"] .pn-quiz-progress         { color: var(--ork-text-muted, #a0aec0); }
-html[data-theme="dark"] .pn-quiz-progress-score   { color: var(--ork-text-muted, #a0aec0); }
-html[data-theme="dark"] .pn-quiz-progress-seg     { background: #4a5568; }
-/* Done/current need brighter fills on the dark modal — the light-mode green/blue
-   and the faint current-glow wash out against #2d3748, so you can't tell which
-   question you're on. */
-html[data-theme="dark"] .pn-quiz-progress-seg-done    { background: #48bb78; }
-html[data-theme="dark"] .pn-quiz-progress-seg-current { background: #63b3ed; box-shadow: 0 0 0 2px rgba(99,179,237,0.5); }
 /* Answered segments also carry a hatch, so progress isn't signalled by colour alone.
    This has to sit after every `background:` shorthand above (light and dark), or the
    shorthand resets background-image back to none. */
 @media (max-width: 600px) {
 	.pn-quiz-progress-seg-done,
 	html[data-theme="dark"] .pn-quiz-progress-seg-done {
-		background-image: linear-gradient(45deg, rgba(255,255,255,.35) 25%, transparent 25%, transparent 50%, rgba(255,255,255,.35) 50%, rgba(255,255,255,.35) 75%, transparent 75%);
+		background-image: linear-gradient(45deg, var(--ork-glass-strong) 25%, transparent 25%, transparent 50%, var(--ork-glass-strong) 50%, var(--ork-glass-strong) 75%, transparent 75%);
 		background-size: 6px 6px;
 	}
 }
 /* "Select all that apply" hint — color moved off the inline style so dark mode
    can lift it off the too-dark #4a5568 it used to hard-code. */
-.pn-quiz-multi-hint { color: #4a5568; }
-html[data-theme="dark"] .pn-quiz-multi-hint { color: #cbd5e0; }
-html[data-theme="dark"] .pn-quiz-q-text {
-	color: var(--ork-text, #e2e8f0);
-	border-bottom-color: var(--ork-border, #4a5568);
-}
+.pn-quiz-multi-hint { color: var(--ork-text-secondary); }
 html[data-theme="dark"] .pn-quiz-answer-label {
-	background: var(--ork-bg-tertiary, #374151);
-	border-color: var(--ork-border, #4a5568);
-	color: var(--ork-text, #e2e8f0);
+	background: var(--ork-bg-tertiary);
 }
-html[data-theme="dark"] .pn-quiz-answer-radio { border-color: #718096; }
-html[data-theme="dark"] .pn-quiz-answer-label:hover:not(.pn-quiz-disabled):not(.pn-quiz-correct):not(.pn-quiz-wrong) {
-	background: #4a5568;
-	border-color: #63b3ed;
-}
-html[data-theme="dark"] .pn-quiz-answer-label:hover:not(.pn-quiz-disabled):not(.pn-quiz-correct):not(.pn-quiz-wrong) .pn-quiz-answer-radio { border-color: #63b3ed; }
-html[data-theme="dark"] .pn-quiz-answer-label.pn-quiz-selected:not(.pn-quiz-correct):not(.pn-quiz-wrong) {
-	background: #2a4365;
-	border-color: #63b3ed;
-}
-html[data-theme="dark"] .pn-quiz-answer-label.pn-quiz-selected:not(.pn-quiz-correct):not(.pn-quiz-wrong) .pn-quiz-answer-radio { border-color: #63b3ed; }
-html[data-theme="dark"] .pn-quiz-answer-label.pn-quiz-selected:not(.pn-quiz-correct):not(.pn-quiz-wrong) .pn-quiz-answer-radio-inner { background: #63b3ed; }
+html[data-theme="dark"] .pn-quiz-answer-radio { border-color: var(--ork-border-strong); }
 html[data-theme="dark"] .pn-quiz-answer-label.pn-quiz-correct {
-	background: #22543d;
-	border-color: #38a169;
-	color: #9ae6b4;
+	background: var(--ork-alert-success-bg);
 }
 html[data-theme="dark"] .pn-quiz-answer-label.pn-quiz-wrong {
-	background: #742a2a;
-	border-color: #fc8181;
-	color: #feb2b2;
+	background: var(--ork-bg-danger-soft);
 }
-html[data-theme="dark"] .pn-quiz-fb-correct { background: #22543d; color: #9ae6b4; }
-html[data-theme="dark"] .pn-quiz-fb-wrong   { background: #742a2a; color: #feb2b2; }
-/* Result view */
-html[data-theme="dark"] .pn-quiz-result-pass,
-html[data-theme="dark"] .pn-quiz-result-heading-pass { color: #9ae6b4; }
-html[data-theme="dark"] .pn-quiz-result-fail,
-html[data-theme="dark"] .pn-quiz-result-heading-fail { color: #feb2b2; }
-html[data-theme="dark"] .pn-quiz-result-score     { color: var(--ork-text, #e2e8f0); }
-html[data-theme="dark"] .pn-quiz-result-breakdown { color: var(--ork-text-secondary, #cbd5e0); }
-html[data-theme="dark"] .pn-quiz-result-detail    { color: var(--ork-text-muted, #a0aec0); }
-html[data-theme="dark"] .pn-quiz-result-expiry-badge { background: #22543d; color: #9ae6b4; }
 /* Instructions / loading / error */
-html[data-theme="dark"] .pn-quiz-loading { color: var(--ork-text-muted, #a0aec0); }
-html[data-theme="dark"] .pn-quiz-error-msg {
-	background: #742a2a;
-	border-color: #fc8181;
-	color: #feb2b2;
-}
-html[data-theme="dark"] .pn-quiz-instructions-icon { color: #63b3ed; }
 html[data-theme="dark"] .pn-quiz-instructions-body {
-	background: #2a4365;
-	border-color: #4299e1;
-	border-left-color: #63b3ed;
-	color: #ebf8ff;
+	border-color: var(--ork-input-focus);
+	border-left-color: var(--ork-input-focus);
+	color: var(--ork-alert-info-text);
 }
-html[data-theme="dark"] .pn-quiz-instructions-meta { color: var(--ork-text-muted, #a0aec0); }
-html[data-theme="dark"] .pn-quiz-instructions-meta strong { color: var(--ork-text, #e2e8f0); }
 /* Report-question form inside the quiz modal. Styling lives here rather than
    inline so the mobile block immediately below can override it — same specificity,
    so it only wins by coming later in this stylesheet. */
-#pn-quiz-report-reason { padding: 5px 8px; background: var(--ork-input-bg); border: 1px solid var(--ork-input-border); border-radius: 4px; font-size: 0.85rem;
+#pn-quiz-report-reason { padding: 5px 8px; background: var(--ork-input-bg); border: 1px solid var(--ork-input-border); border-radius: var(--ork-radius-sm); font-size: var(--ork-font-size-md);
                          max-width: 100%; min-width: 0; box-sizing: border-box; }
 #pn-quiz-report-reason:focus { background: var(--ork-card-bg); }
 /* Shown only for "Other", which says nothing without the reporter's own words. */
 #pn-quiz-report-comment { display: block; box-sizing: border-box; width: 100%; max-width: 480px; margin: 8px 0; padding: 6px 8px;
-                          background: var(--ork-input-bg); border: 1px solid var(--ork-input-border); border-radius: 4px;
-                          font: inherit; font-size: 0.85rem; resize: vertical; }
+                          background: var(--ork-input-bg); border: 1px solid var(--ork-input-border); border-radius: var(--ork-radius-sm);
+                          font: inherit; font-size: var(--ork-font-size-md); resize: vertical; }
 #pn-quiz-report-comment[hidden] { display: none; }
 #pn-quiz-report-comment:focus { background: var(--ork-card-bg); }
 #pn-quiz-report-comment:not([hidden]) + #pn-quiz-report-submit { margin-left: 0; }
-#pn-quiz-report-submit { margin-left: 6px; font-size: 0.82rem; }
-#pn-quiz-report-cancel { margin-left: 4px; font-size: 0.82rem; }
-#pn-quiz-report-thanks { font-size: 0.82rem; color: #276749; }
-html[data-theme="dark"] #pn-quiz-report-reason,
-html[data-theme="dark"] #pn-quiz-report-comment {
-	background: var(--ork-input-bg, #374151);
-	border-color: var(--ork-input-border, #4a5568);
-	color: var(--ork-text, #e2e8f0);
-}
+#pn-quiz-report-submit { margin-left: 6px; font-size: var(--ork-font-size-base); }
+#pn-quiz-report-cancel { margin-left: 4px; font-size: var(--ork-font-size-base); }
+#pn-quiz-report-thanks { font-size: var(--ork-font-size-base); color: var(--ork-status-success); }
 /* #276749 on the dark card is 1.80:1 — the only success signal for a report. */
-html[data-theme="dark"] #pn-quiz-report-thanks { color: #68d391; }
 @media (max-width: 600px) {
 	/* Report form — a native select takes its width from its longest option, which
 	   ran 105px past the modal on a 320px viewport; 16px also stops iOS zooming on focus. */
@@ -6553,15 +6286,13 @@ html[data-theme="dark"] #pn-quiz-report-thanks { color: #68d391; }
 	#pn-quiz-overlay #pn-quiz-multi-submit-row {
 		position: sticky; bottom: 0; z-index: 3;
 		margin: 0 -20px; padding: 10px 20px 12px;
-		background: var(--ork-card-bg); box-shadow: 0 -2px 8px rgba(0,0,0,0.10);
+		background: var(--ork-card-bg); box-shadow: var(--ork-shadow-bar);
 	}
 	#pn-quiz-overlay .pn-quiz-nav.pn-quiz-nav-pinned {
 		position: sticky; bottom: 0; z-index: 3;
 		margin: 12px -20px -20px; padding: 10px 20px 20px;
-		background: var(--ork-card-bg); box-shadow: 0 -2px 8px rgba(0,0,0,0.10);
+		background: var(--ork-card-bg); box-shadow: var(--ork-shadow-bar);
 	}
-	html[data-theme="dark"] #pn-quiz-overlay #pn-quiz-multi-submit-row,
-	html[data-theme="dark"] #pn-quiz-overlay .pn-quiz-nav.pn-quiz-nav-pinned { background: var(--ork-card-bg, #2d3748); }
 	/* Don't nest a third scroll region inside a 291px modal body. */
 	#pn-qt-history-panel-body { max-height: none; overflow-y: visible; }
 }
@@ -6593,7 +6324,7 @@ html[data-theme="dark"] #pn-quiz-report-thanks { color: #68d391; }
 <div class="pn-overlay" id="pn-qt-chooser-overlay" role="dialog" aria-modal="true" aria-labelledby="pn-qt-chooser-title" aria-hidden="true" inert>
 	<div class="pn-modal-box">
 		<div class="pn-modal-header">
-			<h3 class="pn-modal-title" id="pn-qt-chooser-title" tabindex="-1"><i class="fas fa-clipboard-check" style="margin-right:8px;color:#2c5282"></i><?= $_qualOnlyOne ? 'Qualification Test' : 'Which test would you like to take?' ?></h3>
+			<h3 class="pn-modal-title" id="pn-qt-chooser-title" tabindex="-1"><i class="fas fa-clipboard-check" style="margin-right:8px;color:var(--ork-blue-primary)"></i><?= $_qualOnlyOne ? 'Qualification Test' : 'Which test would you like to take?' ?></h3>
 			<button class="pn-modal-close-btn" id="pn-qt-chooser-close-btn" aria-label="Close">&times;</button>
 		</div>
 		<div class="pn-modal-body">
@@ -6643,7 +6374,7 @@ html[data-theme="dark"] #pn-quiz-report-thanks { color: #68d391; }
 						<?php if ($_qtMaxRetakes > 0): ?>
 							Retakes used: <strong><?= $_qtRetakes ?> of <?= $_qtMaxRetakes ?></strong>
 						<?php else: ?>
-							Retakes used: <strong><?= $_qtRetakes ?></strong> <span style="color:#a0aec0">(no limit)</span>
+							Retakes used: <strong><?= $_qtRetakes ?></strong> <span style="color:var(--ork-text-muted)">(no limit)</span>
 						<?php endif; ?>
 					</div>
 					<?php
@@ -6653,7 +6384,7 @@ html[data-theme="dark"] #pn-quiz-report-thanks { color: #68d391; }
 					  $_qtTakeableNow = !empty($QualTakeable[$_qtType]);
 					?>
 					<?php if (!$_qtTakeableNow): ?>
-					<div class="pn-qt-retake-warning" style="background:#edf2f7;border-color:#cbd5e0;color:#4a5568;">
+					<div class="pn-qt-retake-warning" style="background:var(--ork-bg-tertiary);border-color:var(--ork-border-dark);color:var(--ork-text-secondary);">
 						<i class="fas fa-hourglass-half"></i> This test isn't ready yet &mdash; your kingdom is still putting the questions together. Check back soon.
 					</div>
 					<?php elseif ($_qtBlocked): ?>
@@ -6672,11 +6403,10 @@ html[data-theme="dark"] #pn-quiz-report-thanks { color: #68d391; }
 				      // blocks anyone, so resetting it changes nothing a player can feel — offering it
 				      // there just invites "did that actually do something?". ?>
 					<?php if ($_qualCanManage && $_qtMaxRetakes > 0): ?>
-					<button class="pn-btn pn-btn-sm pn-btn-ghost pn-qt-reset-retakes-btn"
+					<button class="pn-btn pn-btn-sm pn-qt-reset-retakes-btn ork-btn-danger-quiet"
 					        data-type="<?= $_qtType ?>"
 					        data-kingdom="<?= $_qualKingdomId ?>"
-					        data-player="<?= $QualPlayerId ?? 0 ?>"
-					        style="color:#553c9a;border-color:#d6bcfa;font-size:0.75rem;">
+					        data-player="<?= $QualPlayerId ?? 0 ?>" style="font-size:var(--ork-font-size-sm)">
 						<i class="fas fa-undo-alt"></i> Reset Retakes
 					</button>
 					<?php endif; ?>
@@ -6686,7 +6416,7 @@ html[data-theme="dark"] #pn-quiz-report-thanks { color: #68d391; }
 					        data-kingdom="<?= $_qualKingdomId ?>"
 					        data-player="<?= (int)($QualPlayerId ?? 0) ?>"
 					        data-label="<?= htmlspecialchars($_qtLabel) ?>"
-					        style="margin-top:4px;font-size:0.78rem;" aria-expanded="false">
+					        style="margin-top:4px;font-size:var(--ork-font-size-sm);" aria-expanded="false">
 						<i class="fas fa-history"></i> View past attempts
 					</button>
 					<?php endif; ?>
@@ -6816,7 +6546,7 @@ function pnOpenTestChooser() {
 <div class="pn-overlay" id="pn-quiz-overlay" role="dialog" aria-modal="true" aria-labelledby="pn-quiz-modal-title" aria-hidden="true" inert>
 	<div class="pn-modal-box">
 		<div class="pn-modal-header">
-			<h3 class="pn-modal-title" id="pn-quiz-modal-title" tabindex="-1"><i class="fas fa-clipboard-check" style="margin-right:8px;color:#2c5282"></i>Take Test</h3>
+			<h3 class="pn-modal-title" id="pn-quiz-modal-title" tabindex="-1"><i class="fas fa-clipboard-check" style="margin-right:8px;color:var(--ork-blue-primary)"></i>Take Test</h3>
 			<button class="pn-modal-close-btn" id="pn-quiz-close-btn" aria-label="Close">&times;</button>
 		</div>
 		<div class="pn-modal-body" id="pn-quiz-body">
@@ -6845,13 +6575,13 @@ function pnOpenTestChooser() {
 				<div class="pn-quiz-q-text" id="pn-quiz-q-text" tabindex="-1"></div>
 				<ul class="pn-quiz-answers" id="pn-quiz-answers"></ul>
 				<!-- Multi-correct affordances: hidden for single-answer questions. -->
-				<div class="pn-quiz-multi-hint" id="pn-quiz-multi-hint" style="display:none;font-size:0.82rem;margin:6px 0 10px;"><i class="fas fa-check-square" style="margin-right:5px;color:#2b6cb0;"></i>Select all that apply, then submit.</div>
+				<div class="pn-quiz-multi-hint" id="pn-quiz-multi-hint" style="display:none;font-size:var(--ork-font-size-base);margin:6px 0 10px;"><i class="fas fa-check-square" style="margin-right:5px;color:var(--ork-link);"></i>Select all that apply, then submit.</div>
 				<div id="pn-quiz-multi-submit-row" style="display:none;">
-					<button class="pn-btn pn-btn-primary" id="pn-quiz-multi-submit-btn" disabled><i class="fas fa-check"></i> Submit Answer</button>
+					<button class="pn-btn pn-btn-primary ork-btn-success" id="pn-quiz-multi-submit-btn" disabled><i class="fas fa-check"></i> Submit Answer</button>
 				</div>
 				<div class="pn-quiz-feedback" id="pn-quiz-feedback" role="status" aria-live="polite" aria-atomic="true" tabindex="-1"></div>
 				<div id="pn-quiz-report-area" style="display:none;margin-top:10px;">
-					<button class="pn-btn pn-btn-ghost pn-btn-sm" id="pn-quiz-report-btn" style="font-size:0.8rem;"><i class="fas fa-flag" style="color:#e53e3e;margin-right:5px;"></i>Report Question</button>
+					<button class="pn-btn pn-btn-ghost pn-btn-sm" id="pn-quiz-report-btn" style="font-size:var(--ork-font-size-base);"><i class="fas fa-flag" style="color:var(--ork-red-danger);margin-right:5px;"></i>Report Question</button>
 					<div id="pn-quiz-report-form" style="display:none;margin-top:8px;">
 						<label class="pn-quiz-sr-only" for="pn-quiz-report-reason">Reason for reporting this question</label>
 						<select id="pn-quiz-report-reason">
@@ -6863,7 +6593,7 @@ function pnOpenTestChooser() {
 						</select>
 						<label class="pn-quiz-sr-only" for="pn-quiz-report-comment">Describe the problem with this question</label>
 						<textarea id="pn-quiz-report-comment" rows="2" maxlength="500" placeholder="What's wrong with this question?" hidden></textarea>
-						<button class="pn-btn pn-btn-sm pn-btn-primary" id="pn-quiz-report-submit">Submit</button>
+						<button class="pn-btn pn-btn-sm pn-btn-primary ork-btn-success" id="pn-quiz-report-submit">Submit</button>
 						<button class="pn-btn pn-btn-sm pn-btn-ghost" id="pn-quiz-report-cancel">Cancel</button>
 					</div>
 					<!-- Outside the form: a successful submit hides the form. -->
@@ -6872,7 +6602,7 @@ function pnOpenTestChooser() {
 				<div class="pn-quiz-nav">
 					<span></span>
 					<button class="pn-btn pn-btn-primary" id="pn-quiz-next" style="display:none"><i class="fas fa-chevron-right"></i> Next</button>
-					<button class="pn-btn pn-btn-primary" id="pn-quiz-submit" style="display:none"><i class="fas fa-check"></i> Submit Test</button>
+					<button class="pn-btn pn-btn-primary ork-btn-success" id="pn-quiz-submit" style="display:none"><i class="fas fa-check"></i> Submit Test</button>
 				</div>
 			</div>
 
@@ -6981,7 +6711,7 @@ function pnOpenTestChooser() {
 		isChecking     = false;
 		quizInProgress = false;
 
-		modalTitle.innerHTML = '<i class="fas fa-clipboard-check" style="margin-right:8px;color:#2c5282"></i>' + label;
+		modalTitle.innerHTML = '<i class="fas fa-clipboard-check" style="margin-right:8px;color:var(--ork-blue-primary)"></i>' + label;
 		window.PnQtModal.open(overlay, modalTitle);
 		// Also covers Retake, which re-enters openModal with the overlay already open
 		// after hiding the button that held focus.
@@ -7574,7 +7304,7 @@ function pnOpenTestChooser() {
 			}
 			var html = '';
 			attempt.Questions.forEach(function(q, i) {
-				var archived = (q.Archived ? ' <span style="font-size:0.66rem;font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:#92400e;background:#fef3c7;padding:1px 6px;border-radius:4px;margin-left:4px;white-space:nowrap;">Archived</span>' : '') + (q.NotInLiveSet ? ' <span style="font-size:0.64rem;font-weight:600;text-transform:uppercase;letter-spacing:.03em;color:#64748b;background:#f1f5f9;border:1px solid #e2e8f0;padding:0 6px;border-radius:4px;margin-left:4px;white-space:nowrap;">Not in current test</span>' : '');
+				var archived = (q.Archived ? ' <span style="font-size:var(--ork-font-size-xs);font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:var(--ork-badge-gold-text);background:var(--ork-badge-gold-bg);padding:1px 6px;border-radius:var(--ork-radius-sm);margin-left:4px;white-space:nowrap;">Archived</span>' : '') + (q.NotInLiveSet ? ' <span style="font-size:var(--ork-font-size-2xs);font-weight:600;text-transform:uppercase;letter-spacing:.03em;color:var(--ork-text-muted);background:var(--ork-bg-secondary);border:1px solid var(--ork-divider);padding:0 6px;border-radius:var(--ork-radius-sm);margin-left:4px;white-space:nowrap;">Not in current test</span>' : '');
 				html += '<div class="pn-qt-rev-q ' + (q.Correct ? 'ok' : 'bad') + '">';
 				html += '<div class="pn-qt-rev-qh">' + (q.Correct ? '✓' : '✗') + ' ' + (i + 1) + '. ' + esc(q.QuestionText) + archived + '</div>';
 				(q.Options || []).forEach(function(o) {
@@ -7677,12 +7407,12 @@ function pnOpenTestChooser() {
 <div class="pn-overlay" id="pn-award-revoke-overlay">
 	<div class="pn-modal-box" style="width:420px;max-width:calc(100vw - 40px);">
 		<div class="pn-modal-header">
-			<h3 class="pn-modal-title"><i class="fas fa-ban" style="margin-right:8px;color:#b7791f"></i>Revoke Award</h3>
+			<h3 class="pn-modal-title"><i class="fas fa-ban" style="margin-right:8px;color:var(--ork-status-warning)"></i>Revoke Award</h3>
 			<button class="pn-modal-close-btn" id="pn-revoke-award-close-btn" aria-label="Close">&times;</button>
 		</div>
 		<div class="pn-modal-body">
-			<div style="background:#fff5f5;border:1px solid #fc8181;color:#9b2c2c;border-radius:6px;padding:10px 12px;margin-bottom:14px;font-size:12px;line-height:1.5;">
-				<i class="fas fa-exclamation-triangle" style="margin-right:6px;color:#e53e3e"></i>
+			<div style="background:var(--ork-bg-danger-soft);border:1px solid var(--ork-alert-danger-border);color:var(--ork-badge-red-text);border-radius:var(--ork-radius-md);padding:10px 12px;margin-bottom:14px;font-size:var(--ork-font-size-sm);line-height:1.5;">
+				<i class="fas fa-exclamation-triangle" style="margin-right:6px;color:var(--ork-status-danger)"></i>
 				<strong>Revoke Award</strong> is designed for situations where an award is being intentionally stripped from a player, not for deleting erroneous awards. Use the delete (<i class="fas fa-trash"></i>) function for that purpose.
 			</div>
 			<div id="pn-revoke-award-feedback" style="display:none"></div>
@@ -7742,17 +7472,17 @@ function pnOpenTestChooser() {
 <div class="pn-overlay" id="pn-clearnotes-overlay">
 	<div class="pn-modal-box" style="width:440px;max-width:calc(100vw - 40px);">
 		<div class="pn-modal-header">
-			<h3 class="pn-modal-title"><i class="fas fa-exclamation-triangle" style="margin-right:8px;color:#c05621"></i>Close Out Notes Tab</h3>
+			<h3 class="pn-modal-title"><i class="fas fa-exclamation-triangle" style="margin-right:8px;color:var(--ork-text-warn)"></i>Close Out Notes Tab</h3>
 			<button class="pn-modal-close-btn" id="pn-clearnotes-close-btn" aria-label="Close">&times;</button>
 		</div>
 		<div class="pn-modal-body">
 			<div id="pn-clearnotes-feedback" style="display:none"></div>
-			<p style="margin:0 0 12px;font-size:14px;color:var(--ork-text)">This will permanently delete all notes on your profile and remove the Notes tab. This cannot be undone.</p>
-			<p style="margin:0;font-size:13px;color:var(--ork-text-muted)">Make sure you have reconciled any relevant information with your Monarch or Prime Minister before continuing.</p>
+			<p style="margin:0 0 12px;font-size:var(--ork-font-size-md);color:var(--ork-text)">This will permanently delete all notes on your profile and remove the Notes tab. This cannot be undone.</p>
+			<p style="margin:0;font-size:var(--ork-font-size-base);color:var(--ork-text-muted)">Make sure you have reconciled any relevant information with your Monarch or Prime Minister before continuing.</p>
 		</div>
 		<div class="pn-modal-footer">
 			<button class="pn-btn pn-btn-secondary" id="pn-clearnotes-cancel">Cancel</button>
-			<button class="pn-btn" id="pn-clearnotes-confirm" style="background:#c05621;color:#fff"><i class="fas fa-trash"></i> Delete All Notes</button>
+			<button class="pn-btn ork-btn-danger" id="pn-clearnotes-confirm"><i class="fas fa-trash"></i> Delete All Notes</button>
 		</div>
 	</div>
 </div>
@@ -7765,7 +7495,7 @@ function pnOpenTestChooser() {
 <div class="pn-overlay" id="pn-player-att-overlay">
 	<div class="pn-modal-box" style="width:440px;max-width:calc(100vw - 40px);">
 		<div class="pn-modal-header">
-			<h3 class="pn-modal-title"><i class="fas fa-plus-circle" style="margin-right:8px;color:#276749"></i>Add Attendance</h3>
+			<h3 class="pn-modal-title"><i class="fas fa-plus-circle" style="margin-right:8px;color:var(--ork-status-success)"></i>Add Attendance</h3>
 			<button class="pn-modal-close-btn" id="pn-player-att-close" aria-label="Close">&times;</button>
 		</div>
 		<div class="pn-modal-body">
@@ -7784,7 +7514,7 @@ function pnOpenTestChooser() {
 				<div class="pn-acct-field" style="flex:1">
 					<label>Date</label>
 					<input type="date" id="pn-player-att-date" style="width:100%">
-				<div id="pn-player-att-date-warn" style="display:none;color:#c05621;font-size:12px;margin-top:4px"><i class="fas fa-exclamation-triangle"></i> Player already has attendance record on this date.</div>
+				<div id="pn-player-att-date-warn" style="display:none;color:var(--ork-text-warn);font-size:var(--ork-font-size-sm);margin-top:4px"><i class="fas fa-exclamation-triangle"></i> Player already has attendance record on this date.</div>
 				</div>
 				<div class="pn-acct-field" style="flex:0 0 90px">
 					<label>Credits</label>
@@ -7839,7 +7569,7 @@ function pnOpenTestChooser() {
 		</div>
 		<div class="pn-modal-footer">
 			<button class="pn-btn pn-btn-secondary" id="pn-att-edit-cancel">Cancel</button>
-			<button class="pn-btn pn-btn-primary" id="pn-att-edit-submit"><i class="fas fa-save"></i> Save</button>
+			<button class="pn-btn pn-btn-primary ork-btn-success" id="pn-att-edit-submit"><i class="fas fa-save"></i> Save</button>
 		</div>
 	</div>
 </div>
@@ -7880,16 +7610,16 @@ function pnOpenTestChooser() {
 <?php if ($canMovePlayer): ?>
 <style>
 .pn-mp-toggle { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:14px; }
-.pn-mp-toggle-btn { flex:1 1 auto; min-width:130px; padding:7px 10px; border:1px solid #cbd5e0; border-radius:var(--ork-radius-md); font-size:var(--ork-font-size-sm); font-weight:var(--ork-font-weight-semibold); cursor:pointer; background:#fff; color:var(--ork-text-body); white-space:nowrap; }
-.pn-mp-toggle-btn:hover { border-color:#a0aec0; }
-.pn-mp-toggle-btn.pn-mp-active { background:#2b6cb0; color:#fff; border-color:#2b6cb0; box-shadow:0 1px 3px rgba(0,0,0,0.15); }
+.pn-mp-toggle-btn { flex:1 1 auto; min-width:130px; padding:7px 10px; border:1px solid var(--ork-border-dark); border-radius:var(--ork-radius-md); font-size:var(--ork-font-size-sm); font-weight:var(--ork-font-weight-semibold); cursor:pointer; background:var(--ork-card-bg); color:var(--ork-text-body); white-space:nowrap; }
+.pn-mp-toggle-btn:hover { border-color:var(--ork-border-strong); }
+.pn-mp-toggle-btn.pn-mp-active { background:var(--ork-btn-primary-bg); color:var(--ork-text-on-accent); border-color:var(--ork-accent); box-shadow:var(--ork-shadow-raised); }
 .pn-mp-cascade { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:6px; }
 .pn-mp-cascade-sel { flex:1 1 140px; min-width:0; font-size:var(--ork-font-size-sm); padding:6px 8px; border:1px solid var(--ork-input-border); border-radius:var(--ork-radius-md); background:var(--ork-input-bg); color:var(--ork-text-body); }
 .pn-mp-cascade-sel:focus { background:var(--ork-card-bg); }
 .pn-mp-cascade-sel:disabled { background:var(--ork-surface-hover); color:var(--ork-text-muted); cursor:not-allowed; }
 #pn-moveplayer-overlay .pn-modal-body { overflow:visible; }
 #pn-moveplayer-overlay .pn-acct-field { position:relative; }
-.pn-mp-player-locked { background:var(--ork-bg-inset); border:1px solid var(--ork-border); border-radius:4px; padding:8px 12px; color:var(--ork-text-body); font-size:0.95rem; }
+.pn-mp-player-locked { background:var(--ork-bg-inset); border:1px solid var(--ork-border); border-radius:var(--ork-radius-sm); padding:8px 12px; color:var(--ork-text-body); font-size:var(--ork-font-size-lg); }
 </style>
 <div class="pn-overlay" id="pn-moveplayer-overlay">
 	<div class="pn-modal-box" style="width:500px;max-width:calc(100vw - 40px);">
@@ -7936,7 +7666,7 @@ function pnOpenTestChooser() {
 <div class="pn-overlay" id="pn-revoke-all-overlay">
 	<div class="pn-modal-box" style="width:420px;max-width:calc(100vw - 40px);">
 		<div class="pn-modal-header">
-			<h3 class="pn-modal-title"><i class="fas fa-ban" style="margin-right:8px;color:#c53030"></i>Revoke All Awards</h3>
+			<h3 class="pn-modal-title"><i class="fas fa-ban" style="margin-right:8px;color:var(--ork-status-danger)"></i>Revoke All Awards</h3>
 			<button class="pn-modal-close-btn" id="pn-revoke-all-close-btn" aria-label="Close">&times;</button>
 		</div>
 		<div class="pn-modal-body">
@@ -7981,11 +7711,11 @@ function pnOpenTestChooser() {
 				</thead>
 				<tbody id="pn-reconcile-tbody"></tbody>
 			</table>
-			<p style="font-size:11px;color:#a0aec0;padding:8px 16px;margin:0">Adjustment adds or subtracts from attendance-based credits.</p>
+			<p style="font-size:var(--ork-font-size-xs);color:var(--ork-text-muted);padding:8px 16px;margin:0">Adjustment adds or subtracts from attendance-based credits.</p>
 		</div>
 		<div class="pn-modal-footer">
 			<button class="pn-btn pn-btn-secondary" id="pn-reconcile-cancel">Cancel</button>
-			<button class="pn-btn pn-btn-primary" id="pn-reconcile-save"><i class="fas fa-save"></i> Save</button>
+			<button class="pn-btn pn-btn-primary ork-btn-success" id="pn-reconcile-save"><i class="fas fa-save"></i> Save</button>
 		</div>
 	</div>
 </div>
@@ -8000,8 +7730,8 @@ function pnOpenTestChooser() {
 			<h3 class="pn-modal-title"><i class="fas fa-shield-alt pn-modal-title-icon"></i>Create Company or Household</h3>
 			<button class="pn-modal-close-btn" id="pn-unit-create-close-btn" aria-label="Close" onclick="pnCloseUnitCreateModal()">&times;</button>
 		</div>
-		<div style="background:var(--ork-bg-secondary,#ebf8ff);border-bottom:1px solid var(--ork-divider,#bee3f8);padding:10px 16px;display:flex;align-items:flex-start;gap:8px;font-size:12px;color:var(--ork-text-secondary,#2c5282);line-height:1.5;">
-			<i class="fas fa-info-circle" style="margin-top:2px;flex-shrink:0;color:#3182ce;"></i>
+		<div style="background:var(--ork-bg-secondary);border-bottom:1px solid var(--ork-divider);padding:10px 16px;display:flex;align-items:flex-start;gap:8px;font-size:var(--ork-font-size-sm);color:var(--ork-text-secondary);line-height:1.5;">
+			<i class="fas fa-info-circle" style="margin-top:2px;flex-shrink:0;color:var(--ork-blue-link);"></i>
 			<span>This creates a <strong>brand new</strong> Company or Household with you as the manager. To join an existing unit, ask its manager to add you.</span>
 		</div>
 		<form method="post" action="<?= UIR ?>Unit/create/<?= (int)$Player['MundaneId'] ?>" id="pn-unit-create-form">
@@ -8019,7 +7749,7 @@ function pnOpenTestChooser() {
 					</select>
 				</div>
 				<div class="pn-acct-field">
-					<label>Website URL <span style="font-weight:400;color:#a0aec0;">(optional)</span></label>
+					<label>Website URL <span style="font-weight:400;color:var(--ork-text-muted);">(optional)</span></label>
 					<input type="url" name="Url" placeholder="https://…">
 				</div>
 			</div>
@@ -8038,10 +7768,10 @@ function pnOpenTestChooser() {
 			<h3 class="pn-modal-title"><i class="fas fa-shield-alt pn-modal-title-icon"></i>Confirm Creation</h3>
 		</div>
 		<div class="pn-modal-body" style="padding:20px;">
-			<p style="margin:0 0 8px;font-size:14px;color:var(--ork-text,#2d3748);">
+			<p style="margin:0 0 8px;font-size:var(--ork-font-size-md);color:var(--ork-text);">
 				You are about to create a new <strong id="pn-unit-confirm-type"></strong> named <strong id="pn-unit-confirm-name"></strong>.
 			</p>
-			<p style="margin:0;font-size:13px;color:var(--ork-text-muted,#718096);">
+			<p style="margin:0;font-size:var(--ork-font-size-base);color:var(--ork-text-muted);">
 				You will become its manager. Other players must be added by a manager — they cannot join on their own.
 			</p>
 		</div>
@@ -8343,7 +8073,7 @@ $(function() {
 					return c && ((parseInt(c.Credits||0) + parseInt(c.Reconciled||0)) > 0);
 				});
 				if (!maClasses.length) { cpBody.innerHTML = ''; return; }
-				var maHtml = '<div class="pna-card"><div class="pna-card-title"><i class="fas fa-shield-alt"></i> Class Progress <a class="pna-card-more" href="#" onclick="pnActivateTab(\'classes\');return false;">All &rarr;</a></div><div style="font-size:11px;color:#a0aec0;margin-bottom:6px;">Your recent classes&hellip;</div>';
+				var maHtml = '<div class="pna-card"><div class="pna-card-title"><i class="fas fa-shield-alt"></i> Class Progress <a class="pna-card-more" href="#" onclick="pnActivateTab(\'classes\');return false;">All &rarr;</a></div><div style="font-size:var(--ork-font-size-xs);color:var(--ork-text-muted);margin-bottom:6px;">Your recent classes&hellip;</div>';
 				var levelThresholds = PnConfig.classLevelThresholds || [];
 				var thresholds = [0].concat(levelThresholds);
 				var maxCredits = levelThresholds.length ? levelThresholds[levelThresholds.length - 1] : null;
@@ -8361,7 +8091,7 @@ $(function() {
 					maHtml += '<div class="pna-class-row">'
 						+ '<div class="pna-class-header">'
 						+ '<span class="pna-class-name">' + $('<div>').text(mc.ClassName||'').html() + (hasPar ? ' <span class="pna-paragon-dot" title="Paragon"><i class="fas fa-crown"></i></span>' : '') + '</span>'
-						+ '<span class="pna-class-level">L' + lvl + (isMax ? ' <i class="fas fa-star" style="color:#dd6b20" title="Max level"></i>' : '') + '</span>'
+						+ '<span class="pna-class-level">L' + lvl + (isMax ? ' <i class="fas fa-star" style="color:var(--ork-star)" title="Max level"></i>' : '') + '</span>'
 						+ '</div>'
 						+ '<div class="pna-bar-wrap"><div class="pna-bar' + (isMax?' pna-bar-max':'') + '" style="width:' + pct + '%"></div></div>'
 						+ '<div class="pna-class-credits">' + total + ' cr' + (!isMax ? ' &middot; ' + next + ' for L' + (lvl+1) : '') + '</div>'
@@ -8389,7 +8119,7 @@ $(function() {
 							+ '</div>';
 					});
 				} else {
-					raHtml += '<div style="font-size:12px;color:#718096;line-height:1.5;">No recent sign-ins. Check out the next events and park days in your <a href="' + PnConfig.kingdomUrl + '" style="color:#4299e1;">kingdom</a>.</div>';
+					raHtml += '<div style="font-size:var(--ork-font-size-sm);color:var(--ork-text-muted);line-height:1.5;">No recent sign-ins. Check out the next events and park days in your <a href="' + PnConfig.kingdomUrl + '" style="color:var(--ork-link-bright);">kingdom</a>.</div>';
 				}
 				raBody.innerHTML = raHtml + '</div>';
 			}
@@ -8404,9 +8134,9 @@ $(function() {
 		dues.forEach(function(d) {
 			var status;
 			if (d.DuesForLife == 1) status = '<span class="pn-dues-life">Lifetime</span>';
-			else if (d.Revoked) status = '<span style="color:#e53e3e">Revoked</span>';
-			else if (d.DuesUntil && new Date(d.DuesUntil) < new Date()) status = '<span style="color:#999">Expired</span>';
-			else status = '<span style="color:#38a169">Active</span>';
+			else if (d.Revoked) status = '<span style="color:var(--ork-red-danger)">Revoked</span>';
+			else if (d.DuesUntil && new Date(d.DuesUntil) < new Date()) status = '<span style="color:var(--ork-text-muted)">Expired</span>';
+			else status = '<span style="color:var(--ork-success-bright)">Active</span>';
 			var esc = function(s) { return $('<div>').text(s || '').html(); };
 			html += '<tr>'
 				+ '<td>' + esc(d.ParkName) + '</td>'
@@ -8571,7 +8301,7 @@ $(function() {
 							actionButtons += '<button class="rs-second-withdraw" data-sid="' + parseInt(s.RecommendationSecondsId) + '" data-supporter="' + attr(s.SupporterName) + '" data-rstip="' + withdrawTip + '"><i class="fas fa-times"></i></button>';
 						}
 						var secondButtons = actionButtons ? ' <span class="rs-second-actions">' + actionButtons + '</span>' : '';
-						reasonCell += '<div class="rs-second"><i class="fas fa-thumbs-up" style="color:#48bb78;font-size:10px"></i>' + supLink + notesPart + secondButtons + '</div>';
+						reasonCell += '<div class="rs-second"><i class="fas fa-thumbs-up" style="color:var(--ork-success-bright);font-size:var(--ork-font-size-2xs)"></i>' + supLink + notesPart + secondButtons + '</div>';
 					});
 					reasonCell += '</div>';
 				}
@@ -8592,10 +8322,10 @@ $(function() {
 					}
 					if (PnConfig.canManageAwards && kaid > 0) {
 						var rd = JSON.stringify({RecommendationsId: parseInt(rec.RecommendationsId, 10)||0, KingdomAwardId: kaid, Rank: parseInt(rec.Rank)||0, Reason: rec.Reason||'', AwardName: rec.AwardName||'', MonarchyOnlyLevel: parseInt(rec.MonarchyOnlyLevel, 10)||0});
-						actions += '<button class="pk-btn pk-btn-primary pn-rec-grant-btn" data-rec="' + rd.replace(/"/g, '&quot;') + '"><i class="fas fa-medal"></i> Grant</button> ';
+						actions += '<button class="pk-btn pk-btn-primary pn-rec-grant-btn ork-btn-success" data-rec="' + rd.replace(/"/g, '&quot;') + '"><i class="fas fa-medal"></i> Grant</button> ';
 					}
 					var canDel = PnConfig.canDeleteRec || rec.RecommendedById == PnConfig.loggedInUserId || mid == PnConfig.loggedInUserId;
-					if (canDel) actions += '<button class="pk-rec-dismiss-btn pn-rec-dismiss-btn" data-href="' + PnConfig.uir + 'Player/profile/' + mid + '/deleterecommendation/' + recId + '"><i class="fas fa-times"></i> Dismiss</button>';
+					if (canDel) actions += '<button class="pk-rec-dismiss-btn pn-rec-dismiss-btn ork-btn-danger-quiet" data-href="' + PnConfig.uir + 'Player/profile/' + mid + '/deleterecommendation/' + recId + '"><i class="fas fa-times"></i> Dismiss</button>';
 					html += '<td class="pk-rec-actions rs-tip-right" style="white-space:nowrap;text-align:right;width:1%">' + actions + '</td>';
 				}
 				html += '</tr>';

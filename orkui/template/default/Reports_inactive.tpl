@@ -78,8 +78,8 @@ foreach ($_roster as $_p) {
 
 	<div class="rp-table-area">
 <?php if ($_total === 0): ?>
-		<div style="padding:32px 16px;text-align:center;color:var(--rp-text-muted);font-size:14px;">
-			<i class="fas fa-user-check" style="font-size:28px;display:block;margin-bottom:10px;opacity:0.3;"></i>
+		<div style="padding:32px 16px;text-align:center;color:var(--rp-text-muted);font-size:var(--ork-font-size-md);">
+			<i class="fas fa-user-check ork-empty-icon"></i>
 			No inactive players found<?=$_scope_label ? ' in ' . htmlspecialchars($_scope_label) : ''?>.
 		</div>
 <?php else: ?>

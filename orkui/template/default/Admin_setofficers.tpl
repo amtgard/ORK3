@@ -55,22 +55,19 @@
 
 <style>
 #vacate-confirm-overlay {
-	display: none; position: fixed; inset: 0; z-index: 9999;
-	background: rgba(0,0,0,0.5); align-items: center; justify-content: center;
+	display: none; position: fixed; inset: 0; z-index: var(--z-modal);
+	background: var(--ork-scrim); align-items: center; justify-content: center;
 }
 #vacate-confirm-box {
-	background: var(--ork-card-bg); border-radius: 8px; padding: 28px 32px; max-width: 380px; width: 90%;
-	box-shadow: 0 8px 32px rgba(0,0,0,0.18);
+	background: var(--ork-card-bg); border-radius: var(--ork-radius-lg); padding: 28px 32px; max-width: 380px; width: 90%;
+	box-shadow: var(--ork-shadow-dialog);
 }
-#vacate-confirm-box h4 { margin: 0 0 10px; font-size: 17px; color: var(--ork-text); background: none; border: 0; padding: 0; text-shadow: none; }
-#vacate-confirm-box p  { margin: 0 0 20px; font-size: 14px; color: var(--ork-text-secondary); }
+#vacate-confirm-box h4 { margin: 0 0 10px; font-size: var(--ork-font-size-xl); color: var(--ork-text); background: none; border: 0; padding: 0; text-shadow: none; }
+#vacate-confirm-box p  { margin: 0 0 20px; font-size: var(--ork-font-size-md); color: var(--ork-text-secondary); }
 .vacate-confirm-actions { display: flex; gap: 10px; justify-content: flex-end; }
 .vacate-confirm-actions button {
-	padding: 7px 18px; border-radius: 5px; border: 1px solid var(--ork-input-border);
-	font-size: 14px; cursor: pointer; background: var(--ork-card-bg); color: var(--ork-text);
-}
-.vacate-confirm-actions button.vacate-ok {
-	background: #c53030; color: #fff; border-color: #c53030;
+	padding: 7px 18px; border-radius: var(--ork-radius-md); border: 1px solid transparent;
+	font-size: var(--ork-font-size-md); cursor: pointer;
 }
 </style>
 
@@ -79,7 +76,7 @@
 		<h4>Vacate Position?</h4>
 		<p>Are you sure you want to vacate the <strong id="vacate-confirm-role"></strong> position?</p>
 		<div class="vacate-confirm-actions">
-			<button onclick="document.getElementById('vacate-confirm-overlay').style.display='none'">Cancel</button>
+			<button class="ork-btn-neutral" onclick="document.getElementById('vacate-confirm-overlay').style.display='none'">Cancel</button>
 			<button class="vacate-ok" id="vacate-confirm-ok">Set Vacant</button>
 		</div>
 	</div>
@@ -127,7 +124,7 @@
 				</tr>
 	<?php 	endforeach; ?>
 				<tr>
-					<td colspan='6'><input type='submit' value='Update' /></td>
+					<td colspan='6'><input class='ork-btn ork-btn-success' type='submit' value='Update' /></td>
 				</tr>
 			</tbody>
 		</table>

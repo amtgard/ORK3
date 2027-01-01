@@ -197,22 +197,22 @@ $awardOption = static function (array $c) use ($awardLumAttr, $prefillKaId): str
 /* The shell's header is drawn to carry an .rp-context strip or a stats row beneath it
    (square bottom corners, and the stats row's 16px margin is the gap to the body). This
    page has neither, so the header closes its own corners and the body keeps the gap. */
-.sc-wrap > .rp-header             { border-radius: 8px; }
+.sc-wrap > .rp-header             { border-radius: var(--ork-radius-lg); }
 .sc-wrap > .rp-header + .rp-body  { margin-top: 16px; }
 /* The Customize-link note between the header and the body; .rp-context carries the
    surface and both themes' colours. */
-.sc-wrap > .sc-prefill-note       { margin-top: 16px; border-radius: 8px; text-align: left; }
+.sc-wrap > .sc-prefill-note       { margin-top: 16px; border-radius: var(--ork-radius-lg); text-align: left; }
 .sc-wrap > .sc-prefill-note + .rp-body { margin-top: 16px; }
 .sc-field       { margin-bottom: 11px; position: relative; }
 .sc-field:last-child { margin-bottom: 0; }
 /* .sc-field-label is the same slot for a group that has no labelable control to
    point a <label for> at — the rank pills. Identical type, different element. */
 .sc-field > label,
-.sc-field > .sc-field-label { display: block; font-size: 10px; letter-spacing: .05em; text-transform: uppercase;
+.sc-field > .sc-field-label { display: block; font-size: var(--ork-font-size-2xs); letter-spacing: .05em; text-transform: uppercase;
                   color: var(--rp-text-muted); font-weight: 700; margin-bottom: 4px; }
 .sc-row         { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
 /* The toggles are a sentence about the issuer line, so they sit with it. */
-.sc-toggles     { display: flex; gap: 14px; align-items: center; font-size: 12px; margin: -2px 0 11px; }
+.sc-toggles     { display: flex; gap: 14px; align-items: center; font-size: var(--ork-font-size-sm); margin: -2px 0 11px; }
 .sc-toggles label { display: flex; gap: 5px; align-items: center; color: var(--rp-text-body); cursor: pointer; }
 /* A grid track defaults to min-width:auto, so a control with a wide intrinsic width (a
    select showing a long option, the hand listbox's 12rem trigger) props its column open
@@ -221,34 +221,32 @@ $awardOption = static function (array $c) use ($awardLumAttr, $prefillKaId): str
 .sc-field .adm-select { width: 100%; min-width: 0; box-sizing: border-box; }
 .sc-field .sc-hand { display: block; }
 .sc-field .sc-hand-trigger { min-width: 0; }
-.sc-hint        { font-size: 11px; line-height: 1.45; color: var(--rp-text-muted); margin: 4px 0 0; text-align: left; }
+.sc-hint        { font-size: var(--ork-font-size-xs); line-height: 1.45; color: var(--rp-text-muted); margin: 4px 0 0; text-align: left; }
 .sc-sigfile-btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
 
 /* Preview — the sticky stage in the main column. */
-.sc-preview     { background: #4a4a4a; padding: 14px; border-radius: 6px; position: sticky; top: 12px; }
-.sc-stage       { background: #fff; aspect-ratio: 8.5/11; overflow: hidden; }
+.sc-preview     { background: #4a4a4a; padding: 14px; border-radius: var(--ork-radius-md); position: sticky; top: 12px; } /* color-ok: neutral mat, so the paper reads true */
+.sc-stage       { background: #fff; aspect-ratio: 8.5/11; overflow: hidden; } /* color-ok: the paper */
 .sc-stage.is-busy { opacity: .45; transition: opacity .12s; }
-.sc-err         { color: var(--ork-red-danger); font-size: 12px; margin-top: 8px; }
+.sc-err         { color: var(--ork-red-danger); font-size: var(--ork-font-size-sm); margin-top: 8px; }
 .sc-err:empty   { display: none; }
 /* A failed preview: the stage dims and a card over it says why, with Retry. */
 .sc-stage.is-stale { opacity: .35; filter: grayscale(.6); }
 .sc-stale       { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%);
                   width: min(320px, calc(100% - 40px)); box-sizing: border-box; padding: 14px 16px;
-                  background: #fff; color: #2d3748; border: 1px solid #c53030; border-radius: 6px;
-                  box-shadow: 0 8px 24px rgba(0, 0, 0, .28); text-align: center; }
+                  background: var(--ork-card-bg); color: var(--ork-text); border: 1px solid var(--ork-status-danger); border-radius: var(--ork-radius-md);
+                  box-shadow: var(--ork-shadow-float); text-align: center; }
 .sc-stale[hidden] { display: none; }
-.sc-stale-title { margin: 0 0 4px; font-weight: 700; font-size: 14px; color: #c53030; }
-.sc-stale-why   { margin: 0 0 10px; font-size: 12.5px; line-height: 1.45; }
+.sc-stale-title { margin: 0 0 4px; font-weight: 700; font-size: var(--ork-font-size-md); color: var(--ork-status-danger); }
+.sc-stale-why   { margin: 0 0 10px; font-size: var(--ork-font-size-sm); line-height: 1.45; }
 .sc-stale-why:empty { display: none; }
-.sc-stale-retry { padding: 6px 16px; border: 1px solid #2b6cb0; border-radius: 4px; background: #2b6cb0;
-                  color: #fff; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
-.sc-stale-retry:hover, .sc-stale-retry:focus-visible { background: #2c5282; }
+.sc-stale-retry { padding: 6px 16px; border: 1px solid var(--ork-report-fill); border-radius: var(--ork-radius-sm); font: inherit; font-size: var(--ork-font-size-base); font-weight: 600; cursor: pointer; }
 /* The autocomplete's empty / unavailable row: not a choice, so not a .kn-ac-item. */
-.sc-ac-empty    { padding: 8px 12px; font-size: 12.5px; color: #718096; cursor: default; }
+.sc-ac-empty    { padding: 8px 12px; font-size: var(--ork-font-size-sm); color: var(--ork-text-muted); cursor: default; }
 
 /* Rank pills. The pill itself is the shared .sc-rank-pill scheme in revised.css —
    identical to the grant and recommend surfaces. Only the legend is local. */
-.sc-rank-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 10.5px;
+.sc-rank-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: var(--ork-font-size-xs);
                   color: var(--rp-text-muted); margin-top: 7px; }
 /* An author `display: flex` outranks the UA sheet's `[hidden] { display: none }`,
    so the legend needs to say so itself or it shows with no recipient chosen. */
@@ -260,13 +258,11 @@ $awardOption = static function (array $c) use ($awardLumAttr, $prefillKaId): str
 .sc-rank-legend i.sc-key { width: 13px; height: 13px; border-radius: 50%; flex: 0 0 auto;
                   display: inline-flex; align-items: center; justify-content: center;
                   font-style: normal; font-size: 8px; line-height: 1; font-weight: 700; }
-.sc-key-held    { background: linear-gradient(135deg, #a7ecbd, #7fd99e); border: 1px solid #48bb78;
-                  color: #1c4532; }
-.sc-key-fwd     { background: linear-gradient(135deg, #9fd6f7, #6cb8ef); border: 1px solid #3182ce;
-                  color: #15314f; }
+.sc-key-held    { background: var(--ork-rank-held); border: 1px solid var(--ork-success-bright); color: var(--ork-text-strong); }
+.sc-key-fwd     { background: var(--ork-rank-next); border: 1px solid var(--ork-link); color: var(--ork-text-strong); }
 
 /* Border-colour pair swatch. */
-.sc-swatch      { display: inline-flex; width: 30px; height: 10px; border-radius: 2px; overflow: hidden;
+.sc-swatch      { display: inline-flex; width: 30px; height: 10px; border-radius: var(--ork-radius-xs); overflow: hidden;
                   vertical-align: -1px; margin-left: 6px; border: 1px solid var(--rp-border-mid); }
 .sc-swatch i    { flex: 1 1 50%; }
 /* An author `display` outranks the UA sheet's `[hidden] { display: none }`, exactly
@@ -276,7 +272,7 @@ $awardOption = static function (array $c) use ($awardLumAttr, $prefillKaId): str
 
 /* text-align is not cosmetic here: orkui.css carries a global `p { text-align:
    justify }`, and justified 11px prose in a narrow column stretches to gaps. */
-.sc-note        { font-size: 11px; line-height: 1.45; color: var(--rp-text-muted);
+.sc-note        { font-size: var(--ork-font-size-xs); line-height: 1.45; color: var(--rp-text-muted);
                   margin: 10px 0 0; text-align: left; }
 .sc-note:empty  { display: none; }
 .sc-field.is-inert        { opacity: .55; }
@@ -288,14 +284,14 @@ $awardOption = static function (array $c) use ($awardLumAttr, $prefillKaId): str
 /* Customize Design. The heraldry bar is a segmented row that wraps rather than
    squeezing: three equal buttons, each at least wide enough for "Persona". */
 .sc-seg         { display: flex; flex-wrap: wrap; gap: 4px; }
-.sc-seg-btn     { flex: 1 1 0; min-width: 72px; min-height: 32px; padding: 5px 8px; font: inherit; font-size: 12px;
+.sc-seg-btn     { flex: 1 1 0; min-width: 72px; min-height: 32px; padding: 5px 8px; font: inherit; font-size: var(--ork-font-size-sm);
                   font-weight: 600; line-height: 1.2; color: var(--rp-text-body);
                   background: var(--ork-input-bg); border: 1.5px solid var(--ork-input-border);
-                  border-radius: 6px; cursor: pointer; }
+                  border-radius: var(--ork-radius-md); cursor: pointer; }
 .sc-seg-btn:hover:not([aria-pressed="true"]):not([aria-disabled="true"]) {
                   background: var(--rp-bg-light); border-color: var(--rp-border-strong); }
 .sc-seg-btn:focus-visible { outline: 2px solid var(--rp-accent); outline-offset: 1px; }
-.sc-seg-btn[aria-pressed="true"] { background: var(--rp-accent); border-color: var(--rp-accent); color: #fff; }
+.sc-seg-btn[aria-pressed="true"] { background: var(--rp-accent); border-color: var(--rp-accent); color: var(--ork-text-on-accent); }
 /* aria-disabled, not [disabled] — see the template note: the tip must still hover.
    Muted by colour, NOT opacity: opacity would fade the ::after tip bubble with it.
    Pressed-and-disabled is the scope default with no arms on file (nothing draws,
@@ -319,8 +315,8 @@ $awardOption = static function (array $c) use ($awardLumAttr, $prefillKaId): str
    above are the compact ones. 44px still applies where the pointer is a finger. */
 #sc-design .sc-field   { margin-bottom: 12px; }
 #sc-design .sc-field:last-child { margin-bottom: 0; }
-#sc-design .sc-opt--after-seg { margin-top: 8px; }
-#sc-design .sc-opt-info { font-size: 12px; color: var(--rp-text-hint); cursor: help; }
+#sc-design .sc-opt--after-seg { margin-top: 8px; position: relative; }
+#sc-design .sc-opt-info { font-size: var(--ork-font-size-sm); color: var(--rp-text-hint); cursor: help; }
 /* The info icons sit mid-row, where a 220px bubble anchored to the icon runs off one
    side of the card or the other. So the icon is NOT the bubble's containing block: it is
    made static, and the tip spans its whole row instead (the Draw In row is a positioned
@@ -328,23 +324,20 @@ $awardOption = static function (array $c) use ($awardLumAttr, $prefillKaId): str
    font-family, which is Font Awesome's, so the text face is restated or it falls back to
    a serif. Shown on keyboard focus too. */
 #sc-design .sc-opt-info[data-tip] { position: static !important; }
-#sc-design .sc-opt--after-seg { position: relative; }
 #sc-design .sc-opt-info[data-tip]:hover::after,
 #sc-design .sc-opt-info[data-tip]:focus-visible::after {
                   content: attr(data-tip); position: absolute; bottom: calc(100% + 4px);
                   left: 0 !important; right: 0 !important; transform: none !important;
                   width: auto; max-width: none !important; min-width: 0 !important;
                   white-space: normal !important; text-align: left;
-                  font: 400 11px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
-                  padding: 6px 10px; border-radius: 4px; background: #1a202c; color: #fff;
-                  pointer-events: none; z-index: var(--z-tooltip); box-shadow: 0 2px 8px rgba(0,0,0,0.18); }
-html[data-theme="dark"] #sc-design .sc-opt-info[data-tip]:hover::after,
-html[data-theme="dark"] #sc-design .sc-opt-info[data-tip]:focus-visible::after { background: #f7fafc; color: #1a202c; }
+                  font: 400 var(--ork-font-size-xs)/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+                  padding: 6px 10px; border-radius: var(--ork-radius-sm); background: var(--ork-tip-bg); color: var(--ork-tip-text);
+                  pointer-events: none; z-index: var(--z-tooltip); box-shadow: var(--ork-shadow-tooltip); }
 #sc-design .sc-opt-info:focus-visible { outline: 2px solid var(--rp-accent); outline-offset: 2px; border-radius: 50%; }
 /* A checkbox with its choice beside it on the same line (Draw In: Heater | Circle). */
 #sc-design .sc-inline-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; }
 #sc-design .sc-seg--mini { flex: 0 0 auto; flex-wrap: nowrap; gap: 3px; }
-#sc-design .sc-seg--mini .sc-seg-btn { flex: 0 0 auto; min-width: 0; min-height: 26px; padding: 3px 9px; font-size: 11.5px; }
+#sc-design .sc-seg--mini .sc-seg-btn { flex: 0 0 auto; min-width: 0; min-height: 26px; padding: 3px 9px; font-size: var(--ork-font-size-xs); }
 #sc-design .sc-seg[hidden] { display: none; }
 @media (pointer: coarse) {
     #sc-design .sc-seg-btn,
@@ -357,7 +350,7 @@ html[data-theme="dark"] #sc-design .sc-opt-info[data-tip]:focus-visible::after {
 /* The three checkboxes. A direct-child <label> of .sc-field is the 10px uppercase
    field caption above; these are sentences, so they restate the type. */
 .sc-field > label.sc-opt,
-.sc-opt         { display: flex; gap: 7px; align-items: center; min-height: 22px; font-size: 13px; font-weight: 600;
+.sc-opt         { display: flex; gap: 7px; align-items: center; min-height: 22px; font-size: var(--ork-font-size-base); font-weight: 600;
                   letter-spacing: normal; text-transform: none; color: var(--rp-text-body);
                   margin: 0; cursor: pointer; }
 .sc-design-sub .sc-opt { margin-top: 10px; font-weight: 500; }
@@ -366,33 +359,21 @@ html[data-theme="dark"] #sc-design .sc-opt-info[data-tip]:focus-visible::after {
 .sc-opt[hidden], .sc-field > label.sc-opt[hidden], .sc-design-sub[hidden] { display: none; }
 /* The incompatible state: the same words, muted, with the reason on hover. */
 .sc-opt-na      { display: inline-flex; color: var(--rp-text-hint); cursor: help; font-weight: 600; }
-.sc-opt-na i    { font-size: 12px; }
-.sc-opt-na:focus-visible { outline: 2px solid var(--rp-accent); outline-offset: 2px; border-radius: 3px; }
+.sc-opt-na i    { font-size: var(--ork-font-size-sm); }
+.sc-opt-na:focus-visible { outline: 2px solid var(--rp-accent); outline-offset: 2px; border-radius: var(--ork-radius-xs); }
 .sc-design-sub  { margin: 8px 0 0 22px; }
 .sc-design-sub > .sc-field { margin-bottom: 0; }
 
 /* A colour control: the native swatch picker beside the hex box it stays in step with. */
 .sc-color-pair  { display: flex; gap: 6px; align-items: center; min-width: 0; }
 .sc-color-pair input[type=color] { flex: 0 0 34px; width: 34px; height: 32px; padding: 2px;
-                  border: 1.5px solid var(--ork-input-border); border-radius: 6px;
+                  border: 1.5px solid var(--ork-input-border); border-radius: var(--ork-radius-md);
                   background: var(--ork-input-bg); cursor: pointer; }
 .sc-color-pair .sc-hex { flex: 1 1 auto; min-width: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
                   text-transform: uppercase; }
 .sc-hex[aria-invalid="true"] { border-color: var(--ork-red-danger); }
-.sc-hex-err     { color: #c53030; }
-html[data-theme="dark"] .sc-seg-btn[aria-pressed="true"] { background: #4c51bf; border-color: #818cf8; color: #fff; }
-html[data-theme="dark"] .sc-hex-err { color: #feb2b2; }
-html[data-theme="dark"] .sc-hex[aria-invalid="true"] { border-color: #fc8181; }
-html[data-theme="dark"] .sc-err { color: #fc8181; }
-html[data-theme="dark"] .sc-stale { background: #1a202c; color: #e2e8f0; border-color: #fc8181; box-shadow: 0 8px 24px rgba(0, 0, 0, .6); }
-html[data-theme="dark"] .sc-stale-title { color: #fc8181; }
-html[data-theme="dark"] .sc-stale-retry { background: #4c51bf; border-color: #818cf8; }
-html[data-theme="dark"] .sc-stale-retry:hover,
-html[data-theme="dark"] .sc-stale-retry:focus-visible { background: #434190; }
-html[data-theme="dark"] .sc-ac-empty { color: #a0aec0; }
-
-html[data-theme="dark"] .sc-key-held  { background: linear-gradient(135deg, #2f6b4f, #1d4733); color: #c6f6d5; }
-html[data-theme="dark"] .sc-key-fwd   { background: linear-gradient(135deg, #345083, #23375a); color: #bee3f8; }
+.sc-hex-err     { color: var(--ork-status-danger); }
+html[data-theme="dark"] .sc-seg-btn[aria-pressed="true"] { background: var(--ork-report-fill); border-color: var(--ork-report-accent); }
 
 /* Below the two-column break the sidebar is full width, so the preview stops
    being sticky (it would pin a full-height page) and the paired rows unstack

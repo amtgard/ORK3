@@ -45,7 +45,7 @@ function cpTrend(int $cur, ?int $prev): string {
 			<h1 class="cp-hero-title">ORK Administration</h1>
 			<div class="cp-hero-sub">System control panel &mdash; global operations &amp; reporting</div>
 			<div class="cp-hero-badges">
-				<span class="cp-hero-badge"><i class="fas fa-circle" style="font-size:7px;color:#68d391"></i> System Online</span>
+				<span class="cp-hero-badge"><i class="fas fa-circle" style="font-size:7px;color:#68d391"></i><?php /* color-ok: online light on the dark banner */ ?> System Online</span>
 				<span class="cp-hero-badge"><i class="fas fa-database"></i> ORK v3</span>
 				<a class="cp-hero-badge" href="https://github.com/amtgard/ORK3" target="_blank" style="text-decoration:none">
 					<i class="fab fa-github"></i> Source
@@ -290,7 +290,7 @@ function _cp_trend($cur, $prev, $fmt = 'number') {
 					?>
 					<tr data-name="<?= htmlspecialchars(strtolower($row['KingdomName'])) ?>" data-kingdom-id="<?= (int)$row['KingdomId'] ?>" <?= $isPrinz ? 'data-parent-id="' . (int)$row['ParentKingdomId'] . '"' : '' ?>>
 						<td>
-							<a href="<?= UIR ?>Kingdom/profile/<?= (int)$row['KingdomId'] ?>" style="color:#3182ce;text-decoration:none;font-weight:<?= $isPrinz ? '400' : '600' ?>">
+							<a href="<?= UIR ?>Kingdom/profile/<?= (int)$row['KingdomId'] ?>" style="color:var(--ork-blue-link);text-decoration:none;font-weight:<?= $isPrinz ? '400' : '600' ?>">
 								<?= $isPrinz ? '&ensp;↳ ' : '' ?><?= htmlspecialchars($row['KingdomName']) ?>
 							</a>
 							<?php if ($isPrinz): ?><span class="cp-kd-principality">Principality</span><?php endif; ?>
@@ -357,93 +357,79 @@ function _cp_trend($cur, $prev, $fmt = 'number') {
 <style>
 /* Shared modal overlay */
 .cp-overlay {
-	display: none; position: fixed; inset: 0; z-index: 2000;
-	background: rgba(0,0,0,0.5); align-items: center; justify-content: center;
+	display: none; position: fixed; inset: 0; z-index: var(--z-modal);
+	background: var(--ork-scrim); align-items: center; justify-content: center;
 }
 .cp-overlay.cp-open { display: flex; }
 .cp-modal-box {
-	background: var(--ork-card-bg); border-radius: 10px; width: 520px; max-width: calc(100vw - 32px);
+	background: var(--ork-card-bg); border-radius: var(--ork-radius-xl); width: 520px; max-width: calc(100vw - 32px);
 	max-height: calc(100vh - 48px); max-height: calc(100dvh - 48px); display: flex; flex-direction: column;
-	box-shadow: 0 8px 32px rgba(0,0,0,0.22); overflow: visible;
+	box-shadow: var(--ork-shadow-dialog); overflow: visible;
 }
 .cp-modal-header {
 	padding: 16px 20px; border-bottom: 1px solid var(--ork-divider);
 	display: flex; align-items: center; justify-content: space-between; flex-shrink: 0;
 }
 .cp-modal-title {
-	font-size: 16px; font-weight: 700; color: #1a202c; margin: 0;
+	font-size: var(--ork-font-size-xl); font-weight: 700; color: var(--ork-text-strong); margin: 0;
 	background: transparent; border: none; padding: 0; border-radius: 0; text-shadow: none;
 }
-.cp-modal-close { background: none; border: none; font-size: 20px; cursor: pointer; color: var(--ork-text-hint); line-height: 1; padding: 2px 6px; }
-.cp-modal-close:hover { color: #2d3748; }
+.cp-modal-close { background: none; border: none; font-size: var(--ork-font-size-3xl); cursor: pointer; color: var(--ork-text-muted); line-height: 1; padding: 2px 6px; }
+.cp-modal-close:hover { color: var(--ork-text); }
 .cp-modal-body { padding: 20px; overflow: visible; flex: 1; }
-.cp-modal-footer { padding: 14px 20px; border-top: 1px solid var(--ork-divider); display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-shrink: 0; background: var(--ork-bg-secondary); border-radius: 0 0 10px 10px; }
+.cp-modal-footer { padding: 14px 20px; border-top: 1px solid var(--ork-divider); display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-shrink: 0; background: var(--ork-bg-secondary); border-radius: 0 0 var(--ork-radius-xl) var(--ork-radius-xl); }
 /* Field rows */
 .cp-field { margin-bottom: 14px; }
-.cp-field label { display: block; font-size: 12px; font-weight: 600; color: var(--ork-text-body); margin-bottom: 5px; }
+.cp-field label { display: block; font-size: var(--ork-font-size-sm); font-weight: 600; color: var(--ork-text-body); margin-bottom: 5px; }
 .cp-field input[type=text], .cp-field input[type=email], .cp-field input[type=password], .cp-field input[type=date], .cp-field select, .cp-field textarea {
-	width: 100%; padding: 7px 10px; border: 1.5px solid var(--ork-input-border); border-radius: 6px;
-	font-size: 13px; color: #2d3748; background: var(--ork-input-bg); box-sizing: border-box;
+	width: 100%; padding: 7px 10px; border: 1.5px solid var(--ork-input-border); border-radius: var(--ork-radius-md);
+	font-size: var(--ork-font-size-base); color: var(--ork-text); background: var(--ork-input-bg); box-sizing: border-box;
 }
 .cp-field input:focus, .cp-field select:focus, .cp-field textarea:focus {
-	outline: none; border-color: #90cdf4; box-shadow: 0 0 0 3px rgba(66,153,225,0.15); background: var(--ork-card-bg);
+	outline: none; border-color: var(--ork-input-focus); box-shadow: var(--ork-shadow-focus-wide); background: var(--ork-card-bg);
 }
 .cp-field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .cp-field-ac { position: relative; }
 .cp-field-ac .kn-ac-results { position: absolute; left: 0; right: 0; z-index: 9999; }
 .cp-mp-cascade { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:6px; }
-.cp-mp-cascade-sel { flex:1 1 140px; min-width:0; font-size:12px; padding:6px 8px; border:1px solid var(--ork-input-border); border-radius:6px; background:var(--ork-input-bg); color:#4a5568; }
-html[data-theme="dark"] .cp-mp-cascade-sel { background: var(--ork-input-bg); color: var(--ork-text); border-color: var(--ork-input-border); }
+.cp-mp-cascade-sel { flex:1 1 140px; min-width:0; font-size:var(--ork-font-size-sm); padding:6px 8px; border:1px solid var(--ork-input-border); border-radius:var(--ork-radius-md); background:var(--ork-input-bg); color:var(--ork-text-secondary); }
 /* Feedback */
-.cp-feedback { padding: 10px 14px; border-radius: 6px; font-size: 13px; font-weight: 500; margin-bottom: 14px; display: none; }
-.cp-feedback-ok  { background: #c6f6d5; color: #276749; border: 1px solid #9ae6b4; }
-.cp-feedback-err { background: #fed7d7; color: #9b2c2c; border: 1px solid #feb2b2; }
+.cp-feedback { padding: 10px 14px; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-base); font-weight: 500; margin-bottom: 14px; display: none; }
+.cp-feedback-ok  { background: var(--ork-badge-green-bg); color: var(--ork-status-success); border: 1px solid var(--ork-alert-success-border); }
+.cp-feedback-err { background: var(--ork-badge-red-bg); color: var(--ork-badge-red-text); border: 1px solid var(--ork-line-danger); }
 /* Warning box */
-.cp-warning { background: #fffbeb; border: 1px solid #f6e05e; border-radius: 6px; padding: 10px 14px; font-size: 13px; color: #744210; margin-bottom: 14px; display: flex; gap: 10px; align-items: flex-start; }
+.cp-warning { background: var(--ork-alert-warning-bg); border: 1px solid var(--ork-alert-warning-border); border-radius: var(--ork-radius-md); padding: 10px 14px; font-size: var(--ork-font-size-base); color: var(--ork-alert-warning-text); margin-bottom: 14px; display: flex; gap: 10px; align-items: flex-start; }
 .cp-warning i { flex-shrink: 0; margin-top: 2px; }
 /* Radio group */
 .cp-radio-group { display: flex; gap: 16px; }
-.cp-radio-group label { display: flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; }
+.cp-radio-group label { display: flex; align-items: center; gap: 6px; font-size: var(--ork-font-size-base); cursor: pointer; }
 /* inline autocomplete dropdown (kn-ac-results already in revised.css) */
 /* =====================================================
    DARK MODE — Admin award modals (.cp-*)
    ===================================================== */
-html[data-theme="dark"] .cp-modal-box { background: var(--ork-card-bg); border-color: var(--ork-border); color: var(--ork-text); }
-html[data-theme="dark"] .cp-modal-header { border-bottom-color: var(--ork-border); }
-html[data-theme="dark"] .cp-modal-title { color: var(--ork-text); }
-html[data-theme="dark"] .cp-modal-close { color: var(--ork-text-muted); }
-html[data-theme="dark"] .cp-modal-close:hover { color: var(--ork-text); }
-html[data-theme="dark"] .cp-modal-footer { background: var(--ork-bg-secondary); border-top-color: var(--ork-border); }
-html[data-theme="dark"] .cp-field label { color: var(--ork-text-secondary); }
-html[data-theme="dark"] .cp-radio-group label { color: var(--ork-text); }
-html[data-theme="dark"] .cp-field input[type=text], html[data-theme="dark"] .cp-field input[type=email],
-html[data-theme="dark"] .cp-field input[type=password], html[data-theme="dark"] .cp-field input[type=date],
-html[data-theme="dark"] .cp-field select, html[data-theme="dark"] .cp-field textarea {
-  background: var(--ork-input-bg); border-color: var(--ork-input-border); color: var(--ork-text);
-}
-html[data-theme="dark"] .cp-feedback-ok  { background: #1c4532; color: #9ae6b4; border-color: #276749; }
-html[data-theme="dark"] .cp-feedback-err { background: #742a2a; color: #feb2b2; border-color: #9b2c2c; }
-html[data-theme="dark"] .cp-warning { background: #744210; border-color: #975a16; color: #fbd38d; }
+html[data-theme="dark"] .cp-modal-box { border-color: var(--ork-border); }
+html[data-theme="dark"] .cp-feedback-ok  { background: var(--ork-alert-success-bg); }
+html[data-theme="dark"] .cp-warning { color: var(--ork-badge-orange-text); }
 </style>
 
 <!-- ---- Create Player ---- -->
 <div class="cp-overlay" id="cp-createplayer-overlay">
 	<div class="cp-modal-box" style="width:560px">
 		<div class="cp-modal-header">
-			<h3 class="cp-modal-title"><i class="fas fa-user-plus" style="margin-right:8px;color:#276749"></i>Create Player</h3>
+			<h3 class="cp-modal-title"><i class="fas fa-user-plus" style="margin-right:8px;color:var(--ork-status-success)"></i>Create Player</h3>
 			<button class="cp-modal-close" onclick="cpCloseModal('cp-createplayer-overlay')">&times;</button>
 		</div>
 		<div class="cp-modal-body">
 			<div class="cp-feedback" id="cp-cp-feedback"></div>
 			<div class="cp-field cp-field-ac">
-				<label>Home Park <span style="color:#e53e3e">*</span></label>
+				<label>Home Park <span style="color:var(--ork-red-danger)">*</span></label>
 				<input type="text" id="cp-cp-park-name" autocomplete="off" placeholder="Search parks…">
 				<input type="hidden" id="cp-cp-park-id">
 				<div class="kn-ac-results" id="cp-cp-park-results"></div>
 			</div>
 			<div class="cp-field-row">
 				<div class="cp-field">
-					<label>Persona <span style="color:#e53e3e">*</span></label>
+					<label>Persona <span style="color:var(--ork-red-danger)">*</span></label>
 					<input type="text" id="cp-cp-persona" placeholder="In-game name">
 				</div>
 				<div class="cp-field">
@@ -463,7 +449,7 @@ html[data-theme="dark"] .cp-warning { background: #744210; border-color: #975a16
 			</div>
 			<div class="cp-field-row">
 				<div class="cp-field">
-					<label>Username <span style="color:#e53e3e">*</span></label>
+					<label>Username <span style="color:var(--ork-red-danger)">*</span></label>
 					<input type="text" id="cp-cp-username" autocomplete="new-password" placeholder="min. 4 characters">
 				</div>
 				<div class="cp-field">
@@ -500,13 +486,13 @@ html[data-theme="dark"] .cp-warning { background: #744210; border-color: #975a16
 <div class="cp-overlay" id="cp-moveplayer-overlay">
 	<div class="cp-modal-box">
 		<div class="cp-modal-header">
-			<h3 class="cp-modal-title"><i class="fas fa-exchange-alt" style="margin-right:8px;color:#2b6cb0"></i>Move Player</h3>
+			<h3 class="cp-modal-title"><i class="fas fa-exchange-alt" style="margin-right:8px;color:var(--ork-link)"></i>Move Player</h3>
 			<button class="cp-modal-close" onclick="cpCloseModal('cp-moveplayer-overlay')">&times;</button>
 		</div>
 		<div class="cp-modal-body">
 			<div class="cp-feedback" id="cp-mp-feedback"></div>
 			<div class="cp-field cp-field-ac">
-				<label>Player <span style="color:#e53e3e">*</span></label>
+				<label>Player <span style="color:var(--ork-red-danger)">*</span></label>
 				<div class="cp-mp-cascade">
 					<select class="cp-mp-cascade-sel" id="cp-mp-pfilter-kingdom" aria-label="Filter players by kingdom"><option value="">All Kingdoms</option></select>
 					<select class="cp-mp-cascade-sel" id="cp-mp-pfilter-park" aria-label="Filter players by park" style="display:none"><option value="">All Parks</option></select>
@@ -516,7 +502,7 @@ html[data-theme="dark"] .cp-warning { background: #744210; border-color: #975a16
 				<div class="kn-ac-results" id="cp-mp-player-results"></div>
 			</div>
 			<div class="cp-field cp-field-ac" style="margin-top:12px">
-				<label>New Home Park <span style="color:#e53e3e">*</span></label>
+				<label>New Home Park <span style="color:var(--ork-red-danger)">*</span></label>
 				<div class="cp-mp-cascade">
 					<select class="cp-mp-cascade-sel" id="cp-mp-dfilter-kingdom" aria-label="Destination kingdom"><option value="">Select Kingdom</option></select>
 					<select class="cp-mp-cascade-sel" id="cp-mp-dfilter-park" aria-label="Destination park" style="display:none"><option value="">Select Park</option></select>
@@ -535,7 +521,7 @@ html[data-theme="dark"] .cp-warning { background: #744210; border-color: #975a16
 <div class="cp-overlay" id="cp-mergeplayer-overlay">
 	<div class="cp-modal-box" style="width:560px">
 		<div class="cp-modal-header">
-			<h3 class="cp-modal-title"><i class="fas fa-compress-arrows-alt" style="margin-right:8px;color:#c53030"></i>Merge Players</h3>
+			<h3 class="cp-modal-title"><i class="fas fa-compress-arrows-alt" style="margin-right:8px;color:var(--ork-status-danger)"></i>Merge Players</h3>
 			<button class="cp-modal-close" onclick="cpCloseModal('cp-mergeplayer-overlay')">&times;</button>
 		</div>
 		<div class="cp-modal-body">
@@ -546,13 +532,13 @@ html[data-theme="dark"] .cp-warning { background: #744210; border-color: #975a16
 				The <em>Remove</em> player's account will be deleted. All their awards, attendance, officer history, and unit memberships transfer to the <em>Keep</em> player.</div>
 			</div>
 			<div class="cp-field cp-field-ac">
-				<label>Player to Keep <span style="color:#e53e3e">*</span></label>
+				<label>Player to Keep <span style="color:var(--ork-red-danger)">*</span></label>
 				<input type="text" id="cp-mgp-keep-name" autocomplete="off" placeholder="Search for player to keep…">
 				<input type="hidden" id="cp-mgp-keep-id">
 				<div class="kn-ac-results" id="cp-mgp-keep-results"></div>
 			</div>
 			<div class="cp-field cp-field-ac" style="margin-top:12px">
-				<label>Player to Remove &mdash; <span style="color:#c53030;font-size:12px"><i class="fas fa-skull-crossbones"></i> permanently deleted</span> <span style="color:#e53e3e">*</span></label>
+				<label>Player to Remove &mdash; <span style="color:var(--ork-status-danger);font-size:var(--ork-font-size-sm)"><i class="fas fa-skull-crossbones"></i> permanently deleted</span> <span style="color:var(--ork-red-danger)">*</span></label>
 				<input type="text" id="cp-mgp-remove-name" autocomplete="off" placeholder="Search for player to remove…">
 				<input type="hidden" id="cp-mgp-remove-id">
 				<div class="kn-ac-results" id="cp-mgp-remove-results"></div>
@@ -569,7 +555,7 @@ html[data-theme="dark"] .cp-warning { background: #744210; border-color: #975a16
 <div class="cp-overlay" id="cp-transferpark-overlay">
 	<div class="cp-modal-box">
 		<div class="cp-modal-header">
-			<h3 class="cp-modal-title"><i class="fas fa-map-signs" style="margin-right:8px;color:#2b6cb0"></i>Transfer Park</h3>
+			<h3 class="cp-modal-title"><i class="fas fa-map-signs" style="margin-right:8px;color:var(--ork-link)"></i>Transfer Park</h3>
 			<button class="cp-modal-close" id="cp-tp-close-btn">&times;</button>
 		</div>
 		<div class="cp-modal-body">
@@ -577,14 +563,14 @@ html[data-theme="dark"] .cp-warning { background: #744210; border-color: #975a16
 			<!-- Step 1: Search -->
 			<div id="cp-tp-search-panel">
 				<div class="cp-field cp-field-ac">
-					<label>Park to Transfer <span style="color:#e53e3e">*</span></label>
+					<label>Park to Transfer <span style="color:var(--ork-red-danger)">*</span></label>
 					<input type="text" id="cp-tp-park-name" autocomplete="off" placeholder="Search all parks…">
 					<input type="hidden" id="cp-tp-park-id">
 					<input type="hidden" id="cp-tp-source-kingdom">
 					<div class="kn-ac-results" id="cp-tp-park-results"></div>
 				</div>
 				<div class="cp-field cp-field-ac" style="margin-top:12px">
-					<label>Destination Kingdom <span style="color:#e53e3e">*</span></label>
+					<label>Destination Kingdom <span style="color:var(--ork-red-danger)">*</span></label>
 					<input type="text" id="cp-tp-kingdom-name" autocomplete="off" placeholder="Search kingdoms…">
 					<input type="hidden" id="cp-tp-kingdom-id">
 					<div class="kn-ac-results" id="cp-tp-kingdom-results"></div>
@@ -592,22 +578,22 @@ html[data-theme="dark"] .cp-warning { background: #744210; border-color: #975a16
 			</div>
 			<!-- Step 2: Confirm -->
 			<div id="cp-tp-confirm-panel" style="display:none">
-				<p style="font-size:14px;color:#2d3748;margin:0 0 16px">Confirm the following transfer:</p>
-				<table style="width:100%;font-size:13px;border-collapse:collapse">
+				<p style="font-size:var(--ork-font-size-md);color:var(--ork-text);margin:0 0 16px">Confirm the following transfer:</p>
+				<table style="width:100%;font-size:var(--ork-font-size-base);border-collapse:collapse">
 					<tr>
-						<td style="padding:6px 10px 6px 0;color:#718096;white-space:nowrap">Park</td>
+						<td style="padding:6px 10px 6px 0;color:var(--ork-text-muted);white-space:nowrap">Park</td>
 						<td style="padding:6px 0;font-weight:600" id="cp-tp-confirm-park"></td>
 					</tr>
 					<tr>
-						<td style="padding:6px 10px 6px 0;color:#718096;white-space:nowrap">From</td>
+						<td style="padding:6px 10px 6px 0;color:var(--ork-text-muted);white-space:nowrap">From</td>
 						<td style="padding:6px 0" id="cp-tp-confirm-from"></td>
 					</tr>
 					<tr>
-						<td style="padding:6px 10px 6px 0;color:#718096;white-space:nowrap">To</td>
+						<td style="padding:6px 10px 6px 0;color:var(--ork-text-muted);white-space:nowrap">To</td>
 						<td style="padding:6px 0;font-weight:600" id="cp-tp-confirm-to"></td>
 					</tr>
 					<tr>
-						<td style="padding:6px 10px 6px 0;color:#718096;white-space:nowrap">Abbreviation</td>
+						<td style="padding:6px 10px 6px 0;color:var(--ork-text-muted);white-space:nowrap">Abbreviation</td>
 						<td style="padding:6px 0;font-family:monospace" id="cp-tp-confirm-abbr"></td>
 					</tr>
 				</table>
@@ -616,10 +602,10 @@ html[data-theme="dark"] .cp-warning { background: #744210; border-color: #975a16
 					<div>The abbreviation <strong id="cp-tp-abbr-conflict-abbr"></strong> is already used by <strong id="cp-tp-abbr-conflict-name"></strong> in the destination kingdom. Enter a new abbreviation for this park.</div>
 				</div>
 				<div id="cp-tp-abbr-field" style="display:none;margin-top:12px">
-					<label style="display:block;font-size:12px;font-weight:600;color:var(--ork-text-secondary);margin-bottom:4px">New Abbreviation <span style="color:#e53e3e">*</span></label>
-					<input type="text" id="cp-tp-new-abbr" maxlength="3" autocomplete="off" style="width:80px;padding:6px 8px;border:1px solid var(--ork-input-border);background:var(--ork-input-bg);border-radius:4px;font-size:13px;text-transform:uppercase" placeholder="e.g. ABC">
+					<label style="display:block;font-size:var(--ork-font-size-sm);font-weight:600;color:var(--ork-text-secondary);margin-bottom:4px">New Abbreviation <span style="color:var(--ork-red-danger)">*</span></label>
+					<input type="text" id="cp-tp-new-abbr" maxlength="3" autocomplete="off" style="width:80px;padding:6px 8px;border:1px solid var(--ork-input-border);background:var(--ork-input-bg);border-radius:var(--ork-radius-sm);font-size:var(--ork-font-size-base);text-transform:uppercase" placeholder="e.g. ABC">
 				</div>
-				<p style="font-size:12px;color:#e53e3e;margin:16px 0 0">This will move all players in the park to the new kingdom.</p>
+				<p style="font-size:var(--ork-font-size-sm);color:var(--ork-red-danger);margin:16px 0 0">This will move all players in the park to the new kingdom.</p>
 			</div>
 		</div>
 		<div class="cp-modal-footer">
@@ -634,7 +620,7 @@ html[data-theme="dark"] .cp-warning { background: #744210; border-color: #975a16
 <div class="cp-overlay" id="cp-mergepark-overlay">
 	<div class="cp-modal-box" style="width:560px">
 		<div class="cp-modal-header">
-			<h3 class="cp-modal-title"><i class="fas fa-object-group" style="margin-right:8px;color:#6b46c1"></i>Migrate Park Members</h3>
+			<h3 class="cp-modal-title"><i class="fas fa-object-group" style="margin-right:8px;color:var(--ork-badge-purple-text)"></i>Migrate Park Members</h3>
 			<button class="cp-modal-close" onclick="cpCloseModal('cp-mergepark-overlay')">&times;</button>
 		</div>
 		<div class="cp-modal-body">
@@ -644,13 +630,13 @@ html[data-theme="dark"] .cp-warning { background: #744210; border-color: #975a16
 				<div>This moves <strong>all members</strong> of the source park to the destination park and deletes all officer roles and park-level permission grants for the source park. This cannot be undone.</div>
 			</div>
 			<div class="cp-field cp-field-ac">
-				<label>Source Park (will be emptied) <span style="color:#e53e3e">*</span></label>
+				<label>Source Park (will be emptied) <span style="color:var(--ork-red-danger)">*</span></label>
 				<input type="text" id="cp-mkp-from-name" autocomplete="off" placeholder="Park to move members from…">
 				<input type="hidden" id="cp-mkp-from-id">
 				<div class="kn-ac-results" id="cp-mkp-from-results"></div>
 			</div>
 			<div class="cp-field cp-field-ac" style="margin-top:12px">
-				<label>Destination Park (receives all members) <span style="color:#e53e3e">*</span></label>
+				<label>Destination Park (receives all members) <span style="color:var(--ork-red-danger)">*</span></label>
 				<input type="text" id="cp-mkp-to-name" autocomplete="off" placeholder="Park to move members to…">
 				<input type="hidden" id="cp-mkp-to-id">
 				<div class="kn-ac-results" id="cp-mkp-to-results"></div>
@@ -667,7 +653,7 @@ html[data-theme="dark"] .cp-warning { background: #744210; border-color: #975a16
 <div class="cp-overlay" id="cp-mergeunit-overlay">
 	<div class="cp-modal-box" style="width:560px">
 		<div class="cp-modal-header">
-			<h3 class="cp-modal-title"><i class="fas fa-layer-group" style="margin-right:8px;color:#6b46c1"></i>Merge Units</h3>
+			<h3 class="cp-modal-title"><i class="fas fa-layer-group" style="margin-right:8px;color:var(--ork-badge-purple-text)"></i>Merge Units</h3>
 			<button class="cp-modal-close" onclick="cpCloseModal('cp-mergeunit-overlay')">&times;</button>
 		</div>
 		<div class="cp-modal-body">
@@ -677,13 +663,13 @@ html[data-theme="dark"] .cp-warning { background: #744210; border-color: #975a16
 				<div>The source unit will be <strong>permanently deleted</strong> after all members are transferred to the destination unit.</div>
 			</div>
 			<div class="cp-field cp-field-ac">
-				<label>Unit to Merge (will be deleted) <span style="color:#e53e3e">*</span></label>
+				<label>Unit to Merge (will be deleted) <span style="color:var(--ork-red-danger)">*</span></label>
 				<input type="text" id="cp-mu-from-name" autocomplete="off" placeholder="Search units…">
 				<input type="hidden" id="cp-mu-from-id">
 				<div class="kn-ac-results" id="cp-mu-from-results"></div>
 			</div>
 			<div class="cp-field cp-field-ac" style="margin-top:12px">
-				<label>Unit to Keep (receives all members) <span style="color:#e53e3e">*</span></label>
+				<label>Unit to Keep (receives all members) <span style="color:var(--ork-red-danger)">*</span></label>
 				<input type="text" id="cp-mu-to-name" autocomplete="off" placeholder="Search units…">
 				<input type="hidden" id="cp-mu-to-id">
 				<div class="kn-ac-results" id="cp-mu-to-results"></div>
@@ -701,33 +687,33 @@ html[data-theme="dark"] .cp-warning { background: #744210; border-color: #975a16
 <div class="cp-overlay" id="cp-createkingdom-overlay">
 	<div class="cp-modal-box" style="width:560px">
 		<div class="cp-modal-header">
-			<h3 class="cp-modal-title"><i class="fas fa-crown" style="margin-right:8px;color:#2b6cb0"></i>Create Kingdom</h3>
+			<h3 class="cp-modal-title"><i class="fas fa-crown" style="margin-right:8px;color:var(--ork-link)"></i>Create Kingdom</h3>
 			<button class="cp-modal-close" onclick="cpCloseModal('cp-createkingdom-overlay')">&times;</button>
 		</div>
 		<div class="cp-modal-body" style="overflow:visible">
 			<div class="cp-feedback" id="cp-crkn-feedback"></div>
 			<div class="cp-field-row">
 				<div class="cp-field">
-					<label for="cp-crkn-name">Name <span style="color:#e53e3e">*</span></label>
+					<label for="cp-crkn-name">Name <span style="color:var(--ork-red-danger)">*</span></label>
 					<input type="text" id="cp-crkn-name" placeholder="e.g. Iron Mountains" maxlength="100" autocomplete="off">
 				</div>
 				<div class="cp-field" style="max-width:120px">
-					<label for="cp-crkn-abbr">Abbreviation <span style="color:#e53e3e">*</span></label>
+					<label for="cp-crkn-abbr">Abbreviation <span style="color:var(--ork-red-danger)">*</span></label>
 					<input type="text" id="cp-crkn-abbr" placeholder="e.g. IM" maxlength="3" autocomplete="off" style="text-transform:uppercase">
-					<div id="cp-crkn-abbr-warn" style="display:none;color:#c05621;font-size:12px;margin-top:4px"></div>
+					<div id="cp-crkn-abbr-warn" style="display:none;color:var(--ork-text-warn);font-size:var(--ork-font-size-sm);margin-top:4px"></div>
 				</div>
 			</div>
 			<div class="cp-field" style="margin-top:12px">
 				<label><input type="checkbox" id="cp-crkn-is-prinz"> &nbsp;This is a Principality</label>
 			</div>
 			<div class="cp-field cp-field-ac" id="cp-crkn-prinz-row" style="display:none;margin-top:12px">
-				<label>Parent Kingdom <span style="color:#e53e3e">*</span></label>
+				<label>Parent Kingdom <span style="color:var(--ork-red-danger)">*</span></label>
 				<input type="text" id="cp-crkn-parent-name" autocomplete="off" placeholder="Search kingdoms…">
 				<input type="hidden" id="cp-crkn-parent-id">
 				<div class="kn-ac-results" id="cp-crkn-parent-results"></div>
 			</div>
 			<details style="margin-top:16px">
-				<summary style="cursor:pointer;font-weight:600;color:#4a5568;font-size:13px">Advanced Settings</summary>
+				<summary style="cursor:pointer;font-weight:600;color:var(--ork-text-secondary);font-size:var(--ork-font-size-base)">Advanced Settings</summary>
 				<div style="margin-top:12px">
 					<div class="cp-field-row">
 						<div class="cp-field">
@@ -795,28 +781,28 @@ html[data-theme="dark"] .cp-warning { background: #744210; border-color: #975a16
 <div class="cp-overlay" id="cp-createpark-overlay">
 	<div class="cp-modal-box" style="width:480px">
 		<div class="cp-modal-header">
-			<h3 class="cp-modal-title"><i class="fas fa-tree" style="margin-right:8px;color:#276749"></i>Create Park</h3>
+			<h3 class="cp-modal-title"><i class="fas fa-tree" style="margin-right:8px;color:var(--ork-status-success)"></i>Create Park</h3>
 			<button class="cp-modal-close" onclick="cpCloseModal('cp-createpark-overlay')">&times;</button>
 		</div>
 		<div class="cp-modal-body">
 			<div class="cp-feedback" id="cp-crpk-feedback"></div>
 			<div class="cp-field cp-field-ac">
-				<label>Kingdom <span style="color:#e53e3e">*</span></label>
+				<label>Kingdom <span style="color:var(--ork-red-danger)">*</span></label>
 				<input type="text" id="cp-crpk-kingdom-name" autocomplete="off" placeholder="Search kingdoms…">
 				<input type="hidden" id="cp-crpk-kingdom-id">
 				<div class="kn-ac-results" id="cp-crpk-kingdom-results"></div>
 			</div>
 			<div class="cp-field" style="margin-top:12px">
-				<label for="cp-crpk-name">Park Name <span style="color:#e53e3e">*</span></label>
+				<label for="cp-crpk-name">Park Name <span style="color:var(--ork-red-danger)">*</span></label>
 				<input type="text" id="cp-crpk-name" placeholder="e.g. Eternal Darkness" maxlength="128" autocomplete="off">
 			</div>
 			<div class="cp-field" style="margin-top:12px">
-				<label for="cp-crpk-abbr">Abbreviation <span style="color:#e53e3e">*</span> <span style="color:#a0aec0;font-size:11px">(up to 4 alphanumeric characters)</span></label>
+				<label for="cp-crpk-abbr">Abbreviation <span style="color:var(--ork-red-danger)">*</span> <span style="color:var(--ork-text-muted);font-size:var(--ork-font-size-xs)">(up to 4 alphanumeric characters)</span></label>
 				<input type="text" id="cp-crpk-abbr" placeholder="e.g. ED" maxlength="4" autocomplete="off">
-				<div id="cp-crpk-abbr-warn" style="display:none;color:#c05621;font-size:12px;margin-top:4px"></div>
+				<div id="cp-crpk-abbr-warn" style="display:none;color:var(--ork-text-warn);font-size:var(--ork-font-size-sm);margin-top:4px"></div>
 			</div>
 			<div class="cp-field" style="margin-top:12px">
-				<label for="cp-crpk-type">Park Type <span style="color:#e53e3e">*</span></label>
+				<label for="cp-crpk-type">Park Type <span style="color:var(--ork-red-danger)">*</span></label>
 				<select id="cp-crpk-type" disabled>
 					<option value="">— select kingdom first —</option>
 				</select>
@@ -961,7 +947,7 @@ html[data-theme="dark"] .cp-warning { background: #744210; border-color: #975a16
 					label: p.name,
 					extra: p.kingdom || '',
 					html:  cpEsc(p.name)
-					     + (p.kingdom ? ' <span style="color:#a0aec0;font-size:11px">[' + cpEsc(p.kingdom) + ']</span>' : '')
+					     + (p.kingdom ? ' <span style="color:var(--ork-text-muted);font-size:var(--ork-font-size-xs)">[' + cpEsc(p.kingdom) + ']</span>' : '')
 				};
 			}));
 		}).catch(function(){cb([]);});
@@ -970,7 +956,7 @@ html[data-theme="dark"] .cp-warning { background: #744210; border-color: #975a16
 		var url = UIR + 'SearchAjax/universal&focus=kingdom&q=' + encodeURIComponent(q);
 		fetch(url).then(function(r){return r.json();}).then(function(d) {
 			cb((d.kingdoms || []).map(function(k) {
-				return { id: k.id, label: k.name, html: cpEsc(k.name) + ' <span style="color:#a0aec0;font-size:11px">(' + cpEsc(k.abbr) + ')</span>' };
+				return { id: k.id, label: k.name, html: cpEsc(k.name) + ' <span style="color:var(--ork-text-muted);font-size:var(--ork-font-size-xs)">(' + cpEsc(k.abbr) + ')</span>' };
 			}));
 		}).catch(function(){cb([]);});
 	}
@@ -978,7 +964,7 @@ html[data-theme="dark"] .cp-warning { background: #744210; border-color: #975a16
 		var url = UIR + 'SearchAjax/universal&focus=unit&q=' + encodeURIComponent(q);
 		fetch(url).then(function(r){return r.json();}).then(function(d) {
 			cb((d.units || []).map(function(u) {
-				return { id: u.id, label: u.name, html: cpEsc(u.name) + ' <span style="color:#a0aec0;font-size:11px">(' + cpEsc(u.unitType || '') + ')</span>' };
+				return { id: u.id, label: u.name, html: cpEsc(u.name) + ' <span style="color:var(--ork-text-muted);font-size:var(--ork-font-size-xs)">(' + cpEsc(u.unitType || '') + ')</span>' };
 			}));
 		}).catch(function(){cb([]);});
 	}
@@ -987,10 +973,10 @@ html[data-theme="dark"] .cp-warning { background: #744210; border-color: #975a16
 		var url = UIR + 'SearchAjax/universal&focus=player&q=' + encodeURIComponent(q) + (includeInactive ? '&inactive=1' : '') + (legendOpt ? '&include_legend=' + legendOpt : '');
 		fetch(url).then(function(r){return r.json();}).then(function(d) {
 			cb((d.players || []).map(function(p) {
-				var inactive = p.Legend ? ' <span class="legend-pill">Legend</span>' : (p.active === 0 ? ' <span style="color:#e53e3e;font-size:10px;font-weight:600">inactive</span>' : '');
+				var inactive = p.Legend ? ' <span class="legend-pill">Legend</span>' : (p.active === 0 ? ' <span style="color:var(--ork-red-danger);font-size:var(--ork-font-size-2xs);font-weight:600">inactive</span>' : '');
 				return {
 					id: p.id, label: p.name,
-					html: cpEsc(p.name) + ' <span style="color:#a0aec0;font-size:11px">(' + cpEsc(p.abbr) + ' · ' + cpEsc(p.park) + ')</span>' + inactive,
+					html: cpEsc(p.name) + ' <span style="color:var(--ork-text-muted);font-size:var(--ork-font-size-xs)">(' + cpEsc(p.abbr) + ' · ' + cpEsc(p.park) + ')</span>' + inactive,
 				};
 			}));
 		}).catch(function(){cb([]);});
@@ -1003,9 +989,9 @@ html[data-theme="dark"] .cp-warning { background: #744210; border-color: #975a16
 			+ (parkId ? '&park_id=' + parkId : '') + '&q=' + encodeURIComponent(q);
 		fetch(url).then(function(r){return r.json();}).then(function(d) {
 			cb((d || []).map(function(p) {
-				var inactive = p.Legend ? ' <span class="legend-pill">Legend</span>' : (p.Active === 0 ? ' <span style="color:#e53e3e;font-size:10px;font-weight:600">inactive</span>' : '');
+				var inactive = p.Legend ? ' <span class="legend-pill">Legend</span>' : (p.Active === 0 ? ' <span style="color:var(--ork-red-danger);font-size:var(--ork-font-size-2xs);font-weight:600">inactive</span>' : '');
 				return { id: p.MundaneId, label: p.Persona,
-					html: cpEsc(p.Persona) + ' <span style="color:#a0aec0;font-size:11px">(' + cpEsc(p.KAbbr||'') + ' · ' + cpEsc(p.ParkName||'') + ')</span>' + inactive };
+					html: cpEsc(p.Persona) + ' <span style="color:var(--ork-text-muted);font-size:var(--ork-font-size-xs)">(' + cpEsc(p.KAbbr||'') + ' · ' + cpEsc(p.ParkName||'') + ')</span>' + inactive };
 			}));
 		}).catch(function(){cb([]);});
 	}

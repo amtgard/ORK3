@@ -13,7 +13,7 @@
 <style type='text/css'>
 	.sortable-table thead th {
 		cursor: pointer;
-		background-color: #f0f0f0;
+		background-color: var(--ork-bg-tertiary);
 		user-select: none;
 		-webkit-user-select: none;
 		-moz-user-select: none;
@@ -23,14 +23,14 @@
 	}
 	
 	.sortable-table thead th:hover {
-		background-color: #e0e0e0;
+		background-color: var(--ork-btn-neutral-bg);
 	}
 	
 	.sortable-table thead th.sort-asc::after {
 		content: ' ▲';
 		position: absolute;
 		right: 5px;
-		color: #333;
+		color: var(--ork-text);
 		font-size: 0.8em;
 	}
 	
@@ -38,12 +38,12 @@
 		content: ' ▼';
 		position: absolute;
 		right: 5px;
-		color: #333;
+		color: var(--ork-text);
 		font-size: 0.8em;
 	}
 </style>
 
-<div id='playernew-preview-banner' style='display:block;width:calc(100% - 44px);background:#eaf4fb;border:1px solid #b0d4ea;border-radius:4px;padding:10px 16px;margin:10px;font-size:0.95em;color:#1a5276;'>
+<div id='playernew-preview-banner' style='display:block;width:calc(100% - 44px);background:var(--ork-alert-info-bg);border:1px solid var(--ork-line-info);border-radius:var(--ork-radius-sm);padding:10px 16px;margin:10px;font-size:0.95em;color:var(--ork-text-info);'>
 	Want a sneak preview of our new, enhanced player profile? <a href='<?=UIR ?>Player/profile/<?=$Player['MundaneId'] ?>'>Check it out here</a>. Note: Clicking any link will return you to the regular design.
 </div>
 
@@ -172,7 +172,7 @@
 				<td>
 					<form method='post' action='<?=UIR ?>Player/profile/<?=$Player['MundaneId'] ?>'>
 						<input type='hidden' name='cancel_rsvp_detail_id' value='<?=$rsvp['EventCalendarDetailId'] ?>'>
-						<button type='submit' class='btn btn-attending'>Cancel RSVP</button>
+						<button type='submit' class='btn btn-attending ork-btn-danger-quiet'>Cancel RSVP</button>
 					</form>
 				</td>
 				<?php endif ?>
@@ -200,11 +200,11 @@
 				<tr>
 					<td><?= $v['KingdomName'] ?></td>
 					<td><?= $v['ParkName'] ?></td>
-					<td style="border: 2px dashed green; background-color: #ccf0cd;">
+					<td style="border: 2px dashed var(--ork-status-success); background-color: var(--ork-badge-green-bg);">
 					<?= ($v['DuesForLife'] == 0) ? $v['DuesUntil']:'' ?>
 					</td>								
 					<td><?= $v['DuesFrom'] ?></td>
-					<?php if ($v['DuesForLife'] == 1) : ?><td style="border: 2px dashed green; background-color: #ccf0cd;">
+					<?php if ($v['DuesForLife'] == 1) : ?><td style="border: 2px dashed var(--ork-status-success); background-color: var(--ork-badge-green-bg);">
 					<?php else : ?><td>
 					<?php endif; ?>
 					<?= ($v['DuesForLife'] == 1) ? 'Yes':'No' ?>
@@ -320,7 +320,7 @@
 
 <div class='info-container'>
 	<h3>Awards</h3>
-	<div style="background-color:#eee; margin: 5px 5px; padding: 5px 5px;">
+	<div style="background-color:var(--ork-bg-tertiary); margin: 5px 5px; padding: 5px 5px;">
 		<?php if ($LoggedIn == true): ?>
 			<form id="recommendation-form" class='form-container' method='post' action='<?=UIR ?>Player/profile/<?=$Player['MundaneId'] ?>/addrecommendation'>
 				Award:
@@ -344,7 +344,7 @@
 				</select>
 				Reason: <input type="text" name="Reason">
 			</form>
-			<button id="rec-form-submit" type="submit">Recommend</button>
+			<button class="ork-btn ork-btn-primary" id="rec-form-submit" type="submit">Recommend</button>
 		<?php else: ?>
 			Login to send an award recommendation.
 

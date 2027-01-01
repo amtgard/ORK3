@@ -60,43 +60,39 @@ $displayTitle = static function (array $a): string {
 /* .rp-context supplies surface, border, size and colour. */
 /* .rp-context is a flex row (icon + text); this one holds three paragraphs, which
    stack — the p margins below are the spacing. */
-.sc-lede        { margin-bottom: 14px; border-radius: 0 0 8px 8px; flex-direction: column; gap: 0; }
+.sc-lede        { margin-bottom: 14px; border-radius: 0 0 var(--ork-radius-lg) var(--ork-radius-lg); flex-direction: column; gap: 0; }
 .sc-lede p      { margin: 0 0 8px; text-align: left; }
 .sc-lede p:last-child { margin-bottom: 0; }
 .sc-order       { font-weight: 600; color: var(--rp-text); }
 /* An award the ORK holds no name for. Muted and italic, so the row reads as a known
    gap in the record rather than as a cell that failed to render. */
 .sc-unnamed     { font-weight: 500; font-style: italic; color: var(--rp-text-muted); }
-.sc-where       { color: var(--rp-text-muted); font-size: 12px; }
+.sc-where       { color: var(--rp-text-muted); font-size: var(--ork-font-size-sm); }
 .sc-note        { color: var(--rp-text); font-style: italic; }
 /* Two controls (View, Print); nowrap keeps them on one line on a wide table and the
    flex row keeps the gap honest once the phone breakpoint left-aligns. */
 .sc-actions     { text-align: right; white-space: nowrap; }
 .sc-actions .adm-btn + .adm-btn { margin-left: 6px; }
 /* reports.css colours every link in a report table with the accent, which outranks
-   .adm-btn-primary and leaves indigo text on the blue Print button. In dark mode the
-   theme's `html[data-theme="dark"] #theme_container a` link tint does the same with an
-   id selector, so that one is answered at its own weight. */
+   .adm-btn-primary and leaves indigo text on the blue Print button. */
 .rp-table-area table.dataTable tbody .sc-actions a.adm-btn-primary,
-.rp-table-area table.dataTable tbody .sc-actions a.adm-btn-primary:hover,
-html[data-theme="dark"] #theme_container .sc-actions a.adm-btn-primary,
-html[data-theme="dark"] #theme_container .sc-actions a.adm-btn-primary:hover { color: #fff; }
+.rp-table-area table.dataTable tbody .sc-actions a.adm-btn-primary:hover { color: var(--ork-text-on-accent); }
 .rp-table-area table.dataTable tbody .sc-actions a.adm-btn:hover { text-decoration: none; }
-.sc-credit      { margin-top: 22px; font-size: 11px; color: var(--rp-text-muted); line-height: 1.6;
+.sc-credit      { margin-top: 22px; font-size: var(--ork-font-size-xs); color: var(--rp-text-muted); line-height: 1.6;
                   text-align: left; }
 /* The toolbar above the table: the hand and the reason lines every link carries.
    Filter, sort and paging are DataTables' own. */
 .sc-tools       { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap;
                   margin-bottom: 12px; }
 .sc-tool        { display: flex; flex-direction: column; gap: 4px; }
-.sc-tool label  { font-size: 10px; letter-spacing: .05em; text-transform: uppercase;
+.sc-tool label  { font-size: var(--ork-font-size-2xs); letter-spacing: .05em; text-transform: uppercase;
                   color: var(--rp-text-muted); font-weight: 700; }
 
 /* The design cell. Deliberately typographic rather than a coloured pill: it is a
    statement of fact about the certificate, not a status that needs an alarm. */
-.sc-design      { color: var(--rp-text-muted); font-size: 12px; white-space: nowrap; }
+.sc-design      { color: var(--rp-text-muted); font-size: var(--ork-font-size-sm); white-space: nowrap; }
 .sc-design i    { margin-right: 4px; opacity: .75; }
-.sc-variant     { font-size: 12px; padding: 3px 24px 3px 6px; min-width: 132px; }
+.sc-variant     { font-size: var(--ork-font-size-sm); padding: 3px 24px 3px 6px; min-width: 132px; }
 .sc-th-hint     { border-bottom: 1px dotted currentColor; cursor: help; }
 
 html[data-theme="dark"] .sc-order { color: var(--ork-text); }

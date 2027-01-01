@@ -30,8 +30,8 @@
     align-items    : center;
     justify-content: center;
     padding        : 1px 8px;
-    border-radius  : 10px;
-    font-size      : 11px;
+    border-radius  : var(--ork-radius-xl);
+    font-size      : var(--ork-font-size-xs);
     font-weight    : 700;
     line-height    : 1.6;
     letter-spacing : .2px;
@@ -65,7 +65,6 @@
    dark) to sit visibly above the gold 10 without being confused for it.
    Carries no data-lvl so it stays off the ramp. */
 .ladder-rank-master { background:#3f2d00; color:#f5b30b; border-color:#f5b30b; }
-html[data-theme="dark"] .ladder-rank-master { border-color:#f5b30b; }
 
 /* ── Dark mode: same fills, just brighten the hairline border ── */
 html[data-theme="dark"] .ladder-rank { border-color: rgba(255, 255, 255, 0.18); }

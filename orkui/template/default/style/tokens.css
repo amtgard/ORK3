@@ -1,84 +1,517 @@
 /* ==========================================================================
-   ORK3 Design Tokens
+   ORK design variables
    ==========================================================================
-   Loaded before all other CSS via default.theme. Defines custom properties
-   only — this file produces zero visual output on its own.
+   Every shared colour, size, corner and shadow. Loaded first, by default.theme,
+   and draws nothing by itself. What to use where: docs/css-colors.md and
+   docs/css-sizes.md.
 
-   Naming: --ork-* for global/app tokens. Component-scoped tokens
-   (--kn-*, --pk-*, --pn-*, --rp-*, --ev-*) remain where they are defined.
-
-   Tokens that already live in orkui.css's dark-mode :root pair (--ork-border,
-   --ork-text-muted, --ork-text-secondary, --ork-bg-secondary, etc.) are NOT
-   redefined here — they are owned by orkui.css which carries their dark-mode
-   override. Defining them in two places risked silent drift when the dark
-   override moved.
+   The first block is the light theme and the full list. The dark block below
+   holds only what differs, in the same order. A new theme is another block after
+   them, like navy at the end.
    ========================================================================== */
 
 :root {
-    /* ----- Colors ------------------------------------------------------- */
+    /* ----- Surfaces and lines -------------------------------------------------- */
+    /* A page is gray, cards on it are white, tiles inside a card are gray again. */
+    --ork-bg:             #e9edf2;  /* The page itself */
+    --ork-card-bg:        #fff;  /* Cards, panels and dialogs on the page */
+    --ork-bg-secondary:   #f3f5f8;  /* Header bands */
+    --ork-bg-tertiary:    #e9edf2;  /* Headings, hovered rows */
+    --ork-bg-inset:       var(--ork-bg-secondary);  /* Tiles and sub-panels inside a card */
+    --ork-surface-hover:  var(--ork-bg-tertiary);  /* Hovered row, tab or button */
+    --ork-surface-light:  var(--ork-bg-secondary);  /* Header fills */
+    --ork-input-bg:       #f6f8fa;  /* Form fields */
+    --ork-border:         #d3dae3;  /* Outer edge of a card */
+    --ork-divider:        #e2e8f0;  /* Line inside a card */
+    --ork-border-dark:    #cbd5e0;  /* Firmer edge, such as a button outline */
+    --ork-border-strong:  #a0aec0;  /* Hovered edge of a button or tile */
+    --ork-input-border:   #c3ccd7;
+    --ork-input-focus:    #7ac0f1;  /* Edge of a focused form field */
     --ork-bg-dark:        #2d3748;  /* Nav background — always dark, no flip */
+    --ork-bg-navy:        #1a3357;  /* Deep blue fill, usually with white text */
+    --ork-bg-danger-soft: var(--ork-alert-danger-bg);  /* Quiet red box */
+    --ork-bg-backdrop:    #1b202a;  /* Behind an image being positioned */
+    --ork-card-bg-rgb:    255,255,255;  /* --ork-card-bg as numbers, for rgba() */
+
+    /* ----- Text and links ------------------------------------------------------ */
+    --ork-text-strong:    #1a202c;  /* Headings and values that need more weight than --ork-text */
+    --ork-text:           #2d3748;  /* Ordinary text */
+    --ork-text-body:      var(--ork-text-secondary);  /* Labels on cards */
+    --ork-text-secondary: #4a5568;
+    --ork-text-muted:     #5f6b7a;  /* Also for text straight on the page */
+    --ork-text-on-accent: #fff;  /* Text and icons on a filled button, pill or accent */
     --ork-text-light:     #e2e8f0;  /* Nav text/icons on dark — always light */
-    --ork-surface-hover:  var(--ork-bg-tertiary);   /* Row/tab/button hover (alias; owned by orkui.css) */
-    --ork-surface-light:  var(--ork-bg-secondary);  /* Header fills (alias; owned by orkui.css) */
-    --ork-text-body:      #4a5568;  /* Body/label text on cards */
-    --ork-text-hint:      #a0aec0;  /* Placeholder, muted labels */
-    --ork-blue-primary:   #2c5282;  /* Player hero default, primary action */
+    --ork-text-info:      #295283;  /* Text in a pale blue box, and hovered blue links */
+    --ork-text-warn:      #c05621;  /* Orange warning text and outlines */
+    --ork-link:           #2b6cb0;
+    --ork-link-bright:    #4299e1;  /* Hovered link */
     --ork-blue-link:      #3182ce;  /* Table links */
-    --ork-teal-accent:    #0891b2;  /* Park/event accent */
+    --ork-blue-primary:   #2c5282;  /* Player hero default, primary action */
+    --ork-teal-accent:    #0e7490;  /* Park/event accent */
     --ork-red-danger:     #e53e3e;  /* Error, danger, deletion */
+    --ork-star:           #d69e2e;  /* Gold star and warning icons */
+    --ork-success-bright: #38a169;  /* Green icon buttons, such as Save */
+    --ork-accent:         #2b6cb0;  /* Fill for a selected pill or toggle */
+    --ork-focus-ring:     #3182ce;  /* Keyboard focus outline */
 
-    /* ----- Spacing ------------------------------------------------------ */
-    --ork-space-card:     16px;     /* Card internal padding */
-    --ork-space-section:  24px;     /* Hero/section padding */
+    /* ----- Buttons and switches ------------------------------------------------ */
+    /* Soft coloured buttons rest on the matching --ork-badge-*-bg. */
+    --ork-btn-primary-bg:             #2b6cb0;  /* Which button gets which colour: buttons.css */
+    --ork-btn-primary-hover-bg:       #2c5282;
+    --ork-btn-secondary-bg:           #edf2f7;
+    --ork-btn-secondary-hover-bg:     #e2e8f0;
+    --ork-btn-danger-bg:              #c53030;
+    --ork-btn-danger-hover-bg:        #9b2c2c;
+    --ork-btn-success-bg:             #276749;
+    --ork-btn-success-hover-bg:       #22543d;
+    --ork-fill-orange:                #c05621;  /* "Needs work" and "planned" markers; white text */
+    --ork-btn-neutral-bg:             #e2e8f0;  /* Grey button: Cancel, Edit */
+    --ork-btn-neutral-hover-bg:       #cbd5e0;
+    --ork-btn-muted-bg:               #a0aec0;  /* Disabled or idle button, white text */
+    --ork-btn-muted-hover-bg:         #718096;
+    --ork-btn-soft-red-hover-bg:      #feb2b2;
+    --ork-btn-soft-green-hover-bg:    #9ae6b4;
+    --ork-btn-soft-purple-hover-bg:   var(--ork-line-purple);
+    --ork-btn-soft-blue-hover-bg:     #90cdf4;
+    --ork-toggle-on:                  #48bb78;  /* On/off switch */
+    --ork-toggle-off:                 var(--ork-btn-neutral-bg);
+    --ork-toggle-knob:                #fff;
 
-    /* ----- Typography --------------------------------------------------- */
-    --ork-font-body:           "Gill Sans MT","lucida sans unicode",helvetica,arial;
-    --ork-font-heading:        "Gill Sans MT Bold","lucida sans unicode",helvetica,arial;
-    --ork-font-size-sm:        12px;
-    --ork-font-size-base:      13px;
+    /* ----- Status text and icons ----------------------------------------------- */
+    /* For words and icons on an ordinary surface. A coloured box has its own
+       text colour: use --ork-alert-* or --ork-badge-* there. */
+    --ork-status-success: #276749;
+    --ork-status-warning: #975a16;
+    --ork-status-danger:  #c53030;
+    --ork-status-info:    #2b6cb0;
+
+    /* ----- Message boxes ------------------------------------------------------- */
+    --ork-alert-warning-bg:     #fffbeb;
+    --ork-alert-warning-border: #f6e05e;
+    --ork-alert-warning-text:   #744210;
+    --ork-alert-danger-bg:      #fff5f5;
+    --ork-alert-danger-border:  #fc8181;
+    --ork-alert-danger-text:    #742a2a;
+    --ork-alert-info-bg:        #ebf8ff;
+    --ork-alert-info-border:    #90cdf4;
+    --ork-alert-info-text:      #2a4365;
+    --ork-alert-success-bg:     #f0fff4;
+    --ork-alert-success-border: #9ae6b4;
+    --ork-alert-success-text:   var(--ork-status-success);
+
+    /* ----- Tones --------------------------------------------------------------- */
+    /* A feature that says good, waiting, blocked, info... picks one of these eight
+       tones instead of its own shade: badge for pills, soft for pale panels, line
+       for edges, mark for icons, dots and bars, fill behind white text. */
+    --ork-badge-teal-bg:     #b2f5ea;
+    --ork-badge-teal-text:   #234e52;
+    --ork-badge-green-bg:    #c6f6d5;
+    --ork-badge-green-text:  var(--ork-status-success);
+    --ork-badge-red-bg:      #fed7d7;
+    --ork-badge-red-text:    #9b2c2c;
+    --ork-badge-orange-bg:   #feebc8;
+    --ork-badge-orange-text: #9c4221;
+    --ork-badge-blue-bg:     #bee3f8;
+    --ork-badge-blue-text:   #2a4365;
+    --ork-badge-gray-bg:     #e2e8f0;
+    --ork-badge-gray-text:   #4a5568;
+    --ork-badge-purple-bg:   #e9d8fd;
+    --ork-badge-purple-text: #553c9a;
+    --ork-badge-gold-bg:     #fefcbf;
+    --ork-badge-gold-text:   #744210;
+    --ork-soft-purple:       #faf5ff;  /* Pale panel */
+    --ork-soft-orange:       #fffaf0;
+    --ork-line-info:         #bee0f8;  /* Edge of a pale blue box */
+    --ork-line-danger:       #feb1b0;  /* Edge of a pale red box */
+    --ork-line-danger-soft:  #fed5d6;  /* Same, fainter */
+    --ork-line-success:      #c5f2d4;  /* Edge of a pale green box */
+    --ork-line-purple:       #d6bcfa;  /* Edge of a pale panel or pill */
+    --ork-line-orange:       #fbd38d;
+    --ork-line-teal:         #81e6d9;
+    --ork-mark-purple:       #6b46c1;  /* Icon, dot or bar */
+    --ork-fill-purple:       #6b46c1;  /* Solid, with white text */
+    --ork-fill-gold:         #975a16;
+    --ork-fill-gray:         #5f6b7a;
+
+    /* ----- Washes -------------------------------------------------------------- */
+    /* A see-through hint of a tone over whatever is underneath, for hovered,
+       selected and highlighted areas. Mixed from the colours above, so a new theme
+       only sets the two amounts. */
+    --ork-wash-amount:        10%;
+    --ork-wash-strong-amount: 18%;
+    --ork-wash-blue:          color-mix(in srgb, var(--ork-link-bright) var(--ork-wash-amount), transparent);
+    --ork-wash-strong-blue:   color-mix(in srgb, var(--ork-link-bright) var(--ork-wash-strong-amount), transparent);
+    --ork-wash-green:         color-mix(in srgb, var(--ork-success-bright) var(--ork-wash-amount), transparent);
+    --ork-wash-strong-green:  color-mix(in srgb, var(--ork-success-bright) var(--ork-wash-strong-amount), transparent);
+    --ork-wash-red:           color-mix(in srgb, var(--ork-red-danger) var(--ork-wash-amount), transparent);
+    --ork-wash-strong-red:    color-mix(in srgb, var(--ork-red-danger) var(--ork-wash-strong-amount), transparent);
+    --ork-wash-gold:          color-mix(in srgb, var(--ork-star) var(--ork-wash-amount), transparent);
+    --ork-wash-orange:        color-mix(in srgb, var(--ork-text-warn) var(--ork-wash-amount), transparent);
+    --ork-wash-strong-orange: color-mix(in srgb, var(--ork-text-warn) var(--ork-wash-strong-amount), transparent);
+    --ork-wash-purple:        color-mix(in srgb, var(--ork-mark-purple) var(--ork-wash-amount), transparent);
+    --ork-wash-strong-purple: color-mix(in srgb, var(--ork-mark-purple) var(--ork-wash-strong-amount), transparent);
+    --ork-wash-teal:          color-mix(in srgb, var(--ork-teal-accent) var(--ork-wash-amount), transparent);
+    --ork-wash-strong-teal:   color-mix(in srgb, var(--ork-teal-accent) var(--ork-wash-strong-amount), transparent);
+
+    /* ----- Over pictures and dark or coloured bands ---------------------------- */
+    --ork-on-dark:           rgba(255,255,255,0.90);  /* Text */
+    --ork-on-dark-soft:      rgba(255,255,255,0.80);
+    --ork-on-dark-muted:     rgba(255,255,255,0.65);
+    --ork-on-dark-faint:     rgba(255,255,255,0.50);
+    --ork-glass-faint:       rgba(255,255,255,0.06);  /* Fill */
+    --ork-glass:             rgba(255,255,255,0.12);
+    --ork-glass-strong:      rgba(255,255,255,0.25);
+    --ork-glass-solid:       var(--ork-on-dark);
+    --ork-glass-line:        var(--ork-glass-strong);  /* Edge */
+    --ork-glass-line-strong: rgba(255,255,255,0.45);
+    --ork-shade:             rgba(0,0,0,0.05);  /* Hovered spot on a plain page */
+    --ork-shade-strong:      rgba(0,0,0,0.20);
+    --ork-scrim:             rgba(0,0,0,0.55);  /* Page behind a dialog */
+    --ork-scrim-strong:      rgba(0,0,0,0.75);  /* Behind text or a button on a picture */
+    --ork-overlay-light:     rgba(255,255,255,0.88);  /* Over a panel while it loads */
+
+    /* ----- Tooltips and loading placeholders ----------------------------------- */
+    --ork-tip-bg:         #1b202a;  /* Tooltip: dark on light, light on dark */
+    --ork-tip-text:       #fff;
+    --ork-skeleton-base:  #e2e8f0;
+    --ork-skeleton-shine: #edf2f7;
+
+    /* ----- Heraldry colours ---------------------------------------------------- */
+    --ork-hero-bg:              #1a4731;  /* Banner before the heraldry colour loads */
+    --ork-hero-lightness:       18%;  /* How light a heraldry colour is drawn, here and in the next three */
+    --ork-accent-lightness:     29%;
+    --ork-accent-mid-lightness: 37%;
+    --ork-btn-txt-lightness:    16%;
+
+    /* ----- Report pages -------------------------------------------------------- */
+    /* Their own indigo look. A theme can change it here. */
+    --ork-report-header:     #1e1b4b;  /* Dark band at the top; white text */
+    --ork-report-accent:     #4338ca;  /* Numbers, links, focus, selected edge */
+    --ork-report-accent-mid: #6366f1;  /* Lighter second accent */
+    --ork-report-fill:       #4338ca;  /* Buttons and active pills; white text */
+    --ork-report-fill-hover: #3730a3;
+    --ork-report-tint:       #eef2ff;  /* Selected, hovered or info panel */
+    --ork-report-line:       #c7d2fe;  /* Edge of a tinted panel or pill */
+    --ork-report-text:       #312e81;  /* Text on the tint */
+
+    /* ----- State of Amtgard ---------------------------------------------------- */
+    /* Its red identity. */
+    --ork-soa-header:      #1b202a;
+    --ork-soa-accent:      var(--ork-status-danger);  /* Titles, lines, selected edge */
+    --ork-soa-fill:        #c53030;  /* Behind white text */
+    --ork-soa-fill-hover:  #9b2c2c;
+    --ork-peerage-paragon: #7d3c98;  /* Paragon totals and chart line */
+
+    /* ----- Colours with a fixed meaning ---------------------------------------- */
+    /* One base colour each; lighter and darker shades are mixed from it. A theme
+       should leave these alone. */
+    --ork-nb-battle:          #3b82f6;  /* Neighborhoods (ladder grid) */
+    --ork-nb-sword:           #64748b;
+    --ork-nb-crown:           #f0ab09;
+    --ork-nb-flame:           #ef4444;
+    --ork-nb-serpent:         #22c55e;
+    --ork-place-gold:         #f6c90e;  /* First, second, third */
+    --ork-place-silver:       #b0bec5;
+    --ork-place-bronze:       #cd7f32;
+    --ork-place-ink:          #1a202c;  /* Number on a medal */
+    --ork-rank-held:          #9ae6b4;  /* Rank picker: already has it */
+    --ork-rank-next:          #90cdf4;  /* Rank picker: being given */
+    --ork-parchment-bg:       #f7efe0;  /* Legends and In Memoriam */
+    --ork-parchment-card:     #fdfaf3;
+    --ork-parchment-line:     #dcc9a4;
+    --ork-parchment-ink:      #5a4220;
+    --ork-parchment-ink-soft: #7a6a50;
+    --ork-parchment-gold:     #8a6a33;
+    --ork-paper:              #ffffff;  /* Printed court cards: paper in every theme */
+    --ork-paper-ink:          #1a202c;
+    --ork-paper-ink-soft:     #4a5568;
+
+    /* ----- Shadows ------------------------------------------------------------- */
+    --ork-shadow-card:         0 1px 2px rgba(15,23,42,0.08), 0 2px 6px rgba(15,23,42,0.05);
+    --ork-shadow-card-hover:   0 3px 10px rgba(0,0,0,0.10);
+    --ork-shadow-dropdown:     0 8px 24px rgba(15,23,42,0.14);
+    --ork-shadow-focus:        0 0 0 2px rgba(49,130,206,0.12);
+    --ork-shadow-tile:         0 1px 6px rgba(0,0,0,0.08);  /* Resting card that stays raised in dark mode */
+    --ork-shadow-raised:       0 1px 3px rgba(0,0,0,0.15);  /* Selected tab or segment */
+    --ork-shadow-knob:         0 1px 3px rgba(0,0,0,0.20);  /* Moving part of a switch or slider */
+    --ork-shadow-tooltip:      0 2px 8px rgba(0,0,0,0.25);  /* Small help bubbles */
+    --ork-shadow-float:        0 4px 14px rgba(0,0,0,0.25);  /* Toasts and bars floating over the page */
+    --ork-shadow-bar:          0 -2px 8px rgba(0,0,0,0.10);  /* Sticky footer inside a page or form */
+    --ork-shadow-bar-strong:   0 -2px 8px rgba(0,0,0,0.25);  /* Bar fixed to the bottom of the screen */
+    --ork-shadow-panel:        0 4px 24px rgba(0,0,0,0.12);  /* Stand-alone page card, such as sign-in */
+    --ork-shadow-dialog:       0 8px 32px rgba(0,0,0,0.22);  /* Small dialogs and confirmations */
+    --ork-shadow-modal:        0 20px 60px rgba(0,0,0,0.30);  /* Large dialogs */
+    --ork-shadow-focus-wide:   0 0 0 3px rgba(66,153,225,0.15);  /* Focused field on a roomier form */
+    --ork-shadow-focus-indigo: 0 0 0 2px rgba(99,102,241,0.15);  /* Focused field on indigo pages */
+    --ork-shadow-focus-green:  0 0 0 2px rgba(56,161,105,0.15);  /* Focused field on green pages */
+
+    /* ----- Font sizes ---------------------------------------------------------- */
+    /* Use the nearest step; do not add in-between sizes. In rem, so text grows for
+       people who enlarge it in their browser. Some sizes stay hardcoded on purpose:
+       16px form fields on phones, print, scroll artwork, em. */
+    --ork-font-size-3xs:        0.5625rem;  /* 9px. Tiny counters and corner marks */
+    --ork-font-size-2xs:        0.625rem;  /* 10px. Badges, uppercase micro labels */
+    --ork-font-size-xs:         0.6875rem;  /* 11px. Captions, hints, small labels */
+    --ork-font-size-sm:         0.75rem;  /* 12px */
+    --ork-font-size-base:       0.8125rem;  /* 13px */
+    --ork-font-size-md:         0.875rem;  /* 14px. Card titles, roomier body text */
+    --ork-font-size-lg:         0.9375rem;  /* 15px. Section titles */
+    --ork-font-size-xl:         1rem;  /* 16px. Modal titles, icons */
+    --ork-font-size-2xl:        1.125rem;  /* 18px. Dialog and page subtitles, close buttons */
+    --ork-font-size-3xl:        1.25rem;  /* 20px. Page titles */
+    --ork-font-size-4xl:        1.375rem;  /* 22px. Stat numbers, large titles */
+    --ork-font-size-5xl:        1.75rem;  /* 28px. Hero names, big icons */
+    --ork-font-size-6xl:        2rem;  /* 32px. Empty-state icons */
+    --ork-font-size-7xl:        2.25rem;  /* 36px. Largest shared size */
     --ork-font-weight-semibold: 600;
     --ork-font-weight-bold:     700;
+    --ork-font-body:            "Open Sans", Helvetica, Arial, sans-serif;
+    --ork-font-heading:         var(--ork-font-body);
 
-    /* ----- Border Radii ------------------------------------------------- */
-    --ork-radius-sm:  4px;
-    --ork-radius-md:  6px;
-    --ork-radius-lg:  8px;
-    --ork-radius-xl: 10px;
+    /* ----- Corners and spacing ------------------------------------------------- */
+    --ork-radius-xs:   3px;  /* Swatches, thin bars, tiny tags */
+    --ork-radius-sm:   4px;
+    --ork-radius-md:   6px;
+    --ork-radius-lg:   8px;
+    --ork-radius-xl:   10px;
+    --ork-radius-2xl:  12px;  /* Dialogs, sign-in cards, soft badges */
+    --ork-radius-pill: 999px;  /* Fully round ends, whatever the height */
+    --ork-space-card:  16px;  /* Card internal padding */
 
-    /* ----- Shadows ------------------------------------------------------ */
-    --ork-shadow-card:       0 1px 2px rgba(15,23,42,0.08), 0 2px 6px rgba(15,23,42,0.05);
-    --ork-shadow-card-hover: 0 3px 10px rgba(0,0,0,0.10);
-    --ork-shadow-dropdown:   0 8px 24px rgba(15,23,42,0.14);
-    --ork-shadow-focus:      0 0 0 2px rgba(49,130,206,0.12);
+    /* ----- Stacking order ------------------------------------------------------ */
+    /* Dialogs sit above the fixed top nav; otherwise a centered dialog slides
+       behind the nav on short screens. */
+    --ork-z-nav:          9999;  /* #newmenu in orkui.css */
+    --z-dropdown:         300;
+    --z-tooltip:          500;
+    --z-modal-backdrop:   10040;
+    --z-modal:            10100;
+    --z-modal-top:        10200;
+    --z-help-overlay:     10300;
+    --ork-z-nav-dropdown: 10000;  /* nav avatar/resources dropdown menu */
+    --ork-z-nav-overlay:  10001;  /* nav search dropdown */
 
-    /* ----- Z-Index Scale ------------------------------------------------ */
-    /* Modal layers sit ABOVE the fixed top nav (--ork-z-nav: 9999); otherwise
-       on short viewports a centered modal slides behind the nav band. */
-    --z-dropdown:        300;
-    --z-tooltip:         500;
-    --z-modal-backdrop: 10040;
-    --z-modal:          10100;
-    --z-modal-top:      10200;
-    --z-help-overlay:   10300;
-    --ork-z-nav:        9999;   /* #newmenu in orkui.css */
-    --ork-z-nav-dropdown: 10000; /* nav avatar/resources dropdown menu */
-    --ork-z-nav-overlay: 10001; /* nav search dropdown */
-
-    /* ----- Transitions -------------------------------------------------- */
-    --ork-transition-base:      border-color 0.15s, box-shadow 0.15s;
-    --ork-transition-opacity:   opacity 0.2s;
-    --ork-transition-transform: transform 0.15s;
+    /* ----- Transitions --------------------------------------------------------- */
+    --ork-transition-base: border-color 0.15s, box-shadow 0.15s;
 }
 
-/* Dark-mode overrides for tokens defined in this file. Tokens that are
-   intentionally always-dark (--ork-bg-dark, --ork-text-light) or already
-   color-safe in dark mode (--ork-text-hint, --ork-red-danger) are not
-   overridden. */
 html[data-theme="dark"] {
-    --ork-text-body:     #cbd5e0;  /* Body/label text on dark cards */
-    --ork-blue-primary:  #63b3ed;  /* Lighter blue, readable on dark bg */
-    --ork-blue-link:     #63b3ed;  /* Table links in dark mode */
-    --ork-teal-accent:   #4fd1c5;  /* Lighter teal, readable on dark bg */
-    --ork-shadow-card:   0 1px 3px rgba(0,0,0,0.05);  /* light-mode lift shadow is invisible on dark */
-    --ork-shadow-dropdown: 0 8px 24px rgba(0,0,0,0.45);
+    /* ----- Surfaces and lines -------------------------------------------------- */
+    --ork-bg:             #1a202c;
+    --ork-card-bg:        #2d3748;
+    --ork-bg-secondary:   #2d3748;
+    --ork-bg-tertiary:    #374151;
+    --ork-input-bg:       #374151;
+    --ork-border:         #4a5568;
+    --ork-divider:        var(--ork-border);
+    --ork-border-dark:    var(--ork-border);
+    --ork-input-border:   var(--ork-border);
+    --ork-input-focus:    #63b3ed;
+    --ork-bg-navy:        #203b60;
+    --ork-bg-danger-soft: #411f1f;
+    --ork-bg-backdrop:    #171d26;
+    --ork-card-bg-rgb:    45,55,72;
+
+    /* ----- Text and links ------------------------------------------------------ */
+    --ork-text-strong:    var(--ork-text);
+    --ork-text:           #e2e8f0;
+    --ork-text-secondary: #cbd5e0;
+    --ork-text-muted:     #a0aec0;
+    --ork-text-info:      #c1ddfa;
+    --ork-text-warn:      #f6ad55;
+    --ork-link:           #63b3ed;
+    --ork-link-bright:    #90cdf4;
+    --ork-blue-link:      #63b3ed;
+    --ork-blue-primary:   #63b3ed;
+    --ork-teal-accent:    #4fd1c5;
+    --ork-red-danger:     #fc8181;  /* Text, icons and edges; fills use --ork-btn-danger-bg */
+    --ork-success-bright: #68d391;
+    --ork-accent:         #4f86c6;
+    --ork-focus-ring:     #63b3ed;
+
+    /* ----- Buttons and switches ------------------------------------------------ */
+    --ork-btn-primary-hover-bg:       #2f74bd;
+    --ork-btn-secondary-bg:           var(--ork-bg-secondary);
+    --ork-btn-secondary-hover-bg:     var(--ork-bg-tertiary);
+    --ork-btn-success-hover-bg:       #2f855a;
+    --ork-btn-neutral-bg:             #4a5568;
+    --ork-btn-neutral-hover-bg:       #5a6578;
+    --ork-btn-muted-bg:               #4a5568;
+    --ork-btn-soft-red-hover-bg:      #9b2c2c;
+    --ork-btn-soft-green-hover-bg:    #2f855a;
+    --ork-btn-soft-blue-hover-bg:     #2c5282;
+
+    /* ----- Status text and icons ----------------------------------------------- */
+    --ork-status-success: #9ae6b4;
+    --ork-status-warning: #f6e05e;
+    --ork-status-danger:  #fc8181;
+    --ork-status-info:    #90cdf4;
+
+    /* ----- Message boxes ------------------------------------------------------- */
+    --ork-alert-warning-bg:     #744210;
+    --ork-alert-warning-border: #f6ad55;
+    --ork-alert-warning-text:   #fffbeb;
+    --ork-alert-danger-bg:      #742a2a;
+    --ork-alert-danger-text:    #fff5f5;
+    --ork-alert-info-bg:        #2a4365;
+    --ork-alert-info-border:    #63b3ed;
+    --ork-alert-info-text:      #ebf8ff;
+    --ork-alert-success-bg:     #1c4532;
+    --ork-alert-success-border: #276749;
+
+    /* ----- Tones --------------------------------------------------------------- */
+    --ork-badge-teal-bg:     #234e52;
+    --ork-badge-teal-text:   #81e6d9;
+    --ork-badge-green-bg:    #22543d;
+    --ork-badge-red-bg:      #742a2a;
+    --ork-badge-red-text:    #feb2b2;
+    --ork-badge-orange-bg:   #7b341e;
+    --ork-badge-orange-text: #fbd38d;
+    --ork-badge-blue-bg:     #2a4365;
+    --ork-badge-blue-text:   #90cdf4;
+    --ork-badge-gray-bg:     #4a5568;
+    --ork-badge-gray-text:   #e2e8f0;
+    --ork-badge-purple-bg:   #44337a;
+    --ork-badge-purple-text: #d6bcfa;
+    --ork-badge-gold-bg:     #744210;
+    --ork-badge-gold-text:   #fefcbf;
+    --ork-soft-purple:       #322659;
+    --ork-soft-orange:       #3b2313;
+    --ork-line-info:         #2c5282;
+    --ork-line-danger:       #762b2b;
+    --ork-line-danger-soft:  #762b2b;
+    --ork-line-success:      #276749;
+    --ork-line-purple:       #553c9a;
+    --ork-line-orange:       #7b341e;
+    --ork-line-teal:         #2c7a7b;
+    --ork-mark-purple:       #b794f4;
+
+    /* ----- Washes -------------------------------------------------------------- */
+    --ork-wash-amount:        7%;
+    --ork-wash-strong-amount: 14%;
+    --ork-wash-red:           color-mix(in srgb, var(--ork-btn-danger-bg) 16%, transparent);  /* From a deeper red, so red text on it stays readable */
+    --ork-wash-strong-red:    color-mix(in srgb, var(--ork-btn-danger-bg) 26%, transparent);
+
+    /* ----- Over pictures and dark or coloured bands ---------------------------- */
+    --ork-shade:         rgba(255,255,255,0.07);
+    --ork-shade-strong:  rgba(0,0,0,0.30);
+    --ork-scrim:         rgba(0,0,0,0.65);
+    --ork-overlay-light: rgba(30,32,44,0.88);
+
+    /* ----- Tooltips and loading placeholders ----------------------------------- */
+    --ork-tip-bg:         #ecf0f5;
+    --ork-tip-text:       #191f2b;
+    --ork-skeleton-base:  #2d3748;
+    --ork-skeleton-shine: #374151;
+
+    /* ----- Heraldry colours ---------------------------------------------------- */
+    --ork-hero-lightness:       22%;
+    --ork-accent-lightness:     70%;
+    --ork-accent-mid-lightness: 72%;
+    --ork-btn-txt-lightness:    90%;
+
+    /* ----- Report pages -------------------------------------------------------- */
+    --ork-report-header:     #312e81;
+    --ork-report-accent:     #a0acfc;
+    --ork-report-accent-mid: #a5b4fc;
+    --ork-report-fill:       #4f46e5;
+    --ork-report-fill-hover: #4338ca;
+    --ork-report-tint:       #2a2b5e;
+    --ork-report-line:       #4c51bf;
+    --ork-report-text:       #c7d2fe;
+
+    /* ----- State of Amtgard ---------------------------------------------------- */
+    --ork-peerage-paragon: #c39bd3;
+
+    /* ----- Colours with a fixed meaning ---------------------------------------- */
+    --ork-rank-held:          #22543d;
+    --ork-rank-next:          #2c5282;
+    --ork-parchment-bg:       #322819;
+    --ork-parchment-card:     #2a2216;
+    --ork-parchment-line:     #5e4a2c;
+    --ork-parchment-ink:      #e8dbc2;
+    --ork-parchment-ink-soft: #b8a684;
+    --ork-parchment-gold:     #d8b878;
+
+    /* ----- Shadows ------------------------------------------------------------- */
+    --ork-shadow-card:         0 1px 3px rgba(0,0,0,0.05);  /* A lift shadow does not show on dark */
+    --ork-shadow-card-hover:   0 3px 10px rgba(0,0,0,0.40);
+    --ork-shadow-dropdown:     0 8px 24px rgba(0,0,0,0.45);
+    --ork-shadow-focus:        0 0 0 2px rgba(99,179,237,0.20);
+    --ork-shadow-tile:         0 1px 6px rgba(0,0,0,0.35);
+    --ork-shadow-raised:       0 1px 3px rgba(0,0,0,0.45);
+    --ork-shadow-tooltip:      0 2px 8px rgba(0,0,0,0.35);
+    --ork-shadow-float:        0 4px 14px rgba(0,0,0,0.50);
+    --ork-shadow-bar:          0 -2px 8px rgba(0,0,0,0.35);
+    --ork-shadow-bar-strong:   0 -2px 8px rgba(0,0,0,0.50);
+    --ork-shadow-panel:        0 4px 24px rgba(0,0,0,0.40);
+    --ork-shadow-dialog:       0 8px 32px rgba(0,0,0,0.50);
+    --ork-shadow-modal:        0 20px 60px rgba(0,0,0,0.60);
+    --ork-shadow-focus-wide:   0 0 0 3px rgba(99,179,237,0.20);
+    --ork-shadow-focus-indigo: 0 0 0 2px rgba(129,140,248,0.20);
+    --ork-shadow-focus-green:  0 0 0 2px rgba(56,161,105,0.20);
+}
+
+/* Navy, on trial. It sits on top of dark: data-theme is still "dark", so every dark
+   rule applies, and this block only recolours. Status tones and colours with a
+   fixed meaning stay as they are in dark. Turned on by script/theme.js. */
+html[data-theme="dark"][data-palette="navy"] {
+    /* ----- Surfaces and lines -------------------------------------------------- */
+    --ork-bg:             #0a1730;
+    --ork-card-bg:        #132649;
+    --ork-bg-secondary:   #1a3059;
+    --ork-bg-tertiary:    #213a69;
+    --ork-input-bg:       #1c335f;
+    --ork-border:         #34518a;
+    --ork-bg-dark:        #0f2042;
+    --ork-bg-navy:        #1d437a;
+    --ork-bg-backdrop:    #08122a;
+    --ork-card-bg-rgb:    19,38,73;
+
+    /* ----- Text and links ------------------------------------------------------ */
+    --ork-text:           #e6eefa;
+    --ork-text-secondary: #c6d5ec;
+    --ork-text-muted:     #a3b8d9;
+    --ork-link:           #74bdf7;
+    --ork-link-bright:    #a5d6ff;
+    --ork-blue-link:      #74bdf7;
+    --ork-blue-primary:   #74bdf7;
+
+    /* ----- Buttons and switches ------------------------------------------------ */
+    --ork-btn-primary-bg:         #2a66b8;
+    --ork-btn-primary-hover-bg:   #3170c6;
+    --ork-btn-neutral-bg:         #34518a;
+    --ork-btn-neutral-hover-bg:   #41619f;
+    --ork-btn-muted-bg:           #34518a;
+
+    /* ----- Boxes and tones ----------------------------------------------------- */
+    /* The blue and gray tones would sink into the navy surfaces. */
+    --ork-alert-info-bg:  #1d4780;
+    --ork-badge-blue-bg:  #1f4f8f;
+    --ork-badge-gray-bg:  #34518a;
+    --ork-badge-gray-text: #e6eefa;
+    --ork-line-info:      #3668ad;
+
+    /* ----- Over pictures, tooltips and loading placeholders -------------------- */
+    --ork-scrim:          rgba(4,10,24,0.70);
+    --ork-overlay-light:  rgba(19,38,73,0.88);
+    --ork-skeleton-base:  #1a3059;
+    --ork-skeleton-shine: #213a69;
+
+    /* ----- Report pages and State of Amtgard ----------------------------------- */
+    /* Reports are indigo elsewhere; here they join the navy. */
+    --ork-report-header:     #17366a;
+    --ork-report-accent:     #8fc4ff;
+    --ork-report-accent-mid: #a9d1ff;
+    --ork-report-fill:       #2a66b8;
+    --ork-report-fill-hover: #235699;
+    --ork-report-tint:       #1c3d73;
+    --ork-report-line:       #3a66ac;
+    --ork-report-text:       #cfe3ff;
+    --ork-soa-header:        #0f2042;
+}
+
+/* Browser-drawn parts (scrollbars, date pickers, checkboxes) follow the theme; paper does not. */
+@media screen {
+    html[data-theme="dark"] { color-scheme: dark; }
 }

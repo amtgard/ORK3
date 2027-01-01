@@ -21,7 +21,7 @@
 		</div>
 		<div>
 			<span></span>
-			<span><input type='submit' value='Edit <?=$IsPrinz?'Principality':'Kingdom' ?>' name='EditKingdom' /></span>
+			<span><input class="ork-btn ork-btn-success" type='submit' value='Edit <?=$IsPrinz?'Principality':'Kingdom' ?>' name='EditKingdom' /></span>
 		</div>
 	</form>
 </div>
@@ -58,7 +58,7 @@
 	$_hint = $_cfg_hints[$config['Key']] ?? null;
 ?>
 				<tr>
-					<td><?=$config['Key'] ?><?php if ($_hint): ?> <span title="<?=htmlspecialchars($_hint)?>" style="display:inline-block;width:15px;height:15px;line-height:15px;text-align:center;border-radius:50%;background:#718096;color:#fff;font-size:10px;font-weight:700;cursor:help;margin-left:4px;">?</span><?php endif; ?></td>
+					<td><?=$config['Key'] ?><?php if ($_hint): ?> <span title="<?=htmlspecialchars($_hint)?>" style="display:inline-block;width:15px;height:15px;line-height:15px;text-align:center;border-radius:50%;background:var(--ork-text-secondary);color:var(--ork-card-bg);font-size:var(--ork-font-size-2xs);font-weight:700;cursor:help;margin-left:4px;">?</span><?php endif; ?></td>
 					<td>
 <?php 		if (is_object($config['Value'])) : ?>
 <?php 			foreach (get_object_vars($config['Value']) as $v_key => $v_value) : ?>
@@ -91,8 +91,8 @@
 <?php 	endif; ?>
 <?php endforeach; ?>
 				<tr>
-        			<td><button type='button' id='add-config'>Add Config</button></td>
-					<td><input type='submit' value='Update Config' /></td>
+				<td><button class="ork-btn ork-btn-primary" type='button' id='add-config'>Add Config</button></td>
+					<td><input class="ork-btn ork-btn-success" type='submit' value='Update Config' /></td>
 				</tr>
 			</tbody>
 		</table>
@@ -147,7 +147,7 @@
 					
 				</tr>
 				<tr>
-					<td colspan=8><input type='submit' value='Update Titles' ?></td>
+					<td colspan=8><input class="ork-btn ork-btn-success" type='submit' value='Update Titles' ?></td>
 				</tr>
 			</tbody>
 		</table>

@@ -79,8 +79,8 @@ $_hr_label = match($_hr_type) {
 	background: linear-gradient(
 		to bottom,
 		transparent 35%,
-		rgba(15, 23, 42, 0.55) 65%,
-		rgba(15, 23, 42, 0.85) 100%
+		var(--ork-scrim) 65%,
+		var(--ork-scrim-strong) 100%
 	);
 	display: flex;
 	flex-direction: column;
@@ -96,16 +96,16 @@ $_hr_label = match($_hr_type) {
 }
 
 .hw-card-name {
-	color: #fff;
-	font-size: 11px;
+	color: var(--ork-text-on-accent);
+	font-size: var(--ork-font-size-xs);
 	font-weight: 700;
 	line-height: 1.3;
 	text-shadow: 0 1px 3px rgba(0,0,0,0.6);
 	word-break: break-word;
 }
 .hw-card-meta {
-	color: rgba(255,255,255,0.72);
-	font-size: 9.5px;
+	color: var(--ork-on-dark-soft);
+	font-size: var(--ork-font-size-2xs);
 	margin-top: 2px;
 	text-shadow: 0 1px 2px rgba(0,0,0,0.5);
 }
@@ -129,15 +129,15 @@ $_hr_label = match($_hr_type) {
 	top: 50%;
 	transform: translateY(-50%);
 	color: var(--rp-text-hint);
-	font-size: 13px;
+	font-size: var(--ork-font-size-base);
 	pointer-events: none;
 }
 #hw-search {
 	width: 100%;
 	padding: 7px 10px 7px 32px;
 	border: 1px solid var(--ork-input-border);
-	border-radius: 6px;
-	font-size: 13px;
+	border-radius: var(--ork-radius-md);
+	font-size: var(--ork-font-size-base);
 	color: var(--rp-text);
 	background: var(--ork-input-bg);
 	box-sizing: border-box;
@@ -199,15 +199,15 @@ $_hr_label = match($_hr_type) {
 			<div class="rp-filter-pills" style="margin:0;">
 				<button class="rp-filter-pill active" id="hw-pill-active">Active Only</button>
 				<button class="rp-filter-pill" id="hw-pill-inactive">
-					<i class="fas fa-eye-slash" style="font-size:10px;"></i> Include Inactive
+					<i class="fas fa-eye-slash" style="font-size:var(--ork-font-size-2xs);"></i> Include Inactive
 				</button>
 			</div>
 <?php endif; ?>
 		</div>
 
 <?php if ($_hr_total === 0): ?>
-		<div style="padding:40px 16px;text-align:center;color:var(--rp-text-muted);font-size:14px;">
-			<i class="fas <?=$_hr_icon?>" style="font-size:32px;display:block;margin-bottom:12px;opacity:0.25;"></i>
+		<div style="padding:40px 16px;text-align:center;color:var(--rp-text-muted);font-size:var(--ork-font-size-md);">
+			<i class="fas <?=$_hr_icon?> ork-empty-icon"></i>
 			No <?=strtolower($_hr_label)?> with heraldry found.
 		</div>
 <?php else: ?>
@@ -236,7 +236,7 @@ $_hr_label = match($_hr_type) {
 			</a>
 <?php endforeach; ?>
 		</div>
-		<div id="hw-empty-msg" style="display:none;padding:40px 16px;text-align:center;color:var(--rp-text-muted);font-size:14px;">
+		<div id="hw-empty-msg" style="display:none;padding:40px 16px;text-align:center;color:var(--rp-text-muted);font-size:var(--ork-font-size-md);">
 			No results match your current filters.
 		</div>
 <?php endif; ?>

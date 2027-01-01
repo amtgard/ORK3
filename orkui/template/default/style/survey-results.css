@@ -14,9 +14,8 @@
 
 .svr-root {
     /* Chart surface, handed to Highcharts as the segment-gap colour. */
-    --svr-surface     : var(--ork-card-bg, #fff);
     --svr-border      : var(--rp-border, #e2e8f0);
-    --svr-text        : var(--ork-text, #2d3748);
+    --svr-text        : var(--ork-text);
     /* --ork-text-muted (#718096) is only 4.02:1 on the white card — under AA
        for the 10-13px labels below. Match the darker muted survey.css already
        uses module-wide (--sv-text-muted); the dark block hands the job back to
@@ -25,39 +24,36 @@
     --svr-text-muted  : #556270; /* 6.2:1 on white, 5.1:1 on --svr-badge-bg */
     --svr-accent      : var(--rp-accent, #4338ca);
     --svr-badge-bg    : var(--rp-bg-tertiary, #e2e8f0);
-    --svr-input-bg    : var(--ork-input-bg, #fff);
+    --svr-input-bg    : var(--ork-input-bg);
     --svr-chart-height: 300px;
 }
-
 
 /* Several .svr-* blocks below set their own display; the UA's [hidden] rule
    is weaker than any class, so restate it for everything this page toggles
    with the hidden attribute. */
 .svr-root [hidden] { display: none !important; }
 
-
 /* ── Status pill in the header ───────────────────────────── */
 
 .svr-status-pill {
     display       : inline-flex;
     align-items   : center;
-    border-radius : 20px;
+    border-radius : var(--ork-radius-pill);
     padding       : 3px 11px;
     font-size     : var(--ork-font-size-sm);
     font-weight   : 600;
     white-space   : nowrap;
-    background    : rgba(255,255,255,0.15);
-    border        : 1px solid rgba(255,255,255,0.25);
-    color         : rgba(255,255,255,0.92);
+    background    : var(--ork-glass);
+    border        : 1px solid var(--ork-glass-line);
+    color         : var(--ork-on-dark);
 }
 
-.svr-status-open   { background: rgba(72,187,120,0.28); border-color: rgba(72,187,120,0.5); }
-.svr-status-closed { background: rgba(160,174,192,0.28); border-color: rgba(160,174,192,0.5); }
-.svr-status-draft  { background: rgba(237,137,54,0.28); border-color: rgba(237,137,54,0.5); }
+.svr-status-open   { background: var(--ork-wash-strong-green); border-color: var(--ork-alert-success-border); }
+.svr-status-closed { background: var(--ork-glass-strong); border-color: var(--ork-input-border); }
+.svr-status-draft  { background: var(--ork-wash-strong-orange); border-color: var(--ork-line-orange); }
 /* 'archived' is the fourth value Survey::set_status accepts; without its own
    rule it fell through to the bare pill and read identically to 'open'. */
-.svr-status-archived { background: rgba(113,128,150,0.34); border-color: rgba(113,128,150,0.55); }
-
+.svr-status-archived { background: var(--ork-glass-strong); border-color: var(--ork-input-border); }
 
 /* ── Shared-viewer lens strip (sharing-and-credits spec §5) ── */
 
@@ -68,7 +64,6 @@
 /* .rp-context.svr-lens, and --svr-accent (the page accent, which swaps with
    --rp-accent in dark mode) rather than the undefined --ork-accent. */
 .rp-context.svr-lens { border-left: 3px solid var(--svr-accent); }
-
 
 /* ── Consent split inside a stat card ────────────────────── */
 
@@ -81,7 +76,7 @@
 }
 
 .svr-consent-part {
-    font-size: 12px;
+    font-size: var(--ork-font-size-sm);
     color    : var(--svr-text-muted);
     text-transform: uppercase;
     letter-spacing: 0.03em;
@@ -89,13 +84,12 @@
 
 .svr-consent-part b {
     display    : block;
-    font-size  : 18px;
+    font-size  : var(--ork-font-size-2xl);
     font-weight: 700;
     color      : var(--svr-accent);
     letter-spacing: 0;
     text-transform: none;
 }
-
 
 /* ── Filter controls ─────────────────────────────────────── */
 
@@ -115,7 +109,7 @@
 
 .svr-field-label {
     display       : block;
-    font-size     : 12px;
+    font-size     : var(--ork-font-size-sm);
     font-weight   : 700;
     text-transform: uppercase;
     letter-spacing: 0.05em;
@@ -125,7 +119,7 @@
 
 .svr-field-hint {
     margin    : 6px 0 0;
-    font-size : 12px;
+    font-size : var(--ork-font-size-sm);
     line-height: 1.45;
     color     : var(--svr-text-muted);
 }
@@ -139,7 +133,7 @@
     max-height : 190px;
     overflow-y : auto;
     border     : 1px solid var(--svr-border);
-    border-radius: var(--ork-radius-md, 6px);
+    border-radius: var(--ork-radius-md);
     padding    : 4px;
 }
 
@@ -153,10 +147,10 @@
     line-height : 1.3;
     color       : var(--svr-text);
     cursor      : pointer;
-    border-radius: var(--ork-radius-sm, 4px);
+    border-radius: var(--ork-radius-sm);
 }
 
-.svr-check:hover { background: var(--ork-surface-hover, #edf2f7); }
+.svr-check:hover { background: var(--ork-surface-hover); }
 
 .svr-check input[type="checkbox"] {
     width      : 16px;
@@ -175,7 +169,7 @@
 /* Kingdom counts beside each name (#33). */
 .svr-count {
     color      : var(--svr-text-muted);
-    font-size  : 12px;
+    font-size  : var(--ork-font-size-sm);
     white-space: nowrap;
 }
 
@@ -192,14 +186,14 @@
     background : none;
     padding    : 0 2px;
     font       : inherit;
-    font-size  : 12px;
+    font-size  : var(--ork-font-size-sm);
     font-weight: 600;
     color      : var(--svr-accent);
     cursor     : pointer;
 }
 
 .svr-date-clear:hover { text-decoration: underline; }
-.svr-date-clear:focus-visible { outline: 2px solid var(--svr-accent); outline-offset: 2px; border-radius: 3px; }
+.svr-date-clear:focus-visible { outline: 2px solid var(--svr-accent); outline-offset: 2px; border-radius: var(--ork-radius-xs); }
 
 /* Flatpickr's visible alt input is readonly; keep it looking like a field. */
 .svr-root .svr-date-alt { width: 100%; box-sizing: border-box; cursor: pointer; background: var(--svr-input-bg); }
@@ -241,7 +235,7 @@
 .svr-root .svr-card-title {
     /* .rp-chart-card-title is uppercase micro-type; question prompts are prose. */
     margin        : 0;
-    font-size     : 14px;
+    font-size     : var(--ork-font-size-md);
     font-weight   : 700;
     line-height   : 1.35;
     text-transform: none;
@@ -256,7 +250,7 @@
 
 .svr-card-type {
     display       : block;
-    font-size     : 11px;
+    font-size     : var(--ork-font-size-xs);
     font-weight   : 700;
     text-transform: uppercase;
     letter-spacing: 0.06em;
@@ -267,10 +261,10 @@
 .svr-badge {
     flex-shrink   : 0;
     align-self    : flex-start;
-    font-size     : 11px;
+    font-size     : var(--ork-font-size-xs);
     font-weight   : 700;
     padding       : 3px 9px;
-    border-radius : 20px;
+    border-radius : var(--ork-radius-pill);
     white-space   : nowrap;
     background    : var(--svr-badge-bg);
     color         : var(--svr-text-muted);
@@ -344,7 +338,7 @@
 .svr-xt-toggle {
     display      : inline-flex;
     border       : 1px solid var(--sv-line-1);
-    border-radius: var(--ork-radius-md, 6px);
+    border-radius: var(--ork-radius-md);
     overflow     : hidden;
     flex-shrink  : 0;
 }
@@ -354,7 +348,7 @@
     background : var(--sv-l3);
     color      : var(--svr-text-muted);
     font       : inherit;
-    font-size  : 12px;
+    font-size  : var(--ork-font-size-sm);
     font-weight: 600;
     padding    : 4px 10px;
     min-height : 28px;
@@ -362,13 +356,13 @@
 }
 
 .svr-xt-btn + .svr-xt-btn { border-left: 1px solid var(--sv-line-1); }
-.svr-xt-btn:hover { background: var(--ork-surface-hover, #edf2f7); }
-.svr-xt-btn[aria-pressed="true"] { background: var(--svr-accent); color: #fff; }
+.svr-xt-btn:hover { background: var(--ork-surface-hover); }
+.svr-xt-btn[aria-pressed="true"] { background: var(--svr-accent); color: var(--ork-text-on-accent); }
 .svr-xt-btn:focus-visible { outline: 2px solid var(--svr-accent); outline-offset: -2px; }
 
 .svr-card-note {
     margin     : 0 0 8px;
-    font-size  : 12px;
+    font-size  : var(--ork-font-size-sm);
     line-height: 1.45;
     color      : var(--svr-text-muted);
 }
@@ -403,7 +397,7 @@
 .svr-caption p { margin: 4px 0 0; }
 
 .svr-caption-title {
-    font-size     : 12px;
+    font-size     : var(--ork-font-size-sm);
     font-weight   : 700;
     text-transform: uppercase;
     letter-spacing: 0.06em;
@@ -411,34 +405,34 @@
 }
 
 .svr-caption-title i { color: var(--svr-accent); margin-right: 4px; }
-.svr-caption-foot { font-size: 12px; color: var(--svr-text-muted); }
+.svr-caption-foot { font-size: var(--ork-font-size-sm); color: var(--svr-text-muted); }
 
 .svr-summary-mode .svr-rows-area { display: none; }
 
 /* Pressed state of the header's Summary toggle (on the indigo header band). */
 .svr-root .rp-header-actions .rp-btn-ghost[aria-pressed="true"] {
-    background  : rgba(255,255,255,0.92);
-    border-color: #fff;
-    color       : #312e81;
+    background  : var(--ork-glass-solid);
+    border-color: #fff; /* color-ok: on the dark page header */
+    color       : #312e81; /* color-ok: on the dark page header */
 }
 
 /* Clear Results: a destructive ghost on the indigo header band (red-tinted
    text and edge; the solid red lives on the modal's confirm button). */
 .svr-root .rp-header-actions .rp-btn-ghost.svr-btn-danger {
-    color       : #fecaca;
-    border-color: rgba(248, 113, 113, 0.6);
+    color       : #fecaca; /* color-ok: on the dark page header */
+    border-color: var(--ork-line-danger);
 }
 .svr-root .rp-header-actions .rp-btn-ghost.svr-btn-danger:hover,
 .svr-root .rp-header-actions .rp-btn-ghost.svr-btn-danger:focus-visible {
-    background  : rgba(220, 38, 38, 0.35);
-    border-color: #f87171;
-    color       : #fff;
+    background  : var(--ork-wash-strong-red);
+    border-color: #f87171; /* color-ok: on the dark page header */
+    color       : #fff; /* color-ok: on the dark page header */
 }
 /* The countdown confirm: grayed out (not a faded red) while disabled, with
    text that still reads, and a fixed width so the ticking number does not
    shift the footer. */
 #svr-clear-ok { min-width: 148px; font-variant-numeric: tabular-nums; }
-#svr-clear-ok[disabled] { background: #cbd5e0; color: #4a5568; opacity: 1; }
+#svr-clear-ok[disabled] { background: var(--ork-btn-neutral-bg); color: var(--ork-text-secondary); opacity: 1; }
 #svr-clear-body p { margin: 0 0 10px; }
 .svr-cleared-notice { display: flex; align-items: flex-start; gap: 8px; }
 
@@ -450,9 +444,8 @@
 .svr-stat-na { cursor: help; }
 .svr-stat-na:focus-visible,
 .svr-badge[tabindex]:focus-visible,
-.svr-qhead:focus-visible { outline: 2px solid var(--svr-accent); outline-offset: 2px; border-radius: 3px; }
+.svr-qhead:focus-visible { outline: 2px solid var(--svr-accent); outline-offset: 2px; border-radius: var(--ork-radius-xs); }
 .svr-badge[data-tip] { cursor: help; }
-
 
 /* ── Callout figures under a chart ───────────────────────── */
 
@@ -476,7 +469,7 @@
 }
 
 .svr-callout-value {
-    font-size  : 18px;
+    font-size  : var(--ork-font-size-2xl);
     font-weight: 700;
     line-height: 1.2;
     color      : var(--svr-text);
@@ -484,7 +477,7 @@
 
 .svr-callout-label {
     margin-top    : 2px;
-    font-size     : 12px;
+    font-size     : var(--ork-font-size-sm);
     line-height   : 1.35;
     color         : var(--svr-text-muted);
 }
@@ -496,10 +489,9 @@
 }
 
 .svr-nps-tile .svr-callout-value {
-    font-size: 24px;
+    font-size: var(--ork-font-size-4xl);
     color    : var(--svr-accent);
 }
-
 
 /* ── "Other" free text + text-question response list ─────── */
 
@@ -563,7 +555,6 @@
     z-index  : 2;
 }
 
-
 /* ── Rows table ──────────────────────────────────────────── */
 
 .svr-rows-area { padding-top: 12px; }
@@ -573,7 +564,7 @@
     align-items   : center;
     gap           : 7px;
     margin        : 0 0 4px;
-    font-size     : 14px;
+    font-size     : var(--ork-font-size-md);
     font-weight   : 700;
     color         : var(--svr-text);
     /* Fight the global orkui.css h1–h6 pill box. */
@@ -617,7 +608,7 @@
 
 .svr-qhead-num {
     display        : block;
-    font-size      : 12px;
+    font-size      : var(--ork-font-size-sm);
     font-weight    : 700;
     letter-spacing : 0.04em;
     text-decoration: underline dotted;
@@ -630,14 +621,14 @@
     -webkit-box-orient: vertical;
     overflow          : hidden;
     margin-top        : 2px;
-    font-size         : 12px;
+    font-size         : var(--ork-font-size-sm);
     font-weight       : 600;
     line-height       : 1.35;
 }
 
 .svr-when { white-space: nowrap; }
-.svr-when-time { display: block; font-size: 12px; color: var(--svr-text-muted); }
-.svr-when-icon { font-size: 11px; color: var(--svr-text-muted); margin-left: 2px; }
+.svr-when-time { display: block; font-size: var(--ork-font-size-sm); color: var(--svr-text-muted); }
+.svr-when-icon { font-size: var(--ork-font-size-xs); color: var(--svr-text-muted); margin-left: 2px; }
 .svr-masked { cursor: help; font-style: italic; }
 
 /* Long answers wrap inside a readable column instead of stretching the table,
@@ -668,7 +659,6 @@
 .svr-panel-matrix dt { color: var(--svr-text-muted); overflow-wrap: anywhere; }
 .svr-panel-matrix dd { margin: 0; font-weight: 600; color: var(--svr-text); overflow-wrap: anywhere; }
 
-
 /* ── Header actions: links · view actions + Export · danger ── */
 
 .svr-root .rp-header { flex-wrap: wrap; padding-top: 10px; padding-bottom: 10px; }
@@ -694,57 +684,57 @@
     min-height     : 30px;
     box-sizing     : border-box;
     padding        : 4px 8px;
-    border-radius  : var(--ork-radius-md, 6px);
-    font-size      : 13px;
+    border-radius  : var(--ork-radius-md);
+    font-size      : var(--ork-font-size-base);
     font-weight    : 600;
-    color          : rgba(255, 255, 255, 0.88);
+    color          : var(--ork-on-dark);
     text-decoration: none;
 }
-.svr-hdr-link:hover { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
-.svr-hdr-link:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+.svr-hdr-link:hover { color: var(--ork-text-on-accent); text-decoration: underline; text-underline-offset: 3px; }
+.svr-hdr-link:focus-visible { outline: 2px solid #fff; outline-offset: 1px; } /* color-ok: on the dark page header */
 
 /* Clear Results sits apart, behind a divider. */
 .svr-actions-danger {
     padding-left: 14px;
-    border-left : 1px solid rgba(255, 255, 255, 0.25);
+    border-left : 1px solid var(--ork-glass-line);
 }
 
 .svr-export-menu { position: relative; }
-.svr-export-menu .svr-chev { font-size: 10px; transition: transform 0.15s; }
+.svr-export-menu .svr-chev { font-size: var(--ork-font-size-2xs); transition: transform 0.15s; }
 #svr-export-toggle[aria-expanded="true"] .svr-chev { transform: rotate(180deg); }
 
 .svr-export-list {
     position     : absolute;
     top          : calc(100% + 6px);
     right        : 0;
-    z-index      : var(--z-dropdown, 1000);
+    z-index      : var(--z-dropdown);
     width        : 320px;
     max-width    : calc(100vw - 32px);
     box-sizing   : border-box;
     padding      : 6px;
-    background   : var(--ork-card-bg, #fff);
-    border       : 1px solid var(--ork-border, #d3dae3);
-    border-radius: 8px;
-    box-shadow   : var(--ork-shadow-dropdown, 0 8px 24px rgba(0,0,0,0.16));
+    background   : var(--ork-card-bg);
+    border       : 1px solid var(--ork-border);
+    border-radius: var(--ork-radius-lg);
+    box-shadow   : var(--ork-shadow-dropdown);
     text-align   : left;
 }
 
 .svr-root .svr-export-item {
     display        : block;
     padding        : 8px 10px;
-    border-radius  : var(--ork-radius-md, 6px);
+    border-radius  : var(--ork-radius-md);
     color          : var(--svr-text);
     text-decoration: none;
 }
 .svr-root .svr-export-item:hover,
-.svr-root .svr-export-item:focus { background: var(--ork-surface-hover, #edf2f7); }
+.svr-root .svr-export-item:focus { background: var(--ork-surface-hover); }
 .svr-root .svr-export-item:focus-visible { outline: 2px solid var(--svr-accent); outline-offset: -2px; }
 
 .svr-export-name {
     display    : flex;
     align-items: center;
     gap        : 8px;
-    font-size  : 13px;
+    font-size  : var(--ork-font-size-base);
     font-weight: 700;
     color      : var(--svr-text);
 }
@@ -753,7 +743,7 @@
 .svr-export-desc {
     display    : block;
     margin     : 2px 0 0 22px;
-    font-size  : 12px;
+    font-size  : var(--ork-font-size-sm);
     line-height: 1.4;
     color      : var(--svr-text-muted);
 }
@@ -761,18 +751,11 @@
 .svr-export-foot {
     margin     : 4px 10px 2px;
     padding-top: 7px;
-    border-top : 1px solid var(--ork-divider, #e2e8f0);
-    font-size  : 12px;
+    border-top : 1px solid var(--ork-divider);
+    font-size  : var(--ork-font-size-sm);
     line-height: 1.4;
     color      : var(--svr-text-muted);
 }
-
-/* default.theme's `html[data-theme="dark"] #theme_container a` (1,1,2)
-   repaints every anchor link-blue; these are a link row and menu items. */
-html[data-theme="dark"] #theme_container .svr-actions a.svr-hdr-link { color: rgba(255, 255, 255, 0.88); }
-html[data-theme="dark"] #theme_container .svr-actions a.svr-hdr-link:hover { color: #fff; }
-html[data-theme="dark"] #theme_container .svr-actions a.svr-export-item { color: var(--svr-text); }
-
 
 /* ── Context strip: the guide link ───────────────────────── */
 
@@ -786,11 +769,11 @@ html[data-theme="dark"] #theme_container .svr-actions a.svr-export-item { color:
     font                 : inherit;
     font-weight          : 600;
     white-space          : nowrap;
-    color                : var(--ork-link, #2b6cb0);
+    color                : var(--ork-link);
     text-decoration      : underline;
     text-underline-offset: 3px;
     cursor               : pointer;
-    border-radius        : 4px;
+    border-radius        : var(--ork-radius-sm);
 }
 .svr-guide-link:hover { text-decoration-thickness: 2px; }
 .svr-guide-link:focus-visible { outline: 2px solid var(--svr-accent); outline-offset: 2px; }
@@ -806,21 +789,20 @@ html[data-theme="dark"] #theme_container .svr-actions a.svr-export-item { color:
 .svr-guide-body:focus { outline: none; }
 .svr-guide-modal .sv-modal-footer { padding-top: 10px; border-top: 1px solid var(--sv-line-1); }
 
-
 /* ── Stat cards: 12px floor, AA contrast, first-load placeholders ── */
 
 /* reports.css paints the label 11px #718096 (4.02:1) and the hint 10px
    #a0aec0 (2.26:1); on this page both take the survey's darker muted
    (6.2:1 light; the global token in dark). */
-.svr-root .rp-stat-label { font-size: 12px; color: var(--svr-text-muted); }
-.svr-root .rp-stat-hint  { font-size: 12px; color: var(--svr-text-muted); line-height: 1.35; }
+.svr-root .rp-stat-label { font-size: var(--ork-font-size-sm); color: var(--svr-text-muted); }
+.svr-root .rp-stat-hint  { font-size: var(--ork-font-size-sm); color: var(--svr-text-muted); line-height: 1.35; }
 
 /* Each figure is a bar of the same size until the first load lands. */
 .svr-loading .rp-stat-number,
 .svr-loading .svr-consent-part b {
     color        : transparent;
     background   : var(--svr-badge-bg);
-    border-radius: 4px;
+    border-radius: var(--ork-radius-sm);
     width        : 64px;
     margin-left  : auto;
     margin-right : auto;
@@ -832,14 +814,14 @@ html[data-theme="dark"] #theme_container .svr-actions a.svr-export-item { color:
     height       : 14px;
     width        : 70%;
     margin-bottom: 8px;
-    border-radius: 4px;
+    border-radius: var(--ork-radius-sm);
     background   : var(--svr-badge-bg);
 }
 .svr-skel-short { width: 35%; }
 .svr-skel-chart {
     height       : var(--svr-chart-height);
     margin-top   : 14px;
-    border-radius: 6px;
+    border-radius: var(--ork-radius-md);
     background   : var(--svr-badge-bg);
     opacity      : 0.6;
 }
@@ -858,20 +840,19 @@ html[data-theme="dark"] #theme_container .svr-actions a.svr-export-item { color:
     gap          : 8px;
     margin       : -4px 0 14px;
     padding      : 8px 12px;
-    font-size    : 13px;
+    font-size    : var(--ork-font-size-base);
     line-height  : 1.45;
     color        : var(--svr-text);
-    background   : var(--ork-card-bg, #fff);
+    background   : var(--ork-card-bg);
     border       : 1px solid var(--svr-border);
-    border-radius: 8px;
+    border-radius: var(--ork-radius-lg);
 }
 .svr-sample-note i { margin-top: 3px; color: var(--svr-text-muted); }
-
 
 /* ── Filter card: header contrast, sticky on wide layouts ── */
 
 /* reports.css: 11px #718096 on the grey band (3.68:1). */
-.svr-root .rp-filter-card-header { font-size: 12px; color: var(--svr-text-muted); }
+.svr-root .rp-filter-card-header { font-size: var(--ork-font-size-sm); color: var(--svr-text-muted); }
 /* Its dark rule (#a0aec0 on #374151) is under 4.5:1. */
 html[data-theme="dark"] .svr-root .rp-filter-card-header { color: var(--rp-text-body, #cbd5e0); }
 
@@ -891,8 +872,7 @@ html[data-theme="dark"] .svr-root .rp-filter-card-header { color: var(--rp-text-
    step clears 4.5:1. */
 html[data-theme="dark"] .svr-consent-part b { color: var(--rp-accent-mid, #a5b4fc); }
 
-.svr-root .rp-scope-chip { font-size: 12px; }
-
+.svr-root .rp-scope-chip { font-size: var(--ork-font-size-sm); }
 
 /* ── Phones: one row of view actions, links and danger under it ── */
 
@@ -931,7 +911,6 @@ html[data-theme="dark"] .svr-consent-part b { color: var(--rp-accent-mid, #a5b4f
     .svr-hdr-link { min-height: 44px; }
 }
 
-
 /* ── Individual response panel (#36) ─────────────────────── */
 
 .svr-panel {
@@ -939,7 +918,7 @@ html[data-theme="dark"] .svr-consent-part b { color: var(--rp-accent-mid, #a5b4f
     top          : 0;
     right        : 0;
     bottom       : 0;
-    z-index      : var(--z-modal, 10100);
+    z-index      : var(--z-modal);
     width        : min(460px, 100vw);
     box-sizing   : border-box;
     display      : flex;
@@ -963,7 +942,7 @@ html[data-theme="dark"] .svr-consent-part b { color: var(--rp-accent-mid, #a5b4f
 
 .svr-root .svr-panel-title {
     margin        : 0;
-    font-size     : 14px;
+    font-size     : var(--ork-font-size-md);
     font-weight   : 700;
     color         : var(--svr-text);
     /* Fight the global orkui.css h1–h6 pill box. */
@@ -1001,7 +980,7 @@ html[data-theme="dark"] .svr-consent-part b { color: var(--rp-accent-mid, #a5b4f
 }
 
 .svr-panel-meta dt {
-    font-size     : 12px;
+    font-size     : var(--ork-font-size-sm);
     font-weight   : 700;
     text-transform: uppercase;
     letter-spacing: 0.05em;
@@ -1025,7 +1004,7 @@ html[data-theme="dark"] .svr-consent-part b { color: var(--rp-accent-mid, #a5b4f
 }
 
 .svr-panel-q {
-    font-size  : 12px;
+    font-size  : var(--ork-font-size-sm);
     font-weight: 600;
     line-height: 1.4;
     color      : var(--svr-text-muted);
@@ -1035,9 +1014,9 @@ html[data-theme="dark"] .svr-consent-part b { color: var(--rp-accent-mid, #a5b4f
     display      : inline-block;
     margin-right : 4px;
     padding      : 0 6px;
-    border-radius: 20px;
+    border-radius: var(--ork-radius-pill);
     background   : var(--svr-badge-bg);
-    font-size    : 12px;
+    font-size    : var(--ork-font-size-sm);
     font-weight  : 700;
     color        : var(--svr-text-muted);
 }
@@ -1053,7 +1032,6 @@ html[data-theme="dark"] .svr-consent-part b { color: var(--rp-accent-mid, #a5b4f
 
 .svr-panel-a.svr-cell-anon { color: var(--svr-text-muted); font-style: italic; }
 
-
 /* ── data-tip tooltip: survey-tip.js and survey.css's .sv-tip ── */
 
 /* If a stylesheet ever ships a global [data-tip]::after tip, this page's JS
@@ -1062,17 +1040,16 @@ html[data-theme="dark"] .svr-consent-part b { color: var(--rp-accent-mid, #a5b4f
 
 .svr-tag {
     display       : inline-block;
-    font-size     : 12px;
+    font-size     : var(--ork-font-size-sm);
     font-weight    : 700;
     text-transform: uppercase;
     letter-spacing: 0.04em;
     padding       : 2px 7px;
-    border-radius : 20px;
+    border-radius : var(--ork-radius-pill);
     background    : var(--svr-badge-bg);
     color         : var(--svr-text-muted);
     white-space   : nowrap;
 }
-
 
 /* ── Dark mode ───────────────────────────────────────────── */
 
@@ -1083,30 +1060,28 @@ html[data-theme="dark"] .svr-consent-part b { color: var(--rp-accent-mid, #a5b4f
 
 /* Light mode pins its own darker muted for contrast (see .svr-root); on the
    dark card the global token is already well past AA, so hand it back. */
-html[data-theme="dark"] .svr-root { --svr-text-muted: var(--ork-text-muted, #a0aec0); }
+html[data-theme="dark"] .svr-root { --svr-text-muted: var(--ork-text-muted); }
 
-html[data-theme="dark"] .svr-status-pill { color: #fff; }
-html[data-theme="dark"] .svr-empty-held { background: rgba(255,255,255,0.04); border-color: rgba(255,255,255,0.14); border-left-color: var(--svr-accent); }
+html[data-theme="dark"] .svr-status-pill { color: var(--ork-text-on-accent); }
+html[data-theme="dark"] .svr-empty-held { background: var(--ork-glass-faint); border-color: var(--ork-glass-line); }
 
-/* reports.css's `html[data-theme="dark"] .rp-context { border-color }` (0,2,1)
-   repaints all four sides grey; restate the accent edge above it (0,3,1).
-   The wash is --rp-accent's dark value (#818cf8) at 10%. */
+/* reports.css's dark .rp-context border repaints all four sides grey; restate the
+   accent edge above it. */
 html[data-theme="dark"] .rp-context.svr-lens {
     border-left-color: var(--svr-accent);
-    background       : rgba(129, 140, 248, 0.10);
+    background       : var(--ork-wash-blue);
 }
 
-html[data-theme="dark"] .svr-xt-btn[aria-pressed="true"] { background: var(--svr-accent); color: #1a202c; }
+html[data-theme="dark"] .svr-xt-btn[aria-pressed="true"] { color: #1a202c; } /* color-ok: dark text on the survey accent */
 html[data-theme="dark"] .svr-root .rp-header-actions .rp-btn-ghost[aria-pressed="true"] {
-    background  : #e2e8f0;
-    border-color: #e2e8f0;
-    color       : #1e1b4b;
+    background  : #e2e8f0; /* color-ok: on the dark page header */
+    border-color: #e2e8f0; /* color-ok: on the dark page header */
+    color       : #1e1b4b; /* color-ok: on the dark page header */
 }
 html[data-theme="dark"] .svr-panel { box-shadow: -8px 0 24px rgba(0,0,0,0.5); }
-html[data-theme="dark"] .svr-root .rp-header-actions .rp-btn-ghost.svr-btn-danger { color: #fca5a5; border-color: rgba(248, 113, 113, 0.5); }
+html[data-theme="dark"] .svr-root .rp-header-actions .rp-btn-ghost.svr-btn-danger { color: var(--ork-badge-red-text); }
 html[data-theme="dark"] .svr-root .rp-header-actions .rp-btn-ghost.svr-btn-danger:hover,
-html[data-theme="dark"] .svr-root .rp-header-actions .rp-btn-ghost.svr-btn-danger:focus-visible { background: rgba(220, 38, 38, 0.3); color: #fff; }
-html[data-theme="dark"] #svr-clear-ok[disabled] { background: #4a5568; color: #e2e8f0; }
+html[data-theme="dark"] .svr-root .rp-header-actions .rp-btn-ghost.svr-btn-danger:focus-visible { color: var(--ork-text-on-accent); }
 @media (prefers-reduced-motion: reduce) {
     .svr-root .rp-header-actions .rp-btn-ghost.svr-btn-danger { transition: none; }
 }
@@ -1138,15 +1113,14 @@ html[data-theme="dark"] .svr-card .highcharts-data-label tspan {
 }
 
 html[data-theme="dark"] .svr-card .highcharts-data-label.svr-dl-ink-dark text,
-html[data-theme="dark"] .svr-card .highcharts-data-label.svr-dl-ink-dark tspan {
+html[data-theme="dark"] .svr-card .highcharts-data-label.svr-dl-ink-dark tspan { /* color-ok: dark ink on a pale chart slice */
     fill: #1a202c !important;
 }
 
 html[data-theme="dark"] .svr-card .highcharts-data-label.svr-dl-ink-light text,
 html[data-theme="dark"] .svr-card .highcharts-data-label.svr-dl-ink-light tspan {
-    fill: #ffffff !important;
+    fill: var(--ork-text-on-accent) !important;
 }
-
 
 /* ── Responsive ──────────────────────────────────────────── */
 
@@ -1165,7 +1139,7 @@ html[data-theme="dark"] .svr-card .highcharts-data-label.svr-dl-ink-light tspan 
 }
 
 @media (max-width: 768px) {
-    .svr-consent-part b { font-size: 14px; }
+    .svr-consent-part b { font-size: var(--ork-font-size-md); }
     .svr-chart { --svr-chart-height: 260px; }
     .svr-checklist { max-height: 150px; }
     .svr-filter-actions { flex-wrap: wrap; }
@@ -1176,7 +1150,6 @@ html[data-theme="dark"] .svr-card .highcharts-data-label.svr-dl-ink-light tspan 
     .svr-callout { flex: 1 1 100%; }
     .svr-panel-meta { grid-template-columns: 1fr; }
 }
-
 
 /* ── Print ───────────────────────────────────────────────── */
 
@@ -1216,11 +1189,11 @@ html[data-theme="dark"] .svr-card .highcharts-data-label.svr-dl-ink-light tspan 
        white. Restate the light values for both themes. survey-results.js
        redraws the charts with the light theme on beforeprint for the same
        reason. */
-    .svr-root {
+    .svr-root,
+    html[data-theme="dark"] .svr-root {
         --svr-text       : #000;
         --svr-text-muted : #333;
         --svr-border     : #999;
-        --svr-surface    : #fff;
     }
 
     /* Same trap on the shared header: its indigo background is dropped while
@@ -1273,7 +1246,6 @@ html[data-theme="dark"] .svr-card .highcharts-data-label.svr-dl-ink-light tspan 
     .svr-root .svr-date-alt,
     .svr-root .sv-select { font-size: 16px; min-height: 44px; }
 }
-
 
 /* Header actions: the .rp-btn-ghost sizing every survey .rp-* page needs is
    declared once in survey.css, which this page also loads. */

@@ -46,17 +46,17 @@
    exception: L2 used to equal the page card (#2d3748 on #2d3748), so it now
    steps one shade darker and the nesting reads in both themes. */
 :root {
-    --sv-l0: #eef2f7;   /* ground   — behind the page cards               */
-    --sv-l1: #ffffff;   /* page     — page card, sidebar cards, rail      */
-    --sv-l2: #f5f8fb;   /* question — one question card                   */
-    --sv-l3: #ffffff;   /* control  — choice row, scale face, rank row    */
+    --sv-l0: var(--ork-bg);            /* ground   — behind the page cards               */
+    --sv-l1: var(--ork-card-bg);       /* page     — page card, sidebar cards, rail      */
+    --sv-l2: var(--ork-bg-secondary);  /* question — one question card                   */
+    --sv-l3: var(--ork-card-bg);       /* control  — choice row, scale face, rank row    */
 
-    --sv-line-1: #d5dde8;
-    --sv-line-2: #e2e8f0;
-    --sv-line-3: #cbd5e0;
+    --sv-line-1: var(--ork-border);
+    --sv-line-2: var(--ork-divider);
+    --sv-line-3: var(--ork-border-dark);
 
     /* The selected builder card lifts off L2 rather than tinting further. */
-    --sv-l2-lift:   #ffffff;
+    --sv-l2-lift:   var(--ork-card-bg);
     --sv-l3-hover:  var(--ork-surface-hover);
 
     /* The runner's accent header is a translucent wash, so whatever sits
@@ -73,17 +73,10 @@
 }
 
 html[data-theme="dark"] {
-    --sv-l0: var(--ork-bg);                 /* #1a202c — unchanged */
-    --sv-l1: var(--ork-card-bg);            /* #2d3748 — unchanged */
-    --sv-l2: #26303f;                       /* one step under the page card */
-    --sv-l3: var(--ork-card-bg);            /* #2d3748 — unchanged */
+    /* Between the ground and the page card, so the nesting reads. */
+    --sv-l2: color-mix(in srgb, var(--ork-card-bg) 65%, var(--ork-bg));
 
-    --sv-line-1: var(--ork-border);         /* #4a5568 — unchanged */
-    --sv-line-2: var(--ork-border);
     --sv-line-3: var(--ork-border);
-
-    --sv-l2-lift:  var(--ork-card-bg);      /* #2d3748 + the accent edge */
-    --sv-l3-hover: var(--ork-surface-hover);/* #374151 — unchanged */
 
     --sv-header-base: transparent;          /* the ground — unchanged */
 }
@@ -91,11 +84,10 @@ html[data-theme="dark"] {
 .sv-root,
 .sv-scope {
     --sv-accent:          var(--ork-blue-primary);
-    --sv-accent-contrast: #fff;
+    --sv-accent-contrast: var(--ork-text-on-accent);
     --sv-accent-soft:     rgba(44, 82, 130, 0.10);
     --sv-header-wash:     rgba(44, 82, 130, 0.05);   /* lighter than accent-soft: a 10% wash on white reads as a disabled panel */
 
-    --sv-bg:              var(--ork-bg);
     --sv-card-bg:         var(--ork-card-bg);
     --sv-border:          var(--ork-border);
     --sv-border-strong:   var(--ork-border-dark);
@@ -105,13 +97,13 @@ html[data-theme="dark"] {
        #f7fafc builder rail — under AA for the 11-13px meta text this module
        uses. Surveys carry their own darker muted so every caption passes; the
        dark-mode value below hands the job back to the global token. */
-    --sv-text-muted:      #5f6b7a;
+    --sv-text-muted:      var(--ork-text-muted);
     --sv-danger:          var(--ork-red-danger);
     --sv-danger-bg:       var(--ork-alert-danger-bg);
     --sv-input-bg:        var(--ork-input-bg);
-    --sv-star-off:        #7b8ba0;               /* 3.3:1 on the L2 tint, 3.5:1 on white (non-text 3:1 floor) */
-    --sv-star-on:         #d69e2e;
-    --sv-warn-text:       #975a16;               /* >5:1 on the header wash — "Couldn't save" */
+    --sv-star-off:        var(--ork-text-muted); /* 3.7:1 on the L2 tint, 4:1 on white (non-text 3:1 floor) */
+    --sv-star-on:         var(--ork-star);
+    --sv-warn-text:       var(--ork-status-warning);               /* >5:1 on the header wash — "Couldn't save" */
     /* Pairwise progress (pairwise spec §6): red → yellow → yellow-green → green → dark green. */
     --sv-pw-0:            #e53e3e;
     --sv-pw-1:            #ecc94b;
@@ -124,7 +116,6 @@ html[data-theme="dark"] {
        dark-mode fill and vanished as the respondent advanced. Ink at .55 keeps
        ≥2.5:1 on every light fill and 3.6:1 on the unfilled track. */
     --sv-pw-tick:         rgba(26, 32, 44, 0.55);
-    --sv-radius:          var(--ork-radius-lg);
     --sv-gap:             16px;
 
     font-family: var(--ork-font-body);
@@ -147,21 +138,14 @@ html[data-theme="dark"] .sv-scope {
     --sv-text-muted:  var(--ork-text-muted);
     --sv-warn-text:   #fbd38d;
     --sv-pw-0:        #f56565;
-    --sv-pw-1:        #ecc94b;
     --sv-pw-2:        #b5e48c;
     --sv-pw-3:        #68d391;
     --sv-pw-4:        #38a169;
-    --sv-pw-track:    #1f2733;
+    --sv-pw-track:    var(--ork-bg);
     /* Dark lightens every fill, so the tick goes darker still to hold ~6:1
        across it. Ahead of the fill it reads as part of the track. */
     --sv-pw-tick:     rgba(26, 32, 44, 0.7);
 }
-
-/* Native controls (the radios and checkboxes that ARE the answer surface on a
-   phone) keep the browser's LIGHT chrome unless the page says otherwise — an
-   unchecked radio painted as a solid white disc that reads as selected, on the
-   screen where the choice decides data sharing. */
-html[data-theme="dark"] :where(.sv-root, .sv-scope, .sv-modal) { color-scheme: dark; }
 
 /* orkui.css carries a global `p { text-align: justify }` (orkui.css:786). That
    is the documented global-element-selector trap: it leaks into every survey
@@ -244,19 +228,8 @@ html[data-theme="dark"] :where(.sv-root, .sv-scope, .sv-modal) { color-scheme: d
     box-shadow: none;
 }
 
-/* orkui.css's dark h1–h6 rule is (0,1,2) and repaints background, border,
-   colour and text-shadow — only those. Undo exactly that, at the same
-   specificity and later in the cascade; margin, line-height and font stay
-   with the light reset above so layout never differs between themes. */
-html[data-theme="dark"] :where(.sv-root, .sv-scope) :is(h1, h2, h3, h4) {
-    background: none;
-    border: 0;
-    text-shadow: none;
-    color: var(--sv-text);
-}
-
 .sv-title {
-    font-size: 20px;
+    font-size: var(--ork-font-size-3xl);
     font-weight: var(--ork-font-weight-bold);
 }
 
@@ -306,7 +279,7 @@ html[data-theme="dark"] :where(.sv-root, .sv-scope) :is(h1, h2, h3, h4) {
 
 .sv-progress {
     height: 6px;
-    border-radius: 999px;
+    border-radius: var(--ork-radius-pill);
     background: var(--ork-bg-tertiary);
     overflow: hidden;
     margin-bottom: 8px;
@@ -322,12 +295,12 @@ html[data-theme="dark"] :where(.sv-root, .sv-scope) :is(h1, h2, h3, h4) {
     transform: scaleX(0);
     transform-origin: left center;
     background: var(--sv-accent);
-    border-radius: 999px;
+    border-radius: var(--ork-radius-pill);
     transition: transform 0.25s ease;
 }
 
 .sv-progress-text {
-    font-size: 12px;
+    font-size: var(--ork-font-size-sm);
     color: var(--sv-text-muted);
     margin-bottom: var(--sv-gap);
 }
@@ -366,6 +339,17 @@ html[data-theme="dark"] :where(.sv-root, .sv-scope) :is(h1, h2, h3, h4) {
 }
 
 .sv-btn-primary:hover { filter: brightness(1.08); background: var(--sv-accent); }
+
+/* A survey with no colour of its own uses the site's blue button */
+:is(.sv-root, .sv-scope):not([style*="--sv-accent"]) .sv-btn-primary {
+    background: var(--ork-btn-primary-bg);
+    border-color: var(--ork-btn-primary-bg);
+    color: var(--ork-text-on-accent);
+}
+:is(.sv-root, .sv-scope):not([style*="--sv-accent"]) .sv-btn-primary:hover {
+    filter: none;
+    background: var(--ork-btn-primary-hover-bg);
+}
 
 .sv-btn-ghost {
     background: transparent;
@@ -415,7 +399,7 @@ html[data-theme="dark"] :where(.sv-root, .sv-scope) :is(h1, h2, h3, h4) {
 }
 
 .sv-q-prompt {
-    font-size: 14px;
+    font-size: var(--ork-font-size-md);
     font-weight: var(--ork-font-weight-semibold);
     line-height: 1.4;
     color: var(--sv-text);
@@ -465,7 +449,7 @@ html[data-theme="dark"] :where(.sv-root, .sv-scope) :is(h1, h2, h3, h4) {
 
 .sv-block { background: transparent; border-style: dashed; }
 
-.sv-block-title { font-size: 14px; font-weight: var(--ork-font-weight-bold); }
+.sv-block-title { font-size: var(--ork-font-size-md); font-weight: var(--ork-font-weight-bold); }
 
 .sv-block-body {
     font-size: var(--ork-font-size-base);
@@ -538,12 +522,6 @@ html[data-theme="dark"] :where(.sv-root, .sv-scope) :is(h1, h2, h3, h4) {
     border-color: var(--sv-accent);
     box-shadow: var(--ork-shadow-focus);
 }
-/* orkui.css repaints every text control inside #theme_container in dark mode
-   at (1,2,2), which beats the focus border above; without this the only focus
-   cue left in dark is a 12%-alpha ring. */
-html[data-theme="dark"] #theme_container :is(.sv-input, .sv-textarea, .sv-select):focus {
-    border-color: var(--sv-accent);
-}
 
 /* Scope picker (survey-scope-picker.js): the filter box sits tight above its
    select, and a search input drops the browser's own rounded search chrome so
@@ -555,7 +533,7 @@ html[data-theme="dark"] #theme_container :is(.sv-input, .sv-textarea, .sv-select
 .sv-select optgroup > option { font-weight: 400; }
 
 .sv-input::placeholder,
-.sv-textarea::placeholder { color: var(--ork-text-hint); }
+.sv-textarea::placeholder { color: var(--ork-text-muted); }
 
 .sv-number-wrap { display: flex; align-items: center; gap: 8px; }
 .sv-number-wrap .sv-input-number { max-width: 180px; }
@@ -592,7 +570,8 @@ html[data-theme="dark"] #theme_container :is(.sv-input, .sv-textarea, .sv-select
 
 .sv-choice:hover { background: var(--sv-l3-hover); border-color: var(--sv-border-strong); }
 
-.sv-choice-input {
+.sv-choice-input,
+.sv-check-input {
     width: 16px;
     height: 16px;
     min-width: 16px;
@@ -660,7 +639,7 @@ html[data-theme="dark"] #theme_container :is(.sv-input, .sv-textarea, .sv-select
     border-radius: var(--sv-radius-l3);
     background: var(--sv-l3);
     color: var(--sv-text-body);
-    font-size: 14px;
+    font-size: var(--ork-font-size-md);
     font-weight: var(--ork-font-weight-semibold);
     transition: var(--ork-transition-base);
 }
@@ -690,7 +669,7 @@ html[data-theme="dark"] #theme_container :is(.sv-input, .sv-textarea, .sv-select
     border-color: transparent;
     background: transparent;
     color: var(--sv-star-off);
-    font-size: 20px;
+    font-size: var(--ork-font-size-3xl);
     padding: 0 3px;
     min-width: 30px;
 }
@@ -704,7 +683,7 @@ html[data-theme="dark"] #theme_container :is(.sv-input, .sv-textarea, .sv-select
     display: flex;
     justify-content: space-between;
     gap: 12px;
-    font-size: 12px;
+    font-size: var(--ork-font-size-sm);
     color: var(--sv-text-muted);
 }
 
@@ -747,7 +726,7 @@ html[data-theme="dark"] #theme_container :is(.sv-input, .sv-textarea, .sv-select
 }
 
 .sv-matrix-col {
-    font-size: 12px;
+    font-size: var(--ork-font-size-sm);
     font-weight: var(--ork-font-weight-semibold);
     color: var(--sv-text-muted);
     line-height: 1.3;
@@ -803,7 +782,7 @@ html[data-theme="dark"] #theme_container :is(.sv-input, .sv-textarea, .sv-select
     box-sizing: border-box;
 }
 
-.sv-rank-handle { color: var(--ork-text-hint); cursor: grab; font-size: var(--ork-font-size-sm); }
+.sv-rank-handle { color: var(--ork-text-muted); cursor: grab; font-size: var(--ork-font-size-sm); }
 
 .sv-rank-pos {
     flex: 0 0 auto;
@@ -812,7 +791,7 @@ html[data-theme="dark"] #theme_container :is(.sv-input, .sv-textarea, .sv-select
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    border-radius: 999px;
+    border-radius: var(--ork-radius-pill);
     background: var(--sv-accent-soft);
     color: var(--sv-accent);
     font-size: var(--ork-font-size-sm);
@@ -906,7 +885,7 @@ html[data-theme="dark"] #theme_container :is(.sv-input, .sv-textarea, .sv-select
     min-width: 64px;
     padding: 0 14px;
     border: 1px dashed var(--sv-line-3);
-    border-radius: 999px;
+    border-radius: var(--ork-radius-pill);
     background: transparent;
     color: var(--sv-text-body);
     font: inherit;
@@ -948,14 +927,14 @@ html[data-theme="dark"] #theme_container :is(.sv-input, .sv-textarea, .sv-select
 .sv-pw-bar {
     position: relative;
     height: 10px;
-    border-radius: 999px;
+    border-radius: var(--ork-radius-pill);
     background: var(--sv-pw-track);
     overflow: visible;
 }
 .sv-pw-fill {
     display: block;
     height: 100%;
-    border-radius: 999px;
+    border-radius: var(--ork-radius-pill);
     background: var(--sv-pw-0);
     /* Colour only: animating `width` relaid out the bar on every frame of every
        pick, and a pairwise question is 36-78 picks. The step itself is small
@@ -972,7 +951,7 @@ html[data-theme="dark"] #theme_container :is(.sv-input, .sv-textarea, .sv-select
     bottom: -3px;
     width: 2px;
     margin-left: -1px;
-    border-radius: 1px;
+    border-radius: var(--ork-radius-xs);
     background: var(--sv-pw-tick);
 }
 
@@ -1102,7 +1081,7 @@ html[data-theme="dark"] #theme_container :is(.sv-input, .sv-textarea, .sv-select
 
 @media (max-width: 420px) {
     .sv-root { padding: 14px 12px 56px; }
-    .sv-title { font-size: 20px; }
+    .sv-title { font-size: var(--ork-font-size-3xl); }
 
     .sv-scale { gap: 4px; }
     .sv-scale-face { padding: 0 4px; font-size: var(--ork-font-size-base); }
@@ -1117,45 +1096,32 @@ html[data-theme="dark"] #theme_container :is(.sv-input, .sv-textarea, .sv-select
 /* ── Dark mode ────────────────────────────────────────────────────────── */
 
 html[data-theme="dark"] .sv-notice {
-    background: rgba(66, 153, 225, 0.12);
-    border-color: #2c5282;
-    color: #bee3f8;
+    background: var(--ork-wash-blue);
+    border-color: var(--ork-line-info);
+    color: var(--ork-text-info);
 }
 
 html[data-theme="dark"] .sv-notice-warn {
-    background: rgba(214, 158, 46, 0.14);
-    border-color: #975a16;
-    color: #fbd38d;
+    background: var(--ork-wash-gold);
+    color: var(--ork-badge-orange-text);
 }
 
 html[data-theme="dark"] .sv-notice-error,
 html[data-theme="dark"] .sv-q-error {
-    background: rgba(229, 62, 62, 0.14);
-    border-color: #9b2c2c;
-    color: #feb2b2;
+    background: var(--ork-wash-red);
+    border-color: var(--ork-line-danger);
+    color: var(--ork-badge-red-text);
 }
-
-html[data-theme="dark"] .sv-progress { background: var(--ork-bg-tertiary); }
 
 /* An uploaded figure is most often a transparent PNG of dark line art — a
    heraldic badge, a scroll — which disappears into the dark card. Give it a
    white sheet to sit on, with enough padding that the art is not flush to the
    edge of its own backdrop. */
 html[data-theme="dark"] .sv-figure-img {
-    background: #fff;
+    background: #fff; /* color-ok: white backing for clear images */
     padding: 6px;
     box-sizing: border-box;   /* the padding must come out of the 100%, not add to it */
 }
-
-/* Dark ink on the accent fill is --sv-accent-contrast's job now (see the dark
-   token block). A link still needs saying twice: an <a class="sv-btn
-   sv-btn-primary"> (the thank-you screen's "Back to My Amtgard") also matches
-   default.theme's `html[data-theme="dark"] #theme_container a` (1,1,2) and its
-   :hover (1,2,2), which outrank .sv-btn-primary and paint the label link-blue
-   on the accent fill — invisible. The same #theme_container qualifier
-   .sv-preview-link uses below restores it. */
-html[data-theme="dark"] #theme_container a.sv-btn-primary,
-html[data-theme="dark"] #theme_container a.sv-btn-primary:hover { color: var(--sv-accent-contrast); }
 
 html[data-theme="dark"] .sv-figure-empty { color: var(--ork-text-muted); }
 
@@ -1298,7 +1264,7 @@ body:has(#sv-root) { background: var(--sv-l0); }
 .sv-page > .sv-q:not(:has(~ .sv-q:not([hidden]))) { margin-bottom: 0; }
 
 .sv-page-title {
-    font-size: 14px;
+    font-size: var(--ork-font-size-md);
     font-weight: var(--ork-font-weight-bold);
 }
 
@@ -1307,7 +1273,7 @@ body:has(#sv-root) { background: var(--sv-l0); }
 /* Welcome / thank-you card heading — the one place the module goes above the
    14px card title, and 18px is its ceiling (spec §7 Density). */
 .sv-card-title {
-    font-size: 18px;
+    font-size: var(--ork-font-size-2xl);
     font-weight: var(--ork-font-weight-bold);
 }
 
@@ -1327,25 +1293,13 @@ body:has(#sv-root) { background: var(--sv-l0); }
     cursor: pointer;
 }
 
-.sv-check-input {
-    width: 16px;
-    height: 16px;
-    min-width: 16px;
-    margin: 0;
-    accent-color: var(--sv-accent);
-    cursor: pointer;
-}
-
 /* ── Rendered markdown (help guides) ──────────────────────────────────────
    SurveyAjax/help hands back Parsedown output that gets injected into a modal.
    orkui.css gives every global h1–h6 a grey pill box (and a different one in
    dark mode, with more type selectors than a bare class — so the reset is
    repeated for both themes), and nothing in the codebase styles a bare
    <table>. Any surface that shows a guide adds .sv-md to the container. */
-.sv-md h1, .sv-md h2, .sv-md h3, .sv-md h4, .sv-md h5, .sv-md h6,
-html[data-theme="dark"] .sv-md h1, html[data-theme="dark"] .sv-md h2,
-html[data-theme="dark"] .sv-md h3, html[data-theme="dark"] .sv-md h4,
-html[data-theme="dark"] .sv-md h5, html[data-theme="dark"] .sv-md h6 {
+.sv-md h1, .sv-md h2, .sv-md h3, .sv-md h4, .sv-md h5, .sv-md h6 {
     background: none;
     border: 0;
     border-radius: 0;
@@ -1359,8 +1313,8 @@ html[data-theme="dark"] .sv-md h5, html[data-theme="dark"] .sv-md h6 {
     overflow-wrap: anywhere;
 }
 
-.sv-md h1 { font-size: 18px; }
-.sv-md h2 { font-size: 14px; }
+.sv-md h1 { font-size: var(--ork-font-size-2xl); }
+.sv-md h2 { font-size: var(--ork-font-size-md); }
 .sv-md h3, .sv-md h4, .sv-md h5, .sv-md h6 { font-size: var(--ork-font-size-base); }
 
 .sv-md > :first-child { margin-top: 0; }
@@ -1450,11 +1404,11 @@ html[data-theme="dark"] .sv-md h5, html[data-theme="dark"] .sv-md h6 {
     .sv-root .sv-choice-input { width: 22px; height: 22px; min-width: 22px; }
     .sv-root .sv-choice-label { font-size: var(--ork-font-size-base); }
 
-    .sv-root .sv-scale-face { min-width: 44px; min-height: 44px; font-size: 16px; }
+    .sv-root .sv-scale-face { min-width: 44px; min-height: 44px; font-size: var(--ork-font-size-xl); }
     /* The glyph steps up over the 16px numeric face so a star is still legible,
        but the 44px tap target above is what makes it reachable — not the size
        of the character. 20px keeps it on the app's scale (spec §7 Density). */
-    .sv-root .sv-scale-star .sv-scale-face { font-size: 20px; padding: 0 4px; }
+    .sv-root .sv-scale-star .sv-scale-face { font-size: var(--ork-font-size-3xl); padding: 0 4px; }
     .sv-root .sv-scale-clear { min-height: 44px; min-width: 44px; }
 
     .sv-root .sv-matrix-opt { min-height: 44px; }
@@ -1549,20 +1503,9 @@ html[data-theme="dark"] .sv-md h5, html[data-theme="dark"] .sv-md h6 {
 }
 
 html[data-theme="dark"] .sv-preview-strip {
-    background: rgba(214, 158, 46, 0.14);
-    border-color: #975a16;
-    color: #fbd38d;
+    background: var(--ork-wash-gold);
+    color: var(--ork-badge-orange-text);
 }
-/* default.theme's `html[data-theme="dark"] #theme_container a` (1,1,2) and its
-   :hover (1,2,2) outrank the plain `.sv-preview-link { color: inherit }`, so
-   "Back to builder" turned link-blue (#63b3ed) on the amber strip. The same
-   #theme_container qualifier the header ghost buttons use below outranks both
-   and hands the link the strip's own colour; the underline still marks it. */
-html[data-theme="dark"] #theme_container a.sv-preview-link,
-html[data-theme="dark"] #theme_container a.sv-preview-link:hover {
-    color: inherit;
-}
-
 
 /* ── Reports header actions (shared by every .rp-* survey page) ──────────
    The survey list, the builder and the results page all wear the Reports
@@ -1607,48 +1550,27 @@ html[data-theme="dark"] #theme_container a.sv-preview-link:hover {
     }
 }
 
-/* Dark mode: the header mixes <a> and <button> ghost buttons (builder
-   Preview / Results, results Export CSV / Builder / Preview). default.theme's
-   `html[data-theme="dark"] #theme_container a` (1,1,2) outranks reports.css's
-   `html[data-theme="dark"] .rp-btn-ghost` (0,2,1), so only the anchors turned
-   link-blue (#63b3ed) beside their white <button> siblings. Qualifying with
-   #theme_container outranks it and restores reports.css's dark ghost colours. */
-html[data-theme="dark"] #theme_container .rp-header-actions a.rp-btn-ghost {
-    color: rgba(255,255,255,0.7);
-}
-html[data-theme="dark"] #theme_container .rp-header-actions a.rp-btn-ghost:hover {
-    color: #fff;
-}
-
 /* ---- Modal (shared: list page, builder credit panel) ----
    Non-native modal shell (no alert/confirm/prompt anywhere). Moved verbatim
    from Survey_index.tpl's inline <style> so the builder's Attendance credit
    panel (_survey_credit_modal.tpl) wears the same box. z-index comes from the
    shared --z-* scale in tokens.css, so these sit above the site-wide overlays
    (nav 9999, What's New 10000) like every other modal. */
-.sv-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: var(--z-modal-backdrop, 10040); align-items: center; justify-content: center; padding: 16px; }
+.sv-overlay { display: none; position: fixed; inset: 0; background: var(--ork-scrim); z-index: var(--z-modal-backdrop); align-items: center; justify-content: center; padding: 16px; }
 .sv-overlay.sv-open { display: flex; }
-.sv-modal { position: relative; z-index: var(--z-modal, 10100); background: var(--sv-l1); border-radius: 8px; padding: 18px 20px; box-sizing: border-box; max-width: 440px; width: 100%; box-shadow: 0 4px 24px rgba(0,0,0,0.18); max-height: 82vh; overflow-y: auto; }
+.sv-modal { position: relative; z-index: var(--z-modal); background: var(--sv-l1); border-radius: var(--ork-radius-lg); padding: 18px 20px; box-sizing: border-box; max-width: 440px; width: 100%; box-shadow: var(--ork-shadow-dialog); max-height: 82vh; overflow-y: auto; }
 /* .sv-scope on the panel already resets the global h1–h6 pill box and
    text-shadow in both themes (above); this only re-states the type scale. */
-.sv-modal > .sv-modal-title { margin: 0 0 12px; font-size: 14px; font-weight: 700; color: var(--sv-text); }
+.sv-modal > .sv-modal-title { margin: 0 0 12px; font-size: var(--ork-font-size-md); font-weight: 700; color: var(--sv-text); }
 .sv-modal-body { font-size: var(--ork-font-size-base); color: var(--sv-text-body); line-height: 1.5; }
 .sv-modal-footer { display: flex; gap: 10px; justify-content: flex-end; margin-top: 6px; }
-.sv-modal-btn { padding: 6px 16px; min-height: 32px; border-radius: 5px; font-size: var(--ork-font-size-base); font-weight: 600; cursor: pointer; border: none; }
+.sv-modal-btn { padding: 6px 16px; min-height: 32px; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-base); font-weight: 600; cursor: pointer; border: none; }
 .sv-modal-btn[disabled], .sv-modal-btn.sv-is-busy { opacity: 0.55; cursor: not-allowed; }
 .sv-modal-btn:focus-visible { outline: 2px solid var(--sv-accent); outline-offset: 2px; }
-.sv-modal-cancel { background: var(--ork-border); color: var(--sv-text); }
-.sv-modal-cancel:hover { background: #cbd5e0; }
-.sv-modal-ok { background: #2b6cb0; color: #fff; }
-.sv-modal-ok:hover { background: #2c5282; }
+.sv-modal-cancel { background: var(--ork-btn-neutral-bg); color: var(--sv-text); }
+.sv-modal-cancel:hover { background: var(--ork-btn-neutral-hover-bg); }
 /* White 13px/600 text on #e53e3e is ~4.1:1, under AA; #c53030 is 5.9:1. */
-.sv-modal-ok.sv-modal-danger { background: #c53030; }
-.sv-modal-ok.sv-modal-danger:hover { background: #9b2c2c; }
-.sv-modal-error { color: #c53030; font-size: 12px; margin-top: 4px; display: none; }
-/* #c53030 is 2.19:1 on the dark panel — the same swap this file makes for
-   .sv-notice-error / .sv-q-error. */
-html[data-theme="dark"] .sv-modal-error { color: #feb2b2; }
-html[data-theme="dark"] .sv-modal-cancel:hover { background: #718096; }
+.sv-modal-error { color: var(--ork-status-danger); font-size: var(--ork-font-size-sm); margin-top: 4px; display: none; }
 /* Touch and phone width: the modal buttons go back to a 44px tap target
    (same breakpoint as the list page's other touch rules). */
 @media (pointer: coarse), (max-width: 640px) {
@@ -1661,7 +1583,7 @@ html[data-theme="dark"] .sv-modal-cancel:hover { background: #718096; }
    the global alert-warning tokens, softened in dark mode the same way
    .sv-notice-warn is. */
 .sv-credit-modal { max-width: 560px; overflow-wrap: anywhere; }
-.sv-credit-lead { margin: 0 0 8px; font-size: 14px; }
+.sv-credit-lead { margin: 0 0 8px; font-size: var(--ork-font-size-md); }
 .sv-credit-sub { margin: 10px 0 4px; font-size: var(--ork-font-size-sm); color: var(--ork-text-secondary); }
 .sv-credit-list { margin: 0 0 12px; padding-left: 18px; font-size: var(--ork-font-size-base); line-height: 1.5; }
 /* The event link: orkui.css's bare `a { color: #333; text-decoration: none }`
@@ -1671,24 +1593,13 @@ html[data-theme="dark"] .sv-modal-cancel:hover { background: #718096; }
 /* A status message holds focus only so a re-render never drops it behind the
    dialog (survey-credit.js keepFocusInside); it is not a control, so no ring. */
 .sv-credit-modal .sv-notice[tabindex="-1"]:focus { outline: none; }
-.sv-credit-modes { border: 0; margin: 8px 0; padding: 0; min-width: 0; }
-.sv-credit-modes legend { font-size: var(--ork-font-size-base); margin-bottom: 6px; padding: 0; }
 /* The module's radio card (.sv-consent-opt): hover firms the edge, and the
    picked mode takes the accent edge and soft fill, so an irreversible choice
    never rests on a 16px radio dot alone. */
-.sv-credit-mode { display: flex; gap: 8px; align-items: flex-start; min-height: 32px; padding: 6px 8px; border: 1px solid var(--sv-line-3); border-radius: var(--sv-radius-l3); margin-bottom: 6px; background: var(--sv-l3); cursor: pointer; font-size: var(--ork-font-size-base); box-sizing: border-box; transition: var(--ork-transition-base); }
-.sv-credit-mode:hover { border-color: var(--sv-border-strong); background: var(--sv-l3-hover); }
 .sv-credit-mode:has(input:checked) { border-color: var(--sv-accent); background: var(--sv-accent-soft); }
-.sv-credit-mode input { margin-top: 2px; flex: 0 0 auto; accent-color: var(--sv-accent); }
-.sv-credit-mode span { min-width: 0; }
 .sv-credit-warning { margin: 8px 0; padding: 8px 10px; border-left: 3px solid var(--ork-alert-warning-border); background: var(--ork-alert-warning-bg); font-size: var(--ork-font-size-sm); line-height: 1.5; }
-html[data-theme="dark"] .sv-credit-warning { background: rgba(214, 158, 46, 0.12); color: var(--ork-text); }
-@media (max-width: 700px), (pointer: coarse) {
-    .sv-credit-mode { min-height: 44px; align-items: center; }
-    .sv-credit-mode input { margin-top: 0; width: 20px; height: 20px; }
-    .sv-credit-confirm { min-height: 44px; align-items: center; }
-    .sv-credit-confirm .sv-check-input { width: 22px; height: 22px; min-width: 22px; }
-}
+html[data-theme="dark"] .sv-credit-warning { background: var(--ork-wash-gold); }
+
 
 /* ---- Attendance credit (runner: data gate, consent card, thank-you — spec §3.7) ----
    --sv-l2 and --sv-accent already swap under html[data-theme="dark"] (see the
@@ -1699,7 +1610,7 @@ html[data-theme="dark"] .sv-credit-warning { background: rgba(214, 158, 46, 0.12
 /* survey-take.js wraps the text in ONE <span>: in a flex row, bare text and a
    <strong> each become their own flex item and break into side-by-side columns. */
 .sv-credit-note > span { flex: 1 1 auto; min-width: 0; }
-.sv-chip-credit { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 12px;
+.sv-chip-credit { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: var(--ork-radius-2xl);
     font-size: var(--ork-font-size-sm); font-weight: 600; background: var(--sv-l2); border: 1px solid var(--sv-border); }
 
 /* ── Update My Answers (allow_edit): the thanks screen's reopen link ──
@@ -1720,13 +1631,12 @@ html[data-theme="dark"] .sv-credit-warning { background: rgba(214, 158, 46, 0.12
    the scrolling table areas (and, laid out at opacity 0, grow their scroll
    height). */
 .sv-tip {
-    position: fixed; z-index: var(--z-modal-top, 10200);
-    width: max-content; max-width: 260px; padding: 6px 9px; border-radius: 5px;
-    background: #1a202c; color: #fff; font-size: 12px; font-weight: 500;
+    position: fixed; z-index: var(--z-modal-top);
+    width: max-content; max-width: 260px; padding: 6px 9px; border-radius: var(--ork-radius-md);
+    background: var(--ork-tip-bg); color: var(--ork-tip-text); font-size: var(--ork-font-size-sm); font-weight: 500;
     line-height: 1.35; text-align: left; white-space: normal;
-    pointer-events: none; box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+    pointer-events: none; box-shadow: var(--ork-shadow-tooltip);
 }
-html[data-theme="dark"] .sv-tip { background: #0f1420; color: #e2e8f0; border: 1px solid #4a5568; }
 @media print { .sv-tip { display: none !important; } }
 
 /* ── Flatpickr dark palette (builder, results and runner pages) ─────────
@@ -1742,7 +1652,7 @@ html[data-theme="dark"] .sv-tip { background: #0f1420; color: #e2e8f0; border: 1
 html[data-theme="dark"] .flatpickr-calendar {
     background: var(--ork-card-bg);
     border-color: var(--ork-border);
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+    box-shadow: var(--ork-shadow-dropdown);
 }
 
 html[data-theme="dark"] .flatpickr-months,
@@ -1779,24 +1689,24 @@ html[data-theme="dark"] .flatpickr-day:hover {
     border-color: var(--ork-bg-tertiary);
 }
 
-html[data-theme="dark"] .flatpickr-day.today { border-color: #63b3ed; }
+html[data-theme="dark"] .flatpickr-day.today { border-color: var(--ork-input-focus); }
 
 html[data-theme="dark"] .flatpickr-day.today:hover {
-    background: rgba(99, 179, 237, 0.15);
-    border-color: #63b3ed;
-    color: #63b3ed;
+    background: var(--ork-wash-blue);
+    border-color: var(--ork-input-focus);
+    color: var(--ork-link);
 }
 
 html[data-theme="dark"] .flatpickr-day.selected,
 html[data-theme="dark"] .flatpickr-day.selected:hover {
-    background: #2b6cb0;
-    border-color: #2b6cb0;
-    color: #fff;
+    background: var(--ork-btn-primary-bg);
+    border-color: var(--ork-btn-primary-bg);
+    color: var(--ork-text-on-accent);
 }
 
 html[data-theme="dark"] .flatpickr-day.prevMonthDay,
 html[data-theme="dark"] .flatpickr-day.nextMonthDay,
-html[data-theme="dark"] .flatpickr-day.flatpickr-disabled { color: var(--ork-text-lighter); }
+html[data-theme="dark"] .flatpickr-day.flatpickr-disabled { color: var(--ork-text-muted); }
 
 html[data-theme="dark"] .flatpickr-time {
     background: var(--ork-card-bg);
@@ -1827,20 +1737,20 @@ html[data-theme="dark"] .flatpickr-time .numInputWrapper span.arrowDown:after { 
 @media (min-width: 900px) {
     .sv-root {
         max-width: 864px;
-        --ork-font-size-base: 15px;
-        --ork-font-size-sm:   14px;
+        --ork-font-size-base: 0.9375rem;
+        --ork-font-size-sm:   0.875rem;
     }
 
-    .sv-root .sv-title          { font-size: 26px; }
+    .sv-root .sv-title          { font-size: var(--ork-font-size-5xl); }
     .sv-root .sv-progress-text,
     .sv-root .sv-scale-ends,
-    .sv-root .sv-matrix-col     { font-size: 14px; }
+    .sv-root .sv-matrix-col     { font-size: var(--ork-font-size-md); }
     .sv-root .sv-q-prompt,
     .sv-root .sv-block-title,
     .sv-root .sv-page-title,
-    .sv-root .sv-md h2          { font-size: 17px; }
-    .sv-root .sv-scale-face     { font-size: 16px; }
-    .sv-root .sv-scale-star .sv-scale-face { font-size: 24px; }
+    .sv-root .sv-md h2          { font-size: var(--ork-font-size-xl); }
+    .sv-root .sv-scale-face     { font-size: var(--ork-font-size-xl); }
+    .sv-root .sv-scale-star .sv-scale-face { font-size: var(--ork-font-size-4xl); }
     .sv-root .sv-card-title,
-    .sv-root .sv-md h1          { font-size: 22px; }
+    .sv-root .sv-md h1          { font-size: var(--ork-font-size-4xl); }
 }

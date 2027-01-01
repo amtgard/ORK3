@@ -70,33 +70,13 @@
    All classes prefixed with hm- to avoid collisions
    ======================================== */
 
-/* ---- Downtime info box ---- */
-.hm-infobox {
-	display: flex;
-	align-items: flex-start;
-	gap: 10px;
-	background: #e8f4fd;
-	border: 1px solid #90cdf4;
-	border-radius: 7px;
-	padding: 11px 16px;
-	margin: 0 0 14px;
-	color: #1a4f72;
-	font-size: 14px;
-	line-height: 1.5;
-}
-.hm-infobox-icon {
-	flex-shrink: 0;
-	font-size: 18px;
-	margin-top: 1px;
-}
-
 /* ---- Stats bar ---- */
 .hm-stats-bar {
 	display: flex;
 	gap: 0;
 	background: var(--ork-card-bg);
 	border: 1px solid var(--ork-border);
-	border-radius: 8px;
+	border-radius: var(--ork-radius-lg);
 	margin-bottom: 14px;
 	overflow: hidden;
 }
@@ -148,15 +128,15 @@
 }
 .hm-stat-item:last-child { border-right: none; }
 .hm-stat-item-link { text-decoration: none; color: inherit; transition: background 0.15s; }
-.hm-stat-item-link:hover { background: var(--ork-bg-tertiary, #edf2f7); }
+.hm-stat-item-link:hover { background: var(--ork-bg-tertiary); }
 .hm-stat-value {
-	font-size: 24px;
+	font-size: var(--ork-font-size-4xl);
 	font-weight: 700;
 	color: var(--ork-text);
 	line-height: 1;
 }
 .hm-stat-label {
-	font-size: 11px;
+	font-size: var(--ork-font-size-xs);
 	color: var(--ork-text-muted);
 	text-transform: uppercase;
 	letter-spacing: 0.06em;
@@ -173,18 +153,12 @@
 	border-bottom: 2px solid var(--ork-border);
 }
 .hm-section-title {
-	font-size: 17px;
+	font-size: var(--ork-font-size-xl);
 	font-weight: 700;
 	color: var(--ork-text);
 }
 .hm-section-title i { margin-right: 7px; color: var(--ork-text-secondary); }
-.hm-section-hint { font-size: 12px; color: var(--ork-text-on-ground); font-style: italic; }
-.hm-view-all {
-	font-size: 13px;
-	color: var(--ork-link);
-	text-decoration: none;
-}
-.hm-view-all:hover { text-decoration: underline; }
+.hm-section-hint { font-size: var(--ork-font-size-sm); color: var(--ork-text-muted); font-style: italic; }
 
 /* ---- Kingdom cards grid ---- */
 .hm-kingdoms-grid {
@@ -195,7 +169,7 @@
 .hm-kingdom-card {
 	background: var(--ork-card-bg);
 	border: 1px solid var(--ork-border);
-	border-radius: 10px;
+	border-radius: var(--ork-radius-xl);
 	overflow: hidden;
 	text-decoration: none;
 	color: inherit;
@@ -205,7 +179,7 @@
 	cursor: pointer;
 }
 .hm-kingdom-card:hover {
-	box-shadow: 0 6px 20px rgba(0,0,0,0.12);
+	box-shadow: var(--ork-shadow-dropdown);
 	transform: translateY(-3px);
 	border-color: var(--ork-border-dark);
 }
@@ -228,7 +202,7 @@
 	left: 0;
 	right: 0;
 	height: 72px;
-	background: linear-gradient(to bottom, rgba(var(--ork-card-bg-rgb,255,255,255),0) 0%, rgba(var(--ork-card-bg-rgb,255,255,255),0.6) 40%, var(--ork-card-bg) 100%);
+	background: linear-gradient(to bottom, rgba(var(--ork-card-bg-rgb),0) 0%, rgba(var(--ork-card-bg-rgb),0.6) 40%, var(--ork-card-bg) 100%);
 	pointer-events: none;
 }
 .hm-card-heraldry {
@@ -247,7 +221,7 @@
 	flex: 1;
 }
 .hm-card-name {
-	font-size: 14px;
+	font-size: var(--ork-font-size-md);
 	font-weight: 700;
 	color: var(--ork-text);
 	margin-bottom: 8px;
@@ -259,13 +233,13 @@
 	flex-wrap: wrap;
 }
 .hm-card-stat {
-	font-size: 12px;
+	font-size: var(--ork-font-size-sm);
 	color: var(--ork-text-muted);
 	display: flex;
 	align-items: center;
 	gap: 4px;
 }
-.hm-card-stat i { font-size: 10px; }
+.hm-card-stat i { font-size: var(--ork-font-size-2xs); }
 .hm-card-stat-full { width: 100%; }
 .hm-stat-sep { margin: 0 2px; opacity: 0.5; }
 
@@ -278,7 +252,7 @@
 .hm-prinz-card {
 	background: var(--ork-card-bg);
 	border: 1px solid var(--ork-border);
-	border-radius: 8px;
+	border-radius: var(--ork-radius-lg);
 	text-decoration: none;
 	color: inherit;
 	display: flex;
@@ -290,7 +264,7 @@
 	transition: box-shadow 0.15s, border-color 0.15s;
 }
 .hm-prinz-card:hover {
-	box-shadow: 0 3px 12px rgba(0,0,0,0.09);
+	box-shadow: var(--ork-shadow-card-hover);
 	border-color: var(--ork-border-dark);
 }
 .hm-prinz-heraldry {
@@ -299,13 +273,13 @@
 	object-fit: contain;
 }
 .hm-prinz-name {
-	font-size: 12px;
+	font-size: var(--ork-font-size-sm);
 	font-weight: 600;
 	color: var(--ork-text);
 	line-height: 1.3;
 }
 .hm-prinz-stat {
-	font-size: 11px;
+	font-size: var(--ork-font-size-xs);
 	color: var(--ork-text-muted);
 }
 
@@ -324,71 +298,6 @@
 	flex-direction: column;
 	gap: 2px;
 }
-.hm-event-row {
-	display: flex;
-	align-items: center;
-	gap: 12px;
-	padding: 9px 10px;
-	border-radius: 6px;
-	text-decoration: none;
-	color: inherit;
-	transition: background 0.1s;
-}
-.hm-event-row:hover { background: var(--ork-bg-secondary); }
-.hm-event-heraldry {
-	width: 36px;
-	height: 36px;
-	flex-shrink: 0;
-	border-radius: 4px;
-	overflow: hidden;
-	background: transparent;
-	display: flex;
-	align-items: center;
-	justify-content: center;
-}
-.hm-event-heraldry img {
-	width: 100%;
-	height: 100%;
-	object-fit: contain;
-}
-.hm-event-info { flex: 1; min-width: 0; }
-.hm-event-name {
-	font-size: 13px;
-	font-weight: 600;
-	color: var(--ork-text);
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
-}
-.hm-event-meta {
-	font-size: 11px;
-	color: var(--ork-text-muted);
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
-}
-.hm-event-right {
-	display: flex;
-	flex-direction: column;
-	align-items: flex-end;
-	gap: 4px;
-	flex-shrink: 0;
-}
-.hm-event-date {
-	font-size: 12px;
-	font-weight: 600;
-	color: var(--ork-text-secondary);
-	background: var(--ork-bg-tertiary);
-	border-radius: 4px;
-	padding: 3px 8px;
-	white-space: nowrap;
-}
-.hm-event-rsvp {
-	font-size: 11px;
-	color: var(--ork-link);
-	font-weight: 600;
-	white-space: nowrap;
-}
 
 /* ---- Find sidebar ---- */
 .hm-find-list {
@@ -406,8 +315,8 @@
 	padding: 10px 14px;
 	background: var(--ork-card-bg);
 	border: 1px solid var(--ork-border);
-	border-radius: 7px;
-	font-size: 13px;
+	border-radius: var(--ork-radius-lg);
+	font-size: var(--ork-font-size-base);
 	font-weight: 500;
 	color: var(--ork-text);
 	text-decoration: none;
@@ -419,7 +328,7 @@
 	color: var(--ork-link);
 }
 .hm-find-item i {
-	font-size: 14px;
+	font-size: var(--ork-font-size-md);
 	width: 18px;
 	text-align: center;
 	color: var(--ork-text-secondary);
@@ -438,23 +347,14 @@
 	right: 8px;
 	background: var(--ork-card-bg);
 	border: 1px solid var(--ork-border);
-	border-radius: 10px;
-	font-size: 10px;
+	border-radius: var(--ork-radius-xl);
+	font-size: var(--ork-font-size-2xs);
 	color: var(--ork-link);
 	padding: 2px 7px;
 	font-weight: 600;
 	letter-spacing: 0.04em;
 	z-index: 2;
 	pointer-events: none;
-}
-
-/* ---- Empty state ---- */
-.hm-empty {
-	font-size: 13px;
-	color: var(--ork-text-muted);
-	font-style: italic;
-	padding: 20px 0;
-	text-align: center;
 }
 
 /* ---- Responsive ---- */
@@ -477,7 +377,7 @@
 	.hm-stat-item:nth-last-child(2):nth-child(odd) { border-bottom: none; }
 	/* Last item spanning both columns when count is odd */
 	.hm-stat-item:last-child:nth-child(odd) { grid-column: span 2; border-right: none; }
-	.hm-stat-value { font-size: 20px; }
+	.hm-stat-value { font-size: var(--ork-font-size-3xl); }
 }
 
 /* ========================================
@@ -490,38 +390,35 @@ html[data-theme="dark"] .hm-logo-cell .hm-logo-dark {
   display: block;
 }
 html[data-theme="dark"] .hm-stat-value {
-  color: #fff;
+  color: var(--ork-text-on-accent);
   text-shadow: 0 1px 3px rgba(0,0,0,0.3);
 }
 html[data-theme="dark"] .hm-stat-label {
-  color: rgba(255,255,255,0.6);
+  color: var(--ork-on-dark-muted);
 }
 html[data-theme="dark"] .hm-card-name {
-  color: #fff;
+  color: var(--ork-text-on-accent);
   text-shadow: 0 1px 3px rgba(0,0,0,0.3);
 }
 html[data-theme="dark"] .hm-card-stat {
-  color: rgba(255,255,255,0.6);
+  color: var(--ork-on-dark-muted);
 }
 html[data-theme="dark"] .hm-prinz-name {
-  color: #fff;
+  color: var(--ork-text-on-accent);
   text-shadow: 0 1px 2px rgba(0,0,0,0.3);
 }
 html[data-theme="dark"] .hm-prinz-stat {
-  color: rgba(255,255,255,0.55);
+  color: var(--ork-on-dark-muted);
 }
 html[data-theme="dark"] .hm-section-title {
-  color: #fff;
+  color: var(--ork-text-on-accent);
   text-shadow: 0 1px 2px rgba(0,0,0,0.2);
 }
 html[data-theme="dark"] .hm-section-title i {
-  color: rgba(255,255,255,0.7);
+  color: var(--ork-on-dark-soft);
 }
 html[data-theme="dark"] .hm-card-heraldry-wrap::after {
-  background: linear-gradient(to bottom, rgba(45,55,72,0) 0%, rgba(45,55,72,0.6) 40%, #2d3748 100%);
-}
-html[data-theme="dark"] .hm-kingdom-card:hover {
-  border-color: var(--ork-border-dark);
+  background: linear-gradient(to bottom, transparent 0%, var(--ork-scrim) 40%, var(--ork-card-bg) 100%);
 }
 html[data-theme="dark"] .hm-kingdom-card.hm-pinned,
 html[data-theme="dark"] .hm-prinz-card.hm-pinned {
@@ -584,7 +481,7 @@ html[data-theme="dark"] .hm-prinz-card.hm-pinned {
 				<?php if (!empty($k['_pinned'])): ?><span class="hm-pin-badge">Your Kingdom</span><?php endif; ?>
 				<img class="hm-card-heraldry"
 				     src="<?= htmlspecialchars($k['_heraldry']) ?>"
-				     onerror="this.closest('.hm-card-heraldry-wrap').style.background='var(--ork-bg-tertiary,#edf2f7)'"
+				     onerror="this.closest('.hm-card-heraldry-wrap').style.background='var(--ork-bg-tertiary)'"
 				     alt="<?= htmlspecialchars(stripslashes($k['KingdomName'])) ?> heraldry">
 			</div>
 			<div class="hm-card-body">

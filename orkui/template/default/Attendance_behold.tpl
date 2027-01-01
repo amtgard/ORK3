@@ -38,7 +38,7 @@
 <div class='info-container'>
 	<h3>Those Who Are Known</h3>
   <?php if (isset($FaceLocations)) : ?>
-  <img src='data:image/png;base64,<?=$QueryImage ?>' style='max-width: 100%; border: 1px solid #ccc; margin: 8px 0; border-radius: 4px;' />
+  <img src='data:image/png;base64,<?=$QueryImage ?>' style='max-width: 100%; border: 1px solid var(--ork-border); margin: 8px 0; border-radius: var(--ork-radius-sm);' />
   <?php endif; ?>
   <form class='form-container' method='post' action='<?=UIR ?>Attendance/behold/behold'>
     <table class='information-table form-container' id='EventListTable'>

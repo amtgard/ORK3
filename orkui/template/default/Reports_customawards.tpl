@@ -151,8 +151,8 @@ if (($report_type ?? null) === 'Park' && !empty($report_id)) {
 
 		<!-- Table area -->
 		<div class="rp-table-area">
-			<div id="rp-customawards-loading" style="text-align:center;padding:48px 32px;color:#a0aec0">
-				<i class="fas fa-spinner fa-spin" style="font-size:28px;display:block;margin-bottom:10px"></i>
+			<div id="rp-customawards-loading" style="text-align:center;padding:48px 32px;color:var(--ork-text-muted)">
+				<i class="fas fa-spinner fa-spin ork-empty-icon"></i>
 				Loading report&hellip;
 			</div>
 			<div id="rp-customawards-table-wrap" style="opacity:0">

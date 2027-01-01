@@ -30,18 +30,13 @@ $_npa_has_details = isset($player_details) && is_array($player_details) && count
 <link rel="stylesheet" href="https://cdn.datatables.net/fixedcolumns/4.3.0/css/fixedColumns.dataTables.min.css">
 
 <style>
-.rp-param-form { display: flex; flex-direction: column; gap: 10px; }
-.rp-form-group { display: flex; flex-direction: column; gap: 3px; }
-.rp-form-group label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--rp-text-muted); }
-.rp-form-input, .rp-form-select { width: 100%; border: 1px solid var(--rp-border); border-radius: 5px; padding: 6px 8px; font-size: 13px; color: var(--rp-text); box-sizing: border-box; }
-.rp-form-input:focus, .rp-form-select:focus { outline: none; border-color: #6366f1; }
-.rp-form-check { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--rp-text-body); }
-.rp-btn-run { width: 100%; padding: 8px 0; background: #4338ca; color: #fff; border: none; border-radius: 6px; font-size: 13px; font-weight: 700; cursor: pointer; transition: background 0.15s; }
-.rp-btn-run:hover { background: #3730a3; }
-.rp-table-section-title { font-size: 14px; font-weight: 700; color: var(--rp-text); margin: 20px 0 10px; padding-bottom: 6px; border-bottom: 2px solid var(--rp-border); }
+.rp-form-input, .rp-form-select { width: 100%; border: 1px solid var(--rp-border); border-radius: var(--ork-radius-md); padding: 6px 8px; font-size: var(--ork-font-size-base); color: var(--rp-text); box-sizing: border-box; }
+.rp-form-input:focus, .rp-form-select:focus { outline: none; border-color: var(--ork-report-accent); }
+.rp-form-check { display: flex; align-items: center; gap: 7px; font-size: var(--ork-font-size-base); color: var(--rp-text-body); }
+.rp-table-section-title { font-size: var(--ork-font-size-md); font-weight: 700; color: var(--rp-text); margin: 20px 0 10px; padding-bottom: 6px; border-bottom: 2px solid var(--rp-border); }
 .rp-table-section-title:first-child { margin-top: 0; }
-.rp-empty-state { padding: 32px 16px; text-align: center; color: var(--rp-text-muted); font-size: 14px; }
-.rp-empty-state i { font-size: 28px; display: block; margin-bottom: 10px; opacity: 0.4; }
+.rp-empty-state { padding: 32px 16px; text-align: center; color: var(--rp-text-muted); font-size: var(--ork-font-size-md); }
+.rp-empty-state i { font-size: var(--ork-font-size-5xl); display: block; width:auto; margin-bottom: 10px; opacity: 0.4; }
 details > summary { list-style: none; }
 details > summary::-webkit-details-marker { display: none; }
 </style>
@@ -112,7 +107,7 @@ details > summary::-webkit-details-marker { display: none; }
 				<div class="rp-filter-card-header"><i class="fas fa-sliders-h"></i> Report Parameters</div>
 				<div class="rp-filter-card-body">
 <?php if (isset($no_kingdom)): ?>
-					<p style="font-size:12px;color:var(--rp-text-muted);margin:0;">Please navigate to a kingdom first to use this report.</p>
+					<p style="font-size:var(--ork-font-size-sm);color:var(--rp-text-muted);margin:0;">Please navigate to a kingdom first to use this report.</p>
 <?php else: ?>
 					<form method="POST" action="<?=UIR?>Reports/new_player_attendance" class="rp-param-form">
 						<div class="rp-form-group">
@@ -158,7 +153,7 @@ details > summary::-webkit-details-marker { display: none; }
 					<summary class="rp-filter-card-header" style="cursor:pointer;">
 						<i class="fas fa-info-circle"></i> About This Report
 					</summary>
-					<div class="rp-filter-card-body" style="font-size:12px;line-height:1.55;">
+					<div class="rp-filter-card-body" style="font-size:var(--ork-font-size-sm);line-height:1.55;">
 						<dl style="margin:0;color:var(--rp-text-body);">
 							<dt style="font-weight:700;margin-top:8px;color:var(--rp-text);">New Players</dt>
 							<dd style="margin:2px 0 0 0;color:var(--rp-text-muted);">A count of players whose very first sign-in in the entire ORK system falls within the selected date range. Players who played elsewhere before this period are not counted, even if this is their first visit to this kingdom.</dd>

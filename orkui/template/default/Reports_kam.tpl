@@ -183,7 +183,7 @@ if (isset($this->__session->park_id) && !empty($Awards)) {
 		<!-- Table area -->
 		<div class="rp-table-area">
 			<div id="kam-loading" style="text-align:center;padding:40px 0;">
-				<i class="fas fa-spinner fa-spin fa-2x" style="color:#999;"></i>
+				<i class="fas fa-spinner fa-spin fa-2x" style="color:var(--ork-text-muted);"></i>
 			</div>
 			<div id="kam-table-wrap" style="opacity:0;">
 			<table id="kam-report-table" class="display" style="width:100%">

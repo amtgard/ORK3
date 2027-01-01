@@ -275,7 +275,7 @@
 		</div>
 		<div>
 			<span></span>
-			<span><input type='submit' id='Add' value='Add' disabled /><button type='button' id='Cancel' value='Cancel'>Cancel</button></span>
+			<span><input class="ork-btn ork-btn-primary" type='submit' id='Add' value='Add' disabled /><button class="ork-btn ork-btn-neutral" type='button' id='Cancel' value='Cancel'>Cancel</button></span>
 		</div>
 		<input type='hidden' id='GivenById' name='GivenById' value='<?=$Award_addawards['GivenById'] ?>' />
 		<input type='hidden' id='MundaneId' name='MundaneId' value='<?=$Award_addawards['MundaneId'] ?>' />

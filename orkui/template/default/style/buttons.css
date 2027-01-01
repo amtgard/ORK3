@@ -1,0 +1,190 @@
+/* ==========================================================================
+   ORK button standard: which colour a button is, on every page.
+
+   Blue    primary   Add, Create, Search, Run, Sign in, Next, Print, OK
+   Green   success   Save, Submit, Update, Grant, Publish, Restore
+   Red     danger    The step that deletes, revokes, merges or suspends
+   Red     quiet     Outlined: Clear, Remove, Reset, or a button that only opens
+   outline           the confirm step
+   Grey    neutral   Cancel, Close, Back and other secondary actions
+
+   Give a new button one of the .ork-btn-* classes next to the class that sizes
+   it. The older classes in each list take their colour from here too: set only
+   size and layout on them elsewhere. Order matters: a later role wins.
+
+   Not covered on purpose: selected tabs, filters and pills, glass buttons on a
+   page's hero banner, and the parchment Legend wall.
+   ========================================================================== */
+
+/* A plain button for pages that have no button class of their own */
+.ork-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 36px;
+    padding: 6px 16px;
+    border: 1px solid transparent;
+    border-radius: var(--ork-radius-md);
+    box-sizing: border-box;
+    font-size: var(--ork-font-size-base);
+    font-weight: var(--ork-font-weight-semibold);
+    line-height: 1.3;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+/* ---- Primary: blue ---- */
+:is(button, a, input, label):is(
+    .ork-btn-primary, .pn-btn-primary, .kn-btn-primary, .pk-btn-primary, .ev-btn-primary,
+    .en-btn-primary, .cp-btn-primary, .cp-pb-btn, .cp-rec-walkon-add-btn, .uc-btn-primary,
+    .uc-new-btn, .su-search-btn, .ul-search-btn, .adm-btn-primary, .ae-btn-primary, .al-btn-run,
+    .sh-lt-btn-start, .at-park-profile-btn, .kn-park-profile-btn, .att-form-btn, .sor-btn-generate,
+    .att-event-nudge-btn, .pk-att-event-nudge-btn, .lr-btn, .fp-btn, .lg-btn-primary,
+    .nav-login-btn, .si-btn-primary, .sr-btn-primary, .wn-dismiss, .emp-suggestion-use,
+    .esc-suggestion-use, .qt-link-btn-primary, .qt-lib-add-btn, .qt-preview-btn-draw, .qt-begin-btn,
+    .qt-nav-btn, .qt-confirm-ok, .cr-btn, .rp-btn-run, .ap-btn, .pe-btn-run, .lg-sc-fab,
+    .sv-modal-ok, .bc-btn-primary, .rkf-fbtn-primary, .rm-btn-primary,
+    .sc-stale-retry, .kn-emod-btn-go, .pk-emod-btn-go, .en-cmod-btn-go, .ec-btn-submit,
+    .ev-submit-btn, .plr-add-btn, .plr-gear-btn, .pn-ms-add-btn, .ork-dt-csv, .ork-dialog-ok,
+    .pk-att-qa-add, .att-qa-add-btn, .kn-events-loadmore-link
+) {
+    background: var(--ork-btn-primary-bg);
+    border-color: var(--ork-btn-primary-bg);
+    color: var(--ork-text-on-accent);
+}
+:is(button, a, input, label):is(
+    .ork-btn-primary, .pn-btn-primary, .kn-btn-primary, .pk-btn-primary, .ev-btn-primary,
+    .en-btn-primary, .cp-btn-primary, .cp-pb-btn, .cp-rec-walkon-add-btn, .uc-btn-primary,
+    .uc-new-btn, .su-search-btn, .ul-search-btn, .adm-btn-primary, .ae-btn-primary, .al-btn-run,
+    .sh-lt-btn-start, .at-park-profile-btn, .kn-park-profile-btn, .att-form-btn, .sor-btn-generate,
+    .att-event-nudge-btn, .pk-att-event-nudge-btn, .lr-btn, .fp-btn, .lg-btn-primary,
+    .nav-login-btn, .si-btn-primary, .sr-btn-primary, .wn-dismiss, .emp-suggestion-use,
+    .esc-suggestion-use, .qt-link-btn-primary, .qt-lib-add-btn, .qt-preview-btn-draw, .qt-begin-btn,
+    .qt-nav-btn, .qt-confirm-ok, .cr-btn, .rp-btn-run, .ap-btn, .pe-btn-run, .lg-sc-fab,
+    .sv-modal-ok, .bc-btn-primary, .rkf-fbtn-primary, .rm-btn-primary,
+    .sc-stale-retry, .kn-emod-btn-go, .pk-emod-btn-go, .en-cmod-btn-go, .ec-btn-submit,
+    .ev-submit-btn, .plr-add-btn, .plr-gear-btn, .pn-ms-add-btn, .ork-dt-csv, .ork-dialog-ok,
+    .pk-att-qa-add, .att-qa-add-btn, .kn-events-loadmore-link
+):hover:not(:disabled) {
+    background: var(--ork-btn-primary-hover-bg);
+    border-color: var(--ork-btn-primary-hover-bg);
+    color: var(--ork-text-on-accent);
+}
+
+/* ---- Neutral ---- */
+:is(button, a, input, label).ork-btn-neutral {
+    background: var(--ork-btn-secondary-bg);
+    border: 1px solid var(--ork-border);
+    color: var(--ork-text-secondary);
+}
+:is(button, a, input, label).ork-btn-neutral:hover:not(:disabled) {
+    background: var(--ork-btn-secondary-hover-bg);
+    color: var(--ork-text);
+}
+
+/* ---- Success: green ---- */
+:is(button, a, input, label):is(
+    .ork-btn-success, .kn-save-dirty, .pn-reactivate-btn, .cp-rec-pop-apply-btn, .cp-row-save,
+    .cp-btn-grant, .cp-si-btn, .qt-save-btn, .qt-submit-btn, .qt-ver-publish, .qt-report-submit,
+    .att-edit-btn-save, .emp-save, .acr-btn, .ev-modal-btn-save, .ev-draft-publish-btn,
+    .ev-checkin-btn, .pronoun-apply-btn, .psr-btn-reactivate, .lg-sc-save
+) {
+    background: var(--ork-btn-success-bg);
+    border-color: var(--ork-btn-success-bg);
+    color: var(--ork-text-on-accent);
+}
+:is(button, a, input, label):is(
+    .ork-btn-success, .kn-save-dirty, .pn-reactivate-btn, .cp-rec-pop-apply-btn, .cp-row-save,
+    .cp-btn-grant, .cp-si-btn, .qt-save-btn, .qt-submit-btn, .qt-ver-publish, .qt-report-submit,
+    .att-edit-btn-save, .emp-save, .acr-btn, .ev-modal-btn-save, .ev-draft-publish-btn,
+    .ev-checkin-btn, .pronoun-apply-btn, .psr-btn-reactivate, .lg-sc-save
+):hover:not(:disabled) {
+    background: var(--ork-btn-success-hover-bg);
+    border-color: var(--ork-btn-success-hover-bg);
+    color: var(--ork-text-on-accent);
+}
+
+/* ---- Danger, quiet: red outline ---- */
+:is(button, a, input, label):is(
+    .ork-btn-danger-quiet, .cp-btn-danger-inline, .ev-sched-delete-btn, .ev-modal-btn-delete,
+    .qt-ver-discard, .qt-action-btn-clear, .ap-del, .pn-dues-revoke-btn, .sh-al-clear,
+    .al-btn-clear, .pronoun-clear-btn, .kn-admin-ops-btn-danger, .evb-bulk-discard, .pn-btn-danger,
+    .kn-btn-danger, .pk-btn-danger, .un-btn-danger
+) {
+    background: transparent;
+    border: 1px solid var(--ork-line-danger);
+    color: var(--ork-badge-red-text);
+}
+:is(button, a, input, label):is(
+    .ork-btn-danger-quiet, .cp-btn-danger-inline, .ev-sched-delete-btn, .ev-modal-btn-delete,
+    .qt-ver-discard, .qt-action-btn-clear, .ap-del, .pn-dues-revoke-btn, .sh-al-clear,
+    .al-btn-clear, .pronoun-clear-btn, .kn-admin-ops-btn-danger, .evb-bulk-discard, .pn-btn-danger,
+    .kn-btn-danger, .pk-btn-danger, .un-btn-danger
+):hover:not(:disabled) {
+    background: var(--ork-wash-red);
+    border-color: var(--ork-status-danger);
+    color: var(--ork-badge-red-text);
+}
+
+/* ---- Danger: solid red ---- */
+:is(button, a, input, label):is(
+    .ork-btn-danger, .adm-btn-danger, .btn-danger-confirm, .psr-btn-deactivate,
+    .ev-rsvp-confirm-yes, .kn-confirm-ok-btn, .banner-confirm-ok, .vacate-ok, .del-rec-ok,
+    .svb-delconfirm, .qt-confirm-danger, .sv-modal-danger, .ork-dialog-danger, .ap-del-confirm,
+    .lg-sc-clear-armed
+) {
+    background: var(--ork-btn-danger-bg);
+    border-color: var(--ork-btn-danger-bg);
+    color: var(--ork-text-on-accent);
+}
+:is(button, a, input, label):is(
+    .ork-btn-danger, .adm-btn-danger, .btn-danger-confirm, .psr-btn-deactivate,
+    .ev-rsvp-confirm-yes, .kn-confirm-ok-btn, .banner-confirm-ok, .vacate-ok, .del-rec-ok,
+    .svb-delconfirm, .qt-confirm-danger, .sv-modal-danger, .ork-dialog-danger, .ap-del-confirm,
+    .lg-sc-clear-armed
+):hover:not(:disabled) {
+    background: var(--ork-btn-danger-hover-bg);
+    border-color: var(--ork-btn-danger-hover-bg);
+    color: var(--ork-text-on-accent);
+}
+
+/* ---- Text-only clear and remove links ---- */
+:is(button, a):is(.pe-btn-clear, .svr-date-clear, .svb-date-clear, .sv-scale-clear) {
+    color: var(--ork-badge-red-text);
+}
+.rp-table-area table.dataTable tbody a:is(.confirm-delete-rec, .rp-remove-suspension) {
+    color: var(--ork-badge-red-text);
+}
+
+/* ---- Every button ---- */
+
+/* Browsers give form controls their own font (Arial) */
+:where(button, input, select, textarea) {
+    font-family: inherit;
+}
+:where(button, a, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--ork-focus-ring);
+    outline-offset: 2px;
+}
+:where(button, input):disabled {
+    cursor: not-allowed;
+}
+:where(.ork-btn):disabled {
+    opacity: 0.55;
+}
+
+/* Icon-only buttons: never smaller than 24px, and larger under a finger */
+:is(.kn-modal-close-btn, .pk-modal-close-btn, .uc-close-btn, .pn-card-edit-btn, .kn-edit-officers-btn,
+    .pk-edit-officers-btn, .kn-md-help-btn, .cp-note-btn, .pn-award-action-btn) {
+    min-width: 24px;
+    min-height: 24px;
+}
+@media (pointer: coarse) {
+    .ork-btn { min-height: 44px; }
+    :is(.kn-modal-close-btn, .pk-modal-close-btn, .uc-close-btn) {
+        min-width: 44px;
+        min-height: 44px;
+        margin: -10px -12px -10px 0;
+    }
+}

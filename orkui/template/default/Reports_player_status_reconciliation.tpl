@@ -36,7 +36,7 @@ if (($report_type ?? null) === 'Park') {
 	margin-bottom: 32px;
 	background: var(--rp-bg-table, var(--ork-card-bg));
 	border: 1px solid var(--ork-border);
-	border-radius: 8px;
+	border-radius: var(--ork-radius-lg);
 	padding: 12px 14px;
 	box-shadow: var(--ork-shadow-card);
 }
@@ -45,49 +45,44 @@ if (($report_type ?? null) === 'Park') {
 	align-items: center;
 	justify-content: space-between;
 	padding: 12px 16px;
-	border-radius: 6px;
+	border-radius: var(--ork-radius-md);
 	margin-bottom: 12px;
 }
 .psr-section-header h3 {
-	margin: 0; font-size: 15px; font-weight: 600;
+	margin: 0; font-size: var(--ork-font-size-lg); font-weight: 600;
 	background: transparent; border: none; padding: 0; border-radius: 0; text-shadow: none;
 }
 .psr-section-header .psr-count {
-	font-size: 13px; font-weight: 500; opacity: 0.85;
+	font-size: var(--ork-font-size-base); font-weight: 500; opacity: 0.85;
 }
-.psr-reactivate-header { background: #ebf8ff; color: #2b6cb0; border: 1px solid #bee3f8; }
-.psr-deactivate-header { background: #fff5f5; color: #c53030; border: 1px solid #fed7d7; }
+.psr-reactivate-header { background: var(--ork-alert-info-bg); color: var(--ork-link); border: 1px solid var(--ork-line-info); }
+.psr-deactivate-header { background: var(--ork-alert-danger-bg); color: var(--ork-status-danger); border: 1px solid var(--ork-line-danger-soft); }
 
 .psr-bulk-bar {
 	display: flex; align-items: center; gap: 12px;
 	padding: 8px 12px; background: var(--ork-bg-inset); border: 1px solid var(--ork-border);
-	border-radius: 5px; margin-bottom: 10px; font-size: 13px;
+	border-radius: var(--ork-radius-md); margin-bottom: 10px; font-size: var(--ork-font-size-base);
 }
 .psr-bulk-bar button {
-	border: none; border-radius: 4px; padding: 5px 14px;
-	font-size: 13px; font-weight: 500; cursor: pointer; color: #fff;
+	border: none; border-radius: var(--ork-radius-sm); padding: 5px 14px;
+	font-size: var(--ork-font-size-base); font-weight: 500; cursor: pointer; color: var(--ork-text-on-accent);
 	transition: opacity 0.15s;
 }
 .psr-bulk-bar button:disabled { opacity: 0.4; cursor: default; }
 .psr-bulk-bar button:not(:disabled):hover { opacity: 0.85; }
-.psr-btn-reactivate { background: #2b6cb0; }
-.psr-btn-deactivate { background: #c53030; }
-.psr-bulk-bar .psr-selected-count { color: #4a5568; min-width: 90px; }
-.psr-bulk-bar .psr-select-all-label { color: #4a5568; cursor: pointer; user-select: none; }
+.psr-bulk-bar .psr-selected-count { color: var(--ork-text-secondary); min-width: 90px; }
+.psr-bulk-bar .psr-select-all-label { color: var(--ork-text-secondary); cursor: pointer; user-select: none; }
 .psr-bulk-bar .psr-select-all-label input { margin-right: 4px; vertical-align: middle; }
 
 .psr-action-btn {
-	border: none; border-radius: 4px; padding: 4px 12px;
-	font-size: 12px; font-weight: 500; cursor: pointer; color: #fff;
+	border: none; border-radius: var(--ork-radius-sm); padding: 4px 12px;
+	font-size: var(--ork-font-size-sm); font-weight: 500; cursor: pointer; color: var(--ork-text-on-accent);
 	transition: opacity 0.15s;
 }
 .psr-action-btn:hover { opacity: 0.85; }
 .psr-action-btn:disabled { opacity: 0.4; cursor: default; }
-.psr-action-btn.psr-btn-reactivate { background: #2b6cb0; }
-.psr-action-btn.psr-btn-deactivate { background: #c53030; }
-
-.psr-done-icon { color: #38a169; font-weight: 600; font-size: 13px; }
-.psr-error-msg { color: #c53030; font-size: 12px; }
+.psr-done-icon { color: var(--ork-success-bright); font-weight: 600; font-size: var(--ork-font-size-base); }
+.psr-error-msg { color: var(--ork-status-danger); font-size: var(--ork-font-size-sm); }
 
 .psr-empty { text-align: center; padding: 24px; color: var(--ork-text-muted); font-style: italic; }
 
@@ -95,16 +90,10 @@ table.psr-table td input[type="checkbox"] { margin: 0; vertical-align: middle; }
 /* =====================================================
    DARK MODE — Player status reconciliation (.psr-*)
    ===================================================== */
-html[data-theme="dark"] .psr-reactivate-header { background: var(--ork-bg-secondary); color: #90cdf4; border-color: var(--ork-border); border-left: 3px solid #63b3ed; }
-html[data-theme="dark"] .psr-reactivate-header h3 { color: #90cdf4 !important; }
-html[data-theme="dark"] .psr-deactivate-header { background: var(--ork-bg-secondary); color: #fc8181; border-color: var(--ork-border); border-left: 3px solid #fc8181; }
-html[data-theme="dark"] .psr-deactivate-header h3 { color: #fc8181 !important; }
-html[data-theme="dark"] .psr-bulk-bar { background: var(--ork-bg-secondary); border-color: var(--ork-border); }
-html[data-theme="dark"] .psr-bulk-bar .psr-selected-count,
-html[data-theme="dark"] .psr-bulk-bar .psr-select-all-label { color: var(--ork-text-secondary); }
-html[data-theme="dark"] .psr-done-icon { color: #68d391; }
-html[data-theme="dark"] .psr-error-msg { color: #feb2b2; }
-html[data-theme="dark"] .psr-empty { color: var(--ork-text-muted); }
+html[data-theme="dark"] .psr-reactivate-header { background: var(--ork-bg-secondary); border-color: var(--ork-border); border-left: 3px solid var(--ork-input-focus); }
+html[data-theme="dark"] .psr-reactivate-header h3 { color: var(--ork-link-bright) !important; }
+html[data-theme="dark"] .psr-deactivate-header { background: var(--ork-bg-secondary); border-color: var(--ork-border); border-left: 3px solid var(--ork-alert-danger-border); }
+html[data-theme="dark"] .psr-deactivate-header h3 { color: var(--ork-status-danger) !important; }
 html[data-theme="dark"] #psr-table-reactivate_wrapper .dataTables_filter input,
 html[data-theme="dark"] #psr-table-deactivate_wrapper .dataTables_filter input,
 html[data-theme="dark"] #psr-table-reactivate_wrapper .dataTables_length select,
@@ -114,7 +103,7 @@ html[data-theme="dark"] #psr-table-deactivate_wrapper .dataTables_length select 
 }
 html[data-theme="dark"] #psr-table-reactivate_wrapper .dataTables_filter input:focus,
 html[data-theme="dark"] #psr-table-deactivate_wrapper .dataTables_filter input:focus {
-  border-color: #63b3ed !important; box-shadow: 0 0 0 3px rgba(99,179,237,0.15) !important;
+  border-color: var(--ork-input-focus) !important; box-shadow: var(--ork-shadow-focus-wide) !important;
 }
 html[data-theme="dark"] #psr-table-reactivate_wrapper .dataTables_filter label,
 html[data-theme="dark"] #psr-table-deactivate_wrapper .dataTables_filter label,
@@ -154,12 +143,12 @@ html[data-theme="dark"] #psr-table-deactivate_wrapper .dataTables_info { color: 
 
 	<div class="rp-stats-row">
 		<div class="rp-stat-card">
-			<div class="rp-stat-icon"><i class="fas fa-user-plus" style="color:#2b6cb0"></i></div>
+			<div class="rp-stat-icon"><i class="fas fa-user-plus" style="color:var(--ork-link)"></i></div>
 			<div class="rp-stat-number"><?=$total_inactive?></div>
 			<div class="rp-stat-label">Need Reactivation</div>
 		</div>
 		<div class="rp-stat-card">
-			<div class="rp-stat-icon"><i class="fas fa-user-minus" style="color:#c53030"></i></div>
+			<div class="rp-stat-icon"><i class="fas fa-user-minus" style="color:var(--ork-status-danger)"></i></div>
 			<div class="rp-stat-number"><?=$total_active?></div>
 			<div class="rp-stat-label">Need Deactivation</div>
 		</div>

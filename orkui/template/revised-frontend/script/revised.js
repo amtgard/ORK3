@@ -474,129 +474,17 @@ var AWARD_DESCRIPTIONS = {
     34: 'Awarded for service as a group (a park, company, household, event team, etc.).'
 };
 
-/* ===========================
-   Dark Mode Theme Toggle
-   =========================== */
-function orkInitTheme() {
-    if (orkInitTheme._done) return;
-    orkInitTheme._done = true;
-    // localStorage can THROW, not merely return null: blocked site data, a
-    // private window, some privacy extensions. Unguarded, the exception escaped
-    // before data-theme was set and the page fell through to the OS preference,
-    // showing dark to someone who had chosen light.
-    var stored = null;
-    try { stored = localStorage.getItem('ork_theme'); } catch (e) { /* treat as unset */ }
-    if (stored === 'dark') {
-        document.documentElement.setAttribute('data-theme', 'dark');
-    } else if (stored === 'light') {
-        document.documentElement.setAttribute('data-theme', 'light');
-    } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
-        document.documentElement.setAttribute('data-theme', 'dark');
-    }
-
-    // Wire up the toggle button
-    var btn = document.getElementById('ork-theme-toggle');
-    if (btn) {
-        btn.addEventListener('click', function() {
-            var stored = null;
-            try { stored = localStorage.getItem('ork_theme'); } catch (e) { /* treat as unset */ }
-            // Cycle: auto → dark → light → auto (keyed off stored pref, not data-theme)
-            if (!stored) {
-                // auto → dark
-                document.documentElement.setAttribute('data-theme', 'dark');
-                try { localStorage.setItem('ork_theme', 'dark'); } catch (e) { /* preference is not persisted */ }
-            } else if (stored === 'dark') {
-                // dark → light
-                document.documentElement.setAttribute('data-theme', 'light');
-                try { localStorage.setItem('ork_theme', 'light'); } catch (e) { /* preference is not persisted */ }
-            } else {
-                // light → auto: remove pref, re-apply OS preference live
-                try { localStorage.removeItem('ork_theme'); } catch (e) { /* nothing to clear */ }
-                if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
-                    document.documentElement.setAttribute('data-theme', 'dark');
-                } else {
-                    document.documentElement.removeAttribute('data-theme');
-                }
-            }
-            // Update icon
-            orkUpdateThemeIcon();
-            // Reapply hero color with new lightness
-            var heroImg = document.querySelector('.kn-heraldry-frame img, .pk-heraldry-frame img');
-            if (heroImg && heroImg.complete) {
-                if (typeof knApplyHeroColor === 'function') knApplyHeroColor(heroImg);
-                if (typeof pkApplyHeroColor === 'function') pkApplyHeroColor(heroImg);
-                if (typeof evApplyHeroColor === 'function') evApplyHeroColor();
-                if (typeof enApplyHeroColor === 'function') enApplyHeroColor();
-                if (typeof ecApplyBannerColor === 'function') ecApplyBannerColor();
-            }
-        });
-        orkUpdateThemeIcon();
-    }
-
-    // Live OS preference listener — only fires when user is in auto mode (no stored pref)
-    if (window.matchMedia) {
-        window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function(e) {
-            var manual = null;
-            try { manual = null;
- try { manual = localStorage.getItem('ork_theme'); } catch (e) { /* treat as unset */ } } catch (e) { /* treat as unset */ }
-            if (manual) return; // user has a manual pref, ignore
-            if (e.matches) {
-                document.documentElement.setAttribute('data-theme', 'dark');
-            } else {
-                document.documentElement.removeAttribute('data-theme');
-            }
-            var heroImg = document.querySelector('.kn-heraldry-frame img, .pk-heraldry-frame img');
-            if (heroImg && heroImg.complete) {
-                if (typeof knApplyHeroColor === 'function') knApplyHeroColor(heroImg);
-                if (typeof pkApplyHeroColor === 'function') pkApplyHeroColor(heroImg);
-                if (typeof evApplyHeroColor === 'function') evApplyHeroColor();
-                if (typeof enApplyHeroColor === 'function') enApplyHeroColor();
-                if (typeof ecApplyBannerColor === 'function') ecApplyBannerColor();
-            }
-        });
-    }
-}
-
-function orkUpdateThemeIcon() {
-    var btn = document.getElementById('ork-theme-toggle');
-    if (!btn) return;
-    var stored = null;
-    try { stored = localStorage.getItem('ork_theme'); } catch (e) { /* treat as unset */ }
-    // Sun icon (light mode)
-    var sunSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3a9 9 0 1 0 9 9A9.01 9.01 0 0 0 12 3zm0 16a7 7 0 1 1 7-7 7.008 7.008 0 0 1-7 7z"/><path d="M12 7a5 5 0 1 0 5 5 5.006 5.006 0 0 0-5-5z"/></svg>';
-    // Moon icon (dark mode)
-    var moonSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 11.807A9.002 9.002 0 0 1 10.049 2a9.942 9.942 0 0 0-5.12 2.735c-3.905 3.905-3.905 10.237 0 14.142 3.906 3.906 10.237 3.905 14.143 0a9.946 9.946 0 0 0 2.735-5.119A9.003 9.003 0 0 1 12 11.807z"/></svg>';
-    // Auto icon (half-filled circle — left half dark, right half outline)
-    var autoSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2a10 10 0 0 1 0 20V2z" fill="currentColor"/></svg>';
-    if (stored === 'dark') {
-        btn.setAttribute('title', 'Dark mode (click for light)');
-        btn.innerHTML = moonSvg;
-    } else if (stored === 'light') {
-        btn.setAttribute('title', 'Light mode (click for auto)');
-        btn.innerHTML = sunSvg;
-    } else {
-        btn.setAttribute('title', 'Auto mode (follows OS setting, click for dark)');
-        btn.innerHTML = autoSvg;
-    }
-}
-
-// Run theme init on DOMContentLoaded to ensure button is in DOM
-// Theme attr is applied immediately via stored value in case it was already set server-side
-(function() {
-    var stored = null;
-    try { stored = localStorage.getItem('ork_theme'); } catch (e) { /* treat as unset */ }
-    if (stored === 'dark') {
-        document.documentElement.setAttribute('data-theme', 'dark');
-    } else if (stored === 'light') {
-        document.documentElement.setAttribute('data-theme', 'light');
-    }
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', orkInitTheme);
-    } else {
-        orkInitTheme();
-    }
-})();
-
+// The theme itself is default/script/theme.js. Hero colours are computed per theme,
+// so work them out again when it changes.
+document.addEventListener('orkthemechange', function() {
+    var heroImg = document.querySelector('.kn-heraldry-frame img, .pk-heraldry-frame img');
+    if (!heroImg || !heroImg.complete) return;
+    if (typeof knApplyHeroColor === 'function') knApplyHeroColor(heroImg);
+    if (typeof pkApplyHeroColor === 'function') pkApplyHeroColor(heroImg);
+    if (typeof evApplyHeroColor === 'function') evApplyHeroColor();
+    if (typeof enApplyHeroColor === 'function') enApplyHeroColor();
+    if (typeof ecApplyBannerColor === 'function') ecApplyBannerColor();
+});
 
 /* ===========================
    Autocomplete keyboard nav
@@ -1001,8 +889,7 @@ function acKeyNav(inputEl, resultsEl, openClass, itemSel) {
         document.getElementById('pn-confirm-message').textContent = opts.message || '';
         var okBtn = document.getElementById('pn-confirm-ok');
         okBtn.textContent        = opts.confirmText || 'Confirm';
-        okBtn.style.background   = opts.danger !== false ? '#c53030' : '';
-        okBtn.style.color        = opts.danger !== false ? '#fff'    : '';
+        okBtn.className          = 'pn-btn ' + (opts.danger !== false ? 'ork-btn-danger' : 'ork-btn-primary');
         // Replace node to clear previous listeners
         var fresh = okBtn.cloneNode(true);
         okBtn.parentNode.replaceChild(fresh, okBtn);
@@ -3418,6 +3305,8 @@ function knLazyLoadRecs() {
 // Samples the heraldry image via Canvas to find its dominant non-white, non-black
 // color and applies a darkened version as the hero background.
 function knApplyHeroColor(img) {
+    // This kingdom has its own colours in kingdom-colors.css
+    if (document.querySelector('.kn-hero-kingdom')) return;
     var canvas = document.createElement('canvas');
     canvas.width = 60; canvas.height = 60;
     var ctx = canvas.getContext('2d');
@@ -3568,7 +3457,7 @@ window.orkConfirm = function(message, onConfirm, opts) {
     titleEl.style.display = (opts.title === '') ? 'none' : '';
     msgEl.textContent = message || '';
     okBtn.textContent = opts.okLabel || 'OK';
-    okBtn.className = 'ork-confirm-ok' + (opts.danger === false ? ' ork-confirm-ok-neutral' : '');
+    okBtn.className = 'ork-confirm-ok ' + (opts.danger === false ? 'ork-btn-primary' : 'ork-btn-danger');
     // alertMode: informational one-button dialog (no Cancel). Same shell,
     // no second button — used as a styled replacement for window.alert().
     cancelBtn.style.display = opts.alertMode ? 'none' : '';
@@ -10706,8 +10595,8 @@ $(document).ready(function() {
             qaList.innerHTML = staff.map(function(s) {
                 return '<div style="display:flex;align-items:center;justify-content:space-between;padding:7px 10px;border-bottom:1px solid #f0f0f0;font-size:13px">' +
                     '<span>' + escHtmlSt(s.Persona) + '</span>' +
-                    '<button type="button" onclick="evStaffQuickAddLead(' + s.MundaneId + ',\'' + encodeURIComponent(s.Persona) + '\')" ' +
-                    'style="background:#276749;color:#fff;border:none;border-radius:4px;padding:3px 10px;cursor:pointer;font-size:12px">+ Add</button>' +
+                    '<button class="ork-btn ork-btn-primary" type="button" onclick="evStaffQuickAddLead(' + s.MundaneId + ',\'' + encodeURIComponent(s.Persona) + '\')" ' +
+                    ' style="border-radius:4px;padding:3px 10px;cursor:pointer;font-size:12px">+ Add</button>' +
                     '</div>';
             }).join('');
         }
@@ -12936,9 +12825,9 @@ $(document).ready(function() {
                     '<td style="padding:4px 6px">' + expStr + (parseInt(lnk.Online, 10) === 1 ? ' ' + ornOnlineBadge() : '') + '</td>' +
                     '<td style="padding:4px 6px">' + lnk.Credits + '</td>' +
                     '<td style="padding:4px 6px;text-align:right;white-space:nowrap">' +
-                        '<button class="pk-btn pk-links-copy" data-url="' + lnk.Url + '" style="font-size:11px;padding:2px 8px;margin-right:4px;background:#edf2f7;border:1px solid #cbd5e0;color:#4a5568"><i class="fas fa-copy"></i> Copy</button>' +
-                        '<button class="pk-btn pk-links-qr" data-token="' + lnk.Token + '" data-expires="' + expStr + '" style="font-size:11px;padding:2px 8px;margin-right:4px;background:#edf2f7;border:1px solid #cbd5e0;color:#4a5568"><i class="fas fa-qrcode"></i> QR</button>' +
-                        '<button class="pk-btn pk-links-revoke" data-id="' + lnk.LinkId + '" style="font-size:11px;padding:2px 8px;background:#fed7d7;border-color:#fc8181;color:#c53030"><i class="fas fa-times"></i> Revoke</button>' +
+                        '<button class="pk-btn pk-links-copy ork-btn-neutral" data-url="' + lnk.Url + '" style="font-size:11px;padding:2px 8px;margin-right:4px"><i class="fas fa-copy"></i> Copy</button>' +
+                        '<button class="pk-btn pk-links-qr ork-btn-neutral" data-token="' + lnk.Token + '" data-expires="' + expStr + '" style="font-size:11px;padding:2px 8px;margin-right:4px"><i class="fas fa-qrcode"></i> QR</button>' +
+                        '<button class="pk-btn pk-links-revoke ork-btn-danger-quiet" data-id="' + lnk.LinkId + '" style="font-size:11px;padding:2px 8px"><i class="fas fa-times"></i> Revoke</button>' +
                     '</td>';
                 tbody.appendChild(tr);
             });
@@ -13183,7 +13072,7 @@ $(document).ready(function() {
                     '<td style="padding:4px 6px;text-align:right;white-space:nowrap">' +
                         '<button type="button" class="ev-icon-btn ev-signin-links-copy" data-url="' + lnk.Url + '" style="font-size:11px;padding:2px 8px;margin-right:4px"><i class="fas fa-copy"></i> Copy</button>' +
                         '<button type="button" class="ev-icon-btn ev-signin-links-qr" data-token="' + lnk.Token + '" data-expires="' + expStr + '" style="font-size:11px;padding:2px 8px;margin-right:4px"><i class="fas fa-qrcode"></i> QR</button>' +
-                        '<button type="button" class="ev-icon-btn ev-signin-links-revoke" data-id="' + lnk.LinkId + '" style="font-size:11px;padding:2px 8px;background:#fed7d7;border-color:#fc8181;color:#c53030"><i class="fas fa-times"></i> Revoke</button>' +
+                        '<button type="button" class="ev-icon-btn ev-signin-links-revoke ork-btn-danger-quiet" data-id="' + lnk.LinkId + '" style="font-size:11px;padding:2px 8px"><i class="fas fa-times"></i> Revoke</button>' +
                     '</td>';
                 tbody.appendChild(tr);
             });
@@ -13415,9 +13304,9 @@ $(document).ready(function() {
                     '<td style="padding:4px 6px;color:#4a5568">' + expStr + (parseInt(lnk.Online, 10) === 1 ? ' ' + ornOnlineBadge() : '') + '</td>' +
                     '<td style="padding:4px 6px;color:#4a5568">' + lnk.Credits + '</td>' +
                     '<td style="padding:4px 6px;text-align:right;white-space:nowrap">' +
-                        '<button class="kn-btn kn-links-copy" data-url="' + lnk.Url + '" style="font-size:11px;padding:2px 8px;margin-right:4px;background:#edf2f7;border:1px solid #cbd5e0;color:#4a5568"><i class="fas fa-copy"></i> Copy</button>' +
-                        '<button class="kn-btn kn-links-qr" data-token="' + lnk.Token + '" data-expires="' + expStr + '" style="font-size:11px;padding:2px 8px;margin-right:4px;background:#edf2f7;border:1px solid #cbd5e0;color:#4a5568"><i class="fas fa-qrcode"></i> QR</button>' +
-                        '<button class="kn-btn kn-links-revoke" data-id="' + lnk.LinkId + '" style="font-size:11px;padding:2px 8px;background:#fed7d7;border-color:#fc8181;color:#c53030"><i class="fas fa-times"></i> Revoke</button>' +
+                        '<button class="kn-btn kn-links-copy ork-btn-neutral" data-url="' + lnk.Url + '" style="font-size:11px;padding:2px 8px;margin-right:4px"><i class="fas fa-copy"></i> Copy</button>' +
+                        '<button class="kn-btn kn-links-qr ork-btn-neutral" data-token="' + lnk.Token + '" data-expires="' + expStr + '" style="font-size:11px;padding:2px 8px;margin-right:4px"><i class="fas fa-qrcode"></i> QR</button>' +
+                        '<button class="kn-btn kn-links-revoke ork-btn-danger-quiet" data-id="' + lnk.LinkId + '" style="font-size:11px;padding:2px 8px"><i class="fas fa-times"></i> Revoke</button>' +
                     '</td>';
                 tbody.appendChild(tr);
             });

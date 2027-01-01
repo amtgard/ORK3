@@ -15,7 +15,7 @@ $version = $ork_version ?? '3.x';
 .rn-release {
 	background: var(--ork-card-bg);
 	border: 1px solid var(--rp-border);
-	border-radius: 8px;
+	border-radius: var(--ork-radius-lg);
 	margin-bottom: 20px;
 	box-shadow: var(--ork-shadow-card);
 	overflow: hidden;
@@ -31,14 +31,14 @@ $version = $ork_version ?? '3.x';
 }
 
 .rn-release-title {
-	font-size: 16px;
+	font-size: var(--ork-font-size-xl);
 	font-weight: 700;
 	color: var(--rp-text);
 	margin: 0;
 }
 
 .rn-release-date {
-	font-size: 12px;
+	font-size: var(--ork-font-size-sm);
 	color: var(--rp-text-muted);
 	font-weight: 600;
 }
@@ -64,13 +64,13 @@ $version = $ork_version ?? '3.x';
 .rn-item-icon {
 	width: 36px;
 	height: 36px;
-	border-radius: 8px;
-	background: var(--rp-accent);
-	color: #fff;
+	border-radius: var(--ork-radius-lg);
+	background: var(--ork-report-fill);
+	color: var(--ork-text-on-accent);
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	font-size: 15px;
+	font-size: var(--ork-font-size-lg);
 	flex-shrink: 0;
 	margin-top: 1px;
 }
@@ -81,14 +81,14 @@ $version = $ork_version ?? '3.x';
 }
 
 .rn-item-title {
-	font-size: 14px;
+	font-size: var(--ork-font-size-md);
 	font-weight: 700;
 	color: var(--rp-text);
 	margin: 0 0 3px 0;
 }
 
 .rn-item-body {
-	font-size: 13px;
+	font-size: var(--ork-font-size-base);
 	color: var(--rp-text-body);
 	line-height: 1.5;
 	margin: 0;
@@ -105,7 +105,7 @@ $version = $ork_version ?? '3.x';
 				<h1 class="rp-header-title">ORK Release Notes</h1>
 			</div>
 			<div class="rp-header-scope">
-				<span style="color:rgba(255,255,255,0.65);">ORK v<?=htmlspecialchars($version)?></span>
+				<span style="color:var(--ork-on-dark-muted);">ORK v<?=htmlspecialchars($version)?></span>
 			</div>
 		</div>
 	</div>

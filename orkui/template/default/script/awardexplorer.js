@@ -314,7 +314,7 @@
                   + '<i class="fas fa-object-group" aria-hidden="true"></i> Add group</button>'
                 : '')
             + (depth > 0
-                ? '<button type="button" class="ae-btn ae-btn-quiet" data-act="remove" data-path="' + esc(key)
+                ? '<button type="button" class="ae-btn ae-btn-quiet ork-btn-danger-quiet" data-act="remove" data-path="' + esc(key)
                   + '">Remove group</button>'
                 : '')
             + '</div>';

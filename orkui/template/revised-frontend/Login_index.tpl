@@ -15,9 +15,9 @@
 	align-items: stretch;
 	gap: 0;
 	min-height: 560px;
-	border-radius: 12px;
+	border-radius: var(--ork-radius-2xl);
 	overflow: hidden;
-	box-shadow: 0 8px 32px rgba(0,0,0,0.18);
+	box-shadow: var(--ork-shadow-panel);
 	margin: 24px auto;
 	max-width: 920px;
 }
@@ -37,22 +37,22 @@
 	margin-bottom: 28px;
 }
 .lg-logo-sword {
-	font-size: 28px;
+	font-size: var(--ork-font-size-5xl);
 	color: var(--ork-blue-primary);
 }
 .lg-logo-text {
-	font-size: 20px;
+	font-size: var(--ork-font-size-3xl);
 	font-weight: 700;
-	color: #1a202c;
+	color: var(--ork-text-strong);
 	letter-spacing: 0.3px;
 }
 .lg-logo-text span {
 	color: var(--ork-blue-primary);
 }
 .lg-heading {
-	font-size: 22px;
+	font-size: var(--ork-font-size-4xl);
 	font-weight: 700;
-	color: #1a202c;
+	color: var(--ork-text-strong);
 	margin: 0 0 4px 0;
 	background: transparent !important;
 	border: none !important;
@@ -61,7 +61,7 @@
 	text-shadow: none !important;
 }
 .lg-subheading {
-	font-size: 13px;
+	font-size: var(--ork-font-size-base);
 	color: var(--ork-text-muted);
 	margin: 0 0 24px 0;
 }
@@ -70,7 +70,7 @@
 }
 .lg-label {
 	display: block;
-	font-size: 12px;
+	font-size: var(--ork-font-size-sm);
 	font-weight: 600;
 	color: var(--ork-text-body);
 	text-transform: uppercase;
@@ -81,34 +81,29 @@
 	width: 100%;
 	padding: 10px 12px;
 	border: 1px solid var(--ork-input-border);
-	border-radius: 6px;
-	font-size: 14px;
-	color: #2d3748;
+	border-radius: var(--ork-radius-md);
+	font-size: var(--ork-font-size-md);
+	color: var(--ork-text);
 	background: var(--ork-input-bg);
 	transition: border-color 0.15s, box-shadow 0.15s;
 	box-sizing: border-box;
 }
 .lg-input:focus {
 	outline: none;
-	border-color: #4299e1;
-	box-shadow: 0 0 0 3px rgba(66,153,225,0.15);
+	border-color: var(--ork-focus-ring);
+	box-shadow: var(--ork-shadow-focus-wide);
 	background: var(--ork-card-bg);
 }
 .lg-btn-primary {
 	width: 100%;
 	padding: 11px;
-	background: var(--ork-blue-primary);
-	color: #fff;
 	border: none;
-	border-radius: 6px;
-	font-size: 15px;
+	border-radius: var(--ork-radius-md);
+	font-size: var(--ork-font-size-lg);
 	font-weight: 600;
 	cursor: pointer;
 	transition: background 0.15s, transform 0.1s;
 	margin-top: 4px;
-}
-.lg-btn-primary:hover {
-	background: #2a4a7f;
 }
 .lg-btn-primary:active {
 	transform: scale(0.98);
@@ -118,8 +113,8 @@
 	align-items: center;
 	gap: 10px;
 	margin: 18px 0;
-	color: var(--ork-text-hint);
-	font-size: 12px;
+	color: var(--ork-text-muted);
+	font-size: var(--ork-font-size-sm);
 }
 .lg-divider::before,
 .lg-divider::after {
@@ -131,12 +126,12 @@
 .lg-btn-oauth {
 	width: 100%;
 	padding: 10px 12px;
-	background: #fff;
-	border: 1px solid #cbd5e0;
-	border-radius: 6px;
-	font-size: 14px;
+	background: var(--ork-card-bg);
+	border: 1px solid var(--ork-border-dark);
+	border-radius: var(--ork-radius-md);
+	font-size: var(--ork-font-size-md);
 	font-weight: 500;
-	color: #2d3748;
+	color: var(--ork-text);
 	cursor: pointer;
 	display: flex;
 	align-items: center;
@@ -146,7 +141,7 @@
 }
 .lg-btn-oauth:hover {
 	background: var(--ork-surface-light);
-	border-color: var(--ork-text-hint);
+	border-color: var(--ork-border-strong);
 }
 .lg-btn-oauth img {
 	height: 22px;
@@ -154,7 +149,7 @@
 }
 .lg-links {
 	margin-top: 16px;
-	font-size: 13px;
+	font-size: var(--ork-font-size-base);
 	color: var(--ork-text-muted);
 	display: flex;
 	flex-direction: column;
@@ -170,11 +165,11 @@
 .lg-no-account {
 	margin-top: 20px;
 	padding: 12px 14px;
-	background: #ebf8ff;
-	border: 1px solid #bee3f8;
-	border-radius: 8px;
-	font-size: 13px;
-	color: #2b6cb0;
+	background: var(--ork-alert-info-bg);
+	border: 1px solid var(--ork-line-info);
+	border-radius: var(--ork-radius-lg);
+	font-size: var(--ork-font-size-base);
+	color: var(--ork-text-info);
 	line-height: 1.5;
 }
 .lg-no-account i {
@@ -184,25 +179,21 @@
 .lg-error {
 	margin-top: 14px;
 	padding: 10px 12px;
-	background: #fff5f5;
-	border: 1px solid #fed7d7;
-	border-radius: 6px;
-	font-size: 13px;
-	color: #c53030;
-}
-.lg-error-detail {
-	font-weight: 600;
-	margin-top: 4px;
+	background: var(--ork-bg-danger-soft);
+	border: 1px solid var(--ork-line-danger-soft);
+	border-radius: var(--ork-radius-md);
+	font-size: var(--ork-font-size-base);
+	color: var(--ork-status-danger);
 }
 .lg-session-notice {
 	margin-top: 0;
 	margin-bottom: 16px;
 	padding: 10px 14px;
-	background: #ebf8ff;
-	border: 1px solid #90cdf4;
-	border-radius: 6px;
-	font-size: 13px;
-	color: #2b6cb0;
+	background: var(--ork-alert-info-bg);
+	border: 1px solid var(--ork-line-info);
+	border-radius: var(--ork-radius-md);
+	font-size: var(--ork-font-size-base);
+	color: var(--ork-text-info);
 	display: flex;
 	align-items: center;
 	gap: 8px;
@@ -211,11 +202,11 @@
 /* Right panel — features */
 .lg-features-panel {
 	flex: 1;
-	background: linear-gradient(145deg, #1e3a5f 0%, #2c5282 60%, #2b4c7e 100%);
+	background: linear-gradient(145deg, var(--ork-bg-navy) 0%, color-mix(in srgb, var(--ork-bg-navy) 45%, var(--ork-btn-primary-bg)) 60%);
 	padding: 44px 40px;
 	display: flex;
 	flex-direction: column;
-	color: #fff;
+	color: var(--ork-text-on-accent);
 	position: relative;
 	overflow: hidden;
 }
@@ -225,7 +216,7 @@
 	top: -60px; right: -60px;
 	width: 280px; height: 280px;
 	border-radius: 50%;
-	background: rgba(255,255,255,0.04);
+	background: var(--ork-glass-faint);
 }
 .lg-features-panel::after {
 	content: '';
@@ -233,13 +224,13 @@
 	bottom: -80px; left: -40px;
 	width: 220px; height: 220px;
 	border-radius: 50%;
-	background: rgba(255,255,255,0.04);
+	background: var(--ork-glass-faint);
 }
 .lg-features-heading {
-	font-size: 20px;
+	font-size: var(--ork-font-size-3xl);
 	font-weight: 700;
 	margin: 0 0 6px 0;
-	color: #fff;
+	color: var(--ork-text-on-accent);
 	background: transparent !important;
 	border: none !important;
 	padding: 0 !important;
@@ -249,8 +240,8 @@
 	z-index: 1;
 }
 .lg-features-sub {
-	font-size: 13px;
-	color: rgba(255,255,255,0.65);
+	font-size: var(--ork-font-size-base);
+	color: var(--ork-on-dark-muted);
 	margin: 0 0 28px 0;
 	position: relative;
 	z-index: 1;
@@ -274,32 +265,32 @@
 	flex-shrink: 0;
 	width: 36px;
 	height: 36px;
-	border-radius: 8px;
-	background: rgba(255,255,255,0.12);
+	border-radius: var(--ork-radius-lg);
+	background: var(--ork-glass);
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	font-size: 16px;
-	color: #90cdf4;
+	font-size: var(--ork-font-size-xl);
+	color: color-mix(in srgb, var(--ork-focus-ring) 50%, var(--ork-text-on-accent));
 }
 .lg-feature-text strong {
 	display: block;
-	font-size: 14px;
+	font-size: var(--ork-font-size-md);
 	font-weight: 600;
-	color: #fff;
+	color: var(--ork-text-on-accent);
 	margin-bottom: 2px;
 }
 .lg-feature-text span {
-	font-size: 12px;
-	color: rgba(255,255,255,0.6);
+	font-size: var(--ork-font-size-sm);
+	color: var(--ork-on-dark-muted);
 	line-height: 1.4;
 }
 .lg-benefits-heading {
-	font-size: 13px;
+	font-size: var(--ork-font-size-base);
 	font-weight: 700;
 	text-transform: uppercase;
 	letter-spacing: 0.8px;
-	color: rgba(255,255,255,0.5);
+	color: var(--ork-on-dark-faint);
 	margin: 0 0 12px 0;
 	position: relative;
 	z-index: 1;
@@ -313,17 +304,17 @@
 }
 .lg-benefit-tag {
 	padding: 7px 11px;
-	border-radius: 8px;
-	background: rgba(255,255,255,0.1);
-	border: 1px solid rgba(255,255,255,0.18);
-	font-size: 12px;
-	color: rgba(255,255,255,0.85);
+	border-radius: var(--ork-radius-lg);
+	background: var(--ork-glass);
+	border: 1px solid var(--ork-glass-line);
+	font-size: var(--ork-font-size-sm);
+	color: var(--ork-on-dark);
 	display: flex;
 	align-items: center;
 	gap: 7px;
 }
 .lg-benefit-tag i {
-	font-size: 11px;
+	font-size: var(--ork-font-size-xs);
 	opacity: 0.75;
 }
 
@@ -332,7 +323,7 @@
 	.lg-wrap {
 		flex-direction: column;
 		max-width: 100%;
-		border-radius: 8px;
+		border-radius: var(--ork-radius-lg);
 	}
 	.lg-form-panel {
 		flex: unset;
@@ -346,25 +337,8 @@
    DARK MODE — Login page (.lg-*)
    Left panel (form) goes dark; right panel already dark.
    ===================================================== */
-html[data-theme="dark"] .lg-form-panel { background: var(--ork-card-bg); }
-html[data-theme="dark"] .lg-logo-sword { color: #90cdf4; }
-html[data-theme="dark"] .lg-logo-text { color: var(--ork-text); }
-html[data-theme="dark"] .lg-logo-text span { color: #90cdf4; }
-html[data-theme="dark"] .lg-heading { color: var(--ork-text) !important; }
-html[data-theme="dark"] .lg-subheading { color: var(--ork-text-muted); }
-html[data-theme="dark"] .lg-label { color: var(--ork-text-secondary); }
-html[data-theme="dark"] .lg-input { background: var(--ork-input-bg); border-color: var(--ork-input-border); color: var(--ork-text); }
-html[data-theme="dark"] .lg-input:focus { background: var(--ork-input-bg); border-color: var(--ork-link); }
-html[data-theme="dark"] .lg-divider { color: var(--ork-text-muted); }
-html[data-theme="dark"] .lg-divider::before,
-html[data-theme="dark"] .lg-divider::after { background: var(--ork-border); }
-html[data-theme="dark"] .lg-btn-oauth { background: var(--ork-bg-secondary); border-color: var(--ork-border); color: var(--ork-text); }
+html[data-theme="dark"] .lg-input:focus { background: var(--ork-input-bg); }
 html[data-theme="dark"] .lg-btn-oauth:hover { background: var(--ork-bg-tertiary); border-color: var(--ork-border); }
-html[data-theme="dark"] .lg-links { color: var(--ork-text-muted); }
-html[data-theme="dark"] .lg-links a { color: var(--ork-link); }
-html[data-theme="dark"] .lg-no-account { background: #1a365d; border-color: #2a4365; color: #90cdf4; }
-html[data-theme="dark"] .lg-error { background: #742a2a; border-color: #9b2c2c; color: #feb2b2; }
-html[data-theme="dark"] .lg-session-notice { background: #1a365d; border-color: #2a4365; color: #90cdf4; }
 </style>
 
 <div class="lg-wrap">
@@ -428,7 +402,7 @@ html[data-theme="dark"] .lg-session-notice { background: #1a365d; border-color: 
 		<div class="lg-links">
 			<a href="<?= UIR ?>Login/forgotpassword"><i class="fas fa-key" style="margin-right:4px;opacity:0.6"></i>Forgot your password?</a>
 		</div>
-		<p class="lg-links" style="margin-top:6px;font-size:12px;line-height:1.5;opacity:0.85">
+		<p class="lg-links" style="margin-top:6px;font-size:var(--ork-font-size-sm);line-height:1.5;opacity:0.85">
 			No email on your account, or can't remember your username? Any officer at your park can reset it for you in person from your player profile.
 		</p>
 

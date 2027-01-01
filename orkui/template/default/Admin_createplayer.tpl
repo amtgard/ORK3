@@ -130,7 +130,7 @@
 			<span><input type='text' class='name-field required-field' value='<?=$Admin_createplayer['UserName'] ?>' name='UserName' /></span>
 		</div>
 		<div>
-			<span>Password <em style="font-weight:normal;color:#888">(optional)</em>:</span>
+			<span>Password <em style="font-weight:normal;color:var(--ork-text-muted)">(optional)</em>:</span>
 			<span><input type='password' value='<?=$Admin_createplayer['Password'] ?>' name='Password' id='Password1' /></span>
 		</div>
 		<div>
@@ -149,7 +149,7 @@
 		</div>
 		<div>
 			<span></span>
-			<span><input type='submit' value='Create Player' name='CreatePlayer' /></span>
+			<span><input class="ork-btn ork-btn-primary" type='submit' value='Create Player' name='CreatePlayer' /></span>
 		</div>
 		<input type='hidden' name='KingdomId' id='KingdomId' value='<?=valid_id($Admin_createplayer['KingdomId'])?$Admin_createplayer['KingdomId']:$KingdomId ?>' />
 		<input type='hidden' name='ParkId' id='ParkId' value='<?=valid_id($Admin_createplayer['ParkId'])?$Admin_createplayer['ParkId']:$ParkId ?>' />

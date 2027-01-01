@@ -46,23 +46,22 @@ if (($report_type ?? null) === 'Park' && !empty($report_id)) {
 <style>
 .rp-guild-pills { display: flex; flex-wrap: wrap; gap: 6px; }
 .rp-guild-pill {
-	display: inline-block; padding: 4px 10px; border-radius: 999px;
-	font-size: 0.78rem; font-weight: 500; cursor: pointer;
-	border: 1.5px solid #c7d2fe; background: #fff; color: #4338ca;
+	display: inline-block; padding: 4px 10px; border-radius: var(--ork-radius-pill);
+	font-size: var(--ork-font-size-sm); font-weight: 500; cursor: pointer;
+	border: 1.5px solid var(--ork-report-line); background: var(--ork-card-bg); color: var(--ork-report-accent);
 	transition: background 0.15s, color 0.15s, border-color 0.15s;
 	line-height: 1.4;
 }
-.rp-guild-pill:hover { background: #eef2ff; }
-.rp-guild-pill.rp-guild-pill-active { background: #4338ca; color: #fff; border-color: #4338ca; }
+.rp-guild-pill:hover { background: var(--ork-report-tint); }
+.rp-guild-pill.rp-guild-pill-active { background: var(--ork-report-fill); color: var(--ork-text-on-accent); border-color: var(--ork-report-accent); }
 
-html[data-theme="dark"] .rp-guild-pill {
-	background: var(--ork-bg-secondary); color: var(--ork-text-secondary); border-color: var(--ork-border);
+html[data-theme="dark"] .rp-guild-pill { color: var(--ork-text-secondary); border-color: var(--ork-border);
 }
 html[data-theme="dark"] .rp-guild-pill:hover {
 	background: var(--ork-bg-tertiary); color: var(--ork-text); border-color: var(--ork-text-muted);
 }
 html[data-theme="dark"] .rp-guild-pill.rp-guild-pill-active {
-	background: #44337a; color: #d6bcfa; border-color: #6b46c1;
+	background: var(--ork-badge-purple-bg); color: var(--ork-badge-purple-text); border-color: var(--ork-badge-purple-text);
 }
 </style>
 
@@ -125,7 +124,7 @@ html[data-theme="dark"] .rp-guild-pill.rp-guild-pill-active {
 				</div>
 				<div class="rp-filter-card-body">
 <?php if (!empty($class_names)) : ?>
-					<p style="font-size:0.8rem;color:#6b7280;margin:0 0 8px;">Filter by class:</p>
+					<p style="font-size:var(--ork-font-size-base);color:var(--ork-text-muted);margin:0 0 8px;">Filter by class:</p>
 					<div class="rp-guild-pills">
 						<button class="rp-guild-pill rp-guild-pill-active" data-class="">All</button>
 <?php foreach ($class_names as $cname) : ?>
@@ -178,8 +177,8 @@ html[data-theme="dark"] .rp-guild-pill.rp-guild-pill-active {
 
 		<!-- Table area -->
 		<div class="rp-table-area">
-			<div id="rp-classmasters-loading" style="text-align:center;padding:48px 32px;color:#a0aec0">
-				<i class="fas fa-spinner fa-spin" style="font-size:28px;display:block;margin-bottom:10px"></i>
+			<div id="rp-classmasters-loading" style="text-align:center;padding:48px 32px;color:var(--ork-text-muted)">
+				<i class="fas fa-spinner fa-spin ork-empty-icon"></i>
 				Loading report&hellip;
 			</div>
 			<div id="rp-classmasters-table-wrap" style="opacity:0">

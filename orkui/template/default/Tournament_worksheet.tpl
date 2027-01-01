@@ -64,7 +64,7 @@
 		</div>
 		<div>
 			<span></span>
-			<span><input type='submit' value='Add Bracket' name='AddBracket' /></span>
+			<span><input class="ork-btn ork-btn-primary" type='submit' value='Add Bracket' name='AddBracket' /></span>
 		</div>
 	</form>
 </div>

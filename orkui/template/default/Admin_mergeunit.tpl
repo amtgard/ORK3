@@ -77,7 +77,7 @@
 		</div>
 		<div>
 			<span></span>
-			<span><input type='submit' value='Merge Unit' name='Merge Unit' /></span>
+			<span><input class="ork-btn ork-btn-danger" type='submit' value='Merge Unit' name='Merge Unit' /></span>
 		</div>
 		<input type='hidden' name='FromUnitId' id='FromUnitId' value='<?=$Admin_mergeunit['FromUnitId'] ?>' />
 		<input type='hidden' name='ToUnitId' id='ToUnitId' value='<?=$Admin_mergeunit['ToUnitId'] ?>' />

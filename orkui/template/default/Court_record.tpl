@@ -77,28 +77,12 @@ unset($__a);
    rather than a horizontal full-width strip above the grid — same fields,
    same ids, same JS (cpRecSaveField/flatpickr/cpAcSearch), just relaid out. */
 .cp-rec-topstrip { display: flex; flex-direction: column; gap: 12px; }
-.cp-rec-strip-field label { display: block; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .4px; color: #718096; margin-bottom: 4px; }
+.cp-rec-strip-field label { display: block; font-size: var(--ork-font-size-xs); font-weight: 700; text-transform: uppercase; letter-spacing: .4px; color: var(--ork-text-muted); margin-bottom: 4px; }
 .cp-rec-strip-field input,
-.cp-rec-strip-field select { width: 100%; padding: 8px 10px; border: 1px solid #cbd5e0; border-radius: 5px; font-size: 14px; box-sizing: border-box; min-height: 38px; }
-.cp-rec-strip-status { display: block; font-size: 12px; color: #718096; min-height: 16px; }
-.cp-rec-strip-status.cp-rec-strip-saved { color: #276749; font-weight: 600; }
-.cp-rec-strip-status.cp-rec-strip-error { color: #c53030; font-weight: 600; }
-html[data-theme="dark"] .cp-rec-strip-field label { color: #97a3b4; }
-/* #theme_container carries orkui.css's broad dark-mode input rule
-   (html[data-theme="dark"] #theme_container input[type="text"], ...) — an ID
-   selector, which outranks a same-scoped class selector on specificity
-   regardless of source order (0,2,2 beats 0,2,1). It was silently winning here
-   too (computed-style check, not by eye — same failure mode Task 9/10 already
-   hit twice on this file): the flatpickr alt-input for Court Date is a plain
-   input[type=text] inside #theme_container, so the broad rule's #374151 beat
-   this rule's #1f2733 outright. Matching input[type="text"]/select with the
-   class appended, same as .cp-rec-walkon-input above, guarantees this wins. */
-html[data-theme="dark"] #theme_container input[type="text"].cp-rec-strip-input,
-html[data-theme="dark"] #theme_container select.cp-rec-strip-input,
-html[data-theme="dark"] .cp-rec-strip-field input,
-html[data-theme="dark"] .cp-rec-strip-field select { background: #1f2733; border-color: #2d3748; color: #e2e8f0; }
-html[data-theme="dark"] .cp-rec-strip-status { color: #97a3b4; }
-html[data-theme="dark"] .cp-rec-strip-status.cp-rec-strip-saved { color: #68d391; }
+.cp-rec-strip-field select { width: 100%; padding: 8px 10px; border: 1px solid var(--ork-border-dark); border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-md); box-sizing: border-box; min-height: 38px; }
+.cp-rec-strip-status { display: block; font-size: var(--ork-font-size-sm); color: var(--ork-text-muted); min-height: 16px; }
+.cp-rec-strip-status.cp-rec-strip-saved { color: var(--ork-status-success); font-weight: 600; }
+.cp-rec-strip-status.cp-rec-strip-error { color: var(--ork-status-danger); font-weight: 600; }
 
 /* ---- Drift warning banner (spec §5) — sits between .rp-context and
    .rp-body, in the rp-* shell's own idiom (compare Reports_eventattendance.tpl's
@@ -113,14 +97,14 @@ html[data-theme="dark"] .cp-rec-strip-status.cp-rec-strip-saved { color: #68d391
     background: var(--ork-alert-warning-bg);
     border: 1px solid var(--ork-alert-warning-border);
     color: var(--ork-alert-warning-text);
-    border-radius: 8px;
+    border-radius: var(--ork-radius-lg);
     padding: 10px 14px;
     margin-bottom: 14px;
-    font-size: 13px;
+    font-size: var(--ork-font-size-base);
     line-height: 1.45;
 }
 .cp-rec-drift-banner.cp-rec-drift-dismissed { display: none; }
-.cp-rec-drift-icon { font-size: 16px; flex-shrink: 0; }
+.cp-rec-drift-icon { font-size: var(--ork-font-size-xl); flex-shrink: 0; }
 .cp-rec-drift-text { flex: 1; min-width: 0; }
 .cp-rec-drift-dismiss {
     background: none;
@@ -128,7 +112,7 @@ html[data-theme="dark"] .cp-rec-strip-status.cp-rec-strip-saved { color: #68d391
     color: inherit;
     opacity: .65;
     cursor: pointer;
-    font-size: 16px;
+    font-size: var(--ork-font-size-xl);
     line-height: 1;
     padding: 2px 4px;
     flex-shrink: 0;
@@ -141,7 +125,6 @@ html[data-theme="dark"] .cp-rec-strip-status.cp-rec-strip-saved { color: #68d391
 @media (pointer: coarse) {
     .cp-rec-drift-dismiss { min-width: 44px; min-height: 44px; }
 }
-html[data-theme="dark"] .cp-rec-strip-status.cp-rec-strip-error { color: #fc8181; }
 
 /* ---- Row list (spec §5.1) — per-row marks, same column order as the printed
    Sheet 2: # · Recipient · Award · Rank · [mark] · Given by · PTL. The paper's
@@ -156,21 +139,20 @@ html[data-theme="dark"] .cp-rec-strip-status.cp-rec-strip-error { color: #fc8181
    the <=600px stacked layout. .cp-btn-primary's own padding lands at ~31px, so
    this must not be gated behind the mobile media query below. */
 #cp-rec-bulk-btn { min-height: 44px; }
-.cp-rec-empty { padding: 30px 16px; text-align: center; color: #a0aec0; font-size: 13px; border: 1px dashed #cbd5e0; border-radius: 8px; }
-html[data-theme="dark"] .cp-rec-empty { color: #718096; border-color: #2d3748; }
+.cp-rec-empty { padding: 30px 16px; text-align: center; color: var(--ork-text-muted); font-size: var(--ork-font-size-base); border: 1px dashed var(--ork-border-dark); border-radius: var(--ork-radius-lg); }
 
-.cp-rec-list { border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden; background: #fff; }
+.cp-rec-list { border: 1px solid var(--ork-divider); border-radius: var(--ork-radius-lg); overflow: hidden; background: var(--ork-card-bg); }
 /* flex-wrap: wrap so the citation (inline by default, see .cp-rec-cite below) can
    drop to its own line at narrow widths, or forces one when expanded for editing
    (its :has()-driven flex-basis:100% below). Density pass 2b: the citation is no
    longer an unconditional full-width second row — see .cp-rec-cite — so this row
    is now sized to its tallest control, not doubled by a citation banner. */
-.cp-rec-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 5px; padding: 5px 12px; border-bottom: 1px solid #edf2f7; }
+.cp-rec-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 5px; padding: 5px 12px; border-bottom: 1px solid var(--ork-divider); }
 .cp-rec-row:last-child { border-bottom: none; }
-.cp-rec-row-header { background: #f7fafc; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #718096; }
+.cp-rec-row-header { background: var(--ork-bg-secondary); font-size: var(--ork-font-size-xs); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--ork-text-muted); }
 .cp-rec-c-label { display: none; }
-.cp-rec-c-num { flex: 0 0 26px; color: #a0aec0; font-size: 12px; }
-.cp-rec-row-header .cp-rec-c-num { color: #718096; }
+.cp-rec-c-num { flex: 0 0 26px; color: var(--ork-text-muted); font-size: var(--ork-font-size-sm); }
+.cp-rec-row-header .cp-rec-c-num { color: var(--ork-text-muted); }
 /* Fix round 1 / Finding 1: mark control sits right after # — same position as
    the paper's ✓/✕ columns (cpSheetRecord in Court_detail.tpl: # · ✓ · ✕ ·
    Recipient · Award · Rank · Given by · PTL). DOM order carries the visual
@@ -189,11 +171,11 @@ html[data-theme="dark"] .cp-rec-empty { color: #718096; border-color: #2d3748; }
 /* Density pass 2b: recipient is bounded (flex-grow:0), not one of the two columns
    fighting over slack — a ~200px cap is comfortably wider than any real persona,
    and the reclaimed width goes to the award name and the now-inline citation. */
-.cp-rec-c-recip { flex: 0 1 170px; min-width: 90px; font-weight: 600; color: #1a202c; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cp-rec-park { font-size: 11px; color: #718096; font-weight: 400; margin-left: 4px; }
+.cp-rec-c-recip { flex: 0 1 170px; min-width: 90px; font-weight: 600; color: var(--ork-text-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cp-rec-park { font-size: var(--ork-font-size-xs); color: var(--ork-text-muted); font-weight: 400; margin-left: 4px; }
 .cp-rec-c-award { flex: 1 1 140px; min-width: 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cp-rec-c-rank { flex: 0 0 62px; }
-.cp-rec-c-giver { flex: 0 0 110px; font-size: 12px; color: #4a5568; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cp-rec-c-giver { flex: 0 0 110px; font-size: var(--ork-font-size-sm); color: var(--ork-text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Widened from 30px (icon-only) to fit the "To Local" header label — see the
    header-cell comment below for why the full "Pass to Local" doesn't fit
    without pushing the >=1150px single-line row-height breakpoint higher
@@ -201,7 +183,7 @@ html[data-theme="dark"] .cp-rec-empty { color: #718096; border-color: #2d3748; }
    breakpoint unchanged). Must stay identical between header and data cells
    (shared class) or the .cp-rec-c-cite column that follows it would drift
    between the two rows exactly the way this whole fix is undoing. */
-.cp-rec-c-ptl { flex: 0 0 62px; text-align: center; color: #718096; }
+.cp-rec-c-ptl { flex: 0 0 62px; text-align: center; color: var(--ork-text-muted); }
 /* Column-alignment fix: the header row (7 cells: #, Mark, Recipient, Award,
    Rank, Given by, PTL) was missing a counterpart for each data row's 8th
    cell, the inline citation (.cp-rec-cite, flex: 1 1 150px; min-width: 100px
@@ -212,8 +194,8 @@ html[data-theme="dark"] .cp-rec-empty { color: #718096; border-color: #2d3748; }
    This is that counterpart — same flex-basis/min-width as .cp-rec-cite —
    used only by the header's new "Citation" label. */
 .cp-rec-c-cite { flex: 1 1 150px; min-width: 100px; }
-.cp-rec-row.cp-rec-row-given { background: #f0fff4; }
-.cp-rec-row.cp-rec-row-skipped { background: #fff5f5; opacity: .8; }
+.cp-rec-row.cp-rec-row-given { background: var(--ork-alert-success-bg); }
+.cp-rec-row.cp-rec-row-skipped { background: var(--ork-bg-danger-soft); opacity: .8; }
 
 /* ---- Citation (Task 9) — the public, permanent ork_awards.note-to-be. A truncated
    preview by default (zero clicks in the common case: it was written during
@@ -249,31 +231,31 @@ html[data-theme="dark"] .cp-rec-empty { color: #718096; border-color: #2d3748; }
    and it leaves the row with the collapsed textarea so its icon never lingers. */
 .cp-rec-cite > .cp-fieldbox { flex: 1 1 auto; min-width: 0; }
 .cp-rec-cite > .cp-fieldbox:has(> .cp-rec-hidden) { display: none; }
-.cp-rec-cite-preview { display: flex; align-items: center; gap: 6px; width: 100%; background: none; border: none; border-radius: 4px; padding: 3px 6px; box-sizing: border-box; cursor: pointer; text-align: left; font-size: 12px; color: #718096; }
-.cp-rec-cite-preview:hover { background: #f7fafc; }
+.cp-rec-cite-preview { display: flex; align-items: center; gap: 6px; width: 100%; background: none; border: none; border-radius: var(--ork-radius-sm); padding: 3px 6px; box-sizing: border-box; cursor: pointer; text-align: left; font-size: var(--ork-font-size-sm); color: var(--ork-text-muted); }
+.cp-rec-cite-preview:hover { background: var(--ork-bg-secondary); }
 /* House convention: a coarse pointer still gets a real ≥44px hit area, added
    via padding (not by inflating the compact mouse-facing glyph/line-height). */
 @media (pointer: coarse) {
     .cp-rec-cite-preview { min-height: 44px; padding: 10px 6px; }
 }
 .cp-rec-cite-icon,
-.cp-rec-cite-edit-icon { flex: 0 0 auto; color: #cbd5e0; font-size: 10px; }
+.cp-rec-cite-edit-icon { flex: 0 0 auto; color: var(--ork-text-muted); font-size: var(--ork-font-size-2xs); }
 .cp-rec-cite-edit-icon { display: none; }
 .cp-rec-cite-preview-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cp-rec-cite-preview-text.cp-rec-cite-empty { color: #a0aec0; font-style: italic; }
+.cp-rec-cite-preview-text.cp-rec-cite-empty { color: var(--ork-text-muted); font-style: italic; }
 /* Inherited (state 2, bugfix) — the recommendation's reason, shown because it IS
    what publishes if nobody edits it (spec 6.1 precedence). Deliberately NOT the
    same treatment as the empty placeholder above (that's lighter + italic, reads
    as "there's nothing here") — this needs to read as real, legible content
    awaiting review, so a darker/warmer tone plus the "from recommendation" tag
    carries the distinction instead of italics-and-fade. */
-.cp-rec-cite-tag { flex: 0 0 auto; font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: .3px; color: #975a16; background: #fffaf0; border: 1px solid #f6e05e; border-radius: 3px; padding: 1px 5px; white-space: nowrap; }
-.cp-rec-cite-preview-text.cp-rec-cite-inherited { color: #744210; }
-.cp-rec-cite-textarea { width: 100%; min-height: 64px; padding: 8px 10px; border: 1px solid #90cdf4; border-radius: 6px; font-size: 13px; font-family: inherit; line-height: 1.4; box-sizing: border-box; resize: vertical; }
+.cp-rec-cite-tag { flex: 0 0 auto; font-size: var(--ork-font-size-3xs); font-weight: 700; text-transform: uppercase; letter-spacing: .3px; color: var(--ork-badge-orange-text); background: var(--ork-soft-orange); border: 1px solid var(--ork-line-orange); border-radius: var(--ork-radius-xs); padding: 1px 5px; white-space: nowrap; }
+.cp-rec-cite-preview-text.cp-rec-cite-inherited { color: var(--ork-badge-gold-text); }
+.cp-rec-cite-textarea { width: 100%; min-height: 64px; padding: 8px 10px; border: 1px solid var(--ork-input-focus); border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-base); font-family: inherit; line-height: 1.4; box-sizing: border-box; resize: vertical; }
 .cp-rec-cite-textarea:disabled,
-.cp-rec-cite-textarea[readonly] { background: #f7fafc; color: #718096; cursor: not-allowed; }
-.cp-rec-cite-status { display: block; min-height: 14px; margin-top: 3px; font-size: 11px; color: #718096; }
-.cp-rec-cite-status.cp-rec-cite-status-error { color: #c53030; font-weight: 600; }
+.cp-rec-cite-textarea[readonly] { background: var(--ork-bg-secondary); color: var(--ork-text-muted); cursor: not-allowed; }
+.cp-rec-cite-status { display: block; min-height: 14px; margin-top: 3px; font-size: var(--ork-font-size-xs); color: var(--ork-text-muted); }
+.cp-rec-cite-status.cp-rec-cite-status-error { color: var(--ork-status-danger); font-weight: 600; }
 .cp-rec-hidden { display: none !important; }
 
 /* ---- Walk-on row (Task 10) — the permanent blank row at the foot of the list.
@@ -288,48 +270,35 @@ html[data-theme="dark"] .cp-rec-empty { color: #718096; border-color: #2d3748; }
    Unconditional >=44px hit areas throughout (not gated behind pointer:coarse
    or the 600px block), matching this file's own established convention for
    the giver/rank chips above. ---- */
-.cp-rec-row-walkon { background: #f7fafc; border-top: 2px dashed #cbd5e0; }
-html[data-theme="dark"] .cp-rec-row-walkon { background: #171e28; border-top-color: #2d3748; }
-.cp-rec-walkon-input { width: 100%; padding: 8px 10px; border: 1px solid #cbd5e0; border-radius: 5px; font-size: 13px; box-sizing: border-box; min-height: 44px; }
-/* #theme_container wraps every page and already carries orkui.css's broad dark-mode
-   input rule (html[data-theme="dark"] #theme_container input[type="text"]) — an
-   ID selector PLUS a type+attribute selector, which outranks a same-scoped class
-   selector on specificity, not just source order (0,2,2 beats 0,2,1 — adding
-   #theme_container alone still lost). Found the same way Task 9 found the
-   identical citation-textarea bug: a computed-style check, not by eye (the two
-   shades of dark gray were close enough to pass a screenshot). Matching the
-   input[type="text"] shape here, with the class appended on top, guarantees this
-   wins regardless of source order. */
-html[data-theme="dark"] #theme_container input[type="text"].cp-rec-walkon-input { background: #1f2733; border-color: #2d3748; color: #e2e8f0; }
-html[data-theme="dark"] #theme_container input[type="text"].cp-rec-walkon-input::placeholder { color: #718096; }
-.cp-rec-walkon-add-btn { display: inline-flex; align-items: center; gap: 6px; background: #2c5282; border: 1px solid #2c5282; color: #fff; padding: 0 14px; min-height: 44px; box-sizing: border-box; border-radius: 6px; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap; }
-.cp-rec-walkon-add-btn:hover:not(:disabled) { background: #2b6cb0; }
+.cp-rec-row-walkon { background: var(--ork-alert-info-bg); border-top: 2px dashed var(--ork-input-border); }
+.cp-rec-walkon-input { width: 100%; padding: 8px 10px; border: 1px solid var(--ork-border-dark); border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-base); box-sizing: border-box; min-height: 44px; }
+html[data-theme="dark"] .cp-rec-walkon-input::placeholder { color: var(--ork-text-muted); }
+.cp-rec-walkon-add-btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--ork-btn-primary-bg); padding: 0 14px; min-height: 44px; box-sizing: border-box; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-sm); font-weight: 700; cursor: pointer; white-space: nowrap; }
 .cp-rec-walkon-add-btn:disabled { opacity: .6; cursor: not-allowed; }
-html[data-theme="dark"] .cp-rec-walkon-add-btn { background: #2b6cb0; border-color: #2b6cb0; }
 .cp-rec-ptl-label { display: flex; align-items: center; gap: 6px; cursor: pointer; min-height: 44px; padding: 4px 2px; box-sizing: border-box; }
 .cp-rec-ptl-check { width: 18px; height: 18px; flex: 0 0 auto; }
 
-.cp-rec-seg { display: inline-flex; border: 1px solid #cbd5e0; border-radius: 6px; overflow: hidden; }
+.cp-rec-seg { display: inline-flex; border: 1px solid var(--ork-border-dark); border-radius: var(--ork-radius-md); overflow: hidden; }
 /* Density pass 2b: these fire on every one of ~25 rows, so their height sets the
    row's floor. Per the house convention, the hit area only needs to resolve to
    >=44px under a coarse pointer (added via padding below); a mouse gets a visually
    compact control instead of one double the height of its own label. */
-.cp-rec-seg-btn { background: #fff; border: none; border-right: 1px solid #e2e8f0; padding: 4px 7px; min-height: 28px; font-size: 11px; font-weight: 600; color: #4a5568; cursor: pointer; box-sizing: border-box; }
+.cp-rec-seg-btn { background: var(--ork-card-bg); border: none; border-right: 1px solid var(--ork-divider); padding: 4px 7px; min-height: 28px; font-size: var(--ork-font-size-xs); font-weight: 600; color: var(--ork-text-secondary); cursor: pointer; box-sizing: border-box; }
 .cp-rec-seg-btn:last-child { border-right: none; }
-.cp-rec-seg-btn:hover:not(:disabled) { background: #f7fafc; }
+.cp-rec-seg-btn:hover:not(:disabled) { background: var(--ork-bg-secondary); }
 .cp-rec-seg-btn:disabled { cursor: not-allowed; opacity: .5; }
-.cp-rec-row[data-mark="given"] .cp-rec-seg-given { background: #276749; color: #fff; }
-.cp-rec-row[data-mark="skipped"] .cp-rec-seg-skipped { background: #c53030; color: #fff; }
-.cp-rec-row[data-mark="none"] .cp-rec-seg-none { background: #edf2f7; color: #2d3748; }
+.cp-rec-row[data-mark="given"] .cp-rec-seg-given { background: var(--ork-btn-success-bg); color: var(--ork-text-on-accent); }
+.cp-rec-row[data-mark="skipped"] .cp-rec-seg-skipped { background: var(--ork-btn-danger-bg); color: var(--ork-text-on-accent); }
+.cp-rec-row[data-mark="none"] .cp-rec-seg-none { background: var(--ork-bg-tertiary); color: var(--ork-text); }
 
 /* ---- Given-by chip + rank chip (Task 8) — the row-level controls that open the
    two shared floating popovers below. Same density-pass-2b treatment as the mark
    buttons above: visually compact by default, >=44px only under pointer:coarse
    (padding-driven, not a bigger glyph), checked at both 390 and 768. ---- */
-.cp-rec-giver-chip { background: #edf2f7; border: 1px solid #cbd5e0; color: #2d3748; padding: 4px 8px; border-radius: 14px; font-size: 11px; font-weight: 600; cursor: pointer; max-width: 100%; min-height: 28px; box-sizing: border-box; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cp-rec-giver-chip:hover:not(:disabled) { background: #e2e8f0; }
+.cp-rec-giver-chip { background: var(--ork-bg-tertiary); border: 1px solid var(--ork-border-dark); color: var(--ork-text); padding: 4px 8px; border-radius: var(--ork-radius-pill); font-size: var(--ork-font-size-xs); font-weight: 600; cursor: pointer; max-width: 100%; min-height: 28px; box-sizing: border-box; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cp-rec-giver-chip:hover:not(:disabled) { background: var(--ork-badge-gray-bg); }
 .cp-rec-giver-chip:disabled { cursor: not-allowed; opacity: .6; }
-.cp-rec-giver-chip.cp-rec-chip-custom { background: #ebf8ff; border-color: #90cdf4; color: #2b6cb0; }
+.cp-rec-giver-chip.cp-rec-chip-custom { background: var(--ork-alert-info-bg); border-color: var(--ork-alert-info-border); color: var(--ork-link); }
 .cp-rec-rank-chip { cursor: pointer; min-height: 28px; box-sizing: border-box; display: inline-flex; align-items: center; }
 .cp-rec-rank-chip:disabled { cursor: not-allowed; opacity: .6; }
 @media (pointer: coarse) {
@@ -340,11 +309,11 @@ html[data-theme="dark"] .cp-rec-walkon-add-btn { background: #2b6cb0; border-col
 
 /* Shared floating popover (giver + rank) — same fixed-position idiom as
    Court_detail.tpl's #cp-note-popup, positioned next to the chip that opened it. */
-.cp-rec-pop { display: none; position: fixed; background: #fff; border: 1px solid #cbd5e0; border-radius: 8px; padding: 12px; width: 270px; max-width: calc(100vw - 20px); box-shadow: 0 6px 20px rgba(0,0,0,.18); z-index: 1150; }
+.cp-rec-pop { display: none; position: fixed; background: var(--ork-card-bg); border: 1px solid var(--ork-border-dark); border-radius: var(--ork-radius-lg); padding: 12px; width: 270px; max-width: calc(100vw - 20px); box-shadow: var(--ork-shadow-dropdown); z-index: var(--z-modal-top); }
 .cp-rec-pop-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
-.cp-rec-pop-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: #718096; }
-.cp-rec-pop-close { background: none; border: none; color: #718096; cursor: pointer; font-size: 16px; line-height: 1; padding: 10px; margin: -10px; min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
-.cp-rec-pop-close:hover { color: #2d3748; }
+.cp-rec-pop-title { font-size: var(--ork-font-size-xs); font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: var(--ork-text-muted); }
+.cp-rec-pop-close { background: none; border: none; color: var(--ork-text-muted); cursor: pointer; font-size: var(--ork-font-size-xl); line-height: 1; padding: 10px; margin: -10px; min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+.cp-rec-pop-close:hover { color: var(--ork-text); }
 /* Popover pills get the same unconditional 44px — they're the giver/rank quick-picks
    called out by name in the house mobile rules. */
 #cp-rec-giver-pop .cp-giver-pill,
@@ -352,61 +321,25 @@ html[data-theme="dark"] .cp-rec-walkon-add-btn { background: #2b6cb0; border-col
 /* The rank digits (1..12) are narrow single/double-character labels — height alone
    isn't enough of a hit area, so give them an explicit minimum width too. */
 #cp-rec-rank-pop .cp-rank-pill { min-width: 44px; padding-left: 0; padding-right: 0; }
-.cp-rec-pop-apply-btn { display: none; align-items: center; justify-content: center; gap: 6px; width: 100%; margin-top: 10px; background: #edf2f7; border: 1px solid #cbd5e0; color: #2c5282; padding: 8px 10px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; min-height: 44px; box-sizing: border-box; }
-.cp-rec-pop-apply-btn:hover { background: #e2e8f0; }
+.cp-rec-pop-apply-btn { display: none; align-items: center; justify-content: center; gap: 6px; width: 100%; margin-top: 10px; border: 1px solid var(--ork-border-dark); padding: 8px 10px; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-sm); font-weight: 600; cursor: pointer; min-height: 44px; box-sizing: border-box; }
 .cp-rec-pop-apply-btn.show { display: flex; }
 
-html[data-theme="dark"] .cp-rec-list { background: #161b22; border-color: #2d3748; }
-html[data-theme="dark"] .cp-rec-row { border-color: #22272e; }
-html[data-theme="dark"] .cp-rec-row-header { background: #1a202c; color: #97a3b4; }
-html[data-theme="dark"] .cp-rec-c-num { color: #718096; }
-html[data-theme="dark"] .cp-rec-c-recip { color: #e2e8f0; }
-html[data-theme="dark"] .cp-rec-park,
-html[data-theme="dark"] .cp-rec-c-giver { color: #97a3b4; }
 /* .cp-rec-c-ptl carries its own explicit color (like -giver above), so it
    doesn't inherit .cp-rec-row-header's dark-mode override — found via the
    same computed-style check this file's other dark-mode fixes used (not
    visible by eye: #718096 on the dark header background still reads, just
    the wrong, light-mode shade). Same target color as -giver/-park for
    consistency. */
-html[data-theme="dark"] .cp-rec-c-ptl { color: #97a3b4; }
-html[data-theme="dark"] .cp-rec-row.cp-rec-row-given { background: rgba(39,103,73,.18); }
-html[data-theme="dark"] .cp-rec-row.cp-rec-row-skipped { background: rgba(197,48,48,.14); }
-html[data-theme="dark"] .cp-rec-seg { border-color: #2d3748; }
-html[data-theme="dark"] .cp-rec-seg-btn { background: #1f2733; border-color: #2d3748; color: #cbd5e0; }
-html[data-theme="dark"] .cp-rec-seg-btn:hover:not(:disabled) { background: #2d3748; }
-html[data-theme="dark"] .cp-rec-row[data-mark="given"] .cp-rec-seg-given { background: #276749; color: #fff; }
-html[data-theme="dark"] .cp-rec-row[data-mark="skipped"] .cp-rec-seg-skipped { background: #9b2c2c; color: #fff; }
-html[data-theme="dark"] .cp-rec-row[data-mark="none"] .cp-rec-seg-none { background: #2d3748; color: #e2e8f0; }
+html[data-theme="dark"] .cp-rec-seg-btn:hover:not(:disabled) { background: var(--ork-surface-hover); }
 
-html[data-theme="dark"] .cp-rec-giver-chip { background: #1f2733; border-color: #2d3748; color: #e2e8f0; }
-html[data-theme="dark"] .cp-rec-giver-chip:hover:not(:disabled) { background: #2d3748; }
-html[data-theme="dark"] .cp-rec-giver-chip.cp-rec-chip-custom { background: rgba(43,108,176,.22); border-color: #2b6cb0; color: #90cdf4; }
-html[data-theme="dark"] .cp-rec-pop { background: #161b22; border-color: #2d3748; box-shadow: 0 6px 20px rgba(0,0,0,.5); }
-html[data-theme="dark"] .cp-rec-pop-title { color: #97a3b4; }
-html[data-theme="dark"] .cp-rec-pop-close { color: #718096; }
-html[data-theme="dark"] .cp-rec-pop-close:hover { color: #e2e8f0; }
-html[data-theme="dark"] .cp-rec-pop-apply-btn { background: #1f2733; border-color: #2d3748; color: #90cdf4; }
-html[data-theme="dark"] .cp-rec-pop-apply-btn:hover { background: #2d3748; }
+html[data-theme="dark"] .cp-rec-giver-chip { background: var(--ork-bg-secondary); }
+html[data-theme="dark"] .cp-rec-giver-chip:hover:not(:disabled) { background: var(--ork-surface-hover); }
+html[data-theme="dark"] .cp-rec-giver-chip.cp-rec-chip-custom { background: var(--ork-wash-strong-blue); border-color: var(--ork-btn-primary-bg); }
 
-html[data-theme="dark"] .cp-rec-cite-preview { color: #97a3b4; }
-html[data-theme="dark"] .cp-rec-cite-preview:hover { background: #22272e; }
-html[data-theme="dark"] .cp-rec-cite-preview-text.cp-rec-cite-empty { color: #718096; }
-html[data-theme="dark"] .cp-rec-cite-tag { color: #f6d78e; background: #2d2411; border-color: #6b5416; }
-html[data-theme="dark"] .cp-rec-cite-preview-text.cp-rec-cite-inherited { color: #ecc94b; }
-/* #theme_container wraps every page and already carries a dark-mode rule for bare
-   textareas (orkui.css: html[data-theme="dark"] #theme_container textarea) — an ID
-   selector, so it beats a plain .cp-rec-cite-textarea override regardless of source
-   order (found by computed-style check, not by eye: the "blue while editing" accent
-   below was silently dead until #theme_container was added to match/exceed its
-   specificity). Its background/text color are left alone here — same tokens as every
-   other dark-mode input on the site — only the border is reasserted, for the same
-   "you're editing this" accent the light-mode rule above gives it. */
-html[data-theme="dark"] #theme_container .cp-rec-cite-textarea { border-color: #63b3ed; }
-html[data-theme="dark"] #theme_container .cp-rec-cite-textarea:disabled,
-html[data-theme="dark"] #theme_container .cp-rec-cite-textarea[readonly] { background-color: #161b22; color: #718096; border-color: #2d3748; }
-html[data-theme="dark"] .cp-rec-cite-status { color: #97a3b4; }
-html[data-theme="dark"] .cp-rec-cite-status.cp-rec-cite-status-error { color: #fc8181; }
+html[data-theme="dark"] .cp-rec-cite-preview:hover { background: var(--ork-surface-hover); }
+html[data-theme="dark"] .cp-rec-cite-tag { border-color: var(--ork-alert-warning-border); }
+html[data-theme="dark"] .cp-rec-cite-textarea:disabled,
+html[data-theme="dark"] .cp-rec-cite-textarea[readonly] { border-color: var(--ork-input-border); }
 
 @media (max-width: 600px) {
     /* House rule: >=44px hit area via padding, not larger glyphs. .cp-field's base
@@ -429,8 +362,7 @@ html[data-theme="dark"] .cp-rec-cite-status.cp-rec-cite-status-error { color: #f
     .cp-rec-c-award,
     .cp-rec-c-rank,
     .cp-rec-c-giver { flex: 1 1 100%; }
-    .cp-rec-c-label { display: block; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #a0aec0; margin-bottom: 2px; }
-    html[data-theme="dark"] .cp-rec-c-label { color: #718096; }
+    .cp-rec-c-label { display: block; font-size: var(--ork-font-size-2xs); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--ork-text-muted); margin-bottom: 2px; }
     .cp-rec-c-mark { flex: 1 1 100%; }
     .cp-rec-seg { width: 100%; }
     .cp-rec-seg-btn { flex: 1 1 33%; }
@@ -889,7 +821,7 @@ unset($__i, $aw, $caid, $mark, $rowClass); ?>
 <div class="cp-overlay" id="cp-complete-modal">
     <div class="cp-modal cp-modal-sm" role="dialog" aria-modal="true" aria-labelledby="cp-complete-modal-title">
         <div class="cp-modal-header">
-            <h3 id="cp-complete-modal-title"><i class="fas fa-stamp" style="margin-right:8px;color:#276749"></i>Complete Court</h3>
+            <h3 id="cp-complete-modal-title"><i class="fas fa-stamp" style="margin-right:8px;color:var(--ork-status-success)"></i>Complete Court</h3>
             <button class="cp-modal-close" onclick="cpCloseCompleteModal()" aria-label="Close">&times;</button>
         </div>
         <div class="cp-modal-body">
@@ -1023,7 +955,7 @@ unset($__i, $aw, $caid, $mark, $rowClass); ?>
               '<div class="cp-modal-body"><p class="cp-modal-lead">' + esc(opts.body || '') + '</p></div>' +
               '<div class="cp-modal-footer">' +
                 '<button class="cp-btn-outline" type="button" data-cp-cancel>' + esc(opts.cancelLabel || 'Cancel') + '</button>' +
-                '<button class="cp-btn-primary" type="button" data-cp-ok' + (opts.danger ? ' style="background:#c53030"' : '') + '>' + esc(opts.confirmLabel || 'OK') + '</button>' +
+                '<button class="cp-btn-primary' + (opts.danger ? ' ork-btn-danger' : '') + '" type="button" data-cp-ok>' + esc(opts.confirmLabel || 'OK') + '</button>' +
               '</div>' +
             '</div>';
         function close() { ov.remove(); }
@@ -1931,7 +1863,7 @@ unset($__i, $aw, $caid, $mark, $rowClass); ?>
             });
         });
         if (!any) {
-            drop.innerHTML = '<div class="cp-ac-item" style="color:#a0aec0;cursor:default">No awards or titles found</div>';
+            drop.innerHTML = '<div class="cp-ac-item" style="color:var(--ork-text-muted);cursor:default">No awards or titles found</div>';
         }
         cpPositionAc(input, drop);
         drop.style.display = 'block';

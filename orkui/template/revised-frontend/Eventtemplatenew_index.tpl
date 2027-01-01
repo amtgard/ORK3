@@ -25,7 +25,7 @@
 
 	$nextDateLabel = $nextDate
 		? date('M j, Y', strtotime($nextDate))
-		: '<span style="color:#a0aec0">None</span>';
+		: '<span style="color:var(--ork-text-muted)">None</span>';
 
 	// Owner label for stats card
 	$ownerLabel = $parkName ?: $kingdomName ?: $unitName ?: $persona ?: '—';
@@ -81,7 +81,7 @@
 			</div>
 			<div class="en-owner-inline">
 				<?php if ($kingdomId): ?>
-					<i class="fas fa-crown" style="font-size:10px;opacity:0.6;margin-right:3px"></i>
+					<i class="fas fa-crown" style="font-size:var(--ork-font-size-2xs);opacity:0.6;margin-right:3px"></i>
 					<a href="<?= UIR ?>Kingdom/profile/<?= $kingdomId ?>"><?= $kingdomName ?></a>
 				<?php endif; ?>
 				<?php if ($kingdomId && $parkId): ?>
@@ -133,12 +133,12 @@
 	</div>
 	<div class="en-stat-card">
 		<div class="en-stat-icon"><i class="fas fa-star"></i></div>
-		<div class="en-stat-value" style="font-size:15px;padding-top:3px"><?= $nextDateLabel ?></div>
+		<div class="en-stat-value" style="font-size:var(--ork-font-size-lg);padding-top:3px"><?= $nextDateLabel ?></div>
 		<div class="en-stat-label">Next Date</div>
 	</div>
 	<div class="en-stat-card">
 		<div class="en-stat-icon"><i class="fas fa-map-marker-alt"></i></div>
-		<div class="en-stat-value" style="font-size:14px;padding-top:3px"><?= $ownerLabel ?></div>
+		<div class="en-stat-value" style="font-size:var(--ork-font-size-md);padding-top:3px"><?= $ownerLabel ?></div>
 		<div class="en-stat-label">Hosted By</div>
 	</div>
 </div>
@@ -226,8 +226,7 @@
 				<div class="en-sub-header">
 					<h4><i class="fas fa-clock"></i> Upcoming</h4>
 					<?php if ($canManage): ?>
-					<button onclick="enOpenCreateModal()"
-						style="display:inline-flex;align-items:center;gap:5px;background:#276749;color:#fff;border-radius:5px;padding:5px 12px;font-size:12px;font-weight:600;border:none;cursor:pointer;">
+					<button class="ork-btn ork-btn-primary" onclick="enOpenCreateModal()" style="display:inline-flex;align-items:center;gap:5px;border-radius:var(--ork-radius-md);padding:5px 12px;font-size:var(--ork-font-size-sm);font-weight:600;cursor:pointer">
 						<i class="fas fa-plus"></i> Add Occurrence
 					</button>
 					<?php endif; ?>
@@ -257,15 +256,15 @@
 							<td>
 								<?php if ($cd['_MapLink']): ?>
 									<a href="<?= htmlspecialchars($cd['_MapLink']) ?>" target="_blank"
-										style="color:#2b6cb0;text-decoration:none;">
-										<i class="fas fa-map-marker-alt" style="color:#fc8181;margin-right:4px"></i><?= htmlspecialchars($cd['_LocationDisplay']) ?: 'Map' ?>
+										style="color:var(--ork-link);text-decoration:none;">
+										<i class="fas fa-map-marker-alt" style="color:var(--ork-red-danger);margin-right:4px"></i><?= htmlspecialchars($cd['_LocationDisplay']) ?: 'Map' ?>
 									</a>
 								<?php else: ?>
-									<?= htmlspecialchars($cd['_LocationDisplay']) ?: '<span style="color:#a0aec0">—</span>' ?>
+									<?= htmlspecialchars($cd['_LocationDisplay']) ?: '<span style="color:var(--ork-text-muted)">—</span>' ?>
 								<?php endif; ?>
 							</td>
 							<td class="en-price-col">
-								<?= $cd['Price'] > 0 ? '$' . number_format((float)$cd['Price'], 2) : '<span style="color:#276749">Free</span>' ?>
+								<?= $cd['Price'] > 0 ? '$' . number_format((float)$cd['Price'], 2) : '<span style="color:var(--ork-status-success)">Free</span>' ?>
 							</td>
 							<td style="text-align:center"><?= (int)($cd['_RsvpCount'] ?? 0) ?: '—' ?></td>
 							<td style="white-space:nowrap">
@@ -282,7 +281,7 @@
 						</tr>
 						<?php if (!empty(trim($cd['Description'] ?? ''))): ?>
 						<tr>
-							<td colspan="6" style="background:var(--ork-bg-inset);color:var(--ork-text-secondary);font-size:12px;padding:6px 10px;">
+							<td colspan="6" style="background:var(--ork-bg-inset);color:var(--ork-text-secondary);font-size:var(--ork-font-size-sm);padding:6px 10px;">
 								<?= nl2br(htmlspecialchars(strip_tags($cd['Description']))) ?>
 							</td>
 						</tr>
@@ -326,11 +325,11 @@
 								<td>
 									<?php if ($cd['_MapLink']): ?>
 										<a href="<?= htmlspecialchars($cd['_MapLink']) ?>" target="_blank"
-											style="color:#2b6cb0;text-decoration:none;opacity:0.7">
+											style="color:var(--ork-link);text-decoration:none;opacity:0.7">
 											<?= htmlspecialchars($cd['_LocationDisplay']) ?: 'Map' ?>
 										</a>
 									<?php else: ?>
-										<?= htmlspecialchars($cd['_LocationDisplay']) ?: '<span style="color:#a0aec0">—</span>' ?>
+										<?= htmlspecialchars($cd['_LocationDisplay']) ?: '<span style="color:var(--ork-text-muted)">—</span>' ?>
 									<?php endif; ?>
 								</td>
 								<td>
@@ -388,12 +387,12 @@ var EnConfig = {
 <div class="en-cmod-overlay" id="en-create-modal">
 	<div class="en-cmod-box">
 		<div class="en-cmod-header">
-			<h3><i class="fas fa-calendar-plus" style="color:#276749;margin-right:8px"></i>Add New Occurrence</h3>
+			<h3><i class="fas fa-calendar-plus" style="color:var(--ork-status-success);margin-right:8px"></i>Add New Occurrence</h3>
 			<button class="en-cmod-close" onclick="enCloseCreateModal()">&times;</button>
 		</div>
 		<div class="en-cmod-body">
 			<p class="en-cmod-event-name">
-				<i class="fas fa-layer-group" style="color:#a0aec0;font-size:14px"></i>
+				<i class="fas fa-layer-group" style="color:var(--ork-text-muted);font-size:var(--ork-font-size-md)"></i>
 				<?= $eventName ?>
 			</p>
 			<p>Create a new scheduled occurrence for this event template. You'll configure the dates, location, pricing, and other details on the next page.</p>

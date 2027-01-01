@@ -110,7 +110,7 @@
     <p class="rm-rankf-hint" id="rm-rankf-hint" aria-live="polite">Tap a start rank, then an end rank.</p>
     <label class="rm-fcheck rm-rankf-nl"><input type="checkbox" id="rm-rankf-nl" checked> Include non-ladder <span class="rm-rankf-sub">(knighthoods, titles&hellip;)</span></label>
     <div class="rm-rankf-foot">
-      <button type="button" class="rm-btn rm-btn-ghost" id="rm-rankf-reset">Reset</button>
+      <button type="button" class="rm-btn ork-btn-danger-quiet" id="rm-rankf-reset">Reset</button>
       <button type="button" class="rm-btn rm-btn-primary" id="rm-rankf-done">Done</button>
     </div>
   </div>
@@ -244,7 +244,7 @@
       </div>
       <div class="rm-modal-actions">
         <button type="button" class="rm-btn rm-btn-ghost" id="rm-grant-cancel">Cancel</button>
-        <button type="button" class="rm-btn rm-btn-primary" id="rm-grant-submit">Grant Award</button>
+        <button type="button" class="rm-btn rm-btn-primary ork-btn-success" id="rm-grant-submit">Grant Award</button>
       </div>
     </div>
   </div>
@@ -431,7 +431,7 @@ function rmShowStateRow(kind, reset) {
     } else {
         tr.innerHTML = '<td colspan="10"><strong>No recommendations match these filters.</strong>'
             + 'Nothing is hidden by an error — the search and filters above simply matched no honors.'
-            + '<div><button type="button" class="rm-btn rm-btn-ghost" id="rm-state-clear">Clear filters</button></div></td>';
+            + '<div><button type="button" class="rm-btn ork-btn-danger-quiet" id="rm-state-clear">Clear filters</button></div></td>';
     }
     var tb = document.getElementById('rm-tbody');
     if (kind === 'error' && reset && tb.firstChild) { tb.insertBefore(tr, tb.firstChild); }
@@ -1785,9 +1785,9 @@ rmGid('rm-grant-rank-pills').addEventListener('click', function (e) {
                 results.innerHTML = data.map(function (pl) {
                     return '<div class="rm-ac-item" tabindex="-1" data-id="' + pl.MundaneId + '" data-name="' + encodeURIComponent(pl.Persona || '') + '">' +
                         rmEsc(pl.Persona || '') +
-                        ' <span style="color:var(--rm-muted);font-size:11px">(' + rmEsc(pl.KAbbr || '') + ':' + rmEsc(pl.PAbbr || '') + ')</span>' +
+                        ' <span style="color:var(--rm-muted);font-size:var(--ork-font-size-xs)">(' + rmEsc(pl.KAbbr || '') + ':' + rmEsc(pl.PAbbr || '') + ')</span>' +
                         (pl.Legend ? ' <span class="legend-pill">Legend</span>' : '') +
-                        (pl.Suspended && !pl.Legend ? ' <span style="color:var(--rm-danger);font-size:10px;font-weight:600">(Banned)</span>' : '') +
+                        (pl.Suspended && !pl.Legend ? ' <span style="color:var(--rm-danger);font-size:var(--ork-font-size-2xs);font-weight:600">(Banned)</span>' : '') +
                         '</div>';
                 }).join('');
                 results.classList.add('rm-ac-open');

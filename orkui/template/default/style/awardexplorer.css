@@ -11,10 +11,10 @@
    belongs to this report. */
 .ae-intro {
     display: flex; gap: 10px; align-items: flex-start;
-    margin: 0 0 16px; padding: 11px 15px; font-size: 13px; line-height: 1.5;
-    background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; color: #4a5568;
+    margin: 0 0 16px; padding: 11px 15px; font-size: var(--ork-font-size-base); line-height: 1.5;
+    background: var(--ork-card-bg); border: 1px solid var(--ork-divider); border-radius: var(--ork-radius-lg); color: var(--ork-text-secondary);
 }
-.ae-intro i { color: #2c5282; margin-top: 2px; }
+.ae-intro i { color: var(--ork-blue-primary); margin-top: 2px; }
 
 /* Screen-reader-only label text. */
 .ae-vh {
@@ -23,153 +23,151 @@
 }
 
 .ae-card {
-    background: #fff; border: 1px solid #e2e8f0; border-radius: 8px;
+    background: var(--ork-card-bg); border: 1px solid var(--ork-divider); border-radius: var(--ork-radius-lg);
     padding: 14px 16px; margin-bottom: 14px;
 }
 
 /* ---- search + window ------------------------------------- */
 .ae-searchrow { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
 .ae-srch { position: relative; flex: 1 1 280px; display: flex; align-items: center; }
-.ae-srch i { position: absolute; left: 12px; color: #a0aec0; pointer-events: none; }
+.ae-srch i { position: absolute; left: 12px; color: var(--ork-text-muted); pointer-events: none; }
 .ae-srch input {
-    width: 100%; padding: 10px 12px 10px 34px; font-size: 14px;
-    border: 1px solid #cbd5e0; border-radius: 6px;
+    width: 100%; padding: 10px 12px 10px 34px; font-size: var(--ork-font-size-md);
+    border: 1px solid var(--ork-input-border); border-radius: var(--ork-radius-md);
 }
 .ae-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .ae-chip {
-    padding: 8px 12px; min-height: 36px; font-size: 13px; cursor: pointer;
-    background: #f7fafc; border: 1px solid #cbd5e0; border-radius: 999px; color: #4a5568;
+    padding: 8px 12px; min-height: 36px; font-size: var(--ork-font-size-base); cursor: pointer;
+    background: var(--ork-bg-secondary); border: 1px solid var(--ork-input-border); border-radius: var(--ork-radius-pill); color: var(--ork-text-secondary);
 }
-.ae-chip-on { background: #2c5282; border-color: #2c5282; color: #fff; font-weight: 600; }
-.ae-hint { margin: 10px 0 0; font-size: 12px; color: #718096; }
+.ae-chip-on { background: var(--ork-btn-primary-bg); border-color: var(--ork-btn-primary-bg); color: var(--ork-text-on-accent); font-weight: 600; }
+.ae-hint { margin: 10px 0 0; font-size: var(--ork-font-size-sm); color: var(--ork-text-muted); }
 
 /* ---- quick picks ----------------------------------------- */
-.ae-quicklabel { margin: 0 0 8px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .4px; color: #718096; }
+.ae-quicklabel { margin: 0 0 8px; font-size: var(--ork-font-size-xs); font-weight: 700; text-transform: uppercase; letter-spacing: .4px; color: var(--ork-text-muted); }
 .ae-quick { display: flex; flex-wrap: wrap; gap: 8px; }
 .ae-quickbtn {
     display: inline-flex; align-items: center; gap: 7px;
-    padding: 9px 14px; min-height: 40px; font-size: 13px; font-weight: 600; cursor: pointer;
-    background: #fff; border: 1px solid #cbd5e0; border-radius: 6px; color: #2d3748;
+    padding: 9px 14px; min-height: 40px; font-size: var(--ork-font-size-base); font-weight: 600; cursor: pointer;
+    background: var(--ork-card-bg); border: 1px solid var(--ork-input-border); border-radius: var(--ork-radius-md); color: var(--ork-text);
 }
-.ae-quickbtn:hover { background: #ebf8ff; border-color: #90cdf4; color: #2c5282; }
-.ae-quickbtn i { color: #b7791f; }
+.ae-quickbtn:hover { background: var(--ork-alert-info-bg); border-color: var(--ork-input-focus); color: var(--ork-text-info); }
+.ae-quickbtn i { color: var(--ork-status-warning); }
 .ae-v-pick { max-width: 320px; }
 select.ae-v-pick[multiple] { min-width: 220px; padding: 4px; }
 
 /* ---- opening scope --------------------------------------- */
 .ae-scope {
-    margin: -10px 0 16px; padding: 8px 12px; font-size: 13px;
-    background: #ebf8ff; border: 1px solid #bee3f8; border-radius: 6px; color: #2c5282;
+    margin: -10px 0 16px; padding: 8px 12px; font-size: var(--ork-font-size-base);
+    background: var(--ork-alert-info-bg); border: 1px solid var(--ork-line-info); border-radius: var(--ork-radius-md); color: var(--ork-text-info);
 }
 
 /* ---- DataTables chrome ----------------------------------- */
-.ae-dt-top, .ae-dt-bottom { padding: 10px 2px; font-size: 13px; }
+.ae-dt-top, .ae-dt-bottom { padding: 10px 2px; font-size: var(--ork-font-size-base); }
 .ae-dt-btn {
-    padding: 7px 12px; font-size: 13px; cursor: pointer;
-    background: #fff; border: 1px solid #cbd5e0; border-radius: 6px; color: #2d3748;
+    padding: 7px 12px; font-size: var(--ork-font-size-base); cursor: pointer;
+    background: var(--ork-card-bg); border: 1px solid var(--ork-input-border); border-radius: var(--ork-radius-md); color: var(--ork-text);
 }
-.ae-dt-btn:hover { background: #f7fafc; }
+.ae-dt-btn:hover { background: var(--ork-surface-hover); }
 table.ae-table.dataTable { border-collapse: collapse !important; }
 
 /* ---- folding cards --------------------------------------- */
 .ae-fold summary {
-    cursor: pointer; font-weight: 600; font-size: 14px; display: flex;
+    cursor: pointer; font-weight: 600; font-size: var(--ork-font-size-md); display: flex;
     align-items: center; gap: 8px; list-style: none;
 }
 .ae-fold summary::-webkit-details-marker { display: none; }
-.ae-fold summary::before { content: '\25B8'; color: #a0aec0; transition: transform .15s; }
+.ae-fold summary::before { content: '\25B8'; color: var(--ork-text-muted); transition: transform .15s; }
 .ae-fold[open] summary::before { transform: rotate(90deg); }
-.ae-count { color: #a0aec0; font-weight: 400; }
+.ae-count { color: var(--ork-text-muted); font-weight: 400; }
 .ae-foldbody { padding-top: 14px; }
 
 /* ---- rules ------------------------------------------------ */
 .ae-rule {
     display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
-    padding: 10px; border: 1px solid #edf2f7; border-radius: 6px; margin-bottom: 8px;
-    background: #fafcfe;
+    padding: 10px; border: 1px solid var(--ork-divider); border-radius: var(--ork-radius-md); margin-bottom: 8px;
+    background: var(--ork-card-bg);
 }
 .ae-rule select, .ae-rule input {
-    padding: 7px 9px; font-size: 13px; border: 1px solid #cbd5e0; border-radius: 5px; background: #fff;
+    padding: 7px 9px; font-size: var(--ork-font-size-base); border: 1px solid var(--ork-input-border); border-radius: var(--ork-radius-md); background: var(--ork-input-bg);
 }
 .ae-rule .ae-v { min-width: 120px; }
 .ae-rule .ae-p { width: 92px; }
-.ae-join { font-size: 12px; font-weight: 700; color: #4a5568; min-width: 50px; }
+.ae-join { font-size: var(--ork-font-size-sm); font-weight: 700; color: var(--ork-text-secondary); min-width: 50px; }
 .ae-joinbtn {
-    cursor: pointer; background: #edf2f7; border: 1px solid #cbd5e0;
-    border-radius: 5px; padding: 6px 10px; min-height: 32px;
+    cursor: pointer; background: var(--ork-bg-tertiary); border: 1px solid var(--ork-input-border);
+    border-radius: var(--ork-radius-md); padding: 6px 10px; min-height: 32px;
 }
-.ae-join-first { color: #a0aec0; font-weight: 600; }
-.ae-and { font-size: 12px; color: #718096; }
+.ae-join-first { color: var(--ork-text-muted); font-weight: 600; }
+.ae-and { font-size: var(--ork-font-size-sm); color: var(--ork-text-muted); }
 .ae-x {
     margin-left: auto; cursor: pointer; background: none; border: 0;
-    color: #a0aec0; font-size: 20px; line-height: 1; padding: 4px 8px; min-height: 32px;
+    color: var(--ork-text-muted); font-size: var(--ork-font-size-3xl); line-height: 1; padding: 4px 8px; min-height: 32px;
 }
-.ae-x:hover { color: #c53030; }
-.ae-chosen { flex-basis: 100%; margin: 6px 0 0; font-size: 12px; color: #2c5282; font-weight: 600; }
-.ae-note { flex-basis: 100%; margin: 4px 0 0; font-size: 12px; color: #718096; }
-.ae-rule-error { flex-basis: 100%; margin: 4px 0 0; font-size: 12px; color: #c53030; font-weight: 600; }
+.ae-x:hover { color: var(--ork-status-danger); }
+.ae-chosen { flex-basis: 100%; margin: 6px 0 0; font-size: var(--ork-font-size-sm); color: var(--ork-blue-primary); font-weight: 600; }
+.ae-note { flex-basis: 100%; margin: 4px 0 0; font-size: var(--ork-font-size-sm); color: var(--ork-text-muted); }
+.ae-rule-error { flex-basis: 100%; margin: 4px 0 0; font-size: var(--ork-font-size-sm); color: var(--ork-status-danger); font-weight: 600; }
 
 .ae-treeactions { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 12px; }
 /* A nested group is boxed and tinted so the bracketing is visible: the whole
    point of a group is that you can see what is inside it. */
 .ae-group {
     flex: 1 1 auto; min-width: 0;
-    border: 1px solid #cbd5e0; border-left: 3px solid #90cdf4;
-    border-radius: 6px; padding: 10px; margin-bottom: 8px; background: #f7fafc;
+    border: 1px solid var(--ork-border-dark); border-left: 3px solid var(--ork-input-focus);
+    border-radius: var(--ork-radius-md); padding: 10px; margin-bottom: 8px; background: var(--ork-bg);
 }
-.ae-group .ae-group { background: #fff; }
+.ae-group .ae-group { background: var(--ork-card-bg); }
 .ae-grouprow { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 8px; }
 .ae-grouprow > .ae-join { margin-top: 14px; }
-.ae-check { display: block; font-size: 13px; color: #4a5568; margin-top: 8px; }
+.ae-check { display: block; font-size: var(--ork-font-size-base); color: var(--ork-text-secondary); margin-top: 8px; }
 
 /* ---- columns ---------------------------------------------- */
 .ae-cols { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px; }
-.ae-colpick { font-size: 13px; color: #4a5568; display: flex; align-items: center; gap: 6px; padding: 4px 0; }
+.ae-colpick { font-size: var(--ork-font-size-base); color: var(--ork-text-secondary); display: flex; align-items: center; gap: 6px; padding: 4px 0; }
 
 /* ---- actions ---------------------------------------------- */
 .ae-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 4px 0 14px; }
 .ae-btn {
-    padding: 9px 14px; min-height: 40px; font-size: 13px; font-weight: 600; cursor: pointer;
-    background: #fff; border: 1px solid #cbd5e0; border-radius: 6px; color: #2d3748;
+    padding: 9px 14px; min-height: 40px; font-size: var(--ork-font-size-base); font-weight: 600; cursor: pointer;
+    background: var(--ork-card-bg); border: 1px solid var(--ork-input-border); border-radius: var(--ork-radius-md); color: var(--ork-text);
     display: inline-flex; align-items: center; gap: 7px;
 }
-.ae-btn:hover { background: #f7fafc; }
-.ae-btn-primary { background: #2c5282; border-color: #2c5282; color: #fff; }
-.ae-btn-primary:hover { background: #2a4e7c; }
+.ae-btn:hover:not(:disabled) { background: var(--ork-surface-hover); }
 .ae-btn-primary:disabled { opacity: .6; cursor: default; }
-.ae-btn-quiet { color: #718096; }
-.ae-status { font-size: 13px; color: #4a5568; margin-left: 4px; }
+.ae-btn-quiet { color: var(--ork-text-muted); }
+.ae-status { font-size: var(--ork-font-size-base); color: var(--ork-text-secondary); margin-left: 4px; }
 
 /* ---- results ---------------------------------------------- */
 /* The search, in words. Reads as a caption above the table rather than as a
    control, because it is the one thing on the page that explains the rest. */
 .ae-summary {
-    margin: 0 0 12px; padding: 10px 14px; font-size: 13px; line-height: 1.5;
-    background: #f7fafc; border-left: 3px solid #90cdf4; border-radius: 0 6px 6px 0; color: #2d3748;
+    margin: 0 0 12px; padding: 10px 14px; font-size: var(--ork-font-size-base); line-height: 1.5;
+    background: var(--ork-bg-secondary); border-left: 3px solid var(--ork-input-focus); border-radius: 0 var(--ork-radius-md) var(--ork-radius-md) 0; color: var(--ork-text);
 }
-.ae-tablewrap { overflow-x: auto; border: 1px solid #e2e8f0; border-radius: 8px; }
-.ae-table { width: 100%; border-collapse: collapse; font-size: 13px; background: #fff; }
+.ae-tablewrap { overflow-x: auto; border: 1px solid var(--ork-divider); border-radius: var(--ork-radius-lg); }
+.ae-table { width: 100%; border-collapse: collapse; font-size: var(--ork-font-size-base); background: var(--ork-card-bg); }
 .ae-table th {
-    text-align: left; padding: 10px 12px; background: #f7fafc; color: #4a5568;
-    font-size: 11px; text-transform: uppercase; letter-spacing: .4px;
-    border-bottom: 1px solid #e2e8f0; white-space: nowrap; position: sticky; top: 0;
+    text-align: left; padding: 10px 12px; background: var(--ork-bg-tertiary); color: var(--ork-text-secondary);
+    font-size: var(--ork-font-size-xs); text-transform: uppercase; letter-spacing: .4px;
+    border-bottom: 1px solid var(--ork-divider); white-space: nowrap; position: sticky; top: 0;
 }
-.ae-table td { padding: 9px 12px; border-bottom: 1px solid #edf2f7; vertical-align: middle; }
+.ae-table td { padding: 9px 12px; border-bottom: 1px solid var(--ork-divider); vertical-align: middle; }
 .ae-table tr:last-child td { border-bottom: 0; }
-.ae-table tbody tr:hover { background: #f7fafc; }
-.ae-table a { color: #2c5282; text-decoration: none; }
+.ae-table tbody tr:hover { background: var(--ork-surface-hover); }
+.ae-table a { color: var(--ork-blue-primary); text-decoration: none; }
 .ae-table a:hover { text-decoration: underline; }
-.ae-muted { color: #a0aec0; }
+.ae-muted { color: var(--ork-text-muted); }
 .ae-revoked {
-    font-size: 11px; font-weight: 700; color: #c53030;
-    background: #fff5f5; border: 1px solid #feb2b2; border-radius: 4px; padding: 1px 6px;
+    font-size: var(--ork-font-size-xs); font-weight: 700; color: var(--ork-status-danger);
+    background: var(--ork-bg-danger-soft); border: 1px solid var(--ork-line-danger); border-radius: var(--ork-radius-sm); padding: 1px 6px;
 }
-.ae-empty { color: #718096; font-size: 14px; margin: 10px 0; }
+.ae-empty { color: var(--ork-text-muted); font-size: var(--ork-font-size-md); margin: 10px 0; }
 .ae-linkbtn {
     background: none; border: 0; padding: 0; margin-left: 4px; cursor: pointer;
-    color: #2c5282; font-size: 14px; font-weight: 600; text-decoration: underline;
+    color: var(--ork-blue-primary); font-size: var(--ork-font-size-md); font-weight: 600; text-decoration: underline;
 }
-.ae-linkbtn:hover { color: #2a4e7c; }
+.ae-linkbtn:hover { color: var(--ork-link); }
 .ae-more { text-align: center; margin: 14px 0; }
 
 /* ============================================================
@@ -187,12 +185,20 @@ table.ae-table.dataTable { border-collapse: collapse !important; }
    indigo so the pair match. Declared on the overlay because it is reparented
    out of .ae-page. */
 .ae-help-overlay {
-    --ae-help-accent     : #4338ca;
-    --ae-help-accent-text: #3730a3;
-}
-html[data-theme="dark"] .ae-help-overlay {
-    --ae-help-accent     : #6366f1;
-    --ae-help-accent-text: #c7d2fe;
+    --ae-help-accent     : var(--ork-report-accent);
+    --ae-help-accent-text: var(--ork-report-text);
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-modal);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    box-sizing: border-box;
+    background: var(--ork-scrim);
+    opacity: 0;
+    transition: opacity 0.2s ease;
+    overscroll-behavior: contain;
 }
 
 /* <html> only: it is the one page scroller. --ae-help-gutter is the width of a
@@ -205,20 +211,6 @@ html.ae-help-lock { overflow: hidden; padding-right: var(--ae-help-gutter, 0px);
    paints under it) keeps its items where they were. */
 html.ae-help-lock #newmenu { border-right: var(--ae-help-gutter, 0px) solid transparent; }
 
-.ae-help-overlay {
-    position           : fixed;
-    inset              : 0;
-    z-index            : var(--z-modal, 10100);
-    display            : flex;
-    align-items        : center;
-    justify-content    : center;
-    padding            : 16px;
-    box-sizing         : border-box;
-    background         : rgba(0, 0, 0, 0.5);
-    opacity            : 0;
-    transition         : opacity 0.2s ease;
-    overscroll-behavior: contain;
-}
 .ae-help-overlay[hidden] { display: none; }
 .ae-help-overlay.is-open { opacity: 1; }
 .ae-help-box {
@@ -231,9 +223,9 @@ html.ae-help-lock #newmenu { border-right: var(--ae-help-gutter, 0px) solid tran
     box-sizing    : border-box;
     background    : var(--ork-card-bg);
     color         : var(--ork-text);
-    border-radius : 12px;
-    box-shadow    : 0 25px 60px rgba(0, 0, 0, 0.25);
-    font-size     : 14px;
+    border-radius : var(--ork-radius-2xl);
+    box-shadow    : var(--ork-shadow-modal);
+    font-size     : var(--ork-font-size-md);
     line-height   : 1.55;
     text-align    : left;
     transform     : translateY(-16px) scale(0.98);
@@ -261,7 +253,7 @@ html.ae-help-lock #newmenu { border-right: var(--ae-help-gutter, 0px) solid tran
     border-radius  : 50%;
     background     : none;
     color          : var(--ork-text-muted);
-    font-size      : 20px;
+    font-size      : var(--ork-font-size-3xl);
     line-height    : 1;
     cursor         : pointer;
     transition     : background 0.15s, color 0.15s;
@@ -287,14 +279,9 @@ html.ae-help-lock #newmenu { border-right: var(--ae-help-gutter, 0px) solid tran
 .ae-help-body li { margin: 0 0 6px; }
 .ae-help-body em { font-style: normal; font-weight: 600; color: var(--ae-help-accent-text); }
 
-/* orkui.css paints a pill box, border and text-shadow on every bare heading, and
-   its dark-mode rule outranks a plain class -- so the reset must be repeated under
-   html[data-theme="dark"] or the guide turns into a stack of grey bars there while
-   looking correct in light mode. */
+/* orkui.css paints a pill box on every bare heading: reset it. */
 .ae-help-overlay h2.ae-help-title,
-.ae-help-overlay h3.ae-help-h,
-html[data-theme="dark"] .ae-help-overlay h2.ae-help-title,
-html[data-theme="dark"] .ae-help-overlay h3.ae-help-h {
+.ae-help-overlay h3.ae-help-h {
     background   : transparent;
     border       : none;
     border-radius: 0;
@@ -305,21 +292,19 @@ html[data-theme="dark"] .ae-help-overlay h3.ae-help-h {
     color        : var(--ork-text);
     outline      : none; /* focus targets (tabindex -1), not controls */
 }
-.ae-help-overlay h2.ae-help-title,
-html[data-theme="dark"] .ae-help-overlay h2.ae-help-title {
+.ae-help-overlay h2.ae-help-title {
     display    : flex;
     align-items: center;
     gap        : 8px;
     margin     : 0;
-    font-size  : 17px;
+    font-size  : var(--ork-font-size-2xl);
     font-weight: 700;
     line-height: 1.3;
 }
 .ae-help-title i { color: var(--ae-help-accent); }
-.ae-help-overlay h3.ae-help-h,
-html[data-theme="dark"] .ae-help-overlay h3.ae-help-h {
+.ae-help-overlay h3.ae-help-h {
     margin     : 0 0 8px;
-    font-size  : 16px;
+    font-size  : var(--ork-font-size-xl);
     font-weight: 700;
     line-height: 1.3;
 }
@@ -331,14 +316,14 @@ html[data-theme="dark"] .ae-help-overlay h3.ae-help-h {
 .ae-help-toc {
     margin       : 14px 0 2px;
     padding      : 12px 16px;
-    border-radius: 8px;
+    border-radius: var(--ork-radius-lg);
     background   : var(--ork-bg-secondary);
 }
 .ae-help-body .ae-help-toc ol { columns: 2; column-gap: 28px; margin: 0; padding-left: 22px; }
 .ae-help-body .ae-help-toc li { margin: 0 0 4px; break-inside: avoid; }
 .ae-help-toc a { color: var(--ae-help-accent-text); font-weight: 600; text-decoration: none; }
 .ae-help-toc a:hover { text-decoration: underline; }
-.ae-help-toc a:focus-visible { outline: 2px solid var(--ae-help-accent); outline-offset: 2px; border-radius: 2px; }
+.ae-help-toc a:focus-visible { outline: 2px solid var(--ae-help-accent); outline-offset: 2px; border-radius: var(--ork-radius-xs); }
 
 /* Criteria reference */
 .ae-help-body dl { margin: 0 0 10px; }
@@ -346,7 +331,7 @@ html[data-theme="dark"] .ae-help-overlay h3.ae-help-h {
 .ae-help-body dd { margin: 0 0 0 14px; color: var(--ork-text-secondary); }
 .ae-help-body dt.ae-help-refgroup {
     margin        : 18px 0 6px;
-    font-size     : 12px;
+    font-size     : var(--ork-font-size-sm);
     font-weight   : 700;
     line-height   : 1.3;
     text-transform: uppercase;
@@ -373,81 +358,30 @@ html[data-theme="dark"] .ae-help-overlay h3.ae-help-h {
 }
 
 /* ---- notices ---------------------------------------------- */
-.ae-notice { padding: 12px 16px; border-radius: 6px; font-size: 14px; margin-bottom: 14px; }
-.ae-notice-info  { background: #ebf8ff; border: 1px solid #bee3f8; color: #2c5282; }
-.ae-notice-warn  { background: #fffaf0; border: 1px solid #fbd38d; color: #975a16; }
-.ae-notice-error { background: #fff5f5; border: 1px solid #feb2b2; color: #c53030; }
+.ae-notice { padding: 12px 16px; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-md); margin-bottom: 14px; }
+.ae-notice-info  { background: var(--ork-alert-info-bg); border: 1px solid var(--ork-line-info); color: var(--ork-text-info); }
+.ae-notice-warn  { background: var(--ork-alert-warning-bg); border: 1px solid var(--ork-alert-warning-border); color: var(--ork-alert-warning-text); }
+.ae-notice-error { background: var(--ork-bg-danger-soft); border: 1px solid var(--ork-line-danger); color: var(--ork-status-danger); }
 
-/* ---- dark mode -------------------------------------------- */
-html[data-theme="dark"] .ae-card,
-html[data-theme="dark"] .ae-table { background: #161b22; border-color: #2d3748; }
-html[data-theme="dark"] .ae-hint,
-html[data-theme="dark"] .ae-empty { color: #a0aec0; }
-html[data-theme="dark"] .ae-rule { background: #1a202c; border-color: #2d3748; }
-html[data-theme="dark"] .ae-group { background: #0d1117; border-color: #2d3748; border-left-color: #2c5282; }
-html[data-theme="dark"] .ae-group .ae-group { background: #161b22; }
-html[data-theme="dark"] .ae-rule select,
-html[data-theme="dark"] .ae-rule input,
-html[data-theme="dark"] .ae-srch input { background: #0d1117; border-color: #2d3748; color: #e2e8f0; }
-html[data-theme="dark"] .ae-btn { background: #1a202c; border-color: #2d3748; color: #e2e8f0; }
-html[data-theme="dark"] .ae-btn-primary { background: #2c5282; border-color: #2c5282; color: #fff; }
-html[data-theme="dark"] .ae-chip { background: #1a202c; border-color: #2d3748; color: #a0aec0; }
-html[data-theme="dark"] .ae-chip-on { background: #2c5282; border-color: #2c5282; color: #fff; }
-html[data-theme="dark"] .ae-table th { background: #1a202c; color: #a0aec0; border-color: #2d3748; }
-html[data-theme="dark"] .ae-table td { border-color: #21262d; }
-html[data-theme="dark"] .ae-table tbody tr:hover { background: #1a202c; }
-html[data-theme="dark"] .ae-tablewrap { border-color: #2d3748; }
-html[data-theme="dark"] .ae-notice-info  { background: rgba(66,153,225,.12); border-color: rgba(66,153,225,.4); color: #90cdf4; }
-html[data-theme="dark"] .ae-notice-warn  { background: rgba(236,201,75,.12); border-color: rgba(236,201,75,.4); color: #f6e05e; }
-html[data-theme="dark"] .ae-notice-error { background: rgba(229,62,62,.12); border-color: rgba(229,62,62,.4); color: #fc8181; }
-html[data-theme="dark"] .ae-scope { background: rgba(66,153,225,.12); border-color: rgba(66,153,225,.4); color: #90cdf4; }
-html[data-theme="dark"] .ae-quickbtn { background: #1a202c; border-color: #2d3748; color: #e2e8f0; }
-html[data-theme="dark"] .ae-quickbtn:hover { background: rgba(66,153,225,.12); border-color: rgba(66,153,225,.4); color: #90cdf4; }
-html[data-theme="dark"] .ae-quicklabel { color: #a0aec0; }
-html[data-theme="dark"] .ae-linkbtn { color: #90cdf4; }
-html[data-theme="dark"] .ae-chosen { color: #90cdf4; }
-html[data-theme="dark"] .ae-summary { background: #161b22; border-left-color: #2c5282; color: #cbd5e0; }
-html[data-theme="dark"] .ae-intro { background: #161b22; border-color: #2d3748; color: #a0aec0; }
-html[data-theme="dark"] .ae-intro i { color: #90cdf4; }
-
-/* Body-text greys. #4a5568 and #718096 read fine on white and almost vanish on
-   #161b22, which is what made the Columns list unreadable in dark mode. */
-html[data-theme="dark"] .ae-colpick,
-html[data-theme="dark"] .ae-check,
-html[data-theme="dark"] .ae-status,
-html[data-theme="dark"] .ae-join { color: #cbd5e0; }
-html[data-theme="dark"] .ae-note,
-html[data-theme="dark"] .ae-and,
-html[data-theme="dark"] .ae-btn-quiet,
-html[data-theme="dark"] .ae-count,
-html[data-theme="dark"] .ae-join-first { color: #8b949e; }
-html[data-theme="dark"] .ae-joinbtn { background: #21262d; border-color: #2d3748; color: #cbd5e0; }
-
-/* Reds and the gold accent need lifting off a dark background, not reusing. */
-html[data-theme="dark"] .ae-rule-error { color: #fc8181; }
-html[data-theme="dark"] .ae-revoked {
-    color: #fc8181; background: rgba(229, 62, 62, .12); border-color: rgba(229, 62, 62, .4);
-}
-html[data-theme="dark"] .ae-quickbtn i { color: #d69e2e; }
+/* ---- dark mode --------------------------------------------
+   Everything above uses variables that change with the theme. */
 
 /* DataTables' own chrome is injected outside our markup, so it has to be named
    explicitly or the length menu, filter box and pager stay black-on-black. */
 html[data-theme="dark"] .dataTables_wrapper .dataTables_length,
 html[data-theme="dark"] .dataTables_wrapper .dataTables_filter,
 html[data-theme="dark"] .dataTables_wrapper .dataTables_info,
-html[data-theme="dark"] .dataTables_wrapper .dataTables_paginate { color: #cbd5e0; }
+html[data-theme="dark"] .dataTables_wrapper .dataTables_paginate { color: var(--ork-text-secondary); }
 html[data-theme="dark"] .dataTables_wrapper .dataTables_length select,
 html[data-theme="dark"] .dataTables_wrapper .dataTables_filter input {
-    background: #0d1117; border: 1px solid #2d3748; color: #e2e8f0;
+    background: var(--ork-input-bg); border: 1px solid var(--ork-input-border); color: var(--ork-text-strong);
 }
-html[data-theme="dark"] .dataTables_wrapper .dataTables_paginate .paginate_button { color: #cbd5e0 !important; }
+html[data-theme="dark"] .dataTables_wrapper .dataTables_paginate .paginate_button { color: var(--ork-text-secondary) !important; }
 html[data-theme="dark"] .dataTables_wrapper .dataTables_paginate .paginate_button.current,
 html[data-theme="dark"] .dataTables_wrapper .dataTables_paginate .paginate_button:hover {
-    background: #21262d !important; border-color: #2d3748 !important; color: #fff !important;
+    background: var(--ork-surface-hover) !important; border-color: var(--ork-border) !important; color: var(--ork-text-on-accent) !important;
 }
-html[data-theme="dark"] .ae-table a { color: #90cdf4; }
-html[data-theme="dark"] .ae-dt-btn { background: #1a202c; border-color: #2d3748; color: #e2e8f0; }
-html[data-theme="dark"] .dataTables_wrapper { color: #a0aec0; }
+html[data-theme="dark"] .dataTables_wrapper { color: var(--ork-text-muted); }
 
 /* ---- phone ------------------------------------------------ */
 @media (max-width: 640px) {

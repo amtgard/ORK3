@@ -128,7 +128,7 @@
 		</div>
 		<div>
 			<span></span>
-			<span><input type='submit' value='Submit' /><button type='button' id='CancelButton'>Cancel</button></span>
+			<span><input class="ork-btn ork-btn-success" type='submit' value='Submit' /><button class="ork-btn ork-btn-neutral" type='button' id='CancelButton'>Cancel</button></span>
 		</div>
 		<input type='hidden' name='EventCalendarDetailId' value='<?=$Admin_event['EventCalendarDetailId'] ?>' id='EventCalendarDetailId' ?>
 	</form>

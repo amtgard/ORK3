@@ -51,88 +51,22 @@ $show_chart = $total > 0;
 <link rel="stylesheet" href="https://cdn.datatables.net/fixedheader/3.4.0/css/fixedHeader.dataTables.min.css">
 <link rel="stylesheet" href="<?=HTTP_TEMPLATE?>default/style/reports.css?v=<?=filemtime(__DIR__.'/style/reports.css')?>">
 
+<link rel="stylesheet" href="<?=HTTP_TEMPLATE?>default/style/attendance.css?v=<?=filemtime(DIR_TEMPLATE.'default/style/attendance.css')?>">
 <style>
 /* ── Attendance-specific styles ───────────────────── */
-.att-form-card {
-	background: var(--ork-card-bg);
-	border: 1px solid var(--ork-border);
-	border-radius: 10px;
-	overflow: hidden;
-	margin-bottom: 16px;
-}
-.att-form-card-header {
-	background: var(--ork-bg-secondary);
-	padding: 10px 16px;
-	font-size: 0.82rem;
-	font-weight: 600;
-	color: #374151;
-	border-bottom: 1px solid var(--ork-divider);
-	display: flex;
-	align-items: center;
-	gap: 8px;
-}
-.att-error {
-	color: var(--ork-alert-danger-text);
-	background: var(--ork-alert-danger-bg);
-	border: 1px solid var(--ork-alert-danger-border);
-	font-size: 0.82rem;
-	border-radius: 6px;
-	padding: 8px 10px;
-	margin-bottom: 12px;
-}
-.att-form-card-body { padding: 14px 16px; }
-.att-form-group { margin-bottom: 10px; }
-.att-form-label {
-	display: block;
-	font-size: 0.72rem;
-	font-weight: 600;
-	color: #6b7280;
-	text-transform: uppercase;
-	letter-spacing: 0.04em;
-	margin-bottom: 3px;
-}
-.att-form-input, .att-form-select {
-	width: 100%;
-	padding: 7px 10px;
-	border: 1px solid var(--ork-input-border);
-	border-radius: 6px;
-	font-size: 0.87rem;
-	color: #111827;
-	background: var(--ork-input-bg);
-	box-sizing: border-box;
-}
-.att-form-input:focus, .att-form-select:focus {
-	outline: none;
-	background: var(--ork-card-bg);
-	border-color: #6366f1;
-	box-shadow: 0 0 0 2px rgba(99,102,241,0.15);
-}
-.att-form-btn {
-	width: 100%;
-	padding: 8px;
-	background: #4338ca;
-	color: #fff;
-	border: none;
-	border-radius: 6px;
-	font-size: 0.87rem;
-	font-weight: 600;
-	cursor: pointer;
-	margin-top: 6px;
-}
-.att-form-btn:hover:not(:disabled) { background: #3730a3; }
 .att-form-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .att-chart-card {
 	background: var(--ork-bg-inset);
 	border: 1px solid var(--ork-border);
-	border-radius: 10px;
+	border-radius: var(--ork-radius-xl);
 	overflow: hidden;
 	margin-bottom: 16px;
 }
 .att-chart-title {
 	padding: 10px 16px;
-	font-size: 0.8rem;
+	font-size: var(--ork-font-size-base);
 	font-weight: 600;
-	color: #374151;
+	color: var(--ork-text);
 	background: transparent;
 	border-bottom: 1px solid var(--ork-divider);
 	display: flex;
@@ -142,118 +76,33 @@ $show_chart = $total > 0;
 	user-select: none;
 }
 .att-chart-title:hover { background: var(--ork-card-bg); }
-.att-chart-chevron { margin-left: auto; transition: transform 0.2s ease; color: #9ca3af; }
-.att-chart-card.att-collapsed .att-chart-chevron { transform: rotate(-90deg); }
-.att-chart-card.att-collapsed .att-chart-body { display: none; }
-.att-chart-body { padding: 12px 8px; }
-.att-del-link {
-	color: #ef4444;
-	text-decoration: none;
-	font-size: 1rem;
-	font-weight: 700;
-}
-.att-del-link:hover { color: #b91c1c; }
 /* ── Edit Attendance Modal ───────────────────────── */
-.att-edit-overlay {
+.att-edit-overlay,
+.att-qa-overlay {
 	display: none; position: fixed; inset: 0;
-	background: rgba(0,0,0,0.45); z-index: 9990;
+	background: var(--ork-scrim); z-index: var(--z-modal);
 	align-items: center; justify-content: center;
 }
-.att-edit-overlay.att-edit-open { display: flex; }
-.att-edit-modal {
-	background: var(--ork-card-bg); border-radius: 10px;
-	box-shadow: 0 20px 60px rgba(0,0,0,0.3);
-	width: 360px; max-width: 96vw;
-}
-.att-edit-modal-header {
-	background: #1e1b4b; color: #fff;
-	padding: 14px 18px; border-radius: 10px 10px 0 0;
-	display: flex; align-items: center; justify-content: space-between;
-}
-.att-edit-modal-title { font-size: 0.9rem; font-weight: 700; display: flex; align-items: center; gap: 8px; }
-.att-edit-modal-close {
-	background: none; border: none; color: rgba(255,255,255,0.7);
-	font-size: 1.2rem; cursor: pointer; padding: 0 2px; line-height: 1;
-}
-.att-edit-modal-close:hover { color: #fff; }
-.att-edit-modal-body { padding: 18px 18px 10px; }
-.att-edit-field { margin-bottom: 14px; }
-.att-edit-label {
-	display: block; font-size: 0.72rem; font-weight: 600;
-	color: #6b7280; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 4px;
-}
-.att-edit-input, .att-edit-select {
-	width: 100%; padding: 7px 10px; border: 1px solid var(--ork-input-border);
-	border-radius: 6px; font-size: 0.87rem; color: #111827;
-	background: var(--ork-input-bg); box-sizing: border-box;
-}
-.att-edit-input:focus, .att-edit-select:focus {
-	outline: none; background: var(--ork-card-bg); border-color: #6366f1;
-	box-shadow: 0 0 0 2px rgba(99,102,241,0.15);
-}
-.att-edit-row { display: flex; gap: 12px; }
-.att-edit-row .att-edit-field { flex: 1; }
-.att-edit-row .att-edit-field.att-edit-field-sm { flex: 0 0 90px; }
-.att-edit-feedback {
-	background: #fef2f2; border: 1px solid #fca5a5; color: #991b1b;
-	border-radius: 6px; padding: 8px 12px; font-size: 0.82rem; margin-bottom: 12px; display: none;
-}
-.att-edit-modal-footer {
-	padding: 12px 18px; border-top: 1px solid var(--ork-divider);
-	display: flex; justify-content: flex-end; gap: 8px;
-}
-.att-edit-btn-cancel {
-	padding: 7px 16px; background: #f3f4f6; color: #374151;
-	border: 1px solid #d1d5db; border-radius: 6px; font-size: 0.85rem; cursor: pointer;
-}
-.att-edit-btn-save {
-	padding: 7px 16px; background: #4338ca; color: #fff;
-	border: none; border-radius: 6px; font-size: 0.85rem; font-weight: 600; cursor: pointer;
-}
-.att-edit-btn-save:hover:not(:disabled) { background: #3730a3; }
-.att-edit-btn-save:disabled { opacity: 0.5; cursor: not-allowed; }
 
 /* Active-event banner: surfaced when an event is happening at this scope on
    the rendered date — nudges the user toward Event-attendance instead. */
-.att-event-nudge {
-	display: flex; gap: 10px; align-items: flex-start;
-	padding: 10px 12px; margin-bottom: 12px;
-	background: var(--ork-alert-info-bg, #ebf8ff);
-	border: 1px solid var(--ork-alert-info-border, #90cdf4);
-	border-left: 3px solid var(--ork-alert-info-border, #90cdf4);
-	border-radius: 6px;
-	color: var(--ork-alert-info-text, #2a4365);
-	font-size: 0.82rem; line-height: 1.45;
-}
-.att-event-nudge-icon { font-size: 16px; color: var(--ork-alert-info-text, #2b6cb0); flex-shrink: 0; margin-top: 1px; }
-.att-event-nudge-body { flex: 1; min-width: 0; }
-.att-event-nudge-text { margin: 0 0 8px 0; }
-.att-event-nudge-btn {
-	display: inline-flex; align-items: center; gap: 6px;
-	padding: 6px 12px; border-radius: 6px;
-	background: var(--ork-link, #2b6cb0); color: #fff;
-	font-size: 0.78rem; font-weight: 600; text-decoration: none;
-	transition: background 0.15s;
-}
-.att-event-nudge-btn:hover { background: var(--ork-link-bright, #3182ce); color: #fff; text-decoration: none; }
-.att-event-nudge-btn i { font-size: 0.7rem; }
 
 .ui-autocomplete-separator {
 	padding: 2px 12px;
 	cursor: default;
 	pointer-events: none;
-	color: #999;
-	font-size: 11px;
+	color: var(--ork-text-muted);
+	font-size: var(--ork-font-size-xs);
 }
 /* ── Quick Add modal ──────────────────────────────── */
 .att-qa-open-btn {
 	width: 100%;
 	padding: 7px;
-	background: #fff;
-	color: #4338ca;
-	border: 1.5px solid #c7d2fe;
-	border-radius: 6px;
-	font-size: 0.85rem;
+	background: var(--ork-card-bg);
+	color: var(--ork-report-accent);
+	border: 1.5px solid var(--ork-report-line);
+	border-radius: var(--ork-radius-md);
+	font-size: var(--ork-font-size-md);
 	font-weight: 600;
 	cursor: pointer;
 	margin-top: 8px;
@@ -262,21 +111,12 @@ $show_chart = $total > 0;
 	justify-content: center;
 	gap: 6px;
 }
-.att-qa-open-btn:hover { background: #eef2ff; border-color: #a5b4fc; }
-.att-qa-overlay {
-	display: none;
-	position: fixed;
-	inset: 0;
-	background: rgba(0,0,0,0.45);
-	z-index: 9990;
-	align-items: center;
-	justify-content: center;
-}
+.att-qa-open-btn:hover { background: var(--ork-report-tint); border-color: var(--ork-report-line); }
 .att-qa-overlay.att-qa-open { display: flex; }
 .att-qa-modal {
 	background: var(--ork-card-bg);
-	border-radius: 12px;
-	box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+	border-radius: var(--ork-radius-2xl);
+	box-shadow: var(--ork-shadow-modal);
 	width: 680px;
 	max-width: 96vw;
 	max-height: 82vh;
@@ -286,8 +126,8 @@ $show_chart = $total > 0;
 	overflow: hidden;
 }
 .att-qa-modal-header {
-	background: #1e1b4b;
-	color: #fff;
+	background: var(--ork-report-header);
+	color: var(--ork-text-on-accent);
 	padding: 14px 20px;
 	display: flex;
 	align-items: center;
@@ -296,7 +136,7 @@ $show_chart = $total > 0;
 	flex-shrink: 0;
 }
 .att-qa-modal-title {
-	font-size: 0.95rem;
+	font-size: var(--ork-font-size-lg);
 	font-weight: 700;
 	display: flex;
 	align-items: center;
@@ -308,31 +148,31 @@ $show_chart = $total > 0;
 	gap: 14px;
 }
 .att-qa-date-label {
-	font-size: 0.78rem;
-	color: rgba(255,255,255,0.7);
+	font-size: var(--ork-font-size-sm);
+	color: var(--ork-on-dark-soft);
 	display: flex;
 	align-items: center;
 	gap: 6px;
 }
 .att-qa-date-input {
 	padding: 4px 8px;
-	border: 1px solid rgba(255,255,255,0.3);
-	border-radius: 5px;
-	background: rgba(255,255,255,0.12);
-	color: #fff;
-	font-size: 0.82rem;
+	border: 1px solid var(--ork-glass-line);
+	border-radius: var(--ork-radius-md);
+	background: var(--ork-glass);
+	color: var(--ork-text-on-accent);
+	font-size: var(--ork-font-size-base);
 	width: 120px;
 }
 .att-qa-close-btn {
 	background: none;
 	border: none;
-	color: rgba(255,255,255,0.7);
-	font-size: 1.3rem;
+	color: var(--ork-on-dark-soft);
+	font-size: var(--ork-font-size-3xl);
 	cursor: pointer;
 	line-height: 1;
 	padding: 0 2px;
 }
-.att-qa-close-btn:hover { color: #fff; }
+.att-qa-close-btn:hover { color: var(--ork-text-on-accent); }
 .att-qa-modal-body {
 	padding: 16px 20px;
 	overflow-y: auto;
@@ -341,21 +181,21 @@ $show_chart = $total > 0;
 .att-qa-table {
 	width: 100%;
 	border-collapse: collapse;
-	font-size: 0.87rem;
+	font-size: var(--ork-font-size-md);
 }
 .att-qa-table th {
 	text-align: left;
-	font-size: 0.72rem;
+	font-size: var(--ork-font-size-sm);
 	font-weight: 600;
 	text-transform: uppercase;
 	letter-spacing: 0.05em;
-	color: #6b7280;
+	color: var(--ork-text-muted);
 	border-bottom: 2px solid var(--ork-divider);
 	padding: 0 8px 8px;
 }
 .att-qa-table td {
 	padding: 6px 8px;
-	border-bottom: 1px solid #f3f4f6;
+	border-bottom: 1px solid var(--ork-divider);
 	vertical-align: middle;
 }
 .att-qa-table tr.att-qa-done td { opacity: 0.4; }
@@ -364,72 +204,49 @@ $show_chart = $total > 0;
 	padding: 5px 6px;
 	border: 1px solid var(--ork-input-border);
 	background: var(--ork-input-bg);
-	border-radius: 5px;
-	font-size: 0.84rem;
+	border-radius: var(--ork-radius-md);
+	font-size: var(--ork-font-size-base);
 	min-width: 140px;
 }
 .att-qa-credits-input {
 	padding: 5px 6px;
 	border: 1px solid var(--ork-input-border);
 	background: var(--ork-input-bg);
-	border-radius: 5px;
-	font-size: 0.84rem;
+	border-radius: var(--ork-radius-md);
+	font-size: var(--ork-font-size-base);
 	width: 56px;
 	text-align: center;
 }
 .att-qa-add-btn {
 	padding: 5px 14px;
-	background: #4338ca;
-	color: #fff;
 	border: none;
-	border-radius: 5px;
-	font-size: 0.82rem;
+	border-radius: var(--ork-radius-md);
+	font-size: var(--ork-font-size-base);
 	font-weight: 600;
 	cursor: pointer;
 	white-space: nowrap;
 }
-.att-qa-add-btn:hover:not(:disabled) { background: #3730a3; }
 .att-qa-add-btn:disabled { opacity: 0.6; cursor: default; }
-.att-qa-done-mark { color: #16a34a; font-weight: 700; font-size: 1rem; }
+.att-qa-done-mark { color: var(--ork-status-success); font-weight: 700; font-size: var(--ork-font-size-xl); }
 .att-qa-empty {
 	text-align: center;
-	color: #9ca3af;
+	color: var(--ork-text-muted);
 	padding: 30px 0;
-	font-size: 0.87rem;
+	font-size: var(--ork-font-size-md);
 }
 .att-qa-feedback {
 	margin-top: 10px;
 	padding: 8px 12px;
-	border-radius: 6px;
-	font-size: 0.84rem;
+	border-radius: var(--ork-radius-md);
+	font-size: var(--ork-font-size-base);
 }
-.att-qa-feedback.att-qa-fb-err  { background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; }
-.att-qa-feedback.att-qa-fb-ok   { background: #f0fdf4; color: #16a34a; border: 1px solid #bbf7d0; }
+.att-qa-feedback.att-qa-fb-err  { background: var(--ork-alert-danger-bg); color: var(--ork-status-danger); border: 1px solid var(--ork-line-danger-soft); }
+.att-qa-feedback.att-qa-fb-ok   { background: var(--ork-alert-success-bg); color: var(--ork-status-success); border: 1px solid var(--ork-line-success); }
 /* =====================================================
    DARK MODE — Attendance form + edit modal (.att-*)
    ===================================================== */
-html[data-theme="dark"] .att-form-card { background: var(--ork-card-bg); border-color: var(--ork-border); }
-html[data-theme="dark"] .att-form-card-header { background: var(--ork-bg-secondary); color: var(--ork-text-secondary); border-bottom-color: var(--ork-border); }
-html[data-theme="dark"] .att-form-label { color: var(--ork-text-muted); }
-html[data-theme="dark"] .att-form-input, html[data-theme="dark"] .att-form-select { background: var(--ork-input-bg); border-color: var(--ork-input-border); color: var(--ork-text); }
-html[data-theme="dark"] .att-chart-card { background: var(--ork-card-bg); border-color: var(--ork-border); }
-html[data-theme="dark"] .att-chart-title { background: var(--ork-bg-secondary); color: var(--ork-text-secondary); border-bottom-color: var(--ork-border); }
-html[data-theme="dark"] .att-chart-title:hover { background: var(--ork-bg-tertiary); }
-html[data-theme="dark"] .att-edit-modal { background: var(--ork-card-bg); }
-html[data-theme="dark"] .att-edit-label { color: var(--ork-text-muted); }
-html[data-theme="dark"] .att-edit-input, html[data-theme="dark"] .att-edit-select { background: var(--ork-input-bg); border-color: var(--ork-input-border); color: var(--ork-text); }
-html[data-theme="dark"] .att-edit-feedback { background: #742a2a; border-color: #9b2c2c; color: #feb2b2; }
-html[data-theme="dark"] .att-edit-modal-footer { border-top-color: var(--ork-border); }
-html[data-theme="dark"] .att-edit-btn-cancel { background: var(--ork-bg-secondary); color: var(--ork-text); border-color: var(--ork-border); }
-html[data-theme="dark"] .att-qa-open-btn { background: var(--ork-bg-secondary); color: var(--ork-link); border-color: var(--ork-border); }
-html[data-theme="dark"] .att-qa-feedback.att-qa-fb-err { background: #742a2a; color: #feb2b2; border-color: #9b2c2c; }
-html[data-theme="dark"] .att-qa-feedback.att-qa-fb-ok  { background: #1c4532; color: #9ae6b4; border-color: #276749; }
-html[data-theme="dark"] .att-qa-modal { background: var(--ork-card-bg); }
-html[data-theme="dark"] .att-qa-table th { color: var(--ork-text-secondary); border-bottom-color: var(--ork-border); }
-html[data-theme="dark"] .att-qa-table td { border-bottom-color: var(--ork-border); }
-html[data-theme="dark"] .att-qa-select,
-html[data-theme="dark"] .att-qa-credits-input { background: var(--ork-input-bg); border-color: var(--ork-input-border); color: var(--ork-text); }
-html[data-theme="dark"] .att-qa-empty { color: var(--ork-text-muted); }
+html[data-theme="dark"] .att-qa-open-btn { color: var(--ork-link); border-color: var(--ork-border); }
+html[data-theme="dark"] .att-qa-table th { color: var(--ork-text-secondary); }
 </style>
 
 <div class="rp-root">
@@ -502,7 +319,7 @@ html[data-theme="dark"] .att-qa-empty { color: var(--ork-text-muted); }
 		<div class="rp-stat-card" id="att-wx-card"
 		     data-park="<?=(int)$pid?>" data-date="<?=htmlspecialchars($AttendanceDate)?>">
 			<div class="rp-stat-icon" id="att-wx-icon"><i class="fas fa-cloud-sun" style="opacity:.4"></i></div>
-			<div class="rp-stat-number" id="att-wx-temps" style="font-size:1.1rem;padding-top:3px;opacity:.5">—</div>
+			<div class="rp-stat-number" id="att-wx-temps" style="font-size:var(--ork-font-size-2xl);padding-top:3px;opacity:.5">—</div>
 			<div class="rp-stat-label" id="att-wx-meta"><em style="opacity:.6">loading historical…</em></div>
 		</div>
 		<?php endif; ?>
@@ -589,8 +406,8 @@ html[data-theme="dark"] .att-qa-empty { color: var(--ork-text-muted); }
 			</div>
 <?php endif; ?>
 <?php if ($total === 0) : ?>
-			<div style="padding:40px 0;text-align:center;color:#9ca3af;">
-				<i class="fas fa-calendar-times" style="font-size:2rem;margin-bottom:8px;display:block;"></i>
+			<div style="padding:40px 0;text-align:center;color:var(--ork-text-muted);">
+				<i class="fas fa-calendar-times ork-empty-icon"></i>
 				No attendance records for this date.
 			</div>
 <?php else : ?>
@@ -632,7 +449,7 @@ html[data-theme="dark"] .att-qa-empty { color: var(--ork-text-muted); }
 					<td><?=(int)($row['Online'] ?? 0) === 1 ? 'Yes' : ''?></td>
 <?php if ($CanAddAttendance) : ?>
 					<td style="text-align:center;white-space:nowrap;">
-						<button class="att-edit-btn" title="Edit class &amp; credits" style="background:none;border:none;cursor:pointer;color:#9ca3af;font-size:0.8rem;margin-right:4px;" onclick="attOpenEdit(this)"><i class="fas fa-pencil-alt"></i></button>
+						<button class="att-edit-btn" title="Edit class &amp; credits" style="background:none;border:none;cursor:pointer;color:var(--ork-text-muted);font-size:var(--ork-font-size-base);margin-right:4px;" onclick="attOpenEdit(this)"><i class="fas fa-pencil-alt"></i></button>
 						<a class="att-del-link" href="<?=UIR?>Attendance/park/<?=$Id?>/delete/<?=$row['AttendanceId']?>&AttendanceDate=<?=$AttendanceDate?>" title="Remove">&times;</a>
 					</td>
 <?php endif; ?>
@@ -1128,7 +945,7 @@ $(function() {
 		}
 		function showUnavailable() {
 			document.getElementById('att-wx-icon').innerHTML = '<i class="fas fa-cloud-sun" style="opacity:.35"></i>';
-			document.getElementById('att-wx-temps').innerHTML = '<span style="opacity:.55;font-size:12px;font-weight:400">unavailable</span>';
+			document.getElementById('att-wx-temps').innerHTML = '<span style="opacity:.55;font-size:var(--ork-font-size-sm);font-weight:400">unavailable</span>';
 			document.getElementById('att-wx-meta').innerHTML  = 'Historical';
 		}
 		fetch('<?=UIR?>AttendanceAjax/park/' + pid + '/weather/' + date, { credentials: 'same-origin' })
@@ -1142,14 +959,14 @@ $(function() {
 				document.getElementById('att-wx-icon').textContent = wxIcon(w.code);
 				document.getElementById('att-wx-temps').style.opacity = '';
 				document.getElementById('att-wx-temps').innerHTML  = hi + '/' + hiC + '°' +
-					(lo != null ? '<div style="font-size:11px;color:var(--ork-text-muted,#718096);font-weight:400;margin-top:1px">L ' + lo + '/' + loC + '°</div>' : '');
+					(lo != null ? '<div style="font-size:var(--ork-font-size-xs);color:var(--ork-text-muted);font-weight:400;margin-top:1px">L ' + lo + '/' + loC + '°</div>' : '');
 				var metaParts = ['Historical'];
 				if (w.precip_inches != null && w.precip_inches >= 0.1) {
 					var mm = Math.round(w.precip_inches * 25.4);
 					metaParts.push(w.precip_inches.toFixed(2) + '" / ' + mm + ' mm rain');
 				}
 				document.getElementById('att-wx-meta').innerHTML = metaParts.join(' · ') +
-					' <a href="https://open-meteo.com/" target="_blank" rel="noopener" title="Weather data by Open-Meteo.com" aria-label="Weather data by Open-Meteo.com" style="margin-left:4px;opacity:.55;text-decoration:none;font-size:10px">ⓘ</a>';
+					' <a href="https://open-meteo.com/" target="_blank" rel="noopener" title="Weather data by Open-Meteo.com" aria-label="Weather data by Open-Meteo.com" style="margin-left:4px;opacity:.55;text-decoration:none;font-size:var(--ork-font-size-2xs)">ⓘ</a>';
 			})
 			.catch(showUnavailable);
 	})();

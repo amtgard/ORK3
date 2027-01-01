@@ -182,20 +182,15 @@ if (!function_exists('cp_track_chip')) {
 <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
 <style>
 
-
 /* Published mode: Grant / Skip */
 .cp-grant-actions { display: flex; gap: 6px; justify-content: flex-end; }
-.cp-btn-grant { background: #276749; color: #fff; border: none; padding: 5px 12px; border-radius: 5px; font-size: 12px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; transition: background .1s; }
-.cp-btn-grant:hover { background: #22543d; }
-.cp-btn-skip  { background: #edf2f7; color: #718096; border: 1px solid #cbd5e0; padding: 5px 10px; border-radius: 5px; font-size: 12px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; transition: background .1s; }
-.cp-btn-skip:hover  { background: #e2e8f0; color: #4a5568; }
+.cp-btn-grant { border: none; padding: 5px 12px; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-sm); font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; transition: background .1s; }
+.cp-btn-skip  { background: var(--ork-bg-secondary); color: var(--ork-text-muted); border: 1px solid var(--ork-border-dark); padding: 5px 10px; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-sm); font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; transition: background .1s; }
+.cp-btn-skip:hover  { background: var(--ork-btn-secondary-hover-bg); color: var(--ork-text-secondary); }
 .cp-award-row.cp-granted { opacity: .6; }
 .cp-award-row.cp-skipped  { opacity: .45; }
-.cp-award-row.cp-granted .cp-award-row-main,
-.cp-award-row.cp-skipped  .cp-award-row-main { padding-top: 5px; padding-bottom: 5px; }
 .cp-award-row.cp-granted .cp-reorder-btns,
 .cp-award-row.cp-skipped  .cp-reorder-btns { visibility: hidden; }
-
 
 /* Section */
 .cp-section-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
@@ -204,51 +199,48 @@ if (!function_exists('cp_track_chip')) {
 /* QW#1a / S3: horizontal scroll so the Grant/Skip columns are reachable on narrow
    viewports (the page <html> is overflow-x:hidden). Below 600px the grid collapses to
    stacked cards (see the mobile @media block) so this scroll only bites at 601–768px. */
-.cp-award-list { border: 1px solid #e2e8f0; border-radius: 8px; overflow-x: auto; -webkit-overflow-scrolling: touch; margin-bottom: 20px; }
-.cp-award-row { background: #fff; border-bottom: 1px solid #edf2f7; }
+.cp-award-list { border: 1px solid var(--ork-divider); border-radius: var(--ork-radius-lg); overflow-x: auto; -webkit-overflow-scrolling: touch; margin-bottom: 20px; }
 .cp-award-row:last-child { border-bottom: none; }
-.cp-award-row-main { display: flex; align-items: center; gap: 10px; padding: 10px 16px; cursor: pointer; }
-.cp-award-row-main:hover { background: #f7fafc; }
-.cp-award-drag { color: #cbd5e0; cursor: grab; font-size: 14px; }
+.cp-award-row-main { align-items: center; gap: 10px; }
+.cp-award-row-main:hover { background: var(--ork-surface-hover); }
 .cp-award-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.cp-award-line1 { display: flex; align-items: center; gap: 6px; font-weight: 700; color: #2d3748; font-size: 14px; min-width: 0; }
-.cp-award-park { font-weight: 400; color: #718096; font-size: 11px; letter-spacing: .2px; flex-shrink: 0; }
-.cp-award-line2 { display: flex; align-items: center; gap: 5px; color: #4a5568; font-size: 13px; min-width: 0; flex-wrap: wrap; }
+.cp-award-line1 { display: flex; align-items: center; gap: 6px; font-weight: 700; color: var(--ork-text); font-size: var(--ork-font-size-md); min-width: 0; }
+.cp-award-park,
+.cp-cell-recipient .cp-award-park { font-weight: 400; font-size: var(--ork-font-size-xs); letter-spacing: .2px; flex-shrink: 0; }
+.cp-award-line2 { display: flex; align-items: center; gap: 5px; color: var(--ork-text-secondary); font-size: var(--ork-font-size-base); min-width: 0; flex-wrap: wrap; }
 .cp-award-name-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex-shrink: 1; }
-.cp-note-btn { background: none; border: none; cursor: pointer; color: #a0aec0; font-size: 12px; padding: 0 2px; flex-shrink: 0; line-height: 1; transition: color .15s; }
-.cp-note-btn:hover { color: #4a5568; }
-#cp-note-popup { position: fixed; background: #2d3748; color: #e2e8f0; font-size: 12px; line-height: 1.55; border-radius: 6px; padding: 10px 12px; max-width: 280px; z-index: 1200; box-shadow: 0 4px 16px rgba(0,0,0,.3); display: none; }
+.cp-note-btn { background: none; border: none; cursor: pointer; color: var(--ork-text-muted); font-size: var(--ork-font-size-sm); padding: 0 2px; flex-shrink: 0; line-height: 1; transition: color .15s; }
+.cp-note-btn:hover { color: var(--ork-text-secondary); }
+#cp-note-popup { position: fixed; background: var(--ork-tip-bg); color: var(--ork-tip-text); font-size: var(--ork-font-size-sm); line-height: 1.55; border-radius: var(--ork-radius-md); padding: 10px 12px; max-width: 280px; z-index: var(--z-modal-top); box-shadow: var(--ork-shadow-float); display: none; }
 #cp-note-popup-text { white-space: pre-wrap; word-break: break-word; display: block; }
 #cp-note-popup-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
-#cp-note-popup-title { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .6px; color: #a0aec0; }
-#cp-note-popup-close { background: none; border: none; color: #718096; cursor: pointer; font-size: 14px; line-height: 1; padding: 0; margin-left: 12px; flex-shrink: 0; }
-#cp-note-popup-close:hover { color: #fff; }
-.cp-award-rank:not(.ladder-rank) { color: #a0aec0; font-size: 12px; flex-shrink: 0; }
-.cp-award-rank.ladder-rank { font-size: 12px; flex-shrink: 0; }
+#cp-note-popup-title { font-size: var(--ork-font-size-2xs); font-weight: 700; text-transform: uppercase; letter-spacing: .6px; opacity: .75; }
+#cp-note-popup-close { background: none; border: none; color: inherit; opacity: .7; cursor: pointer; font-size: var(--ork-font-size-md); line-height: 1; padding: 0; margin-left: 12px; flex-shrink: 0; }
+#cp-note-popup-close:hover { opacity: 1; }
+.cp-award-rank:not(.ladder-rank) { font-size: var(--ork-font-size-sm); flex-shrink: 0; }
+.cp-award-rank.ladder-rank { font-size: var(--ork-font-size-sm); flex-shrink: 0; }
 .cp-award-flags { display: inline-flex; gap: 5px; align-items: center; flex-shrink: 0; }
-.cp-award-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
-.cp-flag-local { background: #fff3cd; color: #856404; border: 1px solid #ffc107; width: 20px; height: 20px; border-radius: 50%; font-size: 10px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; cursor: default; }
-.cp-flag-rec   { background: #e8f4fd; color: #1a6e9a; border: 1px solid #bee3f8; width: 20px; height: 20px; border-radius: 50%; font-size: 10px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; cursor: default; }
-.cp-type-ladder { background: #faf5ff; color: #6b46c1; border: 1px solid #d6bcfa; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 700; }
-.cp-type-title  { background: #fffff0; color: #975a16; border: 1px solid #f6e05e; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 700; }
-.cp-type-award  { background: #f0fff4; color: #276749; border: 1px solid #9ae6b4; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 700; }
-.cp-type-paragon    { background: #e6fffa; color: #234e52; border: 1px solid #81e6d9; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 700; }
-.cp-type-masterhood { background: #ebf8ff; color: #2c5282; border: 1px solid #90cdf4; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 700; }
-.cp-type-knighthood { background: #fff5f5; color: #9b2c2c; border: 1px solid #feb2b2; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 700; }
-.cp-type-custom     { background: #f7fafc; color: #4a5568; border: 1px solid #cbd5e0; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 700; }
-.cp-type-note       { background: #fff; color: #718096; border: 1px dashed #a0aec0; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 700; }
-.cp-award-row-expand { display: none; padding: 12px 16px 16px 52px; border-top: 1px solid #edf2f7; background: #f7fafc; }
+.cp-flag-local { background: var(--ork-badge-gold-bg); color: var(--ork-badge-gold-text); border: 1px solid var(--ork-star); width: 20px; height: 20px; border-radius: 50%; font-size: var(--ork-font-size-2xs); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; cursor: default; }
+.cp-flag-rec   { background: var(--ork-badge-blue-bg); color: var(--ork-badge-blue-text); border: 1px solid var(--ork-line-info); width: 20px; height: 20px; border-radius: 50%; font-size: var(--ork-font-size-2xs); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; cursor: default; }
+.cp-type-ladder { background: var(--ork-soft-purple); color: var(--ork-badge-purple-text); border: 1px solid var(--ork-line-purple); padding: 2px 8px; border-radius: var(--ork-radius-xl); font-size: var(--ork-font-size-xs); font-weight: 700; }
+.cp-type-title  { background: var(--ork-alert-warning-bg); color: var(--ork-badge-gold-text); border: 1px solid var(--ork-alert-warning-border); padding: 2px 8px; border-radius: var(--ork-radius-xl); font-size: var(--ork-font-size-xs); font-weight: 700; }
+.cp-type-award  { background: var(--ork-alert-success-bg); color: var(--ork-badge-green-text); border: 1px solid var(--ork-alert-success-border); padding: 2px 8px; border-radius: var(--ork-radius-xl); font-size: var(--ork-font-size-xs); font-weight: 700; }
+.cp-type-paragon    { background: var(--ork-badge-teal-bg); color: var(--ork-badge-teal-text); border: 1px solid var(--ork-line-teal); padding: 2px 8px; border-radius: var(--ork-radius-xl); font-size: var(--ork-font-size-xs); font-weight: 700; }
+.cp-type-masterhood { background: var(--ork-alert-info-bg); color: var(--ork-badge-blue-text); border: 1px solid var(--ork-line-info); padding: 2px 8px; border-radius: var(--ork-radius-xl); font-size: var(--ork-font-size-xs); font-weight: 700; }
+.cp-type-knighthood { background: var(--ork-bg-danger-soft); color: var(--ork-badge-red-text); border: 1px solid var(--ork-line-danger); padding: 2px 8px; border-radius: var(--ork-radius-xl); font-size: var(--ork-font-size-xs); font-weight: 700; }
+.cp-type-custom     { background: var(--ork-alert-info-bg); color: var(--ork-text-secondary); border: 1px solid var(--ork-input-border); padding: 2px 8px; border-radius: var(--ork-radius-xl); font-size: var(--ork-font-size-xs); font-weight: 700; }
+.cp-type-note       { background: var(--ork-card-bg); color: var(--ork-badge-gray-text); border: 1px dashed var(--ork-input-border); padding: 2px 8px; border-radius: var(--ork-radius-xl); font-size: var(--ork-font-size-xs); font-weight: 700; }
+.cp-award-row-expand { display: none; }
 .cp-award-row-expand.open { display: block; }
 /* Highlight the main line of the row whose details panel is open, so it's clear
    which row the expanded panel belongs to. Uses an inset left accent (no layout
    shift) plus a subtle tint; the granted/skipped/staged states only alter row
    opacity, so this doesn't fight those tints. */
-.cp-award-row-main:has(+ .cp-award-row-expand.open) { background: #ebf4ff; box-shadow: inset 3px 0 0 #4299e1; }
-html[data-theme="dark"] .cp-award-row-main:has(+ .cp-award-row-expand.open) { background: rgba(66,153,225,.12); box-shadow: inset 3px 0 0 #4299e1; }
+.cp-award-row-main:has(+ .cp-award-row-expand.open) { background: var(--ork-alert-info-bg); box-shadow: inset 3px 0 0 var(--ork-focus-ring); }
+html[data-theme="dark"] .cp-award-row-main:has(+ .cp-award-row-expand.open) { background: var(--ork-wash-blue); }
 .cp-expand-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
 .cp-expand-ptl { margin-bottom: 12px; }
-.cp-expand-label { font-size: 11px; font-weight: 700; color: #718096; text-transform: uppercase; letter-spacing: .4px; margin-bottom: 3px; }
-.cp-expand-val { font-size: 13px; color: #2d3748; }
+.cp-expand-label { font-size: var(--ork-font-size-xs); font-weight: 700; color: var(--ork-text-muted); text-transform: uppercase; letter-spacing: .4px; margin-bottom: 3px; }
 /* Base font-size for the maker autocompletes; was inline, moved here so the
    pointer:coarse 16px rule can win without an inline style outranking it. */
 /* box-sizing, so the two maker inputs actually sit in their grid cells. Each
@@ -257,14 +249,14 @@ html[data-theme="dark"] .cp-award-row-main:has(+ .cp-award-row-expand.open) { ba
    .cp-notes-area each set it themselves, and this one was missed. The inputs
    therefore measured 18px wider than their column and swallowed the 12px
    .cp-expand-grid gap, so Scroll Maker and Regalia Maker ran together. */
-.cp-maker-ac { font-size: 13px; box-sizing: border-box; }
-.cp-notes-area { width: 100%; border: 1px solid #cbd5e0; border-radius: 5px; padding: 7px 10px; font-size: 13px; resize: vertical; min-height: 60px; box-sizing: border-box; }
-.cp-pubcomment-wrap .cp-notes-area { border-color: #9ae6b4; box-shadow: 0 0 0 1px rgba(72, 187, 120, .2); }
-.cp-notes-area.cp-notes-internal { border-color: #f6e05e; box-shadow: 0 0 0 1px rgba(236, 201, 75, .2); }
-button.cp-btn-primary.cp-row-save { background: #3182ce; border-color: #3182ce; color: #fff; }
-button.cp-btn-primary.cp-row-save.is-saved { background: #2f855a; border-color: #2f855a; }
+.cp-maker-ac { font-size: var(--ork-font-size-base); box-sizing: border-box; }
+.cp-notes-area { width: 100%; border: 1px solid var(--ork-input-border); border-radius: var(--ork-radius-md); padding: 7px 10px; font-size: var(--ork-font-size-base); resize: vertical; min-height: 60px; box-sizing: border-box; }
+.cp-pubcomment-wrap .cp-notes-area { border-color: var(--ork-alert-success-border); box-shadow: 0 0 0 1px color-mix(in srgb, var(--ork-success-bright) 25%, transparent); }
+.cp-notes-area.cp-notes-internal { border-color: var(--ork-alert-warning-border); box-shadow: 0 0 0 1px color-mix(in srgb, var(--ork-star) 25%, transparent); }
+/* Nothing left to save: pale, so the solid green Save stands out when there is */
+button.cp-btn-primary.cp-row-save.is-saved { background: var(--ork-alert-success-bg); border: 1px solid var(--ork-alert-success-border); color: var(--ork-alert-success-text); }
 .cp-pc-label-row { display: flex; align-items: center; gap: 8px; }
-.cp-rec-hint-btn { background: none; border: none; padding: 0; cursor: pointer; font-size: 12px; color: #3182ce; line-height: 1; }
+.cp-rec-hint-btn { background: none; border: none; padding: 0; cursor: pointer; font-size: var(--ork-font-size-sm); color: var(--ork-blue-link); line-height: 1; }
 .cp-rec-hint-btn:hover { text-decoration: underline; }
 .cp-pubcomment-wrap { position: relative; }
 /* No placeholder when the rec-reason ghost text is showing. .cp-rec-hint is an
@@ -272,18 +264,18 @@ button.cp-btn-primary.cp-row-save.is-saved { background: #2f855a; border-color: 
    the placeholder on the same empty field, so the two rendered on top of each
    other. The hint is the more useful of the two -- it is the actual wording
    being offered -- so the generic placeholder stands down while it is shown. */
-.cp-rec-hint { position: absolute; top: 1px; left: 1px; right: 1px; padding: 7px 38px 7px 10px; font-size: 13px; line-height: 1.35; color: #718096; font-style: italic; white-space: normal; overflow: hidden; pointer-events: none; box-sizing: border-box; max-height: calc(100% - 2px); }
+.cp-rec-hint { position: absolute; top: 1px; left: 1px; right: 1px; padding: 7px 38px 7px 10px; font-size: var(--ork-font-size-base); line-height: 1.35; color: var(--ork-text-muted); font-style: italic; white-space: normal; overflow: hidden; pointer-events: none; box-sizing: border-box; max-height: calc(100% - 2px); }
 /* Item 4: a DELIBERATELY cleared citation must not look like an untouched one — an
    untouched row still shows the rec text as a ghost hint, a cleared row shows this. */
-.cp-pc-cleared { margin-top: 6px; font-size: 11px; line-height: 1.4; color: #744210; background: #fffbeb; border: 1px solid #f6e05e; border-radius: 5px; padding: 6px 8px; }
-.cp-pc-cleared i { margin-right: 4px; color: #b7791f; }
-.cp-pc-cleared .cp-rec-hint-btn { margin-left: 4px; font-size: 11px; }
+.cp-pc-cleared { margin-top: 6px; font-size: var(--ork-font-size-xs); line-height: 1.4; color: var(--ork-badge-gold-text); background: var(--ork-alert-warning-bg); border: 1px solid var(--ork-alert-warning-border); border-radius: var(--ork-radius-md); padding: 6px 8px; }
+.cp-pc-cleared i { margin-right: 4px; color: var(--ork-badge-gold-text); }
+.cp-pc-cleared .cp-rec-hint-btn { margin-left: 4px; font-size: var(--ork-font-size-xs); }
 /* Monarchy Only rec: its reason is shown to officers for reference but is never a
    citation — no ghost text, no (Start from Rec), nothing that copies it. */
-.cp-pc-monarchy { margin-top: 6px; font-size: 11px; line-height: 1.4; color: #553c9a; background: #faf5ff; border: 1px solid #d6bcfa; border-radius: 5px; padding: 6px 8px; }
-.cp-pc-monarchy i { margin-right: 4px; color: #6b46c1; }
-.cp-pc-monarchy-reason { margin-top: 4px; color: #4a5568; font-style: italic; white-space: pre-wrap; overflow-wrap: anywhere; }
-.cp-artisan-row { display: flex; align-items: center; gap: 8px; font-size: 13px; margin-bottom: 4px; }
+.cp-pc-monarchy { margin-top: 6px; font-size: var(--ork-font-size-xs); line-height: 1.4; color: var(--ork-badge-purple-text); background: var(--ork-soft-purple); border: 1px solid var(--ork-line-purple); border-radius: var(--ork-radius-md); padding: 6px 8px; }
+.cp-pc-monarchy i { margin-right: 4px; color: var(--ork-mark-purple); }
+.cp-pc-monarchy-reason { margin-top: 4px; color: var(--ork-text-secondary); font-style: italic; white-space: pre-wrap; overflow-wrap: anywhere; }
+.cp-artisan-row { display: flex; align-items: center; gap: 8px; font-size: var(--ork-font-size-base); margin-bottom: 4px; }
 /* Right-aligned: Save and Remove act on the whole award row, but sitting
    left-aligned directly beneath "Add Artisan" they read as part of the
    artisan block above them. Pushing them to the opposite edge breaks that
@@ -297,11 +289,11 @@ button.cp-btn-primary.cp-row-save.is-saved { background: #2f855a; border-color: 
 
 /* Reorder arrows */
 .cp-reorder-btns { display: flex; flex-direction: column; gap: 1px; }
-.cp-reorder-btn { background: none; border: 1px solid #e2e8f0; color: #a0aec0; width: 18px; height: 14px; font-size: 9px; cursor: pointer; border-radius: 2px; display: flex; align-items: center; justify-content: center; padding: 0; }
-.cp-reorder-btn:hover { background: #edf2f7; color: #4a5568; }
+.cp-reorder-btn { background: none; border: 1px solid var(--ork-divider); color: var(--ork-text-muted); width: 18px; height: 14px; font-size: var(--ork-font-size-3xs); cursor: pointer; border-radius: var(--ork-radius-xs); display: flex; align-items: center; justify-content: center; padding: 0; }
+.cp-reorder-btn:hover { background: var(--ork-surface-hover); color: var(--ork-text-secondary); }
 
 /* Empty */
-.cp-award-empty { text-align: center; padding: 36px 24px; color: #a0aec0; font-size: 14px; }
+.cp-award-empty { text-align: center; padding: 36px 24px; color: var(--ork-text-muted); font-size: var(--ork-font-size-md); }
 
 /* Rank pill picker (ad-hoc Add Award modal) — .cp-rank-pills/.cp-rank-pill live in the
    shared court-planner.css (Task 8 moved them there so Court_record.tpl's rank popover
@@ -311,11 +303,11 @@ button.cp-btn-primary.cp-row-save.is-saved { background: #2f855a; border-color: 
 /* Rec list */
 /* Rec modal redesign */
 .cp-rm-search-wrap { position: relative; margin-bottom: 10px; }
-.cp-rm-search-wrap i { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: #a0aec0; font-size: 13px; pointer-events: none; }
-.cp-rm-search { width: 100%; padding: 8px 10px 8px 32px; border: 1px solid #cbd5e0; border-radius: 6px; font-size: 13px; box-sizing: border-box; outline: none; }
-.cp-rm-search:focus { border-color: #4299e1; box-shadow: 0 0 0 3px rgba(66,153,225,.15); }
-.cp-rm-meta { font-size: 12px; color: #718096; margin-bottom: 10px; }
-.cp-rm-meta strong { color: #2b6cb0; }
+.cp-rm-search-wrap i { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--ork-text-muted); font-size: var(--ork-font-size-base); pointer-events: none; }
+.cp-rm-search { width: 100%; padding: 8px 10px 8px 32px; border: 1px solid var(--ork-border-dark); border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-base); box-sizing: border-box; outline: none; }
+.cp-rm-search:focus { border-color: var(--ork-focus-ring); box-shadow: var(--ork-shadow-focus-wide); }
+.cp-rm-meta { font-size: var(--ork-font-size-sm); color: var(--ork-text-muted); margin-bottom: 10px; }
+.cp-rm-meta strong { color: var(--ork-link); }
 /* A FIXED height, not max-height. The list is the only thing in this modal
    that changes size, so with max-height the whole dialog grew and shrank as
    the filter matched more or fewer rows -- typing a name made it jump under
@@ -324,14 +316,14 @@ button.cp-btn-primary.cp-row-save.is-saved { background: #2f855a; border-color: 
    460px so a short viewport does not end up with the list taller than the
    dialog that holds it (.cp-modal caps at 90vh and .cp-modal-body scrolls,
    which would otherwise give two nested scrollbars). */
-.cp-rm-list { height: min(460px, 52vh); overflow-y: auto; border: 1px solid #e2e8f0; border-radius: 8px; }
-.cp-rm-row { display: flex; align-items: center; gap: 10px; padding: 7px 12px; border-bottom: 1px solid #edf2f7; cursor: pointer; transition: background .1s; position: relative; }
+.cp-rm-list { height: min(460px, 52vh); overflow-y: auto; border: 1px solid var(--ork-divider); border-radius: var(--ork-radius-lg); }
+.cp-rm-row { display: flex; align-items: center; gap: 10px; padding: 7px 12px; border-bottom: 1px solid var(--ork-divider); cursor: pointer; transition: background .1s; position: relative; }
 .cp-rm-row:last-child { border-bottom: none; }
-.cp-rm-row:hover:not(.already) { background: #f7fafc; }
-.cp-rm-row.selected { background: #ebf8ff; }
-.cp-rm-row.selected::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: #2c5282; border-radius: 8px 0 0 8px; }
-.cp-rm-row.already { cursor: default; background: #fafafa; }
-.cp-rm-avatar { width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: #fff; flex-shrink: 0; }
+.cp-rm-row:hover:not(.already) { background: var(--ork-surface-hover); }
+.cp-rm-row.selected { background: var(--ork-alert-info-bg); }
+.cp-rm-row.selected::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--ork-blue-primary); border-radius: var(--ork-radius-lg) 0 0 var(--ork-radius-lg); }
+.cp-rm-row.already { cursor: default; background: var(--ork-bg-secondary); }
+.cp-rm-avatar { width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: var(--ork-font-size-sm); font-weight: 700; color: var(--ork-text-on-accent); flex-shrink: 0; }
 .cp-rm-main { flex: 1; min-width: 0; }
 /* Header line: persona · award · rank · date — all on one row, bullet-separated */
 .cp-rm-head { display: flex; align-items: baseline; gap: 6px; flex-wrap: nowrap; overflow: hidden; line-height: 1.25; }
@@ -341,24 +333,24 @@ button.cp-btn-primary.cp-row-save.is-saved { background: #2f855a; border-color: 
    the one field you actually need to judge the row. The persona now shrinks
    first (and twice as fast), which costs less: it repeats down the list and is
    usually the same player several rows running. */
-.cp-rm-persona { font-weight: 700; font-size: 13px; color: #1a202c; flex-shrink: 2; min-width: 90px; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cp-rm-park    { font-size: 11px; font-weight: 400; color: #a0aec0; letter-spacing: .2px; flex-shrink: 0; }
-.cp-rm-award   { font-size: 12px; color: #4a5568; flex-shrink: 1; min-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cp-rm-rank    { display: inline-block; background: #edf2f7; color: #4a5568; border-radius: 4px; font-size: 10px; font-weight: 700; padding: 1px 6px; flex-shrink: 0; }
-.cp-rm-date    { font-size: 11px; color: #a0aec0; white-space: nowrap; flex-shrink: 0; }
-.cp-rm-sep     { color: #cbd5e0; font-size: 11px; flex-shrink: 0; user-select: none; }
-.cp-rm-reason  { font-size: 11px; color: #718096; line-height: 1.35; margin-top: 2px; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; font-style: italic; }
+.cp-rm-persona { font-weight: 700; font-size: var(--ork-font-size-base); color: var(--ork-text-strong); flex-shrink: 2; min-width: 90px; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cp-rm-park    { font-size: var(--ork-font-size-xs); font-weight: 400; letter-spacing: .2px; flex-shrink: 0; }
+.cp-rm-award   { font-size: var(--ork-font-size-sm); color: var(--ork-text-secondary); flex-shrink: 1; min-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cp-rm-rank    { display: inline-block; background: var(--ork-bg-tertiary); color: var(--ork-text-secondary); border-radius: var(--ork-radius-sm); font-size: var(--ork-font-size-2xs); font-weight: 700; padding: 1px 6px; flex-shrink: 0; }
+.cp-rm-date    { font-size: var(--ork-font-size-xs); white-space: nowrap; flex-shrink: 0; }
+.cp-rm-sep     { color: var(--ork-border-dark); font-size: var(--ork-font-size-xs); flex-shrink: 0; user-select: none; }
+.cp-rm-reason  { font-size: var(--ork-font-size-xs); color: var(--ork-text-muted); line-height: 1.35; margin-top: 2px; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; font-style: italic; }
 .cp-rm-right { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; flex-shrink: 0; }
-.cp-rm-in-plan { background: #fefcbf; color: #744210; border: 1px solid #f6e05e; padding: 2px 8px; border-radius: 10px; font-size: 10px; font-weight: 700; white-space: nowrap; }
+.cp-rm-in-plan { background: var(--ork-badge-gold-bg); color: var(--ork-badge-gold-text); border: 1px solid var(--ork-alert-warning-border); padding: 2px 8px; border-radius: var(--ork-radius-xl); font-size: var(--ork-font-size-2xs); font-weight: 700; white-space: nowrap; }
 /* Icon only. The words 'Can't add' cost more width than they earned: this
    badge sits at the right-hand end of a row that was already squeezing the
    award name, and it pushed the green 'Already has' pill out of view. The
    reason now lives entirely in the tooltip and the aria-label, which say
    'Cannot be added: <why>' rather than restating the pill next to it. */
-.cp-rm-cantadd { display: inline-flex; align-items: center; justify-content: center; padding: 0; width: 20px; height: 20px; border-radius: 50%; font-size: 11px; }
-.cp-rm-check { width: 20px; height: 20px; border-radius: 50%; background: #2c5282; color: #fff; display: none; align-items: center; justify-content: center; font-size: 11px; }
+.cp-rm-cantadd { display: inline-flex; align-items: center; justify-content: center; padding: 0; width: 20px; height: 20px; border-radius: 50%; font-size: var(--ork-font-size-xs); }
+.cp-rm-check { width: 20px; height: 20px; border-radius: 50%; background: var(--ork-btn-primary-bg); color: var(--ork-text-on-accent); display: none; align-items: center; justify-content: center; font-size: var(--ork-font-size-xs); order: 2; }
 .cp-rm-row.selected .cp-rm-check { display: flex; }
-.cp-rm-empty { text-align: center; padding: 28px 16px; color: #a0aec0; font-size: 13px; }
+.cp-rm-empty { text-align: center; padding: 28px 16px; color: var(--ork-text-muted); font-size: var(--ork-font-size-base); }
 /* A FLEX CHILD, not absolutely positioned. .cp-rm-check is a flex child that
    lands at the right-hand end of the row, so an absolute trash at right:8px
    sat on top of it -- but only on .selected rows, because the check is
@@ -370,21 +362,17 @@ button.cp-btn-primary.cp-row-save.is-saved { background: #2f855a; border-color: 
    margins therefore have nothing to distribute and the trash just stays on the
    left. Explicit order puts the pair at the right-hand end, check then trash,
    without touching the two places that render this row. */
-.cp-rm-trash { order: 3; flex: none; position: relative; background: none; border: none; color: #fed7d7; cursor: pointer; font-size: 13px; padding: 3px 5px; border-radius: 4px; opacity: 0; transition: opacity .15s, color .15s; }
-.cp-rm-check { order: 2; }
+.cp-rm-trash { order: 3; flex: none; position: relative; background: none; border: none; color: var(--ork-status-danger); cursor: pointer; font-size: var(--ork-font-size-base); padding: 3px 5px; border-radius: var(--ork-radius-sm); opacity: 0; transition: opacity .15s, color .15s; }
 .cp-rm-row:hover .cp-rm-trash { opacity: 1; }
-.cp-rm-trash:hover { color: #e53e3e; background: #fff5f5; }
+.cp-rm-trash:hover { color: var(--ork-red-danger); background: var(--ork-bg-danger-soft); }
 /* Visual spec only -- see the catch-all suppression further down. Nothing here
    paints: cpTipShow() in court-planner.js renders a position:fixed node on
    <body> instead, because .cp-rm-list clips its descendants. */
-.cp-rm-trash[data-tip]:hover::after { content: attr(data-tip); position: absolute; right: 0; top: 100%; margin-top: 4px; width: 200px; white-space: normal; background: #2d3748; color: #fff; padding: 6px 8px; border-radius: 4px; font-size: 11px; line-height: 1.35; text-align: left; box-shadow: 0 2px 6px rgba(0,0,0,0.25); z-index: 1001; pointer-events: none; }
-html[data-theme="dark"] .cp-rm-trash[data-tip]:hover::after { background: #000; }
+.cp-rm-trash[data-tip]:hover::after { content: attr(data-tip); position: absolute; right: 0; top: 100%; margin-top: 4px; width: 200px; white-space: normal; background: var(--ork-tip-bg); color: var(--ork-tip-text); padding: 6px 8px; border-radius: var(--ork-radius-sm); font-size: var(--ork-font-size-xs); line-height: 1.35; text-align: left; box-shadow: var(--ork-shadow-tooltip); z-index: 1001; pointer-events: none; }
 .cp-flag-rec[data-tip] { position: relative; }
-.cp-flag-rec[data-tip]:hover::after { content: attr(data-tip); position: absolute; top: 100%; right: 0; margin-top: 4px; width: max-content; max-width: 200px; white-space: normal; background: #2d3748; color: #fff; padding: 6px 8px; border-radius: 4px; font-size: 11px; line-height: 1.35; text-align: left; box-shadow: 0 2px 6px rgba(0,0,0,0.25); z-index: 50; pointer-events: none; }
-html[data-theme="dark"] .cp-flag-rec[data-tip]:hover::after { background: #000; }
+.cp-flag-rec[data-tip]:hover::after { content: attr(data-tip); position: absolute; top: 100%; right: 0; margin-top: 4px; width: max-content; max-width: 200px; white-space: normal; background: var(--ork-tip-bg); color: var(--ork-tip-text); padding: 6px 8px; border-radius: var(--ork-radius-sm); font-size: var(--ork-font-size-xs); line-height: 1.35; text-align: left; box-shadow: var(--ork-shadow-tooltip); z-index: 50; pointer-events: none; }
 .cp-send-local-btn { position: relative; }
-.cp-send-local-btn[data-tip]:hover::after { content: attr(data-tip); position: absolute; top: 100%; left: 0; margin-top: 4px; width: max-content; max-width: 240px; white-space: normal; background: #2d3748; color: #fff; padding: 6px 8px; border-radius: 4px; font-size: 11px; line-height: 1.35; text-align: left; box-shadow: 0 2px 6px rgba(0,0,0,0.25); z-index: 50; pointer-events: none; }
-html[data-theme="dark"] .cp-send-local-btn[data-tip]:hover::after { background: #000; }
+.cp-send-local-btn[data-tip]:hover::after { content: attr(data-tip); position: absolute; top: 100%; left: 0; margin-top: 4px; width: max-content; max-width: 240px; white-space: normal; background: var(--ork-tip-bg); color: var(--ork-tip-text); padding: 6px 8px; border-radius: var(--ork-radius-sm); font-size: var(--ork-font-size-xs); line-height: 1.35; text-align: left; box-shadow: var(--ork-shadow-tooltip); z-index: 50; pointer-events: none; }
 /* Catch-all: every ::after tooltip on this page is replaced by the .cp-jstip
    node from court-planner.js. The per-element rules above are left in place
    as the visual spec that node copies, but none of them may paint -- they
@@ -395,26 +383,26 @@ html[data-theme="dark"] .cp-send-local-btn[data-tip]:hover::after { background: 
 [data-tip]:hover::after { display: none !important; }
 .cp-rm-row.dismissing { opacity: 0; transition: opacity .3s; }
 .cp-rm-controls { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
-.cp-rm-sort-label { font-size: 11px; font-weight: 600; color: #718096; text-transform: uppercase; letter-spacing: .4px; margin-right: 2px; }
-.cp-rm-sort-btn { background: #edf2f7; border: 1px solid #e2e8f0; color: #4a5568; padding: 4px 10px; border-radius: 20px; font-size: 12px; cursor: pointer; font-weight: 600; transition: background .1s, border-color .1s; white-space: nowrap; }
-.cp-rm-sort-btn:hover { background: #e2e8f0; }
-.cp-rm-sort-btn.active { background: #2c5282; border-color: #2c5282; color: #fff; }
+.cp-rm-sort-label { font-size: var(--ork-font-size-xs); font-weight: 600; color: var(--ork-text-muted); text-transform: uppercase; letter-spacing: .4px; margin-right: 2px; }
+.cp-rm-sort-btn { background: var(--ork-bg-secondary); border: 1px solid var(--ork-divider); color: var(--ork-text-secondary); padding: 4px 10px; border-radius: var(--ork-radius-pill); font-size: var(--ork-font-size-sm); cursor: pointer; font-weight: 600; transition: background .1s, border-color .1s; white-space: nowrap; }
+.cp-rm-sort-btn:hover { background: var(--ork-btn-secondary-hover-bg); }
+.cp-rm-sort-btn.active { background: var(--ork-btn-primary-bg); border-color: var(--ork-btn-primary-bg); color: var(--ork-text-on-accent); }
 
 /* View filter (Open / All / Snoozed / Already Qualified) */
-.cp-rm-view-btn { background: #edf2f7; border: 1px solid #e2e8f0; color: #4a5568; padding: 4px 12px; border-radius: 20px; font-size: 12px; cursor: pointer; font-weight: 600; transition: background .1s, border-color .1s; white-space: nowrap; }
-.cp-rm-view-btn:hover { background: #e2e8f0; }
-.cp-rm-view-btn.active { background: #2c5282; border-color: #2c5282; color: #fff; }
+.cp-rm-view-btn { background: var(--ork-bg-secondary); border: 1px solid var(--ork-divider); color: var(--ork-text-secondary); padding: 4px 12px; border-radius: var(--ork-radius-pill); font-size: var(--ork-font-size-sm); cursor: pointer; font-weight: 600; transition: background .1s, border-color .1s; white-space: nowrap; }
+.cp-rm-view-btn:hover { background: var(--ork-btn-secondary-hover-bg); }
+.cp-rm-view-btn.active { background: var(--ork-btn-primary-bg); border-color: var(--ork-btn-primary-bg); color: var(--ork-text-on-accent); }
 
 /* Rank-range filter (cpRkf*): the shared .rkf-* popover (revised-frontend/style/rank-filter.css).
    Court deltas only: z-index above .cp-overlay (1000), the "10+" stop, and the trigger button.
    .rkf-root supplies the --rkf-* vars; display:contents keeps the wrapper out of layout. */
 .rkf-root.cp-rkf-wrap { display: contents; }
-#cp-rkf-pop { z-index: 1002; }
+#cp-rkf-pop { z-index: var(--z-modal-top); }
 #cp-rkf-pop .rkf-num { min-width: 26px; width: auto; }
 #cp-rkf-pop .rkf-hint { margin: 8px 0 4px; }
-.cp-rkf-note { margin: 0 0 10px; font-size: 12px; color: var(--ork-text-muted); }
+.cp-rkf-note { margin: 0 0 10px; font-size: var(--ork-font-size-sm); color: var(--ork-text-muted); }
 .cp-rkf-btn { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; }
-.cp-rkf-btn.is-active { background: #2c5282; border-color: #2c5282; color: #fff; }
+.cp-rkf-btn.is-active { background: var(--ork-btn-primary-bg); border-color: var(--ork-btn-primary-bg); color: var(--ork-text-on-accent); }
 @media (max-width: 600px) {
     .cp-rkf-btn { min-height: 32px; }
     /* Reset / Done are planner buttons, not .rkf-fbtn, so rank-filter.css's phone
@@ -423,39 +411,37 @@ html[data-theme="dark"] .cp-send-local-btn[data-tip]:hover::after { background: 
 }
 
 /* Inline metadata chips inside the rec head */
-.cp-rm-age-badge { font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 4px; letter-spacing: .03em; flex-shrink: 0; }
-.cp-age-green   { background: #f0fff4; color: #276749; }
-.cp-age-yellow  { background: #fffff0; color: #975a16; }
-.cp-age-orange  { background: #fffaf0; color: #c05621; }
-.cp-age-red     { background: #fff5f5; color: #c53030; }
+.cp-rm-age-badge { font-size: var(--ork-font-size-2xs); font-weight: 700; padding: 1px 6px; border-radius: var(--ork-radius-sm); letter-spacing: .03em; flex-shrink: 0; }
+.cp-age-green   { background: var(--ork-alert-success-bg); color: var(--ork-badge-green-text); }
+.cp-age-yellow  { background: var(--ork-alert-warning-bg); color: var(--ork-badge-gold-text); }
+.cp-age-orange  { background: var(--ork-soft-orange); color: var(--ork-badge-orange-text); }
+.cp-age-red     { background: var(--ork-bg-danger-soft); color: var(--ork-badge-red-text); }
 
-.cp-rm-seconds  { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; color: #2f855a; font-weight: 600; flex-shrink: 0; }
-.cp-rm-seconds i { font-size: 9px; }
+.cp-rm-seconds  { display: inline-flex; align-items: center; gap: 3px; font-size: var(--ork-font-size-xs); color: var(--ork-badge-green-text); font-weight: 600; flex-shrink: 0; }
+.cp-rm-seconds i { font-size: var(--ork-font-size-3xs); }
 
-.cp-rm-onother  { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; color: #6b46c1; font-weight: 600; flex-shrink: 0; background: #faf5ff; border: 1px solid #d6bcfa; padding: 0 5px; border-radius: 4px; }
-.cp-rm-onother i { font-size: 9px; }
+.cp-rm-onother  { display: inline-flex; align-items: center; gap: 3px; font-size: var(--ork-font-size-xs); color: var(--ork-badge-purple-text); font-weight: 600; flex-shrink: 0; background: var(--ork-soft-purple); border: 1px solid var(--ork-line-purple); padding: 0 5px; border-radius: var(--ork-radius-sm); }
+.cp-rm-onother i { font-size: var(--ork-font-size-3xs); }
 
-.cp-rm-qualified { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; color: #276749; font-weight: 600; flex-shrink: 0; background: #f0fff4; border: 1px solid #9ae6b4; padding: 0 5px; border-radius: 4px; }
-.cp-rm-qualified i { font-size: 9px; }
+.cp-rm-qualified { display: inline-flex; align-items: center; gap: 3px; font-size: var(--ork-font-size-xs); color: var(--ork-badge-green-text); font-weight: 600; flex-shrink: 0; background: var(--ork-alert-success-bg); border: 1px solid var(--ork-alert-success-border); padding: 0 5px; border-radius: var(--ork-radius-sm); }
+.cp-rm-qualified i { font-size: var(--ork-font-size-3xs); }
 
-.cp-rm-snooze-chip { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; color: #4a5568; font-weight: 600; flex-shrink: 0; background: #edf2f7; border: 1px solid #cbd5e0; padding: 0 5px; border-radius: 4px; }
-.cp-rm-snooze-chip i { font-size: 9px; }
+.cp-rm-snooze-chip { display: inline-flex; align-items: center; gap: 3px; font-size: var(--ork-font-size-xs); color: var(--ork-text-secondary); font-weight: 600; flex-shrink: 0; background: var(--ork-bg-tertiary); border: 1px solid var(--ork-border-dark); padding: 0 5px; border-radius: var(--ork-radius-sm); }
+.cp-rm-snooze-chip i { font-size: var(--ork-font-size-3xs); }
 
 /* Snoozed rows render with a slight muting */
 .cp-rm-row.cp-rm-snoozed:not(.already) { opacity: .8; }
 
-
 /* Sidebar layout */
 .cp-body { display: flex; gap: 20px; align-items: flex-start; }
-.cp-sidebar { width: 210px; flex-shrink: 0; }
 .cp-main-content { flex: 1; min-width: 0; }
-.cp-sidebar-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden; margin-bottom: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.04); }
-.cp-sidebar-card-header { padding: 9px 14px; background: #f7fafc; border-bottom: 1px solid #e2e8f0; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: #718096; display: flex; align-items: center; gap: 6px; }
+.cp-sidebar-card { background: var(--ork-card-bg); border: 1px solid var(--ork-divider); border-radius: var(--ork-radius-lg); overflow: hidden; margin-bottom: 12px; box-shadow: var(--ork-shadow-card); }
+.cp-sidebar-card-header { padding: 9px 14px; background: var(--ork-bg-secondary); border-bottom: 1px solid var(--ork-divider); font-size: var(--ork-font-size-xs); font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--ork-text-muted); display: flex; align-items: center; gap: 6px; }
 .cp-sidebar-card-body { padding: 12px 14px; }
-.cp-sb-sort-btn { width: 100%; text-align: left; background: #edf2f7; border: 1px solid #e2e8f0; color: #4a5568; padding: 7px 10px; border-radius: 6px; font-size: 12px; cursor: pointer; font-weight: 600; margin-bottom: 6px; display: flex; align-items: center; gap: 6px; transition: background .1s; }
-.cp-sb-sort-btn:hover { background: #e2e8f0; }
+.cp-sb-sort-btn { width: 100%; text-align: left; background: var(--ork-bg-tertiary); border: 1px solid var(--ork-divider); color: var(--ork-text-secondary); padding: 7px 10px; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-sm); cursor: pointer; font-weight: 600; margin-bottom: 6px; display: flex; align-items: center; gap: 6px; transition: background .1s; }
+.cp-sb-sort-btn:hover { background: var(--ork-btn-secondary-hover-bg); }
 /* The (?) on a sidebar card header: pushed to the right edge, the header's own muted ink. */
-.cp-sb-help { margin-left: auto; cursor: help; font-size: 12px; opacity: .8; }
+.cp-sb-help { margin-left: auto; cursor: help; font-size: var(--ork-font-size-sm); opacity: .8; }
 .cp-sb-help:hover, .cp-sb-help:focus-visible { opacity: 1; }
 .cp-sb-sort-btn:last-child { margin-bottom: 0; }
 /* House breakpoint (768px). .cp-body has align-items:flex-start, so once it stacks the
@@ -463,7 +449,6 @@ html[data-theme="dark"] .cp-send-local-btn[data-tip]:hover::after { background: 
    header button row's max-content and overflow the viewport. Force it to the column. */
 @media (max-width: 768px) {
     .cp-body { flex-direction: column; }
-    .cp-sidebar { width: 100%; }
     .cp-main-content { width: 100%; min-width: 0; }
     /* --- Section header: the nowrap button row keeps a ~707px min-content floor, so the
        four action buttons run off the right edge across the whole stacked range. Wrap. --- */
@@ -475,10 +460,10 @@ html[data-theme="dark"] .cp-send-local-btn[data-tip]:hover::after { background: 
 /* ---- Court Script preview modal ---- */
 /* --z-modal sits above the fixed top nav (--ork-z-nav: 9999); at 1000 the nav painted
    over the top of the sheet and the backdrop stopped at the nav's bottom edge. */
-.cp-script-overlay { position: fixed; inset: 0; z-index: var(--z-modal, 10100); background: rgba(0,0,0,.5); display: flex; align-items: flex-start; justify-content: center; padding: 30px 16px; overflow: auto; }
+.cp-script-overlay { position: fixed; inset: 0; z-index: var(--z-modal); background: var(--ork-scrim); display: flex; align-items: flex-start; justify-content: center; padding: 30px 16px; overflow: auto; }
 .cp-script-overlay[hidden] { display: none; }
-.cp-script-modal { background: #fff; color: #1a202c; width: 100%; max-width: 760px; border-radius: 10px; box-shadow: 0 10px 40px rgba(0,0,0,.3); overflow: hidden; }
-.cp-script-chrome { position: relative; padding: 18px 22px; border-bottom: 1px solid #e2e8f0; }
+.cp-script-modal { background: var(--ork-card-bg); color: var(--ork-text-strong); width: 100%; max-width: 760px; border-radius: var(--ork-radius-xl); box-shadow: var(--ork-shadow-dialog); overflow: hidden; }
+.cp-script-chrome { position: relative; padding: 18px 22px; border-bottom: 1px solid var(--ork-divider); }
 /* Symmetric gutters: the title is centred, so padding only on the right would
    shift it off centre, and none at all lets a long court name run under the X. */
 .cp-script-titlebar { text-align: center; margin-bottom: 12px; padding: 0 40px; }
@@ -488,173 +473,132 @@ html[data-theme="dark"] .cp-send-local-btn[data-tip]:hover::after { background: 
     display: flex; align-items: center; justify-content: center;
     width: 36px; height: 36px; padding: 0;
     border: none; border-radius: 50%; background: none;
-    color: #718096; font-size: 20px; line-height: 1; cursor: pointer;
+    color: var(--ork-text-muted); font-size: var(--ork-font-size-3xl); line-height: 1; cursor: pointer;
     transition: background .15s, color .15s;
 }
-.cp-script-x:hover { background: #edf2f7; color: #1a202c; }
-.cp-script-x:focus-visible { outline: 2px solid #2c5282; outline-offset: 2px; }
-.cp-script-h1 { font-size: 22px; font-weight: 700; margin: 0; background: transparent; border: none; padding: 0; border-radius: 0; text-shadow: none; color: #1a202c; }
-.cp-script-date { color: #718096; margin: 4px 0 0; font-size: 13px; }
+.cp-script-x:hover { background: var(--ork-surface-hover); color: var(--ork-text-strong); }
+.cp-script-x:focus-visible { outline: 2px solid var(--ork-focus-ring); outline-offset: 2px; }
+.cp-script-h1 { font-size: var(--ork-font-size-4xl); font-weight: 700; margin: 0; background: transparent; border: none; padding: 0; border-radius: 0; text-shadow: none; color: var(--ork-text-strong); }
+.cp-script-date { color: var(--ork-text-muted); margin: 4px 0 0; font-size: var(--ork-font-size-base); }
 .cp-script-controls { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .cp-script-sheetpick { display: flex; align-items: center; gap: 8px; }
-.cp-script-sheetpick-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: #718096; }
-.cp-script-density { display: inline-flex; border: 1px solid #cbd5e0; border-radius: 6px; overflow: hidden; }
-.cp-script-density button { border: none; background: #fff; color: #4a5568; font-size: 13px; font-weight: 600; padding: 6px 14px; cursor: pointer; }
-.cp-script-density button + button { border-left: 1px solid #cbd5e0; }
-.cp-script-density button.active { background: #2c5282; color: #fff; }
+.cp-script-sheetpick-label { font-size: var(--ork-font-size-xs); font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--ork-text-muted); }
+.cp-script-density { display: inline-flex; border: 1px solid var(--ork-border-dark); border-radius: var(--ork-radius-md); overflow: hidden; }
+.cp-script-density button { border: none; background: var(--ork-card-bg); color: var(--ork-text-secondary); font-size: var(--ork-font-size-base); font-weight: 600; padding: 6px 14px; cursor: pointer; }
+.cp-script-density button + button { border-left: 1px solid var(--ork-border-dark); }
+.cp-script-density button.active { background: var(--ork-btn-primary-bg); color: var(--ork-text-on-accent); }
 .cp-script-actions { display: flex; gap: 8px; flex: 1 1 100%; justify-content: center; }
 .cp-script-body { padding: 20px 24px; font-family: Georgia, serif; max-height: 60vh; overflow: auto; }
-.cp-script-empty { color: #718096; text-align: center; padding: 20px; }
+.cp-script-empty { color: var(--ork-text-muted); text-align: center; padding: 20px; }
 /* compact density */
-.cp-script-compact { width: 100%; border-collapse: collapse; font-size: 13px; }
-.cp-script-compact td { padding: 5px 8px 5px 0; vertical-align: top; border-bottom: 1px solid #eee; line-height: 1.35; }
-.cp-script-num { color: #a0aec0; font-size: 11px; width: 26px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.cp-script-check { width: 22px; font-size: 16px; line-height: 1; }
-.cp-script-recip { font-weight: 700; white-space: nowrap; width: 38%; }
-.cp-script-award { color: #2d3748; }
-.cp-script-park { color: #718096; font-weight: 400; font-size: 11px; margin-left: 4px; }
-.cp-script-ptl { color: #b7791f; font-size: 11px; font-style: italic; }
+.cp-script-park { font-weight: 400; font-size: var(--ork-font-size-xs); margin-left: 4px; }
+.cp-script-ptl { color: var(--ork-badge-gold-text); font-size: var(--ork-font-size-xs); font-style: italic; }
 /* citation density */
-.cp-script-cite { padding: 10px 0; border-bottom: 1px solid #eee; }
-.cp-script-cite-head { font-size: 14px; line-height: 1.4; }
-.cp-script-cite-num { color: #a0aec0; font-size: 12px; }
+.cp-script-cite { padding: 10px 0; border-bottom: 1px solid var(--ork-divider); }
+.cp-script-cite-head { font-size: var(--ork-font-size-md); line-height: 1.4; }
+.cp-script-cite-num { color: var(--ork-text-muted); font-size: var(--ork-font-size-sm); }
 .cp-script-cite-recip { font-weight: 700; }
-.cp-script-cite-award { color: #2d3748; }
-.cp-script-cite-text { margin-top: 4px; color: #2d3748; line-height: 1.5; }
-.cp-script-cite-artisans { margin-top: 4px; color: #4a5568; font-size: 13px; }
-.cp-script-cite-artisans strong { color: #2d3748; }
+.cp-script-cite-award { color: var(--ork-text); }
+.cp-script-cite-text { margin-top: 4px; color: var(--ork-text); line-height: 1.5; }
+.cp-script-cite-artisans { margin-top: 4px; color: var(--ork-text-secondary); font-size: var(--ork-font-size-base); }
+.cp-script-cite-artisans strong { color: var(--ork-text); }
 /* Item 17: an inherited citation is the RECOMMENDER's wording, not the Crown's — it
    reads on the sheet, but never looks like vetted copy. */
-.cp-script-cite-inherited { font-style: italic; color: #4a5568; }
-.cp-script-cite-src { font-style: normal; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: #b7791f; margin-right: 4px; }
+.cp-script-cite-inherited { font-style: italic; color: var(--ork-text-secondary); }
+.cp-script-cite-src { font-style: normal; font-size: var(--ork-font-size-2xs); font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--ork-badge-gold-text); margin-right: 4px; }
 /* skipped rows: struck through, dimmed, marked, on both densities */
 .cp-script-skipped { opacity: .65; }
-.cp-script-skipped .cp-script-recip,
-.cp-script-skipped .cp-script-award,
 .cp-script-skipped .cp-script-cite-recip,
 .cp-script-skipped .cp-script-cite-award,
 .cp-script-skipped .cp-rec-recip,
 .cp-script-skipped .cp-rec-award { text-decoration: line-through; }
-.cp-script-skipmark { font-size: 11px; font-style: italic; color: #718096; text-decoration: none; }
+.cp-script-skipmark { font-size: var(--ork-font-size-xs); font-style: italic; color: var(--ork-text-muted); text-decoration: none; }
 /* dark mode (on-screen preview only) */
-html[data-theme="dark"] .cp-script-modal { background: #161b22; color: #e2e8f0; }
-html[data-theme="dark"] .cp-script-chrome { border-color: #2d3748; }
-html[data-theme="dark"] .cp-script-h1 { color: #e2e8f0; }
-html[data-theme="dark"] .cp-script-x { color: #a0aec0; }
-html[data-theme="dark"] .cp-script-x:hover { background: #2d3748; color: #e2e8f0; }
-html[data-theme="dark"] .cp-script-density { border-color: #2d3748; }
-html[data-theme="dark"] .cp-script-density button { background: #1f2733; color: #cbd5e0; }
-html[data-theme="dark"] .cp-script-density button + button { border-color: #2d3748; }
-html[data-theme="dark"] .cp-script-density button.active { background: #2b6cb0; color: #fff; }
-html[data-theme="dark"] .cp-script-compact td,
-html[data-theme="dark"] .cp-script-cite { border-color: #2d3748; }
 /* The packet: all three sheets are always in the DOM (so "Print all 3 sheets" has
    something to print and the printed packet is exactly what was previewed); the
    segmented control only chooses which one is VISIBLE on screen. */
 .cp-script-body .cp-sheet { display: none; }
 .cp-script-body .cp-sheet.cp-sheet-active { display: block; }
-.cp-sheet-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: #718096; margin-bottom: 8px; }
+.cp-sheet-label { font-size: var(--ork-font-size-2xs); font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--ork-text-muted); margin-bottom: 8px; }
 /* Sheet 1 (Order of Court) is read aloud at arm's length — larger than the screen default. */
 .cp-sheet-order { font-family: Georgia, 'Times New Roman', serif; }
-.cp-sheet-order .cp-script-cite-head { font-size: 16px; line-height: 1.5; }
-.cp-sheet-order .cp-script-cite-text { font-size: 14px; line-height: 1.55; margin-top: 4px; }
-.cp-sheet-box { font-size: 15px; }
+.cp-sheet-order .cp-script-cite-head { font-size: var(--ork-font-size-xl); line-height: 1.5; }
+.cp-sheet-order .cp-script-cite-text { font-size: var(--ork-font-size-md); line-height: 1.55; margin-top: 4px; }
+.cp-sheet-box { font-size: var(--ork-font-size-lg); }
 /* Sheet 2 (Court Record) is the instrument the recorder writes on: tabular sans,
    tabular-nums, ruled write-in fields, ~1.6em row height for real pen room. */
-.cp-sheet-record { width: 100%; border-collapse: collapse; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 12px; font-variant-numeric: tabular-nums; }
-.cp-sheet-record th { text-align: left; font-size: 10px; letter-spacing: .06em; text-transform: uppercase; color: #4a5568; border-bottom: 1.5px solid #333; padding: 4px 6px; }
-.cp-sheet-record td { padding: 6px; border-bottom: 1px solid #e2e8f0; height: 1.6em; vertical-align: bottom; }
-.cp-rec-num { width: 26px; color: #a0aec0; }
-.cp-rec-box { width: 22px; text-align: center; font-size: 14px; }
+.cp-sheet-record { width: 100%; border-collapse: collapse; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: var(--ork-font-size-sm); font-variant-numeric: tabular-nums; }
+.cp-sheet-record th { text-align: left; font-size: var(--ork-font-size-2xs); letter-spacing: .06em; text-transform: uppercase; color: var(--ork-text-secondary); border-bottom: 1.5px solid var(--ork-text); padding: 4px 6px; }
+.cp-sheet-record td { padding: 6px; border-bottom: 1px solid var(--ork-divider); height: 1.6em; vertical-align: bottom; }
+.cp-rec-num { width: 26px; color: var(--ork-text-muted); }
+.cp-rec-box { width: 22px; text-align: center; font-size: var(--ork-font-size-md); }
 .cp-rec-rank { width: 46px; }
 .cp-rec-recip { font-weight: 700; }
 /* The giver is PRE-PRINTED FAINTLY so the common case is a tick, not a write-in.
    The faintness IS the design — solid black would read as fixed rather than default. */
-.cp-rec-giver { color: rgba(0,0,0,.6); }
+.cp-rec-giver { color: var(--ork-text-secondary); }
 /* Item 16: the faintness means "pre-filled default". A row that carries its OWN
    captured giver is a recorded fact and prints solid, so the recorder can tell the
    two apart at a glance. */
 .cp-rec-giver-own { color: inherit; font-style: normal; }
-.cp-rule { display: inline-block; width: 100%; border-bottom: 1px solid #999; height: 1.1em; }
+.cp-rule { display: inline-block; width: 100%; border-bottom: 1px solid var(--ork-border-strong); height: 1.1em; }
 .cp-rule-sm { width: 40px; }
 .cp-rule-full { width: 88%; }
-.cp-rec-sep td { font-size: 10px; letter-spacing: .08em; font-weight: 700; color: #4a5568; border-bottom: 1.5px solid #333; padding-top: 14px; }
-.cp-rec-citelabel { font-size: 9px; text-transform: uppercase; letter-spacing: .06em; color: #a0aec0; }
+.cp-rec-sep td { font-size: var(--ork-font-size-2xs); letter-spacing: .08em; font-weight: 700; color: var(--ork-text-secondary); border-bottom: 1.5px solid var(--ork-text); padding-top: 14px; }
+.cp-rec-citelabel { font-size: var(--ork-font-size-3xs); text-transform: uppercase; letter-spacing: .06em; color: var(--ork-text-muted); }
 .cp-rec-walkon td, .cp-rec-walkon-cite td { border-bottom: none; height: 1.9em; }
-html[data-theme="dark"] .cp-sheet-record th { color: #cbd5e0; border-bottom-color: #cbd5e0; }
-html[data-theme="dark"] .cp-sheet-record td { border-bottom-color: #2d3748; }
-html[data-theme="dark"] .cp-rec-giver { color: rgba(226,232,240,.6); }
-html[data-theme="dark"] .cp-rule { border-bottom-color: #4a5568; }
+html[data-theme="dark"] .cp-sheet-record th { border-bottom-color: var(--ork-input-border); }
+html[data-theme="dark"] .cp-rule { border-bottom-color: var(--ork-input-border); }
 /* Sheet 3 (Prep Sheet) groups scroll/regalia work BY MAKER — see the "background:
    none; border: none; padding: 0; border-radius: 0" resets below: global h1-h6
    rules in orkui.css give headings a grey pill box, so every heading here has to
    reset it or the sheet prints a grey slab. */
-.cp-prep-head { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: #4a5568; margin: 16px 0 6px; padding-bottom: 4px; border-bottom: 1.5px solid #333; background: none; border-radius: 0; }
+.cp-prep-head { font-size: var(--ork-font-size-base); text-transform: uppercase; letter-spacing: .08em; color: var(--ork-text-secondary); margin: 16px 0 6px; padding-bottom: 4px; border-bottom: 1.5px solid var(--ork-text); background: none; border-radius: 0; }
 .cp-prep-group { margin-bottom: 12px; break-inside: avoid; }
-.cp-prep-group h4 { font-size: 13px; margin: 8px 0 2px; background: none; border: none; padding: 0; border-radius: 0; }
-.cp-prep-group h4 span { color: #a0aec0; font-weight: 400; }
-.cp-prep-status { color: #718096; font-size: 11px; }
-html[data-theme="dark"] .cp-prep-head { color: #cbd5e0; border-bottom-color: #cbd5e0; background: none; }
-html[data-theme="dark"] .cp-prep-group h4 { background: none; }
-html[data-theme="dark"] .cp-prep-group h4 span,
-html[data-theme="dark"] .cp-prep-status { color: #97a3b4; }
-/* The class-only reset above loses the background-color cascade to the global
-   html[data-theme="dark"] h1..h6 pill-box rule (equal class-count, higher type-
-   selector count breaks the tie in its favor) — these dark-scoped duplicates
-   have one more class component and reliably win. Confirmed via computed style:
-   without this, both headings print/show the dark #374151 pill box (spec 4). */
+.cp-prep-group h4 { font-size: var(--ork-font-size-base); margin: 8px 0 2px; background: none; border: none; padding: 0; border-radius: 0; }
+.cp-prep-group h4 span { color: var(--ork-text-muted); font-weight: 400; }
+.cp-prep-status { color: var(--ork-text-muted); font-size: var(--ork-font-size-xs); }
+html[data-theme="dark"] .cp-prep-head { border-bottom-color: var(--ork-input-border); }
 /* Court Cards: a 4 x 3.5 in card, six to a Letter page (2 x 3), laid out in physical
    units so the on-screen preview measures exactly as it prints (cpFitCards relies on
    it). Cards are paper in either theme — white, dark ink — like the certificates. */
-.cp-cards-hint { font-size: 12px; color: #718096; margin: 0 0 10px; }
+.cp-cards-hint { font-size: var(--ork-font-size-sm); color: var(--ork-text-muted); margin: 0 0 10px; }
 .cp-sheet-cards { overflow-x: auto; }
 /* Two cards across are 8in; widen the dialog while they are previewed (narrower
    screens scroll the sheet sideways rather than shrinking the cards it measures). */
 .cp-script-modal.cp-cards-wide { max-width: calc(8in + 60px); }
 .cp-card-page { display: grid; grid-template-columns: repeat(2, 4in); grid-auto-rows: 3.48in; width: 8in; margin: 0 0 18px; }
 .cp-card { box-sizing: border-box; display: flex; flex-direction: column; padding: 0.16in 0.2in 0.12in; overflow: hidden;
-    background: #fff; color: #1a202c; border: 1px dashed #a0aec0; margin: 0 -1px -1px 0;
+    background: var(--ork-paper); color: var(--ork-paper-ink); border: 1px dashed var(--ork-paper-ink-soft); margin: 0 -1px -1px 0;
     font-family: Georgia, 'Times New Roman', serif; font-size: 10pt; line-height: 1.3; }
-.cp-card-head { display: flex; align-items: flex-start; gap: 0.1in; border-bottom: 1.5px solid #2d3748; padding-bottom: 4px; margin-bottom: 5px; }
+.cp-card-head { display: flex; align-items: flex-start; gap: 0.1in; border-bottom: 1.5px solid var(--ork-paper-ink); padding-bottom: 4px; margin-bottom: 5px; }
 .cp-card-num { font: 700 22pt/1 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; min-width: 0.4in; }
 .cp-card-meta { display: flex; flex-direction: column; min-width: 0; flex: 1; text-align: right; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
-.cp-card-kind { font-size: 8pt; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: #2d3748; }
-.cp-card-court { font-size: 7.5pt; color: #4a5568; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cp-card-kind { font-size: 8pt; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--ork-paper-ink); }
+.cp-card-court { font-size: 7.5pt; color: var(--ork-paper-ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cp-card-body { flex: 1; min-height: 0; overflow: hidden; }
 .cp-card-name { font-size: 15pt; font-weight: 700; line-height: 1.15; }
-.cp-card-say { font-size: 10pt; color: #2d3748; margin-top: 1px; }
-.cp-card-park { font-size: 9pt; color: #2d3748; margin-top: 2px; }
+.cp-card-say { font-size: 10pt; color: var(--ork-paper-ink); margin-top: 1px; }
+.cp-card-park { font-size: 9pt; color: var(--ork-paper-ink); margin-top: 2px; }
 .cp-card-people { font-size: 10.5pt; font-weight: 700; margin-top: 3px; }
 .cp-card-award { font-size: 11.5pt; font-weight: 700; margin-top: 4px; }
 .cp-card-award .cp-script-ptl { font-weight: 400; font-size: 9pt; }
 .cp-card-reason { margin-top: 3px; overflow: hidden; }
-.cp-card-reason-none { color: #718096; font-style: italic; font-size: 9pt; }
-.cp-card-fromrec { font: 700 7pt -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; text-transform: uppercase; letter-spacing: .05em; color: #975a16; }
-.cp-card-more { font: italic 8pt Georgia, serif; color: #4a5568; margin-top: 1px; }
-.cp-card-artisans { font-size: 8.5pt; margin-top: 4px; color: #2d3748; }
-.cp-card-label { font: 700 7pt -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; text-transform: uppercase; letter-spacing: .06em; color: #4a5568; margin-right: 3px; }
-.cp-card-legend { font: 700 7pt -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; text-transform: uppercase; letter-spacing: .05em; border: 1px solid #4a5568; border-radius: 3px; padding: 0 3px; vertical-align: middle; }
-.cp-card-next { border-top: 1px solid #cbd5e0; padding-top: 3px; margin-top: 4px; font-size: 8.5pt; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cp-card-dim { color: #4a5568; }
+.cp-card-reason-none { color: var(--ork-paper-ink-soft); font-style: italic; font-size: 9pt; }
+.cp-card-fromrec { font: 700 7pt -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; text-transform: uppercase; letter-spacing: .05em; color: var(--ork-fill-gold); }
+.cp-card-more { font: italic 8pt Georgia, serif; color: var(--ork-paper-ink-soft); margin-top: 1px; }
+.cp-card-artisans { font-size: 8.5pt; margin-top: 4px; color: var(--ork-paper-ink); }
+.cp-card-label { font: 700 7pt -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; text-transform: uppercase; letter-spacing: .06em; color: var(--ork-paper-ink-soft); margin-right: 3px; }
+.cp-card-legend { font: 700 7pt -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; text-transform: uppercase; letter-spacing: .05em; border: 1px solid var(--ork-paper-ink-soft); border-radius: 3px; padding: 0 3px; vertical-align: middle; }
+.cp-card-next { border-top: 1px solid var(--ork-input-border); padding-top: 3px; margin-top: 4px; font-size: 8.5pt; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cp-card-dim { color: var(--ork-paper-ink-soft); }
 .cp-card-business .cp-card-head { border-bottom-style: double; border-bottom-width: 3px; }
-html[data-theme="dark"] .cp-cards-hint { color: #a0aec0; }
 /* Shared chrome (printed stamp + court URL footer) every sheet embeds. */
-.cp-sheet-stamp { text-align: right; font-size: 11px; color: #718096; margin-bottom: 6px; }
-.cp-sheet-foot { margin-top: 14px; padding-top: 8px; border-top: 1px solid #e2e8f0; font-size: 11px; color: #718096; word-break: break-all; }
-html[data-theme="dark"] .cp-sheet-stamp,
-html[data-theme="dark"] .cp-sheet-foot { color: #97a3b4; }
-html[data-theme="dark"] .cp-sheet-foot { border-top-color: #2d3748; }
-html[data-theme="dark"] .cp-script-recip,
-html[data-theme="dark"] .cp-script-award,
+.cp-sheet-stamp { text-align: right; font-size: var(--ork-font-size-xs); color: var(--ork-text-muted); margin-bottom: 6px; }
+.cp-sheet-foot { margin-top: 14px; padding-top: 8px; border-top: 1px solid var(--ork-divider); font-size: var(--ork-font-size-xs); color: var(--ork-text-muted); word-break: break-all; }
 html[data-theme="dark"] .cp-script-cite-recip,
 html[data-theme="dark"] .cp-script-cite-award,
-html[data-theme="dark"] .cp-script-cite-text { color: #e2e8f0; }
-html[data-theme="dark"] .cp-script-cite-artisans { color: #a0aec0; }
-html[data-theme="dark"] .cp-script-sheetpick-label { color: #a0aec0; }
-html[data-theme="dark"] .cp-sheet-label { color: #a0aec0; }
-html[data-theme="dark"] .cp-script-cite-inherited { color: #a0aec0; }
-html[data-theme="dark"] .cp-script-cite-src { color: #f6e05e; }
-html[data-theme="dark"] .cp-rec-giver-own { color: #e2e8f0; }
+html[data-theme="dark"] .cp-script-cite-text { color: var(--ork-text-strong); }
 /* print: show only the rendered script body, force light, avoid page breaks mid-entry */
 @media print {
     html { color-scheme: light; }
@@ -678,11 +622,8 @@ html[data-theme="dark"] .cp-rec-giver-own { color: #e2e8f0; }
     body.cp-script-open .cp-rec-giver-own { color: #000; }
     body.cp-script-open .cp-script-chrome { border-bottom: 2px solid #333; padding: 0 0 10px; }
     body.cp-script-open .cp-script-body { max-height: none; overflow: visible; padding: 14px 0 0; color: #000; }
-    body.cp-script-open .cp-script-cite,
-    body.cp-script-open .cp-script-compact tr { break-inside: avoid; }
+    body.cp-script-open .cp-script-cite { break-inside: avoid; }
     body.cp-script-open .cp-script-h1,
-    body.cp-script-open .cp-script-recip,
-    body.cp-script-open .cp-script-award,
     body.cp-script-open .cp-script-cite-recip,
     body.cp-script-open .cp-script-cite-award,
     body.cp-script-open .cp-script-cite-text { color: #000; }
@@ -698,12 +639,8 @@ html[data-theme="dark"] .cp-rec-giver-own { color: #e2e8f0; }
     body.cp-script-open .cp-sheet-record td { border-bottom-color: #999; }
     body.cp-script-open .cp-rec-giver { color: #666; }   /* faint, but legible on paper */
     body.cp-script-open .cp-rule { border-bottom-color: #000; }
-    /* Sheet 3 (Prep Sheet): html[data-theme="dark"] recolors these for on-screen
-       legibility against a dark background — force paper contrast instead, or a
-       print triggered from dark mode leaves faint text on white (matches the
-       cp-sheet-stamp/foot treatment above). Selectors are written to match the
-       dark-mode rule's specificity exactly; source order (this block is later)
-       breaks the tie in favor of print. */
+    /* Sheet 3 (Prep Sheet): force paper contrast, or a print triggered from dark mode
+       leaves faint text on white (matches the cp-sheet-stamp/foot treatment above). */
     body.cp-script-open .cp-prep-head,
     body.cp-script-open .cp-prep-group h4 { color: #000; }
     body.cp-script-open .cp-prep-group h4 span,
@@ -725,13 +662,13 @@ html[data-theme="dark"] .cp-rec-giver-own { color: #e2e8f0; }
     @page { margin: 0.6in; }
 }
 
-.cp-status-bar { display:flex; align-items:center; gap:6px; flex-wrap:wrap; font-size:13px; color:#4a5568; background:#f7fafc; border:1px solid #e2e8f0; border-radius:6px; padding:8px 14px; margin-bottom:14px; }
-.cp-status-sep { color:#cbd5e0; }
+.cp-status-bar { display:flex; align-items:center; gap:6px; flex-wrap:wrap; font-size:var(--ork-font-size-base); color:var(--ork-text-secondary); background:var(--ork-bg-secondary); border:1px solid var(--ork-divider); border-radius:var(--ork-radius-md); padding:8px 14px; margin-bottom:14px; }
+.cp-status-sep { color:var(--ork-border-dark); }
 /* Status-bar tracking counts: coloured by the definition's group, like the chips. */
 .cp-stat                           { font-weight: 600; }
 .cp-stat[hidden], .cp-stat-none[hidden] { display: none; }
-.cp-stat-sep::before               { content: ", "; font-weight: 400; color: #4a5568; white-space: pre; }
-.cp-stat-none                      { color: #718096; }
+.cp-stat-sep::before               { content: ", "; font-weight: 400; color: var(--ork-text-secondary); white-space: pre; }
+.cp-stat-none                      { color: var(--ork-text-muted); }
 .cp-stat[data-group="pending"]     { color: var(--cp-trk-pending-fg); }
 .cp-stat[data-group="print"]       { color: var(--cp-trk-print-fg); }
 .cp-stat[data-group="assigned"]    { color: var(--cp-trk-assigned-fg); }
@@ -742,9 +679,9 @@ html[data-theme="dark"] .cp-rec-giver-own { color: #e2e8f0; }
 .cp-mobile-runbar { display: none; }
 
 /* Award type accent border */
-.cp-aw-type-title  { border-left: 4px solid #d69e2e !important; }
-.cp-aw-type-ladder { border-left: 4px solid #9f7aea !important; }
-.cp-aw-type-award  { border-left: 4px solid #38a169 !important; }
+.cp-aw-type-title  { border-left: 4px solid var(--ork-star) !important; }
+.cp-aw-type-ladder { border-left: 4px solid var(--ork-line-purple) !important; }
+.cp-aw-type-award  { border-left: 4px solid var(--ork-success-bright) !important; }
 
 /* Published mode: hide drag column */
 .cp-list-published .cp-reorder-btns { visibility: hidden; pointer-events: none; }
@@ -762,16 +699,17 @@ html[data-theme="dark"] .cp-rec-giver-own { color: #e2e8f0; }
 .cp-list-toolbar {
     display: flex; align-items: center; gap: 10px;
     padding: 7px 12px;
-    background: #f7fafc;
-    border: 1px solid #e2e8f0;
+    background: var(--ork-bg-secondary);
+    border: 1px solid var(--ork-divider);
     border-bottom: none;
-    border-radius: 8px 8px 0 0;
-    font-size: 12px;
-    color: #4a5568;
+    border-radius: var(--ork-radius-lg) var(--ork-radius-lg) 0 0;
+    font-size: var(--ork-font-size-sm);
+    color: var(--ork-text-secondary);
     flex-wrap: wrap;
 }
-.cp-list-toolbar-label {
-    font-size: 10px; font-weight: 700; color: #a0aec0;
+.cp-list-toolbar-label,
+.cp-sidebar-rail-label {
+    font-size: var(--ork-font-size-2xs); font-weight: 700; color: var(--ork-text-muted);
     text-transform: uppercase; letter-spacing: .08em;
 }
 .cp-list-toolbar-spacer { flex: 1 1 auto; min-width: 4px; }
@@ -779,29 +717,29 @@ html[data-theme="dark"] .cp-rec-giver-own { color: #e2e8f0; }
 /* Density segmented control */
 .cp-density-seg {
     display: inline-flex;
-    background: #fff;
-    border: 1px solid #e2e8f0;
-    border-radius: 6px;
+    background: var(--ork-card-bg);
+    border: 1px solid var(--ork-divider);
+    border-radius: var(--ork-radius-md);
     padding: 2px;
     gap: 1px;
 }
 .cp-density-seg button {
     background: none; border: none;
-    padding: 4px 9px; font-size: 11px; color: #4a5568;
-    cursor: pointer; border-radius: 4px;
+    padding: 4px 9px; font-size: var(--ork-font-size-xs); color: var(--ork-text-secondary);
+    cursor: pointer; border-radius: var(--ork-radius-sm);
     font-weight: 600; display: inline-flex; align-items: center; gap: 5px;
     transition: background .12s, color .12s;
     line-height: 1;
 }
-.cp-density-seg button:hover { background: #f7fafc; }
-.cp-density-seg button.active { background: #2c5282; color: #fff; }
-.cp-density-seg button.active:hover { background: #2c5282; }
-.cp-density-seg button i { font-size: 10px; }
-button#cp-expand-all { font-size: 11px; padding: 3px 9px; }
-button#cp-expand-all i { font-size: 10px; }
+.cp-density-seg button:hover { background: var(--ork-surface-hover); }
+.cp-density-seg button.active { background: var(--ork-btn-primary-bg); color: var(--ork-text-on-accent); }
+.cp-density-seg button.active:hover { background: var(--ork-btn-primary-bg); }
+.cp-density-seg button i { font-size: var(--ork-font-size-2xs); }
+button#cp-expand-all { font-size: var(--ork-font-size-xs); padding: 3px 9px; }
+button#cp-expand-all i { font-size: var(--ork-font-size-2xs); }
 
 /* When the toolbar is present, the list should square its top corners */
-.cp-list-toolbar + .cp-award-list { border-radius: 0 0 8px 8px; border-top: none; }
+.cp-list-toolbar + .cp-award-list { border-radius: 0 0 var(--ork-radius-lg) var(--ork-radius-lg); border-top: none; }
 
 /* ----- Grid template for header + rows (spreadsheet alignment) -----
    Columns: drag/order | num | recipient | award | type | flags | scroll/regalia chips | status | chevron
@@ -819,11 +757,11 @@ button#cp-expand-all i { font-size: 10px; }
 
 /* Header row — sticky, label-style */
 .cp-list-header {
-    background: #f7fafc;
-    border-bottom: 1px solid #e2e8f0;
+    background: var(--ork-bg-secondary);
+    border-bottom: 1px solid var(--ork-divider);
     padding: 7px var(--cp-row-px, 12px);
-    font-size: 10px; font-weight: 700;
-    color: #718096;
+    font-size: var(--ork-font-size-2xs); font-weight: 700;
+    color: var(--ork-text-muted);
     text-transform: uppercase; letter-spacing: .07em;
     position: sticky; top: 0; z-index: 4;
 }
@@ -835,14 +773,13 @@ button#cp-expand-all i { font-size: 10px; }
 .cp-list-header .cp-hdr-status  { text-align: left; }
 
 /* The list itself becomes the spreadsheet container */
-.cp-award-list { background: #fff; }
+.cp-award-list { background: var(--ork-card-bg); }
 /* Override the old per-row border-bottom — single 1px on row instead */
-.cp-award-row { border-bottom: 1px solid #edf2f7; background: #fff; }
-.cp-award-row:last-child { border-bottom: none; }
+.cp-award-row { border-bottom: 1px solid var(--ork-divider); background: var(--ork-card-bg); }
 
 /* Zebra striping (subtle) — light mode */
-.cp-award-row:nth-child(even) { background: #fafbfc; }
-.cp-density-compact .cp-award-row:nth-child(even) { background: #fbfcfd; }
+.cp-award-row:nth-child(even) { background: var(--ork-bg-secondary); }
+.cp-density-compact .cp-award-row:nth-child(even) { background: var(--ork-bg-secondary); }
 
 /* The row's main interactive area becomes a grid */
 .cp-award-row-main {
@@ -853,27 +790,25 @@ button#cp-expand-all i { font-size: 10px; }
     /* Re-declare grid template since this overrides the old flex display */
     display: grid;
 }
-.cp-award-row-main:hover { background: #edf2f7; }
 
 /* Cells */
 .cp-cell { min-width: 0; }
-.cp-cell-order  { display: flex; align-items: center; justify-content: flex-start; }
-.cp-cell-num    { color: #a0aec0; font-variant-numeric: tabular-nums; font-size: var(--cp-row-num, 12px); text-align: right; padding-right: 2px; font-weight: 600; }
-.cp-cell-recipient { display: flex; align-items: baseline; gap: 6px; min-width: 0; font-weight: 700; color: #2d3748; overflow: hidden; }
+.cp-cell-order  { display: flex; align-items: center; justify-content: flex-start; position: relative; flex-direction: column; gap: 2px; }
+.cp-cell-num    { font-variant-numeric: tabular-nums; font-size: var(--cp-row-num, 12px); text-align: right; padding-right: 2px; font-weight: 600; }
+.cp-cell-recipient { display: flex; align-items: baseline; gap: 6px; min-width: 0; font-weight: 700; color: var(--ork-text); overflow: hidden; }
 .cp-cell-recipient .cp-recipient-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.cp-cell-recipient .cp-award-park    { font-weight: 400; color: #718096; font-size: 11px; letter-spacing: .2px; flex-shrink: 0; }
-.cp-cell-recipient .cp-note-btn      { background: none; border: none; cursor: pointer; color: #a0aec0; font-size: 11px; padding: 0; flex-shrink: 0; line-height: 1; transition: color .15s; }
-.cp-cell-recipient .cp-note-btn:hover { color: #4a5568; }
-.cp-cell-award   { color: #4a5568; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: flex; align-items: baseline; gap: 4px; min-width: 0; }
+.cp-cell-recipient .cp-note-btn      { background: none; border: none; cursor: pointer; color: var(--ork-text-muted); font-size: var(--ork-font-size-xs); padding: 0; flex-shrink: 0; line-height: 1; transition: color .15s; }
+.cp-cell-recipient .cp-note-btn:hover { color: var(--ork-text-secondary); }
+.cp-cell-award   { color: var(--ork-text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: flex; align-items: baseline; gap: 4px; min-width: 0; }
 .cp-cell-award .cp-award-name-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.cp-cell-award .cp-award-rank:not(.ladder-rank) { color: #a0aec0; font-size: 11px; flex-shrink: 0; font-weight: 600; }
-.cp-cell-award .cp-award-rank.ladder-rank { font-size: 11px; flex-shrink: 0; font-weight: 600; }
+.cp-cell-award .cp-award-rank:not(.ladder-rank) { font-size: var(--ork-font-size-xs); flex-shrink: 0; font-weight: 600; }
+.cp-cell-award .cp-award-rank.ladder-rank { font-size: var(--ork-font-size-xs); flex-shrink: 0; font-weight: 600; }
 .cp-cell-type    { display: flex; align-items: center; }
 .cp-cell-type > * { width: 100%; text-align: center; }
 .cp-cell-flags   { display: flex; gap: 4px; align-items: center; flex-wrap: nowrap; overflow: hidden; }
 .cp-cell-tracking { display: flex; flex-direction: column; align-items: flex-start; gap: var(--cp-chip-gap, 3px); }
 .cp-cell-status  { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
-.cp-cell-chevron { color: #cbd5e0; font-size: 11px; text-align: center; display: flex; align-items: center; justify-content: center; }
+.cp-cell-chevron { color: var(--ork-border-dark); font-size: var(--ork-font-size-xs); text-align: center; display: flex; align-items: center; justify-content: center; }
 
 /* ----- Scroll / regalia status chips -----
    A chip is a <button>: button.cp-chip (0,1,1) restates every box property so the UA
@@ -888,8 +823,8 @@ button.cp-chip, .cp-chip {
     display: inline-flex; align-items: center; gap: 4px;
     box-sizing: border-box; max-width: 100%; min-width: 0; min-height: 0;
     margin: 0; padding: var(--cp-chip-py, 2px) 7px var(--cp-chip-py, 2px) 6px;
-    border: 1px solid #e2e8f0; border-radius: 10px;
-    background: #edf2f7; color: #4a5568; box-shadow: none;
+    border: 1px solid var(--ork-divider); border-radius: var(--ork-radius-xl);
+    background: var(--ork-bg-tertiary); color: var(--ork-text-secondary); box-shadow: none;
     font-family: inherit; font-size: var(--cp-chip-font, 10.5px); font-weight: 600;
     line-height: 1.25; letter-spacing: 0; text-transform: none; text-align: left;
     white-space: nowrap; cursor: pointer;
@@ -901,8 +836,7 @@ button.cp-chip, .cp-chip {
 /* Hover outranks every per-status colour rule: (0,4,1) over the light (0,3,0) ones,
    and the dark twin (0,5,2) over html[data-theme="dark"] .cp-chip[..][..] (0,4,1). */
 .cp-cell-tracking button.cp-chip[data-status]:hover { border-color: currentColor; }
-html[data-theme="dark"] .cp-cell-tracking button.cp-chip[data-status]:hover { border-color: currentColor; }
-button.cp-chip:focus-visible, button.cp-chip[aria-expanded="true"] { outline: none; box-shadow: 0 0 0 2px #90cdf4; }
+button.cp-chip:focus-visible, button.cp-chip[aria-expanded="true"] { outline: none; box-shadow: 0 0 0 2px var(--ork-input-focus); }
 button.cp-chip[aria-busy="true"] { opacity: .6; cursor: progress; }
 :root {
     /* Tracking-status palette, per group. -bg/-fg/-bd colour a chip (text >= 4.5:1 on its
@@ -922,7 +856,7 @@ button.cp-chip[aria-busy="true"] { opacity: .6; cursor: progress; }
     --cp-trk-notneeded-bar: repeating-linear-gradient(135deg, var(--cp-trk-notneeded-mark) 0 3px, var(--cp-trk-notneeded-bar-stripe) 3px 5px);
 }
 html[data-theme="dark"] {
-    --cp-trk-pending-bg: #2d3748;     --cp-trk-pending-fg: #cbd5e0;     --cp-trk-pending-bd: #4a5568;     --cp-trk-pending-mark: #a0aec0;
+    --cp-trk-pending-bg: var(--ork-card-bg); --cp-trk-pending-fg: var(--ork-text-secondary); --cp-trk-pending-bd: var(--ork-border);     --cp-trk-pending-mark: #a0aec0;
     --cp-trk-print-bg: rgba(66,153,225,.16);   --cp-trk-print-fg: #90cdf4;   --cp-trk-print-bd: rgba(144,205,244,.35);   --cp-trk-print-mark: #3274c8;
     --cp-trk-assigned-bg: rgba(159,122,234,.18); --cp-trk-assigned-fg: #d6bcfa; --cp-trk-assigned-bd: rgba(214,188,250,.35); --cp-trk-assigned-mark: #9f7aea;
     --cp-trk-inprogress-bg: rgba(237,137,54,.16); --cp-trk-inprogress-fg: #fbd38d; --cp-trk-inprogress-bd: rgba(251,211,141,.35); --cp-trk-inprogress-mark: #c08419;
@@ -937,17 +871,6 @@ html[data-theme="dark"] {
 .cp-chip[data-group="inprogress"] { background: var(--cp-trk-inprogress-bg); color: var(--cp-trk-inprogress-fg); border-color: var(--cp-trk-inprogress-bd); }
 .cp-chip[data-group="done"]       { background: var(--cp-trk-done-bg);       color: var(--cp-trk-done-fg);       border-color: var(--cp-trk-done-bd); }
 .cp-chip[data-group="notneeded"]  { background: var(--cp-trk-notneeded-hatch); color: var(--cp-trk-notneeded-fg); border-color: var(--cp-trk-notneeded-bd); border-style: dashed; }
-html[data-theme="dark"] button.cp-chip, html[data-theme="dark"] .cp-chip { background: #2d3748; color: #cbd5e0; border-color: #4a5568; }
-html[data-theme="dark"] button.cp-chip:focus-visible,
-html[data-theme="dark"] button.cp-chip[aria-expanded="true"] { box-shadow: 0 0 0 2px #4299e1; }
-/* The dark base rule above is (0,2,2); restate the group fills at (0,3,1)+ so they win.
-   The tokens already carry the dark values. */
-html[data-theme="dark"] .cp-chip[data-group="pending"]    { background: var(--cp-trk-pending-bg);    color: var(--cp-trk-pending-fg);    border-color: var(--cp-trk-pending-bd); }
-html[data-theme="dark"] .cp-chip[data-group="print"]      { background: var(--cp-trk-print-bg);      color: var(--cp-trk-print-fg);      border-color: var(--cp-trk-print-bd); }
-html[data-theme="dark"] .cp-chip[data-group="assigned"]   { background: var(--cp-trk-assigned-bg);   color: var(--cp-trk-assigned-fg);   border-color: var(--cp-trk-assigned-bd); }
-html[data-theme="dark"] .cp-chip[data-group="inprogress"] { background: var(--cp-trk-inprogress-bg); color: var(--cp-trk-inprogress-fg); border-color: var(--cp-trk-inprogress-bd); }
-html[data-theme="dark"] .cp-chip[data-group="done"]       { background: var(--cp-trk-done-bg);       color: var(--cp-trk-done-fg);       border-color: var(--cp-trk-done-bd); }
-html[data-theme="dark"] .cp-chip[data-group="notneeded"]  { background: var(--cp-trk-notneeded-hatch); color: var(--cp-trk-notneeded-fg); border-color: var(--cp-trk-notneeded-bd); }
 /* A Scrollery Print line has no scroll maker; its expand panel hides the field. */
 .cp-scroll-maker-field[hidden] { display: none; }
 /* About-panel legend swatches: the same chip, inert. */
@@ -958,19 +881,19 @@ html[data-theme="dark"] .cp-chip[data-group="notneeded"]  { background: var(--cp
    cannot clip it. */
 .cp-track-menu {
     position: fixed; z-index: 1100; width: 214px; box-sizing: border-box;
-    background: #fff; border: 1px solid #e2e8f0; border-radius: 6px;
-    box-shadow: 0 6px 18px rgba(0,0,0,.14); padding: 4px;
-    font-size: 12px; color: #2d3748; text-align: left;
+    background: var(--ork-card-bg); border: 1px solid var(--ork-divider); border-radius: var(--ork-radius-md);
+    box-shadow: var(--ork-shadow-dropdown); padding: 4px;
+    font-size: var(--ork-font-size-sm); color: var(--ork-text); text-align: left;
 }
 .cp-track-menu[hidden] { display: none; }
-.cp-track-menu-head { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; color: #a0aec0; padding: 4px 8px 2px; }
-.cp-track-opt { display: flex; align-items: flex-start; gap: 8px; padding: 6px 8px; border-radius: 4px; cursor: pointer; outline: none; }
-.cp-track-opt:hover, .cp-track-opt:focus { background: #edf2f7; }
-.cp-track-opt:focus-visible { box-shadow: inset 0 0 0 2px #90cdf4; }
+.cp-track-menu-head { font-size: var(--ork-font-size-2xs); font-weight: 700; text-transform: uppercase; letter-spacing: .07em; color: var(--ork-text-muted); padding: 4px 8px 2px; }
+.cp-track-opt { display: flex; align-items: flex-start; gap: 8px; padding: 6px 8px; border-radius: var(--ork-radius-sm); cursor: pointer; outline: none; }
+.cp-track-opt:hover, .cp-track-opt:focus { background: var(--ork-surface-hover); }
+.cp-track-opt:focus-visible { box-shadow: inset 0 0 0 2px var(--ork-input-focus); }
 .cp-track-opt-text { flex: 1 1 auto; min-width: 0; }
-.cp-track-opt-text small { display: block; color: #718096; font-size: 10.5px; margin-top: 1px; }
+.cp-track-opt-text small { display: block; color: var(--ork-text-muted); font-size: var(--ork-font-size-xs); margin-top: 1px; }
 .cp-track-opt-current .cp-track-opt-text { font-weight: 700; }
-.cp-track-opt-check { color: #2b6cb0; font-size: 11px; margin-top: 2px; visibility: hidden; }
+.cp-track-opt-check { color: var(--ork-link); font-size: var(--ork-font-size-xs); margin-top: 2px; visibility: hidden; }
 .cp-track-opt-current .cp-track-opt-check { visibility: visible; }
 .cp-track-opt[aria-disabled="true"] { opacity: .45; cursor: not-allowed; }
 .cp-track-opt[aria-disabled="true"]:hover { background: none; }
@@ -981,49 +904,41 @@ html[data-theme="dark"] .cp-chip[data-group="notneeded"]  { background: var(--cp
 .cp-track-dot[data-group="done"]       { background: var(--cp-trk-done-mark); }
 /* Not Needed: a hatched ring, so it never reads as the solid slate Pending dot. */
 .cp-track-dot[data-group="notneeded"]  { background: var(--cp-trk-notneeded-hatch); border: 1px solid var(--cp-trk-notneeded-bd); }
-html[data-theme="dark"] .cp-track-menu { background: #1f2733; border-color: #2d3748; color: #e2e8f0; box-shadow: 0 6px 18px rgba(0,0,0,.5); }
-html[data-theme="dark"] .cp-track-menu-head { color: #718096; }
-html[data-theme="dark"] .cp-track-opt:hover, html[data-theme="dark"] .cp-track-opt:focus { background: #2d3748; }
-html[data-theme="dark"] .cp-track-opt[aria-disabled="true"]:hover { background: none; }
-html[data-theme="dark"] .cp-track-opt-text small { color: #a0aec0; }
-html[data-theme="dark"] .cp-track-opt-check { color: #90cdf4; }
 /* Dark dots: the --cp-trk-*-mark tokens carry the dark steps. */
 
 /* Print Scrollery scrolls (N): sized to sit in the toolbar beside the density control. */
 .cp-list-toolbar .cp-scrollery-btn {
     display: inline-flex; align-items: center; gap: 5px;
-    padding: 4px 10px; font-size: 11px; font-weight: 600; line-height: 1.2;
+    padding: 4px 10px; font-size: var(--ork-font-size-xs); font-weight: 600; line-height: 1.2;
 }
 .cp-list-toolbar .cp-scrollery-btn:disabled { opacity: .5; cursor: not-allowed; }
-.cp-list-toolbar .cp-scrollery-btn:disabled:hover { background: #fff; }
-html[data-theme="dark"] .cp-list-toolbar .cp-scrollery-btn:disabled:hover { background: #1f2733; }
+.cp-list-toolbar .cp-scrollery-btn:disabled:hover { background: var(--ork-card-bg); }
+html[data-theme="dark"] .cp-list-toolbar .cp-scrollery-btn:disabled:hover { background: var(--ork-surface-hover); }
 
 /* The post-print bar: "N Scrollery scrolls opened…" / "K of N printed." · Complete those K? · Not yet */
-.cp-print-bar { background: #ebf8ff; border: 1px solid #90cdf4; color: #2c5282; border-radius: 8px; padding: 10px 14px; margin-bottom: 10px; font-size: 13px; }
+.cp-print-bar { background: var(--ork-alert-info-bg); border: 1px solid var(--ork-alert-info-border); color: var(--ork-blue-primary); border-radius: var(--ork-radius-lg); padding: 10px 14px; margin-bottom: 10px; font-size: var(--ork-font-size-base); }
 .cp-print-bar[hidden] { display: none; }
 .cp-print-bar-main { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.cp-print-bar-icon { font-size: 16px; color: #2b6cb0; flex-shrink: 0; }
+.cp-print-bar-icon { font-size: var(--ork-font-size-xl); color: var(--ork-link); flex-shrink: 0; }
 .cp-print-bar-text-wrap { flex: 1 1 200px; min-width: 0; line-height: 1.4; }
 .cp-print-bar-text { font-weight: 600; }
-.cp-print-bar-progress { display: block; font-size: 12px; font-weight: 500; margin-top: 2px; }
+.cp-print-bar-progress { display: block; font-size: var(--ork-font-size-sm); font-weight: 500; margin-top: 2px; }
 .cp-print-bar-progress:empty { display: none; }
 .cp-print-bar-text a { color: inherit; text-decoration: underline; font-weight: 700; margin-left: 4px; }
 .cp-print-bar-actions { display: inline-flex; gap: 8px; flex-wrap: wrap; }
 .cp-print-bar-actions[hidden], .cp-print-bar-close[hidden] { display: none; }
-.cp-print-bar-close { background: none; border: none; color: #4a5568; cursor: pointer; font-size: 18px; line-height: 1; padding: 2px 6px; flex-shrink: 0; }
-.cp-print-bar-close:hover { color: #2b6cb0; }
-.cp-print-bar-skipped, .cp-print-bar-note { margin-top: 8px; padding-top: 8px; border-top: 1px solid #bee3f8; color: #2d3748; font-size: 12px; line-height: 1.45; }
+.cp-print-bar-close { background: none; border: none; color: var(--ork-text-secondary); cursor: pointer; font-size: var(--ork-font-size-2xl); line-height: 1; padding: 2px 6px; flex-shrink: 0; }
+.cp-print-bar-close:hover { color: var(--ork-link); }
+.cp-print-bar-skipped, .cp-print-bar-note { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--ork-line-info); color: var(--ork-text); font-size: var(--ork-font-size-sm); line-height: 1.45; }
 .cp-print-bar-skipped[hidden], .cp-print-bar-note[hidden] { display: none; }
 .cp-print-bar-skipped ul { margin: 4px 0 0; padding-left: 18px; }
 .cp-print-bar-skipped li { margin: 1px 0; }
 .cp-print-bar-note p { margin: 0; }
 .cp-print-bar-note p + p { margin-top: 3px; }
-html[data-theme="dark"] .cp-print-bar { background: rgba(99,179,237,.12); border-color: rgba(99,179,237,.4); color: #90cdf4; }
-html[data-theme="dark"] .cp-print-bar-icon { color: #90cdf4; }
-html[data-theme="dark"] .cp-print-bar-close { color: #a0aec0; }
-html[data-theme="dark"] .cp-print-bar-close:hover { color: #90cdf4; }
-html[data-theme="dark"] .cp-print-bar-skipped,
-html[data-theme="dark"] .cp-print-bar-note { color: #e2e8f0; border-top-color: rgba(99,179,237,.3); }
+html[data-theme="dark"] .cp-print-bar { color: var(--ork-alert-info-text); }
+html[data-theme="dark"] .cp-print-bar-icon { color: var(--ork-alert-info-text); }
+html[data-theme="dark"] .cp-print-bar-close { color: var(--ork-link-bright); }
+html[data-theme="dark"] .cp-print-bar-close:hover { color: var(--ork-alert-info-text); }
 
 /* Reorder arrows compact in spreadsheet */
 .cp-row-grid .cp-reorder-btns { gap: 0; }
@@ -1041,7 +956,7 @@ html[data-theme="dark"] .cp-print-bar-note { color: #e2e8f0; border-top-color: r
 .cp-cell-type .cp-type-custom,
 .cp-cell-type .cp-type-note {
     width: 100%; box-sizing: border-box;
-    text-align: center; padding: 1px 6px; font-size: 10px;
+    text-align: center; padding: 1px 6px; font-size: var(--ork-font-size-2xs);
     letter-spacing: .04em;
 }
 .cp-density-compact .cp-cell-type .cp-type-title,
@@ -1051,24 +966,24 @@ html[data-theme="dark"] .cp-print-bar-note { color: #e2e8f0; border-top-color: r
 .cp-density-compact .cp-cell-type .cp-type-masterhood,
 .cp-density-compact .cp-cell-type .cp-type-knighthood,
 .cp-density-compact .cp-cell-type .cp-type-custom,
-.cp-density-compact .cp-cell-type .cp-type-note { font-size: 9px; padding: 0 4px; border-radius: 3px; }
+.cp-density-compact .cp-cell-type .cp-type-note { font-size: var(--ork-font-size-3xs); padding: 0 4px; border-radius: var(--ork-radius-xs); }
 
 /* Status badge sizing by density */
-.cp-density-compact .cp-aw-badge { padding: 1px 6px; font-size: 10px; }
+.cp-density-compact .cp-aw-badge { padding: 1px 6px; font-size: var(--ork-font-size-2xs); }
 
 /* Cozy mode: allow recipient to wrap park abbrev underneath */
 .cp-density-cozy .cp-cell-recipient { flex-direction: column; align-items: flex-start; gap: 1px; }
-.cp-density-cozy .cp-cell-recipient .cp-award-park { font-size: 10px; margin-left: 0; }
+.cp-density-cozy .cp-cell-recipient .cp-award-park { font-size: var(--ork-font-size-2xs); margin-left: 0; }
 .cp-density-cozy .cp-cell-award { flex-direction: column; align-items: flex-start; gap: 1px; line-height: 1.3; }
 
 /* Compact mode: shrink padding aggressively */
-.cp-density-compact .cp-cell-recipient { font-size: 12px; }
-.cp-density-compact .cp-cell-recipient .cp-award-park { font-size: 10px; }
-.cp-density-compact .cp-cell-award      { font-size: 12px; }
+.cp-density-compact .cp-cell-recipient { font-size: var(--ork-font-size-sm); }
+.cp-density-compact .cp-cell-recipient .cp-award-park { font-size: var(--ork-font-size-2xs); }
+.cp-density-compact .cp-cell-award      { font-size: var(--ork-font-size-sm); }
 .cp-density-compact .cp-flag-local,
 .cp-density-compact .cp-flag-rec        { width: 16px; height: 16px; font-size: 8px; }
 .cp-density-comfortable .cp-flag-local,
-.cp-density-comfortable .cp-flag-rec    { width: 18px; height: 18px; font-size: 9px; }
+.cp-density-comfortable .cp-flag-rec    { width: 18px; height: 18px; font-size: var(--ork-font-size-3xs); }
 
 /* Granted / Skipped rows */
 .cp-award-row.cp-granted .cp-award-row-main,
@@ -1081,28 +996,27 @@ html[data-theme="dark"] .cp-print-bar-note { color: #e2e8f0; border-top-color: r
 .cp-award-row.cp-aw-type-title,
 .cp-award-row.cp-aw-type-ladder,
 .cp-award-row.cp-aw-type-award { border-left: none !important; }
-.cp-cell-order { position: relative; }
 .cp-award-row.cp-aw-type-title  .cp-cell-order::before,
 .cp-award-row.cp-aw-type-ladder .cp-cell-order::before,
 .cp-award-row.cp-aw-type-award  .cp-cell-order::before {
     content: ''; position: absolute; left: -12px; top: 0; bottom: 0; width: 3px;
 }
-.cp-award-row.cp-aw-type-title  .cp-cell-order::before { background: #d69e2e; }
-.cp-award-row.cp-aw-type-ladder .cp-cell-order::before { background: #9f7aea; }
-.cp-award-row.cp-aw-type-award  .cp-cell-order::before { background: #38a169; }
+.cp-award-row.cp-aw-type-title  .cp-cell-order::before { background: var(--ork-star); }
+.cp-award-row.cp-aw-type-ladder .cp-cell-order::before { background: var(--ork-mark-purple); }
+.cp-award-row.cp-aw-type-award  .cp-cell-order::before { background: var(--ork-success-bright); }
 
 /* Grant / Skip in published mode — sized to fit status column */
 .cp-list-published .cp-grant-actions .cp-btn-grant,
 .cp-list-published .cp-grant-actions .cp-btn-skip {
-    padding: 3px 8px; font-size: 11px; gap: 4px;
+    padding: 3px 8px; font-size: var(--ork-font-size-xs); gap: 4px;
 }
 .cp-density-compact .cp-list-published .cp-grant-actions .cp-btn-grant,
 .cp-density-compact .cp-list-published .cp-grant-actions .cp-btn-skip {
-    padding: 2px 6px; font-size: 10px;
+    padding: 2px 6px; font-size: var(--ork-font-size-2xs);
 }
 
 /* Expand area — match new alignment */
-.cp-award-row-expand { padding: 14px 18px 16px; border-top: 1px solid #edf2f7; background: #fafbfc; }
+.cp-award-row-expand { padding: 14px 18px 16px; border-top: 1px solid var(--ork-divider); background: var(--ork-bg-secondary); }
 .cp-density-compact .cp-award-row-expand { padding: 10px 14px 12px; }
 
 /* ----- Sidebar collapse ----- */
@@ -1111,19 +1025,15 @@ html[data-theme="dark"] .cp-print-bar-note { color: #e2e8f0; border-top-color: r
     display: flex; align-items: center; justify-content: space-between;
     margin-bottom: 8px; padding: 0 2px;
 }
-.cp-sidebar-rail-label {
-    font-size: 10px; font-weight: 700; color: #a0aec0;
-    text-transform: uppercase; letter-spacing: .08em;
-}
 .cp-sidebar-collapse-btn {
-    background: #fff; border: 1px solid #e2e8f0;
-    width: 26px; height: 26px; border-radius: 6px;
-    cursor: pointer; color: #718096;
+    background: var(--ork-card-bg); border: 1px solid var(--ork-divider);
+    width: 26px; height: 26px; border-radius: var(--ork-radius-md);
+    cursor: pointer; color: var(--ork-text-muted);
     display: flex; align-items: center; justify-content: center;
     transition: color .12s, border-color .12s, background .12s;
 }
-.cp-sidebar-collapse-btn:hover { color: #2d3748; border-color: #cbd5e0; background: #f7fafc; }
-.cp-sidebar-collapse-btn i { font-size: 11px; }
+.cp-sidebar-collapse-btn:hover { color: var(--ork-text); border-color: var(--ork-border-dark); background: var(--ork-bg-secondary); }
+.cp-sidebar-collapse-btn i { font-size: var(--ork-font-size-xs); }
 
 /* Collapsed state */
 .cp-body.cp-sidebar-collapsed .cp-sidebar { width: 30px; }
@@ -1138,271 +1048,172 @@ html[data-theme="dark"] .cp-print-bar-note { color: #e2e8f0; border-top-color: r
 .cp-body.cp-sidebar-collapsed .cp-sidebar-collapse-btn .cp-side-arrow-collapse { display: none; }
 .cp-body.cp-sidebar-collapsed .cp-sidebar-collapse-btn .cp-side-arrow-expand   { display: inline-block; }
 
+/* Phones: the tools sit above the awards list, as one "Tools" bar that opens
+   and closes. The button is stretched over the whole bar to make it easy to tap. */
+@media (max-width: 768px) {
+    .cp-sidebar,
+    .cp-body.cp-sidebar-collapsed .cp-sidebar { width: 100%; }
+    .cp-sidebar-rail,
+    .cp-body.cp-sidebar-collapsed .cp-sidebar-rail {
+        position: relative; justify-content: space-between; min-height: 44px; padding: 0 8px 0 14px;
+        background: var(--ork-card-bg); border: 1px solid var(--ork-divider); border-radius: var(--ork-radius-lg);
+    }
+    .cp-body.cp-sidebar-collapsed .cp-sidebar-rail { margin-bottom: 0; }
+    .cp-body.cp-sidebar-collapsed .cp-sidebar-rail-label { display: inline; }
+    .cp-sidebar-rail-label { font-size: var(--ork-font-size-sm); color: var(--ork-text-secondary); }
+    /* .cp-page: outranks the tooltip rule that makes every [data-tip] position: relative */
+    .cp-page .cp-sidebar-rail .cp-sidebar-collapse-btn { position: static; border: none; background: none; }
+    .cp-sidebar-collapse-btn::before { content: ""; position: absolute; inset: 0; }
+    .cp-sidebar-collapse-btn i { transform: rotate(90deg); }
+}
+
 /* ----- Error box + section-header reusable bits ----- */
-.cp-h2-icon   { color: #4a5568; margin-right: 6px; }
-.cp-count     { font-size: 13px; color: #718096; font-weight: 400; }
-.cp-btn-danger-inline { background: #fff5f5 !important; border: 1px solid #fc8181 !important; color: #c53030 !important; }
+.cp-h2-icon   { color: var(--ork-text-secondary); margin-right: 6px; }
+.cp-count     { font-size: var(--ork-font-size-base); color: var(--ork-text-muted); font-weight: 400; }
+.cp-btn-danger-inline { border: 1px solid var(--ork-alert-danger-border) !important; }
 /* Item 13: a guarded action on a resolved row is DISABLED, not merely dimmed with the
    row. Style the disabled state so it reads as unavailable rather than broken; its
    data-tip (swapped in cpSyncRowGuards) says why. */
 .cp-expand-actions button:disabled, .cp-send-local-btn:disabled { opacity: .45; cursor: not-allowed; }
 
 /* ----- About-card pills & legend (light mode defaults) ----- */
-.cp-about-body { font-size: 12px; line-height: 1.55; color: #4a5568; }
-.cp-about-section { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: #a0aec0; margin-bottom: 6px; }
+.cp-about-body { font-size: var(--ork-font-size-sm); line-height: 1.55; color: var(--ork-text-secondary); }
+.cp-about-section { font-size: var(--ork-font-size-xs); font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--ork-text-muted); margin-bottom: 6px; }
 .cp-about-flow { display: flex; align-items: center; gap: 5px; margin-bottom: 12px; flex-wrap: wrap; }
-.cp-about-arrow { color: #cbd5e0; font-size: 10px; }
+.cp-about-arrow { color: var(--ork-border-dark); font-size: var(--ork-font-size-2xs); }
 .cp-about-list { margin: 0 0 12px; padding-left: 14px; }
 .cp-about-list li { margin-bottom: 4px; }
 .cp-about-p { margin: 0 0 12px; }
 .cp-about-track-row { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 6px; }
 .cp-about-track-type { flex-shrink: 0; min-width: 52px; }
 .cp-about-chips { display: flex; flex-wrap: wrap; gap: 4px; }
-.cp-about-legend { background: #f7fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 8px 10px; font-size: 11px; color: #718096; margin-top: 4px; }
+.cp-about-legend { background: var(--ork-bg-secondary); border: 1px solid var(--ork-divider); border-radius: var(--ork-radius-md); padding: 8px 10px; font-size: var(--ork-font-size-xs); color: var(--ork-text-muted); margin-top: 4px; }
 
 /* Status pills used in About section (workflow chain + grant/skip examples) */
-.cp-pill { display: inline-block; padding: 2px 7px; border-radius: 4px; font-size: 11px; font-weight: 700; }
-.cp-pill-draft     { background: #edf2f7; color: #718096; }
-.cp-pill-published { background: #ebf8ff; color: #2b6cb0; }
-.cp-pill-complete  { background: #f0fff4; color: #276749; }
-.cp-pill-grant     { background: #f0fff4; color: #276749; border: 1px solid #9ae6b4; padding: 1px 6px; }
-.cp-pill-skip      { background: #edf2f7; color: #718096; border: 1px solid #cbd5e0; padding: 1px 6px; }
+.cp-pill { display: inline-block; padding: 2px 7px; border-radius: var(--ork-radius-sm); font-size: var(--ork-font-size-xs); font-weight: 700; }
+.cp-pill-draft     { background: var(--ork-badge-gray-bg); color: var(--ork-badge-gray-text); }
+.cp-pill-published { background: var(--ork-alert-info-bg); color: var(--ork-badge-blue-text); }
+.cp-pill-complete  { background: var(--ork-alert-success-bg); color: var(--ork-badge-green-text); }
+.cp-pill-grant     { background: var(--ork-alert-success-bg); color: var(--ork-badge-green-text); border: 1px solid var(--ork-alert-success-border); padding: 1px 6px; }
+.cp-pill-skip      { background: var(--ork-badge-gray-bg); color: var(--ork-badge-gray-text); border: 1px solid var(--ork-input-border); padding: 1px 6px; }
 
 /* ----- Dark-mode pre-emptive overrides ----- */
 /* New spreadsheet surfaces */
-html[data-theme="dark"] .cp-list-toolbar { background: #1f2733; border-color: #2d3748; color: #cbd5e0; }
-html[data-theme="dark"] .cp-list-toolbar-label,
-html[data-theme="dark"] .cp-sidebar-rail-label { color: #718096; }
-html[data-theme="dark"] .cp-density-seg { background: #161b22; border-color: #2d3748; }
-html[data-theme="dark"] .cp-density-seg button { color: #cbd5e0; }
-html[data-theme="dark"] .cp-density-seg button:hover { background: #1f2733; }
-html[data-theme="dark"] .cp-list-header { background: #1f2733; color: #a0aec0; border-color: #2d3748; }
-html[data-theme="dark"] .cp-award-list { background: #161b22; border-color: #2d3748; }
-html[data-theme="dark"] .cp-award-row { background: #161b22; border-color: #1f2733; }
-html[data-theme="dark"] .cp-award-row:nth-child(even) { background: #1a2030; }
-html[data-theme="dark"] .cp-award-row-main:hover { background: #1f2733; }
-html[data-theme="dark"] .cp-cell-recipient { color: #e2e8f0; }
-html[data-theme="dark"] .cp-cell-award     { color: #a0aec0; }
-html[data-theme="dark"] .cp-cell-num,
-html[data-theme="dark"] .cp-cell-chevron   { color: #4a5568; }
-html[data-theme="dark"] .cp-award-row-expand { background: #1a2030; border-color: #2d3748; }
-html[data-theme="dark"] .cp-sidebar-collapse-btn { background: #1f2733; border-color: #2d3748; color: #cbd5e0; }
-html[data-theme="dark"] .cp-sidebar-collapse-btn:hover { background: #2d3748; }
+html[data-theme="dark"] .cp-density-seg button:hover { background: var(--ork-surface-hover); }
+html[data-theme="dark"] .cp-cell-chevron   { color: var(--ork-text-muted); }
+html[data-theme="dark"] .cp-sidebar-collapse-btn:hover { background: var(--ork-surface-hover); }
 /* Collapsed rail: the state rule re-sizes the button at higher specificity, so restate
    the dark palette at that specificity or the chevron reads as a light-grey box. */
-html[data-theme="dark"] .cp-body.cp-sidebar-collapsed .cp-sidebar-collapse-btn { background: #1f2733; border-color: #2d3748; color: #cbd5e0; }
+html[data-theme="dark"] .cp-body.cp-sidebar-collapsed .cp-sidebar-collapse-btn { color: var(--ork-text-secondary); }
 
 /* Status bar + section heading */
-html[data-theme="dark"] .cp-status-bar { background: #1f2733; border-color: #2d3748; color: #cbd5e0; }
-html[data-theme="dark"] .cp-status-sep { color: #4a5568; }
-html[data-theme="dark"] .cp-stat-sep::before { color: #cbd5e0; }
-html[data-theme="dark"] .cp-stat-none { color: #a0aec0; }
-html[data-theme="dark"] #cp-award-count { color: #718096 !important; }
+html[data-theme="dark"] .cp-status-sep { color: var(--ork-text-muted); }
+html[data-theme="dark"] #cp-award-count { color: var(--ork-text-muted) !important; }
 
 /* Sidebar cards */
-html[data-theme="dark"] .cp-sidebar-card { background: #161b22; border-color: #2d3748; box-shadow: none; }
-html[data-theme="dark"] .cp-sidebar-card-header { background: #1f2733; border-color: #2d3748; color: #a0aec0; }
+html[data-theme="dark"] .cp-sidebar-card { box-shadow: none; }
 html[data-theme="dark"] .cp-sb-sort-btn,
 html[data-theme="dark"] .cp-sb-sort-btn:hover,
-html[data-theme="dark"] .cp-sidebar-card hr { border-top-color: #2d3748 !important; }
+html[data-theme="dark"] .cp-sidebar-card hr { border-top-color: var(--ork-divider) !important; }
 
 /* About card content */
-html[data-theme="dark"] .cp-about-body { color: #cbd5e0; }
-html[data-theme="dark"] .cp-about-section { color: #718096; }
-html[data-theme="dark"] .cp-about-arrow { color: #4a5568; }
-html[data-theme="dark"] .cp-about-legend { background: #1f2733; border-color: #2d3748; color: #a0aec0; }
-
-/* Workflow / pill chips — soften the light pastel backgrounds */
-html[data-theme="dark"] .cp-pill-draft     { background: rgba(160,174,192,.15);  color: #cbd5e0; }
-html[data-theme="dark"] .cp-pill-published { background: rgba(99,179,237,.18);   color: #90cdf4; }
-html[data-theme="dark"] .cp-pill-complete  { background: rgba(72,187,120,.18);   color: #9ae6b4; }
-html[data-theme="dark"] .cp-pill-grant     { background: rgba(72,187,120,.18);   color: #9ae6b4; border-color: rgba(72,187,120,.4); }
-html[data-theme="dark"] .cp-pill-skip      { background: rgba(160,174,192,.15);  color: #cbd5e0; border-color: rgba(160,174,192,.3); }
+html[data-theme="dark"] .cp-about-arrow { color: var(--ork-text-muted); }
 
 /* Type chips in spreadsheet rows — same softening */
-html[data-theme="dark"] .cp-type-title  { background: rgba(214,158,46,.18);  color: #f6e05e; border-color: rgba(214,158,46,.4); }
-html[data-theme="dark"] .cp-type-ladder { background: rgba(159,122,234,.20); color: #d6bcfa; border-color: rgba(159,122,234,.4); }
-html[data-theme="dark"] .cp-type-award  { background: rgba(72,187,120,.18);  color: #9ae6b4; border-color: rgba(72,187,120,.4); }
-html[data-theme="dark"] .cp-type-paragon    { background: rgba(56,178,172,.18); color: #81e6d9; border-color: rgba(56,178,172,.4); }
-html[data-theme="dark"] .cp-type-masterhood { background: rgba(66,153,225,.18); color: #90cdf4; border-color: rgba(66,153,225,.4); }
-html[data-theme="dark"] .cp-type-knighthood { background: rgba(229,62,62,.18);  color: #feb2b2; border-color: rgba(229,62,62,.4); }
-html[data-theme="dark"] .cp-type-custom     { background: rgba(160,174,192,.16); color: #cbd5e0; border-color: rgba(160,174,192,.4); }
-html[data-theme="dark"] .cp-type-note       { background: transparent; color: #a0aec0; border-color: #4a5568; }
+html[data-theme="dark"] .cp-type-note       { background: transparent; }
 
 /* Status badge backgrounds use inline styles — apply darker, more readable variants by status class */
 html[data-theme="dark"] .cp-award-row[data-status-tone="given"]      .cp-aw-badge,
-html[data-theme="dark"] .cp-award-row.cp-granted .cp-aw-badge { background: rgba(72,187,120,.18) !important; color: #9ae6b4 !important; box-shadow: inset 0 0 0 1px rgba(72,187,120,.35); }
-html[data-theme="dark"] .cp-award-row.cp-skipped .cp-aw-badge { background: rgba(229,62,62,.16) !important; color: #fc8181 !important; box-shadow: inset 0 0 0 1px rgba(229,62,62,.35); }
+html[data-theme="dark"] .cp-award-row.cp-granted .cp-aw-badge { background: var(--ork-badge-green-bg) !important; color: var(--ork-badge-green-text) !important; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ork-success-bright) 25%, transparent); }
+html[data-theme="dark"] .cp-award-row.cp-skipped .cp-aw-badge { background: var(--ork-badge-red-bg) !important; color: var(--ork-badge-red-text) !important; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ork-red-danger) 25%, transparent); }
 
 /* Flag badges (PtL, From-Rec) */
-html[data-theme="dark"] .cp-flag-local { background: rgba(214,158,46,.20); color: #f6e05e; border-color: rgba(214,158,46,.4); }
-html[data-theme="dark"] .cp-flag-rec   { background: rgba(99,179,237,.18); color: #90cdf4; border-color: rgba(99,179,237,.4); }
+html[data-theme="dark"] .cp-flag-local { border-color: var(--ork-alert-warning-border); }
 
 /* Reorder arrows */
-html[data-theme="dark"] .cp-reorder-btn { background: #1f2733; border-color: #2d3748; color: #718096; }
-html[data-theme="dark"] .cp-reorder-btn:hover { background: #2d3748; color: #cbd5e0; }
-
-/* Note popup is already dark, but ensure consistency on the trigger button */
-html[data-theme="dark"] .cp-note-btn { color: #718096; }
-html[data-theme="dark"] .cp-note-btn:hover { color: #cbd5e0; }
-
-/* Award park abbreviation */
-html[data-theme="dark"] .cp-award-park { color: #718096; }
+html[data-theme="dark"] .cp-reorder-btn { background: var(--ork-bg-secondary); }
+html[data-theme="dark"] .cp-reorder-btn:hover { background: var(--ork-surface-hover); }
 
 /* Buttons */
-html[data-theme="dark"] .cp-btn-skip   { background: #1f2733; border-color: #2d3748; color: #cbd5e0; }
-html[data-theme="dark"] .cp-btn-skip:hover { background: #2d3748; color: #e2e8f0; }
-html[data-theme="dark"] .cp-btn-grant  { background: #276749; color: #fff; }
-html[data-theme="dark"] .cp-btn-grant:hover { background: #22543d; }
-
-/* Empty state */
-html[data-theme="dark"] .cp-award-empty { color: #4a5568; }
-
+html[data-theme="dark"] .cp-btn-skip:hover { color: var(--ork-text-strong); }
 /* .cp-rank-pill-selected dark rule lives in the shared court-planner.css. */
 
 /* Recommendation modal */
-html[data-theme="dark"] .cp-rm-search { background: #1f2733; border-color: #2d3748; color: #e2e8f0; }
-html[data-theme="dark"] .cp-rm-search::placeholder { color: #4a5568; }
-html[data-theme="dark"] .cp-rm-search-wrap i { color: #4a5568; }
-html[data-theme="dark"] .cp-rm-meta { color: #a0aec0; }
-html[data-theme="dark"] .cp-rm-meta strong { color: #90cdf4; }
-html[data-theme="dark"] .cp-rm-list { background: #161b22; border-color: #2d3748; }
-html[data-theme="dark"] .cp-rm-row { border-bottom-color: #1f2733; }
-html[data-theme="dark"] .cp-rm-row:hover:not(.already) { background: #1f2733; }
-html[data-theme="dark"] .cp-rm-row.selected { background: rgba(66,153,225,.15); }
-html[data-theme="dark"] .cp-rm-row.selected::before { background: #4299e1; }
-html[data-theme="dark"] .cp-rm-row.already { background: #161b22; opacity: .55; }
-html[data-theme="dark"] .cp-rm-persona { color: #e2e8f0; }
-html[data-theme="dark"] .cp-rm-park    { color: #718096; }
-html[data-theme="dark"] .cp-rm-award   { color: #cbd5e0; }
-html[data-theme="dark"] .cp-rm-reason  { color: #a0aec0; }
-html[data-theme="dark"] .cp-rm-date    { color: #718096; }
-html[data-theme="dark"] .cp-rm-sep     { color: #4a5568; }
-html[data-theme="dark"] .cp-rm-rank    { background: #2d3748; color: #cbd5e0; }
-html[data-theme="dark"] .cp-rm-in-plan { background: rgba(214,158,46,.18); color: #f6e05e; border-color: rgba(214,158,46,.4); }
-html[data-theme="dark"] .cp-rm-empty   { color: #4a5568; }
-html[data-theme="dark"] .cp-rm-sort-label { color: #a0aec0; }
-html[data-theme="dark"] .cp-rm-sort-btn { background: #1f2733; border-color: #2d3748; color: #cbd5e0; }
-html[data-theme="dark"] .cp-rm-sort-btn:hover { background: #2d3748; }
-html[data-theme="dark"] .cp-rm-sort-btn.active { background: #2b6cb0; border-color: #2b6cb0; color: #fff; }
-html[data-theme="dark"] .cp-rm-view-btn { background: #1f2733; border-color: #2d3748; color: #cbd5e0; }
-html[data-theme="dark"] .cp-rm-view-btn:hover { background: #2d3748; }
-html[data-theme="dark"] .cp-rm-view-btn.active { background: #2b6cb0; border-color: #2b6cb0; color: #fff; }
-html[data-theme="dark"] .cp-rkf-btn.is-active { background: #63b3ed; border-color: #63b3ed; color: #10161d; }
-html[data-theme="dark"] .cp-age-green   { background: rgba(72,187,120,.18); color: #9ae6b4; }
-html[data-theme="dark"] .cp-age-yellow  { background: rgba(214,158,46,.18); color: #f6e05e; }
-html[data-theme="dark"] .cp-age-orange  { background: rgba(237,137,54,.18); color: #fbd38d; }
-html[data-theme="dark"] .cp-age-red     { background: rgba(229,62,62,.16);  color: #fc8181; }
-html[data-theme="dark"] .cp-rm-seconds  { color: #9ae6b4; }
-html[data-theme="dark"] .cp-rm-onother  { background: rgba(159,122,234,.16); border-color: rgba(159,122,234,.4); color: #d6bcfa; }
-html[data-theme="dark"] .cp-rm-qualified { background: rgba(72,187,120,.16); border-color: rgba(72,187,120,.4); color: #9ae6b4; }
-html[data-theme="dark"] .cp-rm-snooze-chip { background: rgba(160,174,192,.12); border-color: rgba(160,174,192,.3); color: #cbd5e0; }
+html[data-theme="dark"] .cp-rm-search { background: var(--ork-input-bg); }
+html[data-theme="dark"] .cp-rm-search::placeholder { color: var(--ork-text-muted); }
+html[data-theme="dark"] .cp-rm-list { background: var(--ork-card-bg); }
+html[data-theme="dark"] .cp-rm-row.selected { background: var(--ork-wash-blue); }
+html[data-theme="dark"] .cp-rm-row.selected::before { background: var(--ork-link); }
+html[data-theme="dark"] .cp-rm-row.already { opacity: .55; }
+html[data-theme="dark"] .cp-rm-sep     { color: var(--ork-text-muted); }
+html[data-theme="dark"] .cp-rm-snooze-chip { background: var(--ork-glass); }
 
 /* Expand area inner controls */
-html[data-theme="dark"] .cp-expand-label { color: #a0aec0; }
-html[data-theme="dark"] .cp-expand-val   { color: #e2e8f0; }
-html[data-theme="dark"] .cp-notes-area   { background: #1f2733; border-color: #2d3748; color: #e2e8f0; }
-html[data-theme="dark"] .cp-notes-area::placeholder { color: #4a5568; }
-html[data-theme="dark"] #theme_container .cp-pubcomment-wrap .cp-notes-area { border-color: rgba(72, 187, 120, .6); }
-html[data-theme="dark"] #theme_container .cp-notes-area.cp-notes-internal { border-color: rgba(236, 201, 75, .55); }
-html[data-theme="dark"] .cp-rec-hint { color: #a0aec0; }
-html[data-theme="dark"] .cp-rec-hint-btn { color: #63b3ed; }
-html[data-theme="dark"] .cp-pc-cleared { background: rgba(214,158,46,.12); border-color: rgba(214,158,46,.4); color: #f6e05e; }
-html[data-theme="dark"] .cp-pc-monarchy { background: rgba(196,181,253,.10); border-color: rgba(196,181,253,.4); color: #d6bcfa; }
-html[data-theme="dark"] .cp-pc-monarchy i { color: #c4b5fd; }
-html[data-theme="dark"] .cp-pc-monarchy-reason { color: #cbd5e0; }
-html[data-theme="dark"] .cp-pc-cleared i { color: #f6e05e; }
-html[data-theme="dark"] .cp-artisan-row { color: #cbd5e0; }
-html[data-theme="dark"] .cp-maker-ac    { background: #1f2733 !important; border-color: #2d3748 !important; color: #e2e8f0 !important; }
-html[data-theme="dark"] .cp-maker-ac::placeholder { color: #4a5568; }
-
+html[data-theme="dark"] .cp-notes-area   { background: var(--ork-bg-secondary); }
+html[data-theme="dark"] .cp-notes-area::placeholder { color: var(--ork-text-muted); }
+html[data-theme="dark"] .cp-artisan-row { color: var(--ork-text-secondary); }
+html[data-theme="dark"] .cp-maker-ac    { background: var(--ork-input-bg) !important; border-color: var(--ork-input-border) !important; color: var(--ork-text-strong) !important; }
+html[data-theme="dark"] .cp-maker-ac::placeholder { color: var(--ork-text-muted); }
 
 /* Error inline */
-html[data-theme="dark"] .cp-h2-icon { color: #a0aec0; }
-html[data-theme="dark"] .cp-count   { color: #718096; }
-html[data-theme="dark"] .cp-btn-danger-inline { background: rgba(229,62,62,.12) !important; border-color: rgba(229,62,62,.4) !important; color: #fc8181 !important; }
-
 /* ============================================================
    STAGE / FINALIZE — Court Planner v3 (spec §6)
    ============================================================ */
 
-
-
 /* Prev-court skipped banner (spec §6.5) */
-.cp-prev-banner { display: none; align-items: center; gap: 12px; background: #ebf8ff; border: 1px solid #90cdf4; color: #2c5282; border-radius: 8px; padding: 11px 16px; margin-bottom: 14px; font-size: 13px; }
+.cp-prev-banner { display: none; align-items: center; gap: 12px; background: var(--ork-alert-info-bg); border: 1px solid var(--ork-alert-info-border); color: var(--ork-blue-primary); border-radius: var(--ork-radius-lg); padding: 11px 16px; margin-bottom: 14px; font-size: var(--ork-font-size-base); }
 .cp-prev-banner.show { display: flex; }
-.cp-prev-banner i.cp-pb-icon { font-size: 18px; color: #2b6cb0; flex-shrink: 0; }
+.cp-prev-banner i.cp-pb-icon { font-size: var(--ork-font-size-2xl); color: var(--ork-link); flex-shrink: 0; }
 .cp-prev-banner .cp-pb-text { flex: 1; min-width: 0; line-height: 1.45; }
-.cp-prev-banner .cp-pb-btn { background: #2c5282; color: #fff; border: none; padding: 7px 14px; border-radius: 6px; font-size: 13px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
-.cp-prev-banner .cp-pb-btn:hover { background: #2a4a7f; }
-.cp-prev-banner .cp-pb-dismiss { background: none; border: none; color: #90cdf4; cursor: pointer; font-size: 16px; padding: 2px 4px; flex-shrink: 0; }
-.cp-prev-banner .cp-pb-dismiss:hover { color: #2b6cb0; }
-html[data-theme="dark"] .cp-prev-banner { background: rgba(99,179,237,.12); border-color: rgba(99,179,237,.4); color: #90cdf4; }
-html[data-theme="dark"] .cp-prev-banner i.cp-pb-icon { color: #90cdf4; }
-html[data-theme="dark"] .cp-prev-banner .cp-pb-dismiss { color: #4a5568; }
-html[data-theme="dark"] .cp-prev-banner .cp-pb-dismiss:hover { color: #90cdf4; }
+.cp-prev-banner .cp-pb-btn { border: none; padding: 7px 14px; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-base); font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.cp-prev-banner .cp-pb-dismiss { background: none; border: none; color: var(--ork-alert-info-border); cursor: pointer; font-size: var(--ork-font-size-xl); padding: 2px 4px; flex-shrink: 0; }
+.cp-prev-banner .cp-pb-dismiss:hover { color: var(--ork-link); }
+html[data-theme="dark"] .cp-prev-banner { color: var(--ork-alert-info-text); }
+html[data-theme="dark"] .cp-prev-banner i.cp-pb-icon { color: var(--ork-alert-info-text); }
+html[data-theme="dark"] .cp-prev-banner .cp-pb-dismiss { color: var(--ork-link-bright); }
+html[data-theme="dark"] .cp-prev-banner .cp-pb-dismiss:hover { color: var(--ork-alert-info-text); }
 
 /* Undo control on staged rows (spec §6.3) */
-.cp-btn-undo { background: #fffbeb; color: #b7791f; border: 1px solid #f6e05e; padding: 3px 10px; border-radius: 5px; font-size: 11px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; transition: background .1s; }
-.cp-btn-undo:hover { background: #fef5d7; }
-html[data-theme="dark"] .cp-btn-undo { background: rgba(214,158,46,.14); border-color: rgba(214,158,46,.4); color: #f6e05e; }
-html[data-theme="dark"] .cp-btn-undo:hover { background: rgba(214,158,46,.24); }
+.cp-btn-undo { background: var(--ork-alert-warning-bg); color: var(--ork-badge-gold-text); border: 1px solid var(--ork-alert-warning-border); padding: 3px 10px; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-xs); font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; transition: background .1s; }
+.cp-btn-undo:hover { background: var(--ork-badge-gold-bg); }
 
 /* Staged rows keep full opacity (active), but tint the badge in dark mode */
-html[data-theme="dark"] .cp-award-row.cp-staged .cp-aw-badge { background: rgba(214,158,46,.18) !important; color: #f6e05e !important; box-shadow: inset 0 0 0 1px rgba(214,158,46,.35); }
+html[data-theme="dark"] .cp-award-row.cp-staged .cp-aw-badge { background: var(--ork-badge-gold-bg) !important; color: var(--ork-badge-gold-text) !important; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ork-star) 25%, transparent); }
 
-/* Bulk "Record grants" button (plan mode) */
-.cp-btn-record { background: #b7791f; color: #fff; border: none; padding: 8px 14px; border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
-.cp-btn-record:hover { background: #975a16; }
 
 /* Drag handle for reorder (spec §6.2) */
-.cp-award-drag { color: #cbd5e0; cursor: grab; font-size: 12px; display: flex; align-items: center; justify-content: center; touch-action: none; user-select: none; padding: 2px; }
-.cp-award-drag:hover { color: #718096; }
+.cp-award-drag { color: var(--ork-border-dark); cursor: grab; font-size: var(--ork-font-size-sm); display: flex; align-items: center; justify-content: center; touch-action: none; user-select: none; padding: 2px; }
+.cp-award-drag:hover { color: var(--ork-text-muted); }
 .cp-award-drag:active { cursor: grabbing; }
 .cp-list-published .cp-award-drag { display: none; }
-.cp-cell-order { flex-direction: column; gap: 2px; }
-.cp-award-row.cp-cp-dragging { opacity: .5; background: #ebf8ff !important; }
-.cp-award-drop-line { height: 0; border-top: 2px solid #2c5282; margin: -1px 0; }
-html[data-theme="dark"] .cp-award-drag { color: #4a5568; }
-html[data-theme="dark"] .cp-award-drag:hover { color: #a0aec0; }
-html[data-theme="dark"] .cp-award-row.cp-cp-dragging { background: #1f2733 !important; }
-html[data-theme="dark"] .cp-award-drop-line { border-top-color: #63b3ed; }
+.cp-award-row.cp-cp-dragging { opacity: .5; background: var(--ork-alert-info-bg) !important; }
+html[data-theme="dark"] .cp-award-drag { color: var(--ork-text-muted); }
+html[data-theme="dark"] .cp-award-drag:hover { color: var(--ork-text-muted); }
+html[data-theme="dark"] .cp-award-row.cp-cp-dragging { background: var(--ork-surface-hover) !important; }
 
 /* Grant modal — giver pills + fields */
-.cp-grant-ro { background: #f7fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 9px 12px; font-size: 14px; color: #2d3748; }
-.cp-grant-ro .cp-grant-ro-award { color: #4a5568; font-size: 13px; margin-top: 2px; }
+.cp-grant-ro { background: var(--ork-bg-secondary); border: 1px solid var(--ork-divider); border-radius: var(--ork-radius-md); padding: 9px 12px; font-size: var(--ork-font-size-md); color: var(--ork-text); }
+.cp-grant-ro .cp-grant-ro-award { color: var(--ork-text-secondary); font-size: var(--ork-font-size-base); margin-top: 2px; }
 /* .cp-giver-pills/.cp-giver-pill (light+dark) live in the shared court-planner.css —
    Task 8 moved them there so Court_record.tpl's giver popover reuses the same rule. */
-html[data-theme="dark"] .cp-grant-ro { background: #1f2733; border-color: #2d3748; color: #e2e8f0; }
-html[data-theme="dark"] .cp-grant-ro .cp-grant-ro-award { color: #a0aec0; }
-
-
-
 
 /* ============================================================
    PHASE 3b — presentation: mobile, tap targets, a11y, un-skip
    ============================================================ */
 
 /* QW#7: inline Un-skip on cancelled/skipped rows (mirrors the staged Undo) */
-.cp-btn-unskip { background: #edf2f7; color: #4a5568; border: 1px solid #cbd5e0; padding: 3px 8px; border-radius: 5px; font-size: 11px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; transition: background .1s; }
-.cp-btn-unskip:hover { background: #e2e8f0; color: #2d3748; }
-html[data-theme="dark"] .cp-btn-unskip { background: #1f2733; border-color: #2d3748; color: #cbd5e0; }
-html[data-theme="dark"] .cp-btn-unskip:hover { background: #2d3748; color: #e2e8f0; }
-
+.cp-btn-unskip { background: var(--ork-bg-secondary); color: var(--ork-text-secondary); border: 1px solid var(--ork-border-dark); padding: 3px 8px; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-xs); font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; transition: background .1s; }
+.cp-btn-unskip:hover { background: var(--ork-btn-secondary-hover-bg); color: var(--ork-text); }
 
 /* Published-mode "+ Add award" toolbar (QW#6) — compact/inline */
 #cp-published-add-tools { align-items: center; }
-#cp-published-add-tools .cp-btn-sm { padding: 4px 10px; font-size: 12px; }
+#cp-published-add-tools .cp-btn-sm { padding: 4px 10px; font-size: var(--ork-font-size-sm); }
 
 /* Presence + honest sync chip (S5) */
-.cp-sb-presence { color: #4a5568; font-weight: 600; }
-.cp-sb-sync { color: #718096; font-weight: 600; }
-.cp-sb-sync[data-state="synced"]       { color: #276749; }
-.cp-sb-sync[data-state="reconnecting"] { color: #c05621; }
-html[data-theme="dark"] .cp-sb-presence { color: #cbd5e0; }
-html[data-theme="dark"] .cp-sb-sync { color: #a0aec0; }
-html[data-theme="dark"] .cp-sb-sync[data-state="synced"]       { color: #9ae6b4; }
-html[data-theme="dark"] .cp-sb-sync[data-state="reconnecting"] { color: #fbd38d; }
+.cp-sb-presence { color: var(--ork-text-secondary); font-weight: 600; }
+.cp-sb-sync { color: var(--ork-text-muted); font-weight: 600; }
+.cp-sb-sync[data-state="synced"]       { color: var(--ork-badge-green-text); }
+.cp-sb-sync[data-state="reconnecting"] { color: var(--ork-badge-orange-text); }
 
 /* QW#8 contrast — retire #a0aec0-on-white for load-bearing small text (row #, rank,
    dates) → ≥ #6b7280; darken muted park/body text → ≥ #5a6472. Dark equivalents kept legible. */
@@ -1416,31 +1227,18 @@ html[data-theme="dark"] .cp-sb-sync[data-state="reconnecting"] { color: #fbd38d;
 .cp-cell-num,
 .cp-cell-award .cp-award-rank:not(.ladder-rank),
 .cp-award-rank:not(.ladder-rank),
-.cp-rm-date,
-.cp-script-num { color: #6b7280; }
+.cp-rm-date { color: var(--ork-text-muted); }
 .cp-award-park,
 .cp-cell-recipient .cp-award-park,
 .cp-rm-park,
-.cp-script-park { color: #5a6472; }
-html[data-theme="dark"] .cp-cell-num,
-html[data-theme="dark"] .cp-cell-award .cp-award-rank:not(.ladder-rank),
-html[data-theme="dark"] .cp-award-rank:not(.ladder-rank),
-html[data-theme="dark"] .cp-rm-date,
-html[data-theme="dark"] .cp-script-num,
-html[data-theme="dark"] .cp-award-park,
-html[data-theme="dark"] .cp-cell-recipient .cp-award-park,
-html[data-theme="dark"] .cp-rm-park,
-html[data-theme="dark"] .cp-script-park { color: #97a3b4; }
-
-
-
+.cp-script-park { color: var(--ork-text-muted); }
 
 /* ---- Court notes: non-award line items on the running order ----
    A note shares the list with the award rows but none of their columns, so it gets
    its own narrow grid: the same order + # tracks as .cp-row-grid (so the arrows and
    the note mark line up with the award rows above and below), then the text, then
    its two actions. */
-.cp-cn-row { border-bottom: 1px solid #edf2f7; background: #f7fafc; }
+.cp-cn-row { border-bottom: 1px solid var(--ork-divider); background: var(--ork-bg-secondary); }
 .cp-cn-row:last-child { border-bottom: none; }
 .cp-cn-main {
     /* The award rows' tracks (.cp-row-grid), so the Note badge sits in the Type column:
@@ -1450,57 +1248,44 @@ html[data-theme="dark"] .cp-script-park { color: #97a3b4; }
     padding: var(--cp-row-py, 6px) var(--cp-row-px, 12px);
     font-size: var(--cp-row-font, 13px);
 }
-.cp-cn-row .cp-cell-order::before { content: ''; position: absolute; left: -12px; top: 0; bottom: 0; width: 3px; background: #a0aec0; }
+.cp-cn-row .cp-cell-order::before { content: ''; position: absolute; left: -12px; top: 0; bottom: 0; width: 3px; background: var(--ork-border-strong); }
 .cp-cn-main .cp-reorder-btns { gap: 0; }
 .cp-cn-main .cp-reorder-btn { width: 18px; height: 13px; font-size: 8px; }
-.cp-cn-row .cp-cn-mark { color: #a0aec0; font-size: 12px; text-align: right; padding-right: 2px; }
+.cp-cn-row .cp-cn-mark { color: var(--ork-text-muted); font-size: var(--ork-font-size-sm); text-align: right; padding-right: 2px; }
 .cp-cn-body { min-width: 0; padding: 2px 0; grid-column: 3 / 5; }
 .cp-cn-type { grid-column: 5; }
 .cp-cn-main .cp-cn-actions { grid-column: 6 / -1; justify-content: flex-end; }
 .cp-list-published .cp-cn-main { grid-template-columns: 28px 32px minmax(110px, 1.3fr) minmax(160px, 1.6fr) 78px 50px 132px 178px 22px; }
-.cp-cn-title { font-weight: 700; color: #2d3748; overflow-wrap: anywhere; }
-.cp-cn-people { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 4px; font-size: 12px; color: #718096; }
-.cp-cn-person { display: inline-flex; align-items: center; gap: 4px; background: #edf2f7; color: #2d3748; border-radius: 10px; padding: 1px 8px; font-weight: 600; }
-.cp-cn-person-park { color: #718096; font-weight: 400; font-size: 11px; }
+.cp-cn-title { font-weight: 700; color: var(--ork-text); overflow-wrap: anywhere; }
+.cp-cn-people { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 4px; font-size: var(--ork-font-size-sm); color: var(--ork-text-muted); }
+.cp-cn-person { display: inline-flex; align-items: center; gap: 4px; background: var(--ork-bg-tertiary); color: var(--ork-text); border-radius: var(--ork-radius-xl); padding: 1px 8px; font-weight: 600; }
+.cp-cn-person-park { color: var(--ork-text-muted); font-weight: 400; font-size: var(--ork-font-size-xs); }
 /* The note dialog's people field: pills and the search box together in one input-looking box. */
-.cp-cn-people-box { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px 6px; border: 1px solid #cbd5e0; border-radius: 5px; background: #fff; cursor: text; min-height: 36px; box-sizing: border-box; }
-.cp-cn-people-box:focus-within { border-color: #3182ce; box-shadow: 0 0 0 2px rgba(49,130,206,.2); }
+.cp-cn-people-box { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px 6px; border: 1px solid var(--ork-border-dark); border-radius: var(--ork-radius-md); background: var(--ork-card-bg); cursor: text; min-height: 36px; box-sizing: border-box; }
+.cp-cn-people-box:focus-within { border-color: var(--ork-focus-ring); box-shadow: var(--ork-shadow-focus); }
 .cp-cn-pills { display: contents; }
-.cp-cn-pill { display: inline-flex; align-items: center; gap: 2px; background: #ebf4ff; color: #2c5282; border: 1px solid #bee3f8; border-radius: 12px; padding: 1px 4px 1px 9px; font-size: 12px; font-weight: 600; }
-.cp-cn-pill-x { background: none; border: none; color: inherit; cursor: pointer; font-size: 15px; line-height: 1; padding: 0 3px; border-radius: 50%; min-width: 20px; min-height: 20px; }
-.cp-cn-pill-x:hover, .cp-cn-pill-x:focus-visible { background: rgba(44,82,130,.15); }
+.cp-cn-pill { display: inline-flex; align-items: center; gap: 2px; background: var(--ork-alert-info-bg); color: var(--ork-blue-primary); border: 1px solid var(--ork-line-info); border-radius: var(--ork-radius-2xl); padding: 1px 4px 1px 9px; font-size: var(--ork-font-size-sm); font-weight: 600; }
+.cp-cn-pill-x { background: none; border: none; color: inherit; cursor: pointer; font-size: var(--ork-font-size-lg); line-height: 1; padding: 0 3px; border-radius: 50%; min-width: 20px; min-height: 20px; }
+.cp-cn-pill-x:hover, .cp-cn-pill-x:focus-visible { background: var(--ork-wash-blue); }
 .cp-cn-person-wrap { flex: 1 1 140px; min-width: 140px; }
 .cp-cn-people-box input#cp-cn-person { border: none; outline: none; box-shadow: none; width: 100%; padding: 4px 2px; background: transparent; }
-.cp-optional { font-weight: 400; color: #a0aec0; }
-html[data-theme="dark"] .cp-cn-people { color: #a0aec0; }
-html[data-theme="dark"] .cp-cn-person { background: #2d3748; color: #e2e8f0; }
-html[data-theme="dark"] .cp-cn-person-park { color: #a0aec0; }
-html[data-theme="dark"] .cp-cn-people-box { background: #1a202c; border-color: #4a5568; }
-html[data-theme="dark"] .cp-cn-pill-x:hover, html[data-theme="dark"] .cp-cn-pill-x:focus-visible { background: rgba(190,227,248,.2); }
-html[data-theme="dark"] .cp-cn-pill { background: rgba(66,153,225,.18); color: #bee3f8; border-color: rgba(66,153,225,.4); }
-html[data-theme="dark"] .cp-cn-people-box input#cp-cn-person { color: #e2e8f0; background: transparent; border: none; box-shadow: none; }
-.cp-cn-details { margin-top: 2px; font-size: 12px; line-height: 1.45; color: #4a5568; white-space: pre-line; overflow-wrap: anywhere; }
+.cp-optional { font-weight: 400; color: var(--ork-text-muted); }
+html[data-theme="dark"] .cp-cn-people-box { background: var(--ork-bg); }
+html[data-theme="dark"] .cp-cn-pill { background: var(--ork-wash-strong-blue); color: var(--ork-text-info); }
+.cp-cn-details { margin-top: 2px; font-size: var(--ork-font-size-sm); line-height: 1.45; color: var(--ork-text-secondary); white-space: pre-line; overflow-wrap: anywhere; }
 .cp-cn-actions { display: flex; align-items: center; gap: 2px; }
-.cp-cn-act { background: none; border: none; border-radius: 4px; width: 26px; height: 26px; color: #a0aec0; font-size: 12px; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; }
-.cp-cn-act:hover { background: #edf2f7; color: #4a5568; }
-.cp-cn-act-danger:hover { color: #c53030; }
-.cp-cn-row.cp-cp-dragging { opacity: .5; background: #ebf8ff !important; }
+.cp-cn-act { background: none; border: none; border-radius: var(--ork-radius-sm); width: 26px; height: 26px; color: var(--ork-text-muted); font-size: var(--ork-font-size-sm); cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; }
+.cp-cn-act:hover { background: var(--ork-surface-hover); color: var(--ork-text-secondary); }
+.cp-cn-act-danger:hover { color: var(--ork-status-danger); }
+.cp-cn-row.cp-cp-dragging { opacity: .5; background: var(--ork-alert-info-bg) !important; }
 #cp-cn-details { resize: vertical; }
 /* Three actions in a 420px modal: let them wrap rather than squeeze. */
 .cp-cn-footer { flex-wrap: wrap; }
-html[data-theme="dark"] .cp-cn-row { background: #1a2030; border-color: #1f2733; }
-html[data-theme="dark"] .cp-cn-row .cp-cell-order::before { background: #4a5568; }
-html[data-theme="dark"] .cp-cn-row .cp-cn-mark { color: #718096; }
-html[data-theme="dark"] .cp-cn-title { color: #e2e8f0; }
-html[data-theme="dark"] .cp-cn-details { color: #a0aec0; }
-html[data-theme="dark"] .cp-cn-act { color: #718096; }
-html[data-theme="dark"] .cp-cn-act:hover { background: #2d3748; color: #cbd5e0; }
-html[data-theme="dark"] .cp-cn-act-danger:hover { color: #fc8181; }
-html[data-theme="dark"] .cp-cn-row.cp-cp-dragging { background: #1f2733 !important; }
+html[data-theme="dark"] .cp-cn-row .cp-cell-order::before { background: var(--ork-bg-tertiary); }
+html[data-theme="dark"] .cp-cn-row.cp-cp-dragging { background: var(--ork-surface-hover) !important; }
 /* Order of Court sheet: a note prints in place, unnumbered and without a tick box. */
 .cp-script-note-title { font-weight: 700; }
 .cp-script-note .cp-script-cite-text { white-space: pre-line; }
-html[data-theme="dark"] .cp-script-note-title { color: #e2e8f0; }
 @media print {
     body.cp-script-open .cp-script-note-title { color: #000; }
 }
@@ -1512,12 +1297,12 @@ html[data-theme="dark"] .cp-script-note-title { color: #e2e8f0; }
        items too — unset here or the arrows drop below the note's text. */
     .cp-cn-main .cp-cell-order { order: 0; }
     .cp-cn-row .cp-cn-mark { padding-top: 3px; }
-    .cp-cn-title { font-size: 15px; }
-    .cp-cn-details { font-size: 14px; }
+    .cp-cn-title { font-size: var(--ork-font-size-lg); }
+    .cp-cn-details { font-size: var(--ork-font-size-md); }
     .cp-cn-main .cp-cn-actions { grid-column: 1 / -1; justify-content: flex-end; gap: 8px; }
-    .cp-cn-act { width: 44px; height: 44px; font-size: 15px; }
+    .cp-cn-act { width: 44px; height: 44px; font-size: var(--ork-font-size-lg); }
     .cp-cn-main .cp-reorder-btns { gap: 8px; }
-    .cp-cn-main .cp-reorder-btn { width: 44px; height: 36px; font-size: 13px; }
+    .cp-cn-main .cp-reorder-btn { width: 44px; height: 36px; font-size: var(--ork-font-size-base); }
     /* The shared footer stacks column-reverse so a trailing primary lands on top.
        This footer is authored primary-first, so it stacks in source order. */
     .cp-cn-footer { flex-direction: column; }
@@ -1533,9 +1318,9 @@ html[data-theme="dark"] .cp-script-note-title { color: #e2e8f0; }
     .cp-cell { min-width: 0; }
     .cp-cell-num       { order: 1; flex: 0 0 auto; }
     .cp-cell-order     { order: 2; flex: 0 0 auto; }
-    .cp-cell-recipient { order: 3; flex: 1 1 auto; font-size: 15px; flex-direction: row; align-items: baseline; }
+    .cp-cell-recipient { order: 3; flex: 1 1 auto; font-size: var(--ork-font-size-lg); flex-direction: row; align-items: baseline; }
     .cp-cell-chevron   { order: 4; flex: 0 0 auto; margin-left: auto; }
-    .cp-cell-award     { order: 5; flex: 1 1 100%; font-size: 14px; }
+    .cp-cell-award     { order: 5; flex: 1 1 100%; font-size: var(--ork-font-size-md); }
     .cp-cell-type      { order: 6; flex: 0 0 auto; }
     .cp-cell-type > *  { width: auto; }
     .cp-cell-flags     { order: 7; flex: 0 0 auto; }
@@ -1547,28 +1332,27 @@ html[data-theme="dark"] .cp-script-note-title { color: #e2e8f0; }
     .cp-cell-status .cp-aw-badge   { align-self: flex-start; }
     .cp-cell-status .cp-grant-static { align-self: flex-start; }
     .cp-cell-status .cp-grant-actions { display: flex; width: 100%; gap: 8px; justify-content: stretch; }
-    .cp-cell-status .cp-grant-actions > button { flex: 1 1 auto; justify-content: center; min-height: 44px; font-size: 14px; padding: 10px 12px; }
+    .cp-cell-status .cp-grant-actions > button { flex: 1 1 auto; justify-content: center; min-height: 44px; font-size: var(--ork-font-size-md); padding: 10px 12px; }
     /* Reachable, roomy chips + reorder on the phone. Both were losing to the
        .cp-density-* rules, which are more specific — so drive the density TOKENS, and
        match .cp-density-cozy .cp-row-grid .cp-reorder-btn (0,3,0) for the arrows. */
     .cp-page .cp-award-list { --cp-chip-font: 12px; --cp-chip-py: 0px; }
     .cp-page .cp-row-grid .cp-reorder-btns { gap: 8px; }
-    .cp-page .cp-row-grid .cp-reorder-btn { width: 44px; height: 36px; font-size: 13px; min-height: 36px; }
+    .cp-page .cp-row-grid .cp-reorder-btn { width: 44px; height: 36px; font-size: var(--ork-font-size-base); min-height: 36px; }
     /* Side by side when both labels fit whole (max-content); on a narrower phone
        they wrap to one full-width chip per line rather than ellipsising. */
     .cp-page .cp-cell-tracking button.cp-chip {
         flex: 1 1 0; min-width: max-content; justify-content: center; gap: 6px;
-        min-height: 44px; padding: 0 10px; border-radius: 22px;
+        min-height: 44px; padding: 0 10px; border-radius: var(--ork-radius-pill);
     }
     /* Compact the toolbar so it doesn't wrap awkwardly */
     .cp-list-toolbar { gap: 6px; }
     /* The print button takes its own full-width row, a real tap target. */
-    .cp-list-toolbar .cp-scrollery-btn { order: 10; flex: 1 1 100%; justify-content: center; min-height: 44px; font-size: 13px; }
+    .cp-list-toolbar .cp-scrollery-btn { order: 10; flex: 1 1 100%; justify-content: center; min-height: 44px; font-size: var(--ork-font-size-base); }
     /* Post-print bar: the two answers stack full width under the sentence. */
     .cp-print-bar-actions { flex: 1 1 100%; flex-direction: column; }
-    .cp-print-bar-actions > button { justify-content: center; min-height: 44px; font-size: 14px; }
+    .cp-print-bar-actions > button { justify-content: center; min-height: 44px; font-size: var(--ork-font-size-md); }
     .cp-print-bar-close { min-width: 44px; min-height: 44px; }
-
 
     /* --- Expanded award row: the fixed 2-column grid put Pass to Local and
        Regalia Maker off-screen. One column, and children must be shrinkable. --- */
@@ -1582,24 +1366,23 @@ html[data-theme="dark"] .cp-script-note-title { color: #e2e8f0; }
     /* --- Run-mode sticky bar: progress + presence + sync always on screen --- */
     #cp-mobile-runbar { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 900;
                         align-items: center; gap: 8px; height: 40px; padding: 0 12px; box-sizing: border-box;
-                        background: #1a2744; color: rgba(255,255,255,.85); font-size: 12px; line-height: 1;
-                        white-space: nowrap; overflow: hidden; box-shadow: 0 -2px 8px rgba(0,0,0,.25); }
-    #cp-mobile-runbar .cp-mrb-name { font-weight: 700; color: #fff; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; }
+                        background: var(--ork-bg-navy); color: var(--ork-on-dark); font-size: var(--ork-font-size-sm); line-height: 1;
+                        white-space: nowrap; overflow: hidden; box-shadow: var(--ork-shadow-bar-strong); }
+    #cp-mobile-runbar .cp-mrb-name { font-weight: 700; color: var(--ork-text-on-accent); overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; }
     #cp-mobile-runbar .cp-mrb-progress { flex: 0 0 auto; margin-left: auto; }
     #cp-mobile-runbar .cp-mrb-presence,
-    #cp-mobile-runbar .cp-mrb-sync { flex: 0 0 auto; color: rgba(255,255,255,.6); }
-    #cp-mobile-runbar .cp-mrb-sync[data-state="reconnecting"] { color: #f6ad55; }
+    #cp-mobile-runbar .cp-mrb-sync { flex: 0 0 auto; color: var(--ork-on-dark-muted); }
+    #cp-mobile-runbar .cp-mrb-sync[data-state="reconnecting"] { color: var(--ork-badge-orange-text); }
     /* Don't let the fixed bar cover the last award row / page footer */
     body:has(#cp-mobile-runbar) { padding-bottom: 48px; }
-
 
     /* --- Recommendation rows: .cp-rm-head was nowrap + overflow:hidden with a fixed-width
        tail, so the award name, rank, date and the colour-coded age badge were destroyed off
        the right edge. Stack the meta instead; the bullets become noise once wrapped. --- */
     .cp-rm-head { flex-wrap: wrap; overflow: visible; white-space: normal; row-gap: 3px; align-items: center; }
     .cp-rm-sep { display: none; }
-    .cp-rm-persona { flex: 0 1 auto; max-width: 100%; white-space: normal; overflow: visible; text-overflow: clip; font-size: 14px; }
-    .cp-rm-award { flex: 1 1 100%; min-width: 0; white-space: normal; overflow: visible; text-overflow: clip; font-size: 13px; }
+    .cp-rm-persona { flex: 0 1 auto; max-width: 100%; white-space: normal; overflow: visible; text-overflow: clip; font-size: var(--ork-font-size-md); }
+    .cp-rm-award { flex: 1 1 100%; min-width: 0; white-space: normal; overflow: visible; text-overflow: clip; font-size: var(--ork-font-size-base); }
     .cp-rm-rank, .cp-rm-date, .cp-rm-age-badge { flex-shrink: 1; }
 
     /* --- Court Script: Close painted over half the Citation toggle on the same row. Put
@@ -1616,23 +1399,14 @@ html[data-theme="dark"] .cp-script-note-title { color: #e2e8f0; }
     .cp-script-sheetpick .cp-script-density { display: grid; grid-template-columns: 1fr 1fr; }
     .cp-script-sheetpick .cp-script-density button { min-height: 44px; }
     .cp-script-sheetpick .cp-script-density button + button { border-left: 0; }
-    .cp-script-sheetpick .cp-script-density button:nth-child(even) { border-left: 1px solid #cbd5e0; }
-    .cp-script-sheetpick .cp-script-density button:nth-child(n+3) { border-top: 1px solid #cbd5e0; }
-    html[data-theme="dark"] .cp-script-sheetpick .cp-script-density button { border-color: #2d3748; }
+    .cp-script-sheetpick .cp-script-density button:nth-child(even) { border-left: 1px solid var(--ork-input-border); }
+    .cp-script-sheetpick .cp-script-density button:nth-child(n+3) { border-top: 1px solid var(--ork-input-border); }
+    html[data-theme="dark"] .cp-script-sheetpick .cp-script-density button { border-color: var(--ork-divider); }
     .cp-script-actions { flex: 1 1 100%; justify-content: center; gap: 20px; }
-    /* Stack each entry — the 4-column table squeezed the award to ~54px and broke the
-       name over five lines. This is the one genuinely on-stage surface: reading scale. */
-    .cp-script-compact tr { display: block; padding: 10px 0; border-bottom: 1px solid #eee; }
-    .cp-script-compact td { display: block; width: auto; padding: 0; border-bottom: none; }
-    .cp-script-compact .cp-script-num   { display: inline-block; width: auto; font-size: 14px; margin-right: 8px; vertical-align: middle; }
-    .cp-script-compact .cp-script-check { display: inline-block; width: auto; font-size: 26px; line-height: 1; margin-right: 8px; vertical-align: middle; }
-    .cp-script-compact .cp-script-recip { display: inline; white-space: normal; width: auto; font-size: 18px; line-height: 1.45; }
-    .cp-script-compact .cp-script-award { font-size: 16px; line-height: 1.45; margin-top: 3px; }
-    html[data-theme="dark"] .cp-script-compact tr { border-color: #2d3748; }
 }
 
-html[data-theme="dark"] #cp-mobile-runbar { background: #11182a; color: #cbd5e0; box-shadow: 0 -2px 8px rgba(0,0,0,.5); }
-html[data-theme="dark"] #cp-mobile-runbar .cp-mrb-name { color: #e2e8f0; }
+html[data-theme="dark"] #cp-mobile-runbar { background: var(--ork-bg-secondary); color: var(--ork-text-secondary); box-shadow: var(--ork-shadow-bar-strong); }
+html[data-theme="dark"] #cp-mobile-runbar .cp-mrb-name { color: var(--ork-text-strong); }
 
 /* ============================================================
    VIEW TABS — Order of Court | Resource Planning
@@ -1642,25 +1416,21 @@ html[data-theme="dark"] #cp-mobile-runbar .cp-mrb-name { color: #e2e8f0; }
 button.cp-view-tab {
     -webkit-appearance: none; appearance: none;
     display: inline-flex; align-items: center; margin: 0; min-height: 0;
-    padding: 6px 12px 7px; border: none; border-radius: 6px 6px 0 0;
+    padding: 6px 12px 7px; border: none; border-radius: var(--ork-radius-md) var(--ork-radius-md) 0 0;
     background: none; box-shadow: inset 0 -2px 0 transparent;
-    color: #718096; font-family: inherit; font-size: 15px; font-weight: 700;
+    color: var(--ork-text-muted); font-family: inherit; font-size: var(--ork-font-size-lg); font-weight: 700;
     line-height: 1.3; letter-spacing: 0; text-transform: none; white-space: nowrap; cursor: pointer;
     transition: color .12s, background .12s, box-shadow .12s;
 }
-button.cp-view-tab:hover { color: #2d3748; background: #f7fafc; }
-button.cp-view-tab[aria-selected="true"] { color: #2d3748; box-shadow: inset 0 -2px 0 #2c5282; }
+button.cp-view-tab:hover { color: var(--ork-text); background: var(--ork-surface-hover); }
+button.cp-view-tab[aria-selected="true"] { color: var(--ork-text); box-shadow: inset 0 -2px 0 var(--ork-blue-primary); }
 button.cp-view-tab .cp-count { margin-left: 5px; }
-button.cp-view-tab[aria-selected="false"] .cp-h2-icon { color: #a0aec0; }
+button.cp-view-tab[aria-selected="false"] .cp-h2-icon { color: var(--ork-text-muted); }
 /* The Order's header actions (adds, Court Script) belong to the Order tab only. They
    carry an inline display:flex, so the hide needs !important to win. */
 .cp-main-content[data-cp-view="resources"] .cp-section-header .cp-header-actions,
 .cp-main-content[data-cp-view="resources"] .cp-section-header #cp-script-btn { display: none !important; }
 .cp-view-panel[hidden] { display: none !important; }
-html[data-theme="dark"] button.cp-view-tab { color: #a0aec0; }
-html[data-theme="dark"] button.cp-view-tab:hover { color: #e2e8f0; background: #1f2733; }
-html[data-theme="dark"] button.cp-view-tab[aria-selected="true"] { color: #e2e8f0; box-shadow: inset 0 -2px 0 #63b3ed; }
-html[data-theme="dark"] button.cp-view-tab[aria-selected="false"] .cp-h2-icon { color: #718096; }
 
 /* ============================================================
    RESOURCE PLANNING — status bars, filters and the grid
@@ -1679,20 +1449,20 @@ html[data-theme="dark"] button.cp-view-tab[aria-selected="false"] .cp-h2-icon { 
     --cp-rp-bar-h: 18px;
     --cp-rp-sel: #1a202c;
     display: flex; flex-direction: column; gap: 7px;
-    background: #f7fafc; border: 1px solid #e2e8f0; border-radius: 8px;
-    padding: 11px 14px 10px; margin-bottom: 10px; font-size: 13px; color: #4a5568;
+    background: var(--ork-bg-secondary); border: 1px solid var(--ork-divider); border-radius: var(--ork-radius-lg);
+    padding: 11px 14px 10px; margin-bottom: 10px; font-size: var(--ork-font-size-base); color: var(--ork-text-secondary);
 }
 .cp-rp-bar-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .cp-rp-bar-label {
     flex: 0 0 auto; min-width: 96px; display: flex; align-items: baseline; gap: 5px; white-space: nowrap;
-    font-size: 11px; font-weight: 700; color: #4a5568; text-transform: uppercase; letter-spacing: .06em;
+    font-size: var(--ork-font-size-xs); font-weight: 700; color: var(--ork-text-secondary); text-transform: uppercase; letter-spacing: .06em;
 }
-.cp-rp-bar-label i { color: #718096; width: 13px; text-align: center; }
-.cp-rp-bar-label b { font-size: 12px; color: #2d3748; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+.cp-rp-bar-label i { color: var(--ork-text-muted); width: 13px; text-align: center; }
+.cp-rp-bar-label b { font-size: var(--ork-font-size-sm); color: var(--ork-text); letter-spacing: 0; font-variant-numeric: tabular-nums; }
 .cp-rp-bar { flex: 1 1 auto; min-width: 0; display: flex; gap: 2px; height: var(--cp-rp-bar-h); }
 .cp-rp-bar-empty {
-    align-items: center; justify-content: center; border-radius: 3px;
-    background: #edf2f7; color: #718096; font-size: 11px; font-weight: 600;
+    align-items: center; justify-content: center; border-radius: var(--ork-radius-xs);
+    background: var(--ork-bg-tertiary); color: var(--ork-text-muted); font-size: var(--ork-font-size-xs); font-weight: 600;
 }
 button.cp-rp-blk {
     -webkit-appearance: none; appearance: none;
@@ -1703,9 +1473,9 @@ button.cp-rp-blk {
 /* Dense bars (many lines): slices touch inside a block; the 2px block gaps stay. */
 .cp-rp-bar-dense button.cp-rp-blk { gap: 0; }
 .cp-rp-slice { flex: 1 1 0; min-width: 0; height: 100%; background: var(--cp-trk-pending-mark); }
-.cp-rp-bar .cp-rp-blk:first-child .cp-rp-slice:first-child { border-radius: 3px 0 0 3px; }
-.cp-rp-bar .cp-rp-blk:last-child .cp-rp-slice:last-child   { border-radius: 0 3px 3px 0; }
-.cp-rp-bar .cp-rp-blk:only-child .cp-rp-slice:only-child   { border-radius: 3px; }
+.cp-rp-bar .cp-rp-blk:first-child .cp-rp-slice:first-child { border-radius: var(--ork-radius-xs) 0 0 var(--ork-radius-xs); }
+.cp-rp-bar .cp-rp-blk:last-child .cp-rp-slice:last-child   { border-radius: 0 var(--ork-radius-xs) var(--ork-radius-xs) 0; }
+.cp-rp-bar .cp-rp-blk:only-child .cp-rp-slice:only-child   { border-radius: var(--ork-radius-xs); }
 .cp-rp-blk[data-group="print"] .cp-rp-slice,      [data-group="print"] > .cp-rp-swatch      { background: var(--cp-trk-print-mark); }
 .cp-rp-blk[data-group="assigned"] .cp-rp-slice,   [data-group="assigned"] > .cp-rp-swatch   { background: var(--cp-trk-assigned-mark); }
 .cp-rp-blk[data-group="inprogress"] .cp-rp-slice, [data-group="inprogress"] > .cp-rp-swatch { background: var(--cp-trk-inprogress-mark); }
@@ -1713,28 +1483,28 @@ button.cp-rp-blk {
 .cp-rp-blk[data-group="notneeded"] .cp-rp-slice,  [data-group="notneeded"] > .cp-rp-swatch  { background: var(--cp-trk-notneeded-bar); }
 .cp-rp-blk:hover .cp-rp-slice { filter: brightness(1.08) saturate(1.05); }
 button.cp-rp-blk.active { z-index: 1; box-shadow: 0 0 0 2px var(--cp-rp-sel); }
-button.cp-rp-blk:focus-visible { z-index: 2; outline: 2px solid #3182ce; outline-offset: 3px; }
+button.cp-rp-blk:focus-visible { z-index: 2; outline: 2px solid var(--ork-blue-link); outline-offset: 3px; }
 
 /* Legend: swatch + label + "scrolls · regalia" counts in text ink (identity is the
    swatch beside it), then the artisan callout, which is a filter. */
-.cp-rp-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding-top: 2px; font-size: 12px; }
-.cp-rp-leg-key { font-size: 10px; font-weight: 700; color: #718096; text-transform: uppercase; letter-spacing: .06em; }
-.cp-rp-leg-item { display: inline-flex; align-items: center; gap: 5px; color: #4a5568; white-space: nowrap; }
-.cp-rp-leg-item b { color: #2d3748; font-variant-numeric: tabular-nums; }
-.cp-rp-swatch { flex-shrink: 0; width: 10px; height: 10px; border-radius: 2px; background: var(--cp-trk-pending-mark); }
+.cp-rp-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding-top: 2px; font-size: var(--ork-font-size-sm); }
+.cp-rp-leg-key { font-size: var(--ork-font-size-2xs); font-weight: 700; color: var(--ork-text-muted); text-transform: uppercase; letter-spacing: .06em; }
+.cp-rp-leg-item { display: inline-flex; align-items: center; gap: 5px; color: var(--ork-text-secondary); white-space: nowrap; }
+.cp-rp-leg-item b { color: var(--ork-text); font-variant-numeric: tabular-nums; }
+.cp-rp-swatch { flex-shrink: 0; width: 10px; height: 10px; border-radius: var(--ork-radius-xs); background: var(--cp-trk-pending-mark); }
 button.cp-rp-need-btn {
     -webkit-appearance: none; appearance: none;
     display: inline-flex; align-items: center; gap: 5px; margin: 0 0 0 auto; min-height: 0;
-    padding: 3px 10px; border: 1px solid #fbd38d; border-radius: 14px;
-    background: #fffaf0; color: #9c4221; box-shadow: none;
-    font: inherit; font-size: 12px; font-weight: 600; line-height: 1.3; cursor: pointer; white-space: nowrap;
+    padding: 3px 10px; border: 1px solid var(--ork-line-orange); border-radius: var(--ork-radius-pill);
+    background: var(--ork-soft-orange); color: var(--ork-badge-orange-text); box-shadow: none;
+    font: inherit; font-size: var(--ork-font-size-sm); font-weight: 600; line-height: 1.3; cursor: pointer; white-space: nowrap;
 }
-button.cp-rp-need-btn:hover { border-color: #c05621; }
-button.cp-rp-need-btn.active { background: #c05621; border-color: #c05621; color: #fff; }
-button.cp-rp-need-btn:focus-visible, button.cp-rp-fchip:focus-visible { outline: 2px solid #3182ce; outline-offset: 2px; }
-.cp-rp-need-ok { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; color: #4a5568; }
-.cp-rp-need-ok i { color: #2f855a; }
-.cp-rp-sum-note { font-size: 11px; color: #718096; }
+button.cp-rp-need-btn:hover { border-color: var(--ork-text-warn); }
+button.cp-rp-need-btn.active { background: var(--ork-fill-orange); border-color: var(--ork-fill-orange); color: var(--ork-text-on-accent); }
+button.cp-rp-need-btn:focus-visible, button.cp-rp-fchip:focus-visible { outline: 2px solid var(--ork-link); outline-offset: 2px; }
+.cp-rp-need-ok { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; color: var(--ork-text-secondary); }
+.cp-rp-need-ok i { color: var(--ork-badge-green-text); }
+.cp-rp-sum-note { font-size: var(--ork-font-size-xs); color: var(--ork-text-muted); }
 /* Windows High Contrast would flatten every fill to the system background: keep the
    bars' and swatches' own colours (the labels, legend and aria carry them too). */
 @media (forced-colors: active) {
@@ -1743,9 +1513,9 @@ button.cp-rp-need-btn:focus-visible, button.cp-rp-fchip:focus-visible { outline:
 /* Visually hidden, still read aloud (the legend's spoken counts). */
 .cp-rp-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 /* Shown while the heartbeat waits on an Order line's open expand panel. */
-.cp-rp-paused { margin: 0 0 8px; font-size: 12px; color: #718096; }
+.cp-rp-paused { margin: 0 0 8px; font-size: var(--ork-font-size-sm); color: var(--ork-text-muted); }
 .cp-rp-paused[hidden] { display: none; }
-.cp-rp-paused i { margin-right: 4px; color: #a0aec0; }
+.cp-rp-paused i { margin-right: 4px; color: var(--ork-text-muted); }
 /* The grid root takes programmatic focus (tabIndex -1) when a focused line leaves the
    filter; it should not draw a ring for a mouse user. */
 #cp-rp-root:focus:not(:focus-visible) { outline: none; }
@@ -1757,33 +1527,33 @@ button.cp-rp-need-btn:focus-visible, button.cp-rp-fchip:focus-visible { outline:
 button.cp-rp-filter {
     -webkit-appearance: none; appearance: none;
     display: inline-flex; align-items: center; gap: 6px; margin: 0; min-height: 0;
-    padding: 4px 6px 4px 11px; border: 1px solid #e2e8f0; border-radius: 14px;
-    background: #fff; box-shadow: none; color: #4a5568;
-    font-family: inherit; font-size: 12px; font-weight: 600; line-height: 1.3;
+    padding: 4px 6px 4px 11px; border: 1px solid var(--ork-divider); border-radius: var(--ork-radius-pill);
+    background: var(--ork-card-bg); box-shadow: none; color: var(--ork-text-secondary);
+    font-family: inherit; font-size: var(--ork-font-size-sm); font-weight: 600; line-height: 1.3;
     letter-spacing: 0; text-transform: none; white-space: nowrap; cursor: pointer;
     transition: background .12s, color .12s, border-color .12s;
 }
-button.cp-rp-filter:hover { background: #f7fafc; border-color: #cbd5e0; }
+button.cp-rp-filter:hover { background: var(--ork-surface-hover); border-color: var(--ork-border-dark); }
 button.cp-rp-filter.active,
-button.cp-rp-filter.active:hover { background: #2c5282; border-color: #2c5282; color: #fff; }
-.cp-rp-filter-n { min-width: 18px; padding: 0 6px; border-radius: 9px; background: #edf2f7; color: #4a5568; font-size: 11px; text-align: center; font-variant-numeric: tabular-nums; }
-button.cp-rp-filter.active .cp-rp-filter-n { background: rgba(255,255,255,.22); color: #fff; }
+button.cp-rp-filter.active:hover { background: var(--ork-blue-primary); border-color: var(--ork-btn-primary-bg); color: var(--ork-text-on-accent); }
+.cp-rp-filter-n { min-width: 18px; padding: 0 6px; border-radius: var(--ork-radius-pill); background: var(--ork-bg-tertiary); color: var(--ork-text-secondary); font-size: var(--ork-font-size-xs); text-align: center; font-variant-numeric: tabular-nums; }
+button.cp-rp-filter.active .cp-rp-filter-n { background: var(--ork-glass-strong); color: var(--ork-text-on-accent); }
 /* The active bar filter, as a removable chip: "Regalia · In Progress ×". */
 button.cp-rp-fchip {
     -webkit-appearance: none; appearance: none;
     display: inline-flex; align-items: center; gap: 6px; margin: 0 0 0 4px; min-height: 0;
-    padding: 4px 10px 4px 9px; border: 1px solid #2d3748; border-radius: 16px;
-    background: #fff; color: #1a202c; box-shadow: none;
-    font: inherit; font-size: 12px; font-weight: 600; line-height: 1.3; cursor: pointer; white-space: nowrap;
+    padding: 4px 10px 4px 9px; border: 1px solid var(--ork-text); border-radius: var(--ork-radius-pill);
+    background: var(--ork-card-bg); color: var(--ork-text-strong); box-shadow: none;
+    font: inherit; font-size: var(--ork-font-size-sm); font-weight: 600; line-height: 1.3; cursor: pointer; white-space: nowrap;
 }
-button.cp-rp-fchip i { font-size: 11px; color: #718096; }
-button.cp-rp-fchip:hover { background: #edf2f7; }
-button.cp-rp-fchip:hover i { color: #c53030; }
+button.cp-rp-fchip i { font-size: var(--ork-font-size-xs); color: var(--ork-text-muted); }
+button.cp-rp-fchip:hover { background: var(--ork-surface-hover); }
+button.cp-rp-fchip:hover i { color: var(--ork-status-danger); }
 
 .cp-rp-grid {
     --cp-rp-cols: 30px minmax(0, 1.3fr) minmax(0, 1.4fr) 122px minmax(0, 1.1fr) 114px minmax(0, 1.1fr);
     --cp-rp-areas: "num who award scroll smaker regalia rmaker";
-    border: 1px solid #e2e8f0; border-radius: 8px; background: #fff;
+    border: 1px solid var(--ork-divider); border-radius: var(--ork-radius-lg); background: var(--ork-card-bg);
 }
 .cp-rp-head, .cp-rp-row {
     display: grid; grid-template-columns: var(--cp-rp-cols); grid-template-areas: var(--cp-rp-areas);
@@ -1801,50 +1571,49 @@ button.cp-rp-fchip:hover i { color: #c53030; }
    the viewport for the length of the grid. */
 .cp-rp-head {
     position: sticky; top: 48px; z-index: 4;
-    background: #f7fafc; border-bottom: 1px solid #e2e8f0; border-radius: 8px 8px 0 0;
+    background: var(--ork-bg-secondary); border-bottom: 1px solid var(--ork-divider); border-radius: var(--ork-radius-lg) var(--ork-radius-lg) 0 0;
     padding: 7px var(--cp-row-px, 12px);
-    font-size: 10px; font-weight: 700; color: #718096; text-transform: uppercase; letter-spacing: .07em;
+    font-size: var(--ork-font-size-2xs); font-weight: 700; color: var(--ork-text-muted); text-transform: uppercase; letter-spacing: .07em;
 }
 .cp-rp-head > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cp-rp-head .cp-rp-num { text-align: right; padding-right: 2px; }
 .cp-rp-row {
     padding: var(--cp-row-py, 6px) var(--cp-row-px, 12px);
     font-size: var(--cp-row-font, 13px);
-    background: #fff; border-bottom: 1px solid #edf2f7;
+    background: var(--ork-card-bg); border-bottom: 1px solid var(--ork-divider);
 }
-.cp-rp-row:nth-child(odd) { background: #fafbfc; }
-.cp-rp-row:last-child { border-bottom: none; border-radius: 0 0 8px 8px; }
+.cp-rp-row:nth-child(odd) { background: var(--ork-bg-secondary); }
+.cp-rp-row:last-child { border-bottom: none; border-radius: 0 0 var(--ork-radius-lg) var(--ork-radius-lg); }
 /* Gaps first: a line still waiting on an artisan carries a left-edge accent. */
-.cp-rp-row.cp-rp-needs { box-shadow: inset 3px 0 0 #dd6b20; }
+.cp-rp-row.cp-rp-needs { box-shadow: inset 3px 0 0 var(--ork-text-warn); }
 /* Skipped lines stay in place, dimmed — as on the Order. */
 .cp-rp-row.cp-rp-skipped { opacity: .5; }
-.cp-rp-row .cp-rp-num { color: #6b7280; font-variant-numeric: tabular-nums; font-size: var(--cp-row-num, 12px); text-align: right; padding-right: 2px; font-weight: 600; }
+.cp-rp-row .cp-rp-num { color: var(--ork-text-muted); font-variant-numeric: tabular-nums; font-size: var(--cp-row-num, 12px); text-align: right; padding-right: 2px; font-weight: 600; }
 .cp-rp-row .cp-rp-who { display: flex; align-items: baseline; gap: 6px; overflow: hidden; }
-.cp-rp-persona { font-weight: 700; color: #2d3748; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.cp-rp-park { font-size: 11px; color: #5a6472; flex-shrink: 0; }
-.cp-rp-row .cp-rp-award { display: flex; align-items: baseline; gap: 4px; overflow: hidden; color: #4a5568; }
+.cp-rp-persona { font-weight: 700; color: var(--ork-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.cp-rp-park { font-size: var(--ork-font-size-xs); color: var(--ork-text-muted); flex-shrink: 0; }
+.cp-rp-row .cp-rp-award { display: flex; align-items: baseline; gap: 4px; overflow: hidden; color: var(--ork-text-secondary); }
 .cp-rp-award-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.cp-rp-award .cp-award-rank.ladder-rank { font-size: 11px; flex-shrink: 0; font-weight: 600; }
+.cp-rp-award .cp-award-rank.ladder-rank { font-size: var(--ork-font-size-xs); flex-shrink: 0; font-weight: 600; }
 .cp-rp-row .cp-rp-scroll, .cp-rp-row .cp-rp-regalia { display: flex; }
 .cp-rp-grid button.cp-chip[data-status]:hover { border-color: currentColor; }
-html[data-theme="dark"] .cp-rp-grid button.cp-chip[data-status]:hover { border-color: currentColor; }
 
 /* Maker cell: a persona, a muted "Assign…", or the Scrollery's own line. */
 button.cp-rp-maker {
     -webkit-appearance: none; appearance: none;
     display: inline-flex; align-items: center; gap: 5px; max-width: 100%; min-width: 0; min-height: 0;
-    margin: 0; padding: 2px 7px; border: 1px solid transparent; border-radius: 5px;
-    background: none; box-shadow: none; color: #2d3748;
-    font-family: inherit; font-size: 12px; font-weight: 600; line-height: 1.35;
+    margin: 0; padding: 2px 7px; border: 1px solid transparent; border-radius: var(--ork-radius-md);
+    background: none; box-shadow: none; color: var(--ork-text);
+    font-family: inherit; font-size: var(--ork-font-size-sm); font-weight: 600; line-height: 1.35;
     letter-spacing: 0; text-transform: none; text-align: left; cursor: pointer;
 }
-button.cp-rp-maker:not(:disabled):hover { background: #edf2f7; border-color: #cbd5e0; }
+button.cp-rp-maker:not(:disabled):hover { background: var(--ork-surface-hover); border-color: var(--ork-border-dark); }
 .cp-rp-maker-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.cp-rp-maker-icon { font-size: 10px; color: #9f7aea; flex-shrink: 0; }
+.cp-rp-maker-icon { font-size: var(--ork-font-size-2xs); color: var(--ork-mark-purple); flex-shrink: 0; }
 /* Unassigned is quiet where no artisan is needed; where one is, it is the gap to fill. */
-button.cp-rp-maker[data-state="empty"] { color: #a0aec0; font-weight: 500; border-style: dashed; }
-button.cp-rp-maker.cp-rp-maker-need { color: #c05621; border-color: #f6ad55; }
-button.cp-rp-maker[data-state="auto"] { color: #a0aec0; font-weight: 400; font-style: italic; padding-left: 0; cursor: default; }
+button.cp-rp-maker[data-state="empty"] { color: var(--ork-text-muted); font-weight: 500; border-style: dashed; }
+button.cp-rp-maker.cp-rp-maker-need { color: var(--ork-badge-orange-text); border-color: var(--ork-text-warn); }
+button.cp-rp-maker[data-state="auto"] { color: var(--ork-text-muted); font-weight: 400; font-style: italic; padding-left: 0; cursor: default; }
 /* A pick or clear on its way to the server. */
 button.cp-rp-maker.cp-rp-maker-busy { opacity: .6; cursor: progress; }
 .cp-rp-row .cp-rp-smaker, .cp-rp-row .cp-rp-rmaker { display: flex; align-items: center; gap: 2px; }
@@ -1853,19 +1622,19 @@ button.cp-rp-maker-clear {
     display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
     width: 20px; height: 20px; min-height: 0; margin: 0; padding: 0;
     border: 1px solid transparent; border-radius: 50%; background: none; box-shadow: none;
-    color: #a0aec0; font-size: 10px; line-height: 1; cursor: pointer;
+    color: var(--ork-text-muted); font-size: var(--ork-font-size-2xs); line-height: 1; cursor: pointer;
 }
-button.cp-rp-maker-clear:hover, button.cp-rp-maker-clear:focus-visible { background: #fed7d7; border-color: #feb2b2; color: #c53030; }
+button.cp-rp-maker-clear:hover, button.cp-rp-maker-clear:focus-visible { background: var(--ork-badge-red-bg); border-color: var(--ork-line-danger); color: var(--ork-status-danger); }
 /* The inline search that replaces the maker button while it is open. */
 .cp-rp-maker-edit { display: block; flex: 1 1 auto; width: 100%; min-width: 0; }
 .cp-rp-grid input.cp-rp-maker-input {
     display: block; box-sizing: border-box; width: 100%; height: auto; min-height: 0; margin: 0;
-    padding: 3px 7px; border: 1px solid #63b3ed; border-radius: 5px;
-    background: #fff; box-shadow: 0 0 0 2px rgba(66,153,225,.2); color: #2d3748;
-    font-family: inherit; font-size: 12px; font-weight: 500; line-height: 1.35;
+    padding: 3px 7px; border: 1px solid var(--ork-input-focus); border-radius: var(--ork-radius-md);
+    background: var(--ork-card-bg); box-shadow: var(--ork-shadow-focus); color: var(--ork-text);
+    font-family: inherit; font-size: var(--ork-font-size-sm); font-weight: 500; line-height: 1.35;
 }
-.cp-rp-grid input.cp-rp-maker-input:focus { outline: none; border-color: #3182ce; }
-.cp-rp-grid input.cp-rp-maker-input::placeholder { color: #a0aec0; }
+.cp-rp-grid input.cp-rp-maker-input:focus { outline: none; border-color: var(--ork-focus-ring); }
+.cp-rp-grid input.cp-rp-maker-input::placeholder { color: var(--ork-text-muted); }
 /* The results list is sized to its input; a narrow maker column needs more room for
    a persona and its kingdom:park. cpPositionAc clamps it to the viewport. */
 #cp-rp-root .cp-ac-dropdown { min-width: 240px; }
@@ -1873,61 +1642,24 @@ button.cp-rp-maker-clear:hover, button.cp-rp-maker-clear:focus-visible { backgro
 /* Touch tablets keep the desktop grid; the clear needs a real target there too. The
    phone card layout below raises it to 44px. */
 @media (pointer: coarse) {
-    button.cp-rp-maker-clear { width: 28px; height: 28px; font-size: 12px; }
+    button.cp-rp-maker-clear { width: 28px; height: 28px; font-size: var(--ork-font-size-sm); }
 }
 
-.cp-rp-nomatch { text-align: center; padding: 36px 24px; color: #a0aec0; font-size: 14px; }
+.cp-rp-nomatch { text-align: center; padding: 36px 24px; color: var(--ork-text-muted); font-size: var(--ork-font-size-md); }
 
-html[data-theme="dark"] .cp-rp-bars { --cp-rp-sel: #edf2f7; background: #1f2733; border-color: #2d3748; color: #cbd5e0; }
-html[data-theme="dark"] .cp-rp-bar-label,
-html[data-theme="dark"] .cp-rp-leg-item { color: #cbd5e0; }
-html[data-theme="dark"] .cp-rp-bar-label i,
-html[data-theme="dark"] .cp-rp-leg-key,
-html[data-theme="dark"] .cp-rp-sum-note { color: #a0aec0; }
-html[data-theme="dark"] .cp-rp-bar-label b,
-html[data-theme="dark"] .cp-rp-leg-item b { color: #edf2f7; }
-html[data-theme="dark"] .cp-rp-bar-empty { background: #2d3748; color: #a0aec0; }
+html[data-theme="dark"] .cp-rp-bars { --cp-rp-sel: #edf2f7; }
 html[data-theme="dark"] button.cp-rp-blk:focus-visible,
 html[data-theme="dark"] button.cp-rp-need-btn:focus-visible,
-html[data-theme="dark"] button.cp-rp-fchip:focus-visible { outline-color: #63b3ed; }
-html[data-theme="dark"] button.cp-rp-need-btn { background: rgba(246,173,85,.12); border-color: rgba(246,173,85,.45); color: #fbd38d; }
-html[data-theme="dark"] button.cp-rp-need-btn:hover { border-color: #f6ad55; }
-html[data-theme="dark"] button.cp-rp-need-btn.active { background: #c05621; border-color: #c05621; color: #fff; }
-html[data-theme="dark"] .cp-rp-need-ok { color: #cbd5e0; }
-html[data-theme="dark"] .cp-rp-need-ok i { color: #68d391; }
-html[data-theme="dark"] button.cp-rp-fchip { background: #161b22; border-color: #a0aec0; color: #edf2f7; }
-html[data-theme="dark"] button.cp-rp-fchip:hover { background: #2d3748; }
-html[data-theme="dark"] button.cp-rp-fchip i { color: #a0aec0; }
-html[data-theme="dark"] button.cp-rp-fchip:hover i { color: #feb2b2; }
-html[data-theme="dark"] .cp-rp-paused { color: #a0aec0; }
-html[data-theme="dark"] .cp-rp-paused i { color: #718096; }
-html[data-theme="dark"] button.cp-rp-filter { background: #161b22; border-color: #2d3748; color: #cbd5e0; }
-html[data-theme="dark"] button.cp-rp-filter:hover { background: #1f2733; border-color: #4a5568; }
+html[data-theme="dark"] button.cp-rp-fchip:focus-visible { outline-color: var(--ork-line-info); }
+html[data-theme="dark"] button.cp-rp-need-btn { border-color: var(--ork-alert-warning-border); }
+html[data-theme="dark"] button.cp-rp-need-btn.active { border-color: var(--ork-fill-orange); }
+html[data-theme="dark"] button.cp-rp-fchip { border-color: var(--ork-text-muted); }
 html[data-theme="dark"] button.cp-rp-filter.active,
-html[data-theme="dark"] button.cp-rp-filter.active:hover { background: #2b6cb0; border-color: #2b6cb0; color: #fff; }
-html[data-theme="dark"] .cp-rp-filter-n { background: #2d3748; color: #cbd5e0; }
-html[data-theme="dark"] button.cp-rp-filter.active .cp-rp-filter-n { background: rgba(255,255,255,.2); color: #fff; }
-html[data-theme="dark"] .cp-rp-grid { background: #161b22; border-color: #2d3748; }
-html[data-theme="dark"] .cp-rp-head { background: #1f2733; border-color: #2d3748; color: #a0aec0; }
-html[data-theme="dark"] .cp-rp-row { background: #161b22; border-color: #1f2733; }
-html[data-theme="dark"] .cp-rp-row:nth-child(odd) { background: #1a2030; }
-html[data-theme="dark"] .cp-rp-row.cp-rp-needs { box-shadow: inset 3px 0 0 #f6ad55; }
-html[data-theme="dark"] .cp-rp-row .cp-rp-num,
-html[data-theme="dark"] .cp-rp-park { color: #97a3b4; }
-html[data-theme="dark"] .cp-rp-persona { color: #e2e8f0; }
-html[data-theme="dark"] .cp-rp-row .cp-rp-award { color: #a0aec0; }
-html[data-theme="dark"] button.cp-rp-maker { color: #e2e8f0; }
-html[data-theme="dark"] button.cp-rp-maker:not(:disabled):hover { background: #2d3748; border-color: #4a5568; }
-html[data-theme="dark"] .cp-rp-maker-icon { color: #b794f4; }
-html[data-theme="dark"] button.cp-rp-maker[data-state="empty"] { color: #718096; }
-html[data-theme="dark"] button.cp-rp-maker.cp-rp-maker-need { color: #fbd38d; border-color: rgba(246,173,85,.55); }
-html[data-theme="dark"] button.cp-rp-maker[data-state="auto"] { color: #718096; }
-html[data-theme="dark"] button.cp-rp-maker-clear { color: #718096; }
+html[data-theme="dark"] button.cp-rp-filter.active:hover { background: var(--ork-btn-primary-bg); }
 html[data-theme="dark"] button.cp-rp-maker-clear:hover,
-html[data-theme="dark"] button.cp-rp-maker-clear:focus-visible { background: rgba(197,48,48,.25); border-color: rgba(252,129,129,.5); color: #feb2b2; }
-html[data-theme="dark"] .cp-rp-grid input.cp-rp-maker-input { background: #1f2733; border-color: #4299e1; box-shadow: 0 0 0 2px rgba(66,153,225,.25); color: #e2e8f0; }
-html[data-theme="dark"] .cp-rp-grid input.cp-rp-maker-input::placeholder { color: #718096; }
-html[data-theme="dark"] .cp-rp-nomatch { color: #718096; }
+html[data-theme="dark"] button.cp-rp-maker-clear:focus-visible { background: var(--ork-wash-strong-red); color: var(--ork-badge-red-text); }
+html[data-theme="dark"] .cp-rp-grid input.cp-rp-maker-input { background: var(--ork-input-bg); }
+html[data-theme="dark"] .cp-rp-grid input.cp-rp-maker-input::placeholder { color: var(--ork-text-muted); }
 
 /* Below 1280px the seven columns no longer fit beside the sidebar: each line takes two
    rows — recipient over award, each chip over its maker. */
@@ -1944,7 +1676,7 @@ html[data-theme="dark"] .cp-rp-nomatch { color: #718096; }
    Regalia (chip + maker) and the artisans. The filters scroll sideways; the page never does. */
 @media (max-width: 600px) {
     .cp-view-tabs { gap: 0; }
-    button.cp-view-tab { flex: 1 1 auto; justify-content: center; min-height: 44px; padding: 6px 8px; font-size: 14px; }
+    button.cp-view-tab { flex: 1 1 auto; justify-content: center; min-height: 44px; padding: 6px 8px; font-size: var(--ork-font-size-md); }
     button.cp-view-tab .cp-h2-icon { display: none; }
     /* Taller bars to tap; the label sits above its bar, and the legend wraps. */
     .cp-rp-bars { --cp-rp-bar-h: 30px; padding: 10px 12px; }
@@ -1967,14 +1699,14 @@ html[data-theme="dark"] .cp-rp-nomatch { color: #718096; }
     }
     .cp-rp-head { display: none; }
     .cp-rp-row { row-gap: 6px; padding: 12px 14px; }
-    .cp-rp-head + .cp-rp-row { border-radius: 8px 8px 0 0; }
-    .cp-rp-persona { font-size: 15px; }
-    .cp-rp-award { font-size: 14px; }
-    .cp-rp-grid button.cp-chip { flex: 1 1 auto; justify-content: center; min-height: 44px; padding: 0 12px; border-radius: 22px; font-size: 12px; gap: 6px; }
-    button.cp-rp-maker { min-height: 44px; width: 100%; font-size: 13px; padding: 0 10px; }
+    .cp-rp-head + .cp-rp-row { border-radius: var(--ork-radius-lg) var(--ork-radius-lg) 0 0; }
+    .cp-rp-persona { font-size: var(--ork-font-size-lg); }
+    .cp-rp-award { font-size: var(--ork-font-size-md); }
+    .cp-rp-grid button.cp-chip { flex: 1 1 auto; justify-content: center; min-height: 44px; padding: 0 12px; border-radius: var(--ork-radius-pill); font-size: var(--ork-font-size-sm); gap: 6px; }
+    button.cp-rp-maker { min-height: 44px; width: 100%; font-size: var(--ork-font-size-base); padding: 0 10px; }
     button.cp-rp-maker[data-state="auto"] { padding-left: 4px; }
     .cp-rp-row .cp-rp-smaker, .cp-rp-row .cp-rp-rmaker { gap: 4px; }
-    button.cp-rp-maker-clear { width: 44px; height: 44px; font-size: 13px; }
+    button.cp-rp-maker-clear { width: 44px; height: 44px; font-size: var(--ork-font-size-base); }
     /* 16px keeps iOS from zooming the viewport on focus. */
     .cp-rp-grid input.cp-rp-maker-input { min-height: 44px; font-size: 16px; padding: 0 10px; }
 }
@@ -2057,12 +1789,12 @@ html[data-theme="dark"] .cp-rp-nomatch { color: #718096; }
             </button>
             <?php endif; ?>
             <?php if ($nextSt): ?>
-            <button class="cp-btn-primary" onclick="cpAdvanceStatus('<?= $nextSt ?>')">
+            <button class="cp-btn-primary ork-btn-success" onclick="cpAdvanceStatus('<?= $nextSt ?>')">
                 <?= $nextLabel[$courtSt] ?? 'Advance' ?> <i class="fas fa-arrow-right"></i>
             </button>
             <?php endif; ?>
             <?php if ($courtSt === 'published' && $canIssueAwards): ?>
-            <a class="cp-btn-primary" style="margin-top:5px" href="<?= UIR ?>Court/record/<?= (int)$court['CourtId'] ?>">
+            <a class="cp-btn-primary ork-btn-success" style="margin-top:5px" href="<?= UIR ?>Court/record/<?= (int)$court['CourtId'] ?>">
                 <i class="fas fa-clipboard-check"></i> Record Court
             </a>
             <?php endif; ?>
@@ -2173,7 +1905,7 @@ $_stat_html = function ($type) use ($_track_counts) {
             <span class="cp-sidebar-rail-label">Tools</span>
             <button class="cp-sidebar-collapse-btn" id="cp-sidebar-collapse-btn"
                     onclick="cpToggleSidebar()" type="button"
-                    data-tip="Collapse sidebar" aria-label="Collapse sidebar">
+                    data-tip="Hide tools" aria-label="Hide tools" aria-expanded="true">
                 <i class="fas fa-chevron-left cp-side-arrow-collapse"></i>
                 <i class="fas fa-chevron-right cp-side-arrow-expand"></i>
             </button>
@@ -2341,7 +2073,7 @@ $_stat_html = function ($type) use ($_track_counts) {
                 <span class="cp-print-bar-progress" id="cp-print-bar-progress" role="status" aria-live="polite"></span>
             </span>
             <span class="cp-print-bar-actions" id="cp-print-bar-actions">
-                <button type="button" class="cp-btn-primary cp-btn-sm" id="cp-print-bar-yes" onclick="cpCompletePrinted()" disabled><i class="fas fa-check" aria-hidden="true"></i> <span id="cp-print-bar-yes-label">Complete printed scrolls</span></button>
+                <button type="button" class="cp-btn-primary cp-btn-sm ork-btn-success" id="cp-print-bar-yes" onclick="cpCompletePrinted()" disabled><i class="fas fa-check" aria-hidden="true"></i> <span id="cp-print-bar-yes-label">Complete printed scrolls</span></button>
                 <button type="button" class="cp-btn-outline cp-btn-sm" id="cp-print-bar-no" onclick="cpDismissPrintBar()">Not yet</button>
             </span>
             <button type="button" class="cp-print-bar-close" id="cp-print-bar-close" onclick="cpDismissPrintBar()" aria-label="Dismiss" data-tip="Dismiss" hidden>&times;</button>
@@ -2404,7 +2136,7 @@ $_stat_html = function ($type) use ($_track_counts) {
 
         <?php if (empty($cpLines)): ?>
         <div class="cp-award-empty" id="cp-award-empty">
-            <i class="fas fa-award" style="font-size:28px;opacity:.3;margin-bottom:10px;display:block"></i>
+            <i class="fas fa-award ork-empty-icon"></i>
             No awards planned yet. Add from recommendations or create an ad-hoc entry.
         </div>
         <?php else: ?>
@@ -2505,7 +2237,7 @@ $_stat_html = function ($type) use ($_track_counts) {
                     <?php if ($courtSt === 'published' && $ast === 'staged'): ?>
                     <div class="cp-grant-actions" onclick="event.stopPropagation()">
                         <?php if ($courtMode === 'run'): ?>
-                        <span class="cp-grant-static" style="font-size:12px;color:#276749;font-weight:700"><i class="fas fa-check-circle"></i> Given</span>
+                        <span class="cp-grant-static" style="font-size:var(--ork-font-size-sm);color:var(--ork-status-success);font-weight:700"><i class="fas fa-check-circle"></i> Given</span>
                         <button class="cp-btn-undo" onclick="cpUnstageAward(<?= (int)$aw['CourtAwardId'] ?>)" data-tip="Undo this grant"><i class="fas fa-undo"></i> Undo</button>
                         <?php else: ?>
                         <button class="cp-btn-undo" onclick="cpUnstageAward(<?= (int)$aw['CourtAwardId'] ?>)" data-tip="Un-stage — return to planned (nothing is recorded until finalize)"><i class="fas fa-undo"></i> Undo</button>
@@ -2519,7 +2251,7 @@ $_stat_html = function ($type) use ($_track_counts) {
                     <?php elseif ($courtSt === 'published' && $ast === 'cancelled'): ?>
                     <!-- QW#7: inline un-skip returns a skipped row to planned (guarded server-side). -->
                     <div class="cp-grant-actions" onclick="event.stopPropagation()">
-                        <span class="cp-grant-static" style="font-size:12px;color:#718096;font-weight:700"><i class="fas fa-forward"></i> Skipped</span>
+                        <span class="cp-grant-static" style="font-size:var(--ork-font-size-sm);color:var(--ork-text-muted);font-weight:700"><i class="fas fa-forward"></i> Skipped</span>
                         <button class="cp-btn-unskip" onclick="cpUnskipAward(<?= (int)$aw['CourtAwardId'] ?>)" data-tip="Un-skip — return this award to planned" aria-label="Un-skip award, return to planned"><i class="fas fa-undo"></i> Un-skip</button>
                     </div>
                     <?php endif; ?>
@@ -2630,7 +2362,7 @@ $_stat_html = function ($type) use ($_track_counts) {
                             <label class="cp-ptl-label" style="margin-top:4px">
                                 <input type="checkbox" class="cp-ptl-check" id="cp-ptl-<?= (int)$aw['CourtAwardId'] ?>"
                                        <?= $aw['PassToLocal'] ? 'checked' : '' ?>>
-                                <span style="font-size:13px;color:#4a5568">Kingdom approves — Park to give</span>
+                                <span style="font-size:var(--ork-font-size-base);color:var(--ork-text-secondary)">Kingdom approves — Park to give</span>
                             </label>
                         <?php endif; ?>
                 </div>
@@ -2649,9 +2381,9 @@ $_stat_html = function ($type) use ($_track_counts) {
                                    placeholder="Search by persona…"
                                    value="<?= htmlspecialchars($aw['ScrollMakerPersona'] ?? '') ?>"
                                    autocomplete="off"
-                                   style="width:100%;padding:5px 8px;border:1px solid #cbd5e0;border-radius:5px">
+                                   style="width:100%;padding:5px 8px;border:1px solid var(--ork-border-dark);border-radius:var(--ork-radius-md)">
                             <input type="hidden" id="cp-scroll-maker-id-<?= (int)$aw['CourtAwardId'] ?>" value="<?= (int)($aw['ScrollMakerId'] ?? 0) ?>">
-                            <div id="cp-scroll-drop-<?= (int)$aw['CourtAwardId'] ?>" class="cp-ac-dropdown" style="display:none;position:fixed;z-index:1000;background:#fff;border:1px solid #e2e8f0;border-radius:5px;box-shadow:0 4px 12px rgba(0,0,0,.12);max-height:200px;overflow-y:auto"></div>
+                            <div id="cp-scroll-drop-<?= (int)$aw['CourtAwardId'] ?>" class="cp-ac-dropdown" style="display:none;position:fixed;z-index:1000;background:var(--ork-card-bg);border:1px solid var(--ork-divider);border-radius:var(--ork-radius-md);box-shadow:var(--ork-shadow-dropdown);max-height:200px;overflow-y:auto"></div>
                         </div>
                     </div>
                     <div>
@@ -2663,9 +2395,9 @@ $_stat_html = function ($type) use ($_track_counts) {
                                    placeholder="Search by persona…"
                                    value="<?= htmlspecialchars($aw['RegaliaMakerPersona'] ?? '') ?>"
                                    autocomplete="off"
-                                   style="width:100%;padding:5px 8px;border:1px solid #cbd5e0;border-radius:5px">
+                                   style="width:100%;padding:5px 8px;border:1px solid var(--ork-border-dark);border-radius:var(--ork-radius-md)">
                             <input type="hidden" id="cp-regalia-maker-id-<?= (int)$aw['CourtAwardId'] ?>" value="<?= (int)($aw['RegaliaMakerId'] ?? 0) ?>">
-                            <div id="cp-regalia-drop-<?= (int)$aw['CourtAwardId'] ?>" class="cp-ac-dropdown" style="display:none;position:fixed;z-index:1000;background:#fff;border:1px solid #e2e8f0;border-radius:5px;box-shadow:0 4px 12px rgba(0,0,0,.12);max-height:200px;overflow-y:auto"></div>
+                            <div id="cp-regalia-drop-<?= (int)$aw['CourtAwardId'] ?>" class="cp-ac-dropdown" style="display:none;position:fixed;z-index:1000;background:var(--ork-card-bg);border:1px solid var(--ork-divider);border-radius:var(--ork-radius-md);box-shadow:var(--ork-shadow-dropdown);max-height:200px;overflow-y:auto"></div>
                         </div>
                     </div>
                 </div>
@@ -2674,7 +2406,7 @@ $_stat_html = function ($type) use ($_track_counts) {
                 <div style="margin-bottom:10px">
                     <div class="cp-expand-label" style="margin-bottom:6px">Contributing Artisans</div>
                     <?php // The rows are the same markup as cpArtisanRowHtml() in the script below — keep the two in step. ?>
-                    <div id="cp-artisans-<?= (int)$aw['CourtAwardId'] ?>"><?php foreach ($aw['Artisans'] as $art): ?><div class="cp-artisan-row" id="cp-art-<?= (int)$art['CourtAwardArtisanId'] ?>"><i class="fas fa-paint-brush" style="color:#9f7aea"></i><strong><?= htmlspecialchars($art['Persona'] ?? '') ?></strong><?php if (!empty($art['IsLegend'])): ?> <span class="legend-pill">Legend</span><?php endif; ?><?php if ((string)($art['Contribution'] ?? '') !== ''): ?><span style="color:#718096">— <?= htmlspecialchars($art['Contribution']) ?></span><?php endif; ?><button class="cp-btn-danger-sm" data-tip="Remove artisan" aria-label="Remove artisan" onclick="cpRemoveArtisan(<?= (int)$art['CourtAwardArtisanId'] ?>)"><i class="fas fa-times"></i></button></div><?php endforeach; ?></div>
+                    <div id="cp-artisans-<?= (int)$aw['CourtAwardId'] ?>"><?php foreach ($aw['Artisans'] as $art): ?><div class="cp-artisan-row" id="cp-art-<?= (int)$art['CourtAwardArtisanId'] ?>"><i class="fas fa-paint-brush" style="color:var(--cp-trk-assigned-mark)"></i><strong><?= htmlspecialchars($art['Persona'] ?? '') ?></strong><?php if (!empty($art['IsLegend'])): ?> <span class="legend-pill">Legend</span><?php endif; ?><?php if ((string)($art['Contribution'] ?? '') !== ''): ?><span style="color:var(--ork-text-muted)">— <?= htmlspecialchars($art['Contribution']) ?></span><?php endif; ?><button class="cp-btn-danger-sm" data-tip="Remove artisan" aria-label="Remove artisan" onclick="cpRemoveArtisan(<?= (int)$art['CourtAwardArtisanId'] ?>)"><i class="fas fa-times"></i></button></div><?php endforeach; ?></div>
                     <button class="cp-btn-sm cp-btn-outline" style="margin-top:6px"
                             onclick="cpOpenArtisanModal(<?= (int)$aw['CourtAwardId'] ?>)">
                         <i class="fas fa-plus"></i> Add Artisan
@@ -2717,7 +2449,7 @@ $_stat_html = function ($type) use ($_track_counts) {
 <div class="cp-overlay" id="cp-rec-modal">
     <div class="cp-modal" style="max-width:660px" role="dialog" aria-modal="true" aria-labelledby="cp-rec-modal-title">
         <div class="cp-modal-header">
-            <h3 id="cp-rec-modal-title"><i class="fas fa-star" style="color:#d69e2e;margin-right:8px"></i>Add from Recommendations</h3>
+            <h3 id="cp-rec-modal-title"><i class="fas fa-star" style="color:var(--ork-star);margin-right:8px"></i>Add from Recommendations</h3>
             <button class="cp-modal-close" onclick="cpCloseRecModal()" aria-label="Close">&times;</button>
         </div>
         <div class="cp-modal-body" style="padding-bottom:8px">
@@ -2756,7 +2488,7 @@ $_stat_html = function ($type) use ($_track_counts) {
                 <p class="rkf-hint" id="cp-rkf-hint" aria-live="polite">Tap a start rank, then an end rank.</p>
                 <p class="cp-rkf-note">Non-ladder awards (knighthoods, titles&hellip;) always show.</p>
                 <div class="rkf-foot">
-                    <button type="button" class="cp-btn-outline cp-btn-sm" onclick="cpRkfReset()">Reset</button>
+                    <button type="button" class="cp-btn-outline cp-btn-sm ork-btn-danger-quiet" onclick="cpRkfReset()">Reset</button>
                     <button type="button" class="cp-btn-primary cp-btn-sm" onclick="cpRkfClose(true)">Done</button>
                 </div>
             </div>
@@ -2909,12 +2641,12 @@ $_stat_html = function ($type) use ($_track_counts) {
 <div class="cp-overlay" id="cp-adhoc-modal">
     <div class="cp-modal cp-modal-sm" role="dialog" aria-modal="true" aria-labelledby="cp-adhoc-modal-title">
         <div class="cp-modal-header">
-            <h3 id="cp-adhoc-modal-title"><i class="fas fa-award" style="margin-right:8px;color:#4a5568"></i>Add Award to Court</h3>
+            <h3 id="cp-adhoc-modal-title"><i class="fas fa-award" style="margin-right:8px;color:var(--ork-text-secondary)"></i>Add Award to Court</h3>
             <button class="cp-modal-close" onclick="cpCloseAdhocModal()" aria-label="Close">&times;</button>
         </div>
         <div class="cp-modal-body">
             <div class="cp-field">
-                <label for="cp-adhoc-persona">Recipient <span style="color:#e53e3e">*</span></label>
+                <label for="cp-adhoc-persona">Recipient <span style="color:var(--ork-red-danger)">*</span></label>
                 <div class="cp-ac-wrap">
                     <input type="text" id="cp-adhoc-persona" placeholder="Search player name…" autocomplete="off" aria-required="true" oninput="cpAcSearch(this,'cp-adhoc-ac','cp-adhoc-mundane-id',cpAdhocRecipientPicked,true)">
                     <div class="cp-ac-dropdown" id="cp-adhoc-ac"></div>
@@ -2922,7 +2654,7 @@ $_stat_html = function ($type) use ($_track_counts) {
                 <input type="hidden" id="cp-adhoc-mundane-id">
             </div>
             <div class="cp-field">
-                <label for="cp-adhoc-award-search" id="cp-adhoc-award-label">Award <span style="color:#e53e3e">*</span></label>
+                <label for="cp-adhoc-award-search" id="cp-adhoc-award-label">Award <span style="color:var(--ork-red-danger)">*</span></label>
                 <div class="cp-ac-wrap">
                     <input type="text" id="cp-adhoc-award-search" placeholder="Search awards &amp; titles…" autocomplete="off" aria-required="true" data-ladder="0" oninput="cpAwardSearch()" onfocus="cpAwardSearch()">
                     <div class="cp-ac-dropdown" id="cp-adhoc-award-ac"></div>
@@ -2930,25 +2662,25 @@ $_stat_html = function ($type) use ($_track_counts) {
                 <input type="hidden" id="cp-adhoc-award-id">
             </div>
             <div class="cp-field" id="cp-adhoc-rank-wrap" style="display:none">
-                <label>Rank <span id="cp-adhoc-rank-hint" style="color:#a0aec0;font-weight:400;font-size:11px;text-transform:none;letter-spacing:0">— select the rank being awarded</span></label>
+                <label>Rank <span id="cp-adhoc-rank-hint" style="color:var(--ork-text-muted);font-weight:400;font-size:var(--ork-font-size-xs);text-transform:none;letter-spacing:0">— select the rank being awarded</span></label>
                 <div class="cp-rank-pills" id="cp-adhoc-rank-pills"></div>
                 <input type="hidden" id="cp-adhoc-rank-val" value="">
             </div>
             <div class="cp-field">
                 <label for="cp-adhoc-pubcomment">Public Comment</label>
                 <div class="cp-fieldbox cp-fieldbox-public">
-                    <textarea id="cp-adhoc-pubcomment" rows="3" placeholder="Shown on the public Court Report…" style="width:100%;border:1px solid #cbd5e0;border-radius:5px;resize:vertical;box-sizing:border-box"></textarea>
+                    <textarea id="cp-adhoc-pubcomment" rows="3" placeholder="Shown on the public Court Report…" style="width:100%;border:1px solid var(--ork-border-dark);border-radius:var(--ork-radius-md);resize:vertical;box-sizing:border-box"></textarea>
                     <i class="fas fa-bullhorn cp-fieldbox-icon" aria-hidden="true"></i>
                 </div>
             </div>
             <div class="cp-field">
                 <label for="cp-adhoc-notes">Internal Notes</label>
                 <div class="cp-fieldbox cp-fieldbox-internal">
-                    <textarea id="cp-adhoc-notes" rows="3" placeholder="Monarchy notes (not public)…" style="width:100%;border:1px solid #cbd5e0;border-radius:5px;resize:vertical;box-sizing:border-box"></textarea>
+                    <textarea id="cp-adhoc-notes" rows="3" placeholder="Monarchy notes (not public)…" style="width:100%;border:1px solid var(--ork-border-dark);border-radius:var(--ork-radius-md);resize:vertical;box-sizing:border-box"></textarea>
                     <i class="fas fa-eye-slash cp-fieldbox-icon" aria-hidden="true"></i>
                 </div>
             </div>
-            <label class="cp-ptl-label" style="font-size:13px;color:#4a5568;margin-bottom:12px">
+            <label class="cp-ptl-label" style="font-size:var(--ork-font-size-base);color:var(--ork-text-secondary);margin-bottom:12px">
                 <input type="checkbox" class="cp-ptl-check" id="cp-adhoc-ptl">
                 Pass to Local (Kingdom approves, Park to give)
             </label>
@@ -2967,12 +2699,12 @@ $_stat_html = function ($type) use ($_track_counts) {
 <div class="cp-overlay" id="cp-courtmeta-modal">
     <div class="cp-modal cp-modal-sm" role="dialog" aria-modal="true" aria-labelledby="cp-courtmeta-modal-title">
         <div class="cp-modal-header">
-            <h3 id="cp-courtmeta-modal-title"><i class="fas fa-pen" style="margin-right:8px;color:#4a5568"></i>Edit Court Details</h3>
+            <h3 id="cp-courtmeta-modal-title"><i class="fas fa-pen" style="margin-right:8px;color:var(--ork-text-secondary)"></i>Edit Court Details</h3>
             <button class="cp-modal-close" onclick="cpCloseCourtMetaModal()" aria-label="Close">&times;</button>
         </div>
         <div class="cp-modal-body">
             <div class="cp-field">
-                <label for="cp-cm-name">Court Name <span style="color:#e53e3e">*</span></label>
+                <label for="cp-cm-name">Court Name <span style="color:var(--ork-red-danger)">*</span></label>
                 <input type="text" id="cp-cm-name" placeholder="Summer Coronation Court, Crown Quals Court…" autocomplete="off">
             </div>
             <?php if (!empty($CanSetIssuedBy)): ?>
@@ -3002,7 +2734,7 @@ $_stat_html = function ($type) use ($_track_counts) {
             </div>
             <?php endif; ?>
             <div class="cp-field">
-                <label for="cp-cm-recorder-text">Recorder <span style="font-weight:400;color:#a0aec0">— who records this court's grants; defaults to the Prime Minister</span></label>
+                <label for="cp-cm-recorder-text">Recorder <span style="font-weight:400;color:var(--ork-text-muted)">— who records this court's grants; defaults to the Prime Minister</span></label>
                 <div class="cp-ac-wrap">
                     <input type="text" id="cp-cm-recorder-text" placeholder="Search player name…" autocomplete="off"
                            oninput="cpAcSearch(this,'cp-cm-recorder-ac','cp-cm-recorder-id')">
@@ -3014,7 +2746,7 @@ $_stat_html = function ($type) use ($_track_counts) {
         </div>
         <div class="cp-modal-footer">
             <button class="cp-btn-outline" onclick="cpCloseCourtMetaModal()">Cancel</button>
-            <button class="cp-btn-primary" id="cp-cm-save" onclick="cpSubmitCourtMeta()">
+            <button class="cp-btn-primary ork-btn-success" id="cp-cm-save" onclick="cpSubmitCourtMeta()">
                 <i class="fas fa-check"></i> Save Changes
             </button>
         </div>
@@ -3025,12 +2757,12 @@ $_stat_html = function ($type) use ($_track_counts) {
 <div class="cp-overlay" id="cp-artisan-modal">
     <div class="cp-modal cp-modal-sm" role="dialog" aria-modal="true" aria-labelledby="cp-artisan-modal-title">
         <div class="cp-modal-header">
-            <h3 id="cp-artisan-modal-title"><i class="fas fa-paint-brush" style="color:#9f7aea;margin-right:8px"></i>Add Artisan</h3>
+            <h3 id="cp-artisan-modal-title"><i class="fas fa-paint-brush" style="color:var(--cp-trk-assigned-mark);margin-right:8px"></i>Add Artisan</h3>
             <button class="cp-modal-close" onclick="cpCloseArtisanModal()" aria-label="Close">&times;</button>
         </div>
         <div class="cp-modal-body">
             <div class="cp-field">
-                <label for="cp-art-persona">Artisan <span style="color:#e53e3e">*</span></label>
+                <label for="cp-art-persona">Artisan <span style="color:var(--ork-red-danger)">*</span></label>
                 <div class="cp-ac-wrap">
                     <input type="text" id="cp-art-persona" placeholder="Search player name…" autocomplete="off" aria-required="true" oninput="cpAcSearch(this,'cp-art-ac','cp-art-mundane-id',null,true)">
                     <div class="cp-ac-dropdown" id="cp-art-ac"></div>
@@ -3056,12 +2788,12 @@ $_stat_html = function ($type) use ($_track_counts) {
 <div class="cp-overlay" id="cp-cn-modal">
     <div class="cp-modal cp-modal-sm" role="dialog" aria-modal="true" aria-labelledby="cp-cn-modal-title">
         <div class="cp-modal-header">
-            <h3 id="cp-cn-modal-title"><i class="fas fa-sticky-note" style="margin-right:8px;color:#4a5568"></i><span id="cp-cn-modal-title-text">Add Note to Court</span></h3>
+            <h3 id="cp-cn-modal-title"><i class="fas fa-sticky-note" style="margin-right:8px;color:var(--ork-text-secondary)"></i><span id="cp-cn-modal-title-text">Add Note to Court</span></h3>
             <button class="cp-modal-close" onclick="cpCnClose()" aria-label="Close">&times;</button>
         </div>
         <div class="cp-modal-body">
             <div class="cp-field">
-                <label for="cp-cn-title">Note Title <span style="color:#e53e3e">*</span></label>
+                <label for="cp-cn-title">Note Title <span style="color:var(--ork-red-danger)">*</span></label>
                 <input type="text" id="cp-cn-title" maxlength="150" placeholder="Autocrat announcements, officer changeover…" autocomplete="off" aria-required="true">
             </div>
             <div class="cp-field">
@@ -3089,7 +2821,7 @@ $_stat_html = function ($type) use ($_track_counts) {
         <div class="cp-modal-footer cp-cn-footer">
             <button class="cp-btn-primary cp-cn-add" onclick="cpCnSubmit('top')"><i class="fas fa-arrow-up"></i> Add to Top</button>
             <button class="cp-btn-primary cp-cn-add" onclick="cpCnSubmit('bottom')"><i class="fas fa-arrow-down"></i> Add to Bottom</button>
-            <button class="cp-btn-primary" id="cp-cn-save" onclick="cpCnSubmit()"><i class="fas fa-save"></i> Save</button>
+            <button class="cp-btn-primary ork-btn-success" id="cp-cn-save" onclick="cpCnSubmit()"><i class="fas fa-save"></i> Save</button>
             <button class="cp-btn-outline" onclick="cpCnClose()">Cancel</button>
         </div>
     </div>
@@ -3099,7 +2831,7 @@ $_stat_html = function ($type) use ($_track_counts) {
 <div class="cp-overlay" id="cp-grant-modal">
     <div class="cp-modal cp-modal-sm" role="dialog" aria-modal="true" aria-labelledby="cp-grant-modal-title">
         <div class="cp-modal-header">
-            <h3 id="cp-grant-modal-title"><i class="fas fa-check-circle" style="margin-right:8px;color:#276749"></i>Grant Award</h3>
+            <h3 id="cp-grant-modal-title"><i class="fas fa-check-circle" style="margin-right:8px;color:var(--ork-status-success)"></i>Grant Award</h3>
             <button class="cp-modal-close" onclick="cpCloseGrantModal()" aria-label="Close">&times;</button>
         </div>
         <div class="cp-modal-body">
@@ -3114,7 +2846,7 @@ $_stat_html = function ($type) use ($_track_counts) {
             <!-- Rank gets its own full-width row: ten pills do not fit in half the
                  modal, and the ad-hoc Add Award modal already lays it out this way. -->
             <div class="cp-field" id="cp-grant-rank-wrap">
-                <label>Rank <span id="cp-grant-rank-hint" style="color:#a0aec0;font-weight:400;font-size:11px;text-transform:none;letter-spacing:0">&mdash; select the rank being awarded</span></label>
+                <label>Rank <span id="cp-grant-rank-hint" style="color:var(--ork-text-muted);font-weight:400;font-size:var(--ork-font-size-xs);text-transform:none;letter-spacing:0">&mdash; select the rank being awarded</span></label>
                 <div class="cp-rank-pills" id="cp-grant-rank-pills"></div>
                 <!-- Informational only. Fires when the recipient holds the same ladder
                      in another kingdom (e.g. a principality's own row vs its parent's).
@@ -3129,7 +2861,7 @@ $_stat_html = function ($type) use ($_track_counts) {
                 <input type="text" id="cp-grant-date" readonly>
             </div>
             <div class="cp-field">
-                <label for="cp-grant-giver-text">Given By <span style="color:#e53e3e">*</span></label>
+                <label for="cp-grant-giver-text">Given By <span style="color:var(--ork-red-danger)">*</span></label>
                 <div class="cp-giver-pills" id="cp-grant-giver-pills"></div>
                 <div class="cp-ac-wrap">
                     <input type="text" id="cp-grant-giver-text" placeholder="Search for another giver…" autocomplete="off"
@@ -3141,7 +2873,7 @@ $_stat_html = function ($type) use ($_track_counts) {
             <div class="cp-field">
                 <label for="cp-grant-reason">Reason / Citation</label>
                 <div class="cp-fieldbox cp-fieldbox-public">
-                    <textarea id="cp-grant-reason" rows="3" placeholder="Citation shown on the public Court Report…" style="width:100%;border:1px solid #cbd5e0;border-radius:5px;resize:vertical;box-sizing:border-box"></textarea>
+                    <textarea id="cp-grant-reason" rows="3" placeholder="Citation shown on the public Court Report…" style="width:100%;border:1px solid var(--ork-border-dark);border-radius:var(--ork-radius-md);resize:vertical;box-sizing:border-box"></textarea>
                     <i class="fas fa-bullhorn cp-fieldbox-icon" aria-hidden="true"></i>
                 </div>
             </div>
@@ -3149,7 +2881,7 @@ $_stat_html = function ($type) use ($_track_counts) {
         </div>
         <div class="cp-modal-footer">
             <button class="cp-btn-outline" onclick="cpCloseGrantModal()">Cancel</button>
-            <button class="cp-btn-primary" id="cp-grant-confirm" onclick="cpGrantConfirm()" style="background:#276749">
+            <button class="cp-btn-primary ork-btn-success" id="cp-grant-confirm" onclick="cpGrantConfirm()">
                 <i class="fas fa-check"></i> Stage Grant
             </button>
         </div>
@@ -3160,7 +2892,7 @@ $_stat_html = function ($type) use ($_track_counts) {
 <div class="cp-overlay" id="cp-publish-modal">
     <div class="cp-modal cp-modal-sm" role="dialog" aria-modal="true" aria-labelledby="cp-publish-modal-title">
         <div class="cp-modal-header">
-            <h3 id="cp-publish-modal-title"><i class="fas fa-bullhorn" style="margin-right:8px;color:#2b6cb0"></i>Publish Court</h3>
+            <h3 id="cp-publish-modal-title"><i class="fas fa-bullhorn" style="margin-right:8px;color:var(--ork-link)"></i>Publish Court</h3>
             <button class="cp-modal-close" onclick="cpClosePublishModal()" aria-label="Close">&times;</button>
         </div>
         <div class="cp-modal-body">
@@ -3193,7 +2925,7 @@ $_stat_html = function ($type) use ($_track_counts) {
 <div class="cp-overlay" id="cp-complete-modal">
     <div class="cp-modal cp-modal-sm" role="dialog" aria-modal="true" aria-labelledby="cp-complete-modal-title">
         <div class="cp-modal-header">
-            <h3 id="cp-complete-modal-title"><i class="fas fa-stamp" style="margin-right:8px;color:#276749"></i>Complete Court</h3>
+            <h3 id="cp-complete-modal-title"><i class="fas fa-stamp" style="margin-right:8px;color:var(--ork-status-success)"></i>Complete Court</h3>
             <button class="cp-modal-close" onclick="cpCloseCompleteModal()" aria-label="Close">&times;</button>
         </div>
         <div class="cp-modal-body">
@@ -3395,7 +3127,7 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
               '<div class="cp-modal-body"><p class="cp-modal-lead">' + esc(opts.body || '') + '</p></div>' +
               '<div class="cp-modal-footer">' +
                 '<button class="cp-btn-outline" type="button" data-cp-cancel>' + esc(opts.cancelLabel || 'Cancel') + '</button>' +
-                '<button class="cp-btn-primary" type="button" data-cp-ok' + (opts.danger ? ' style="background:#c53030"' : '') + '>' + esc(opts.confirmLabel || 'OK') + '</button>' +
+                '<button class="cp-btn-primary' + (opts.danger ? ' ork-btn-danger' : '') + '" type="button" data-cp-ok>' + esc(opts.confirmLabel || 'OK') + '</button>' +
               '</div>' +
             '</div>';
         function close() { ov.remove(); }
@@ -3701,22 +3433,25 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
         var collapsed = body.classList.toggle('cp-sidebar-collapsed');
         var btn = gid('cp-sidebar-collapse-btn');
         if (btn) {
-            var sbLabel = collapsed ? 'Expand sidebar' : 'Collapse sidebar';
+            var sbLabel = collapsed ? 'Show tools' : 'Hide tools';
             btn.dataset.tip = sbLabel;
             btn.setAttribute('aria-label', sbLabel);
+            btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
         }
         try { localStorage.setItem(CP_SIDEBAR_KEY, collapsed ? '1' : '0'); } catch (e) {}
     };
     function cpInitSidebar() {
-        var collapsed = false;
-        try { collapsed = localStorage.getItem(CP_SIDEBAR_KEY) === '1'; } catch (e) {}
+        // On a phone the tools sit above the awards list, so they start closed
+        var collapsed = window.matchMedia('(max-width: 768px)').matches;
+        try { var saved = localStorage.getItem(CP_SIDEBAR_KEY); if (saved) collapsed = saved === '1'; } catch (e) {}
         if (collapsed) {
             var body = gid('cp-body');
             if (body) body.classList.add('cp-sidebar-collapsed');
             var btn = gid('cp-sidebar-collapse-btn');
             if (btn) {
-                btn.dataset.tip = 'Expand sidebar';
-                btn.setAttribute('aria-label', 'Expand sidebar');
+                btn.dataset.tip = 'Show tools';
+                btn.setAttribute('aria-label', 'Show tools');
+                btn.setAttribute('aria-expanded', 'false');
             }
         }
     }
@@ -4093,7 +3828,7 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
         if (tab) {
             try {
                 tab.document.title = 'Preparing scrolls…';
-                tab.document.body.innerHTML = '<p style="font:15px system-ui,sans-serif;padding:32px;color:#4a5568">Preparing the Scrollery scrolls…</p>';
+                tab.document.body.innerHTML = '<p style="font:15px system-ui,sans-serif;padding:32px;color:#4a5568">Preparing the Scrollery scrolls…</p>'; /* color-ok: a new tab without the site variables */
             } catch (e) {}
         }
         cpPrintBusy = true;
@@ -4563,9 +4298,9 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
         });
         var remaining = total - granted - skipped;
         prog.innerHTML =
-            '<span style="color:#276749;font-weight:600"><i class="fas fa-check-circle"></i> ' + granted + ' granted</span>' +
-            (skipped > 0 ? ' &nbsp;<span style="color:#718096">' + skipped + ' skipped</span>' : '') +
-            ' &nbsp;<span style="color:#4a5568">' + remaining + ' remaining</span>';
+            '<span style="color:var(--ork-status-success);font-weight:600"><i class="fas fa-check-circle"></i> ' + granted + ' granted</span>' +
+            (skipped > 0 ? ' &nbsp;<span style="color:var(--ork-text-muted)">' + skipped + ' skipped</span>' : '') +
+            ' &nbsp;<span style="color:var(--ork-text-secondary)">' + remaining + ' remaining</span>';
         // Mirror into the phone sticky run bar (mobile-only element).
         var mini = document.getElementById('cp-mini-progress');
         if (mini) mini.textContent = granted + ' of ' + total + ' granted';
@@ -4859,7 +4594,7 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
         return '<div class="cp-expand-label">Pass to Local</div>' +
             '<label class="cp-ptl-label" style="margin-top:4px">' +
             '<input type="checkbox" class="cp-ptl-check" id="cp-ptl-' + caid + '"' + (passToLocal ? ' checked' : '') + '>' +
-            '<span style="font-size:13px;color:#4a5568">Kingdom approves — Park to give</span></label>';
+            '<span style="font-size:var(--ork-font-size-base);color:var(--ork-text-secondary)">Kingdom approves — Park to give</span></label>';
     }
 
     function cpPtlBlockHtml(caid, recId, passToLocal) {
@@ -4876,7 +4611,7 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
         empty = document.createElement('div');
         empty.className = 'cp-award-empty';
         empty.id = 'cp-award-empty';
-        empty.innerHTML = '<i class="fas fa-award" style="font-size:28px;opacity:.3;margin-bottom:10px;display:block"></i>No awards planned yet.';
+        empty.innerHTML = '<i class="fas fa-award ork-empty-icon"></i>No awards planned yet.';
         gid('cp-award-list').appendChild(empty);
     }
 
@@ -5050,19 +4785,19 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
         if (status === 'staged') {
             if (cpMode === 'run') {
                 return '<div class="cp-grant-actions" onclick="event.stopPropagation()">' +
-                    '<span class="cp-grant-static" style="font-size:12px;color:#276749;font-weight:700"><i class="fas fa-check-circle"></i> Given</span>' +
+                    '<span class="cp-grant-static" style="font-size:var(--ork-font-size-sm);color:var(--ork-status-success);font-weight:700"><i class="fas fa-check-circle"></i> Given</span>' +
                     '<button class="cp-btn-undo" onclick="cpUnstageAward(' + caid + ')" data-tip="Undo this grant"><i class="fas fa-undo"></i> Undo</button></div>';
             }
             return '<div class="cp-grant-actions" onclick="event.stopPropagation()">' +
                 '<button class="cp-btn-undo" onclick="cpUnstageAward(' + caid + ')" data-tip="Un-stage — return to planned (nothing is recorded until finalize)"><i class="fas fa-undo"></i> Undo</button></div>';
         }
         if (status === 'given') {
-            return '<span class="cp-grant-static" style="font-size:12px;color:#276749;font-weight:700"><i class="fas fa-check-circle"></i> Granted</span>';
+            return '<span class="cp-grant-static" style="font-size:var(--ork-font-size-sm);color:var(--ork-status-success);font-weight:700"><i class="fas fa-check-circle"></i> Granted</span>';
         }
         if (status === 'cancelled') {
             // QW#7: inline Un-skip returns the row to planned (server-guarded vs given rows).
             return '<div class="cp-grant-actions" onclick="event.stopPropagation()">' +
-                '<span class="cp-grant-static" style="font-size:12px;color:#718096;font-weight:700"><i class="fas fa-forward"></i> Skipped</span>' +
+                '<span class="cp-grant-static" style="font-size:var(--ork-font-size-sm);color:var(--ork-text-muted);font-weight:700"><i class="fas fa-forward"></i> Skipped</span>' +
                 '<button class="cp-btn-unskip" onclick="cpUnskipAward(' + caid + ')" data-tip="Un-skip — return this award to planned" aria-label="Un-skip award, return to planned"><i class="fas fa-undo"></i> Un-skip</button></div>';
         }
         // planned / announced
@@ -5794,7 +5529,7 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
         var isTitle = cpAdhocMode === 'title';
         cpHideAcDropdowns();   // mirror of the close path — never reopen over stale results
         // Retitle the shared modal shell + award field for the chosen type.
-        gid('cp-adhoc-modal-title').innerHTML = '<i class="fas fa-award" style="margin-right:8px;color:#4a5568"></i>Add ' + (isTitle ? 'Title' : 'Award') + ' to Court';
+        gid('cp-adhoc-modal-title').innerHTML = '<i class="fas fa-award" style="margin-right:8px;color:var(--ork-text-secondary)"></i>Add ' + (isTitle ? 'Title' : 'Award') + ' to Court';
         gid('cp-adhoc-award-label').firstChild.textContent = (isTitle ? 'Title ' : 'Award ');
         var awSearch = gid('cp-adhoc-award-search');
         awSearch.placeholder = isTitle ? 'Search titles…' : 'Search awards…';
@@ -5884,7 +5619,7 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
             }
         }
         if (!any) {
-            drop.innerHTML = '<div class="cp-ac-item" style="color:#a0aec0;cursor:default">No ' + (wantTitle ? 'titles' : 'awards') + ' found</div>';
+            drop.innerHTML = '<div class="cp-ac-item" style="color:var(--ork-text-muted);cursor:default">No ' + (wantTitle ? 'titles' : 'awards') + ' found</div>';
         }
         cpPositionAc(input, drop);
         drop.style.display = 'block';
@@ -6216,7 +5951,7 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
             '<div class="cp-cell cp-cell-type"><span class="' + typeClass + '" data-tip="' + esc(typeTip) + '">' + typeLabel + '</span></div>' +
             '<div class="cp-cell cp-cell-flags cp-award-flags">' + ptlBadge + recBadge + '</div>' +
             '<div class="cp-cell cp-cell-tracking">' + cpTrackChipHtml('scroll', aw.ScrollStatus, aw.CourtAwardId) + cpTrackChipHtml('regalia', aw.RegaliaStatus, aw.CourtAwardId) + '</div>' +
-            '<div class="cp-cell cp-cell-status"><span class="cp-aw-badge" style="background:#edf2f7;color:#4a5568">Planned</span></div>' +
+            '<div class="cp-cell cp-cell-status"><span class="cp-aw-badge" style="background:var(--ork-bg-tertiary);color:var(--ork-text-secondary)">Planned</span></div>' +
             '<div class="cp-cell cp-cell-chevron"><i class="fas fa-chevron-down"></i></div>' +
             '</div>' +
             '<div class="cp-award-row-expand" id="cp-aw-expand-' + aw.CourtAwardId + '">' +
@@ -6226,8 +5961,8 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
             '</div>' +
             cpPtlBlockHtml(aw.CourtAwardId, aw.RecommendationsId, aw.PassToLocal) +
             '<div class="cp-expand-grid" style="margin-top:8px">' +
-            '<div class="cp-scroll-maker-field" id="cp-scroll-maker-field-' + aw.CourtAwardId + '"' + (cpTrackGroup('scroll', aw.ScrollStatus) === 'print' ? ' hidden' : '') + '><div class="cp-expand-label">Scroll Maker</div><div style="position:relative"><input type="text" id="cp-scroll-maker-text-' + aw.CourtAwardId + '" class="cp-maker-ac" data-drop="cp-scroll-drop-' + aw.CourtAwardId + '" data-hidden="cp-scroll-maker-id-' + aw.CourtAwardId + '" placeholder="Search by persona…" autocomplete="off" style="width:100%;padding:5px 8px;border:1px solid #cbd5e0;border-radius:5px"><input type="hidden" id="cp-scroll-maker-id-' + aw.CourtAwardId + '" value="0"><div id="cp-scroll-drop-' + aw.CourtAwardId + '" class="cp-ac-dropdown" style="display:none;position:fixed;z-index:1000;background:#fff;border:1px solid #e2e8f0;border-radius:5px;box-shadow:0 4px 12px rgba(0,0,0,.12);max-height:200px;overflow-y:auto"></div></div></div>' +
-            '<div><div class="cp-expand-label">Regalia Maker</div><div style="position:relative"><input type="text" id="cp-regalia-maker-text-' + aw.CourtAwardId + '" class="cp-maker-ac" data-drop="cp-regalia-drop-' + aw.CourtAwardId + '" data-hidden="cp-regalia-maker-id-' + aw.CourtAwardId + '" placeholder="Search by persona…" autocomplete="off" style="width:100%;padding:5px 8px;border:1px solid #cbd5e0;border-radius:5px"><input type="hidden" id="cp-regalia-maker-id-' + aw.CourtAwardId + '" value="0"><div id="cp-regalia-drop-' + aw.CourtAwardId + '" class="cp-ac-dropdown" style="display:none;position:fixed;z-index:1000;background:#fff;border:1px solid #e2e8f0;border-radius:5px;box-shadow:0 4px 12px rgba(0,0,0,.12);max-height:200px;overflow-y:auto"></div></div></div>' +
+            '<div class="cp-scroll-maker-field" id="cp-scroll-maker-field-' + aw.CourtAwardId + '"' + (cpTrackGroup('scroll', aw.ScrollStatus) === 'print' ? ' hidden' : '') + '><div class="cp-expand-label">Scroll Maker</div><div style="position:relative"><input type="text" id="cp-scroll-maker-text-' + aw.CourtAwardId + '" class="cp-maker-ac" data-drop="cp-scroll-drop-' + aw.CourtAwardId + '" data-hidden="cp-scroll-maker-id-' + aw.CourtAwardId + '" placeholder="Search by persona…" autocomplete="off" style="width:100%;padding:5px 8px;border:1px solid var(--ork-border-dark);border-radius:var(--ork-radius-md)"><input type="hidden" id="cp-scroll-maker-id-' + aw.CourtAwardId + '" value="0"><div id="cp-scroll-drop-' + aw.CourtAwardId + '" class="cp-ac-dropdown" style="display:none;position:fixed;z-index:1000;background:var(--ork-card-bg);border:1px solid var(--ork-divider);border-radius:var(--ork-radius-md);box-shadow:var(--ork-shadow-dropdown);max-height:200px;overflow-y:auto"></div></div></div>' +
+            '<div><div class="cp-expand-label">Regalia Maker</div><div style="position:relative"><input type="text" id="cp-regalia-maker-text-' + aw.CourtAwardId + '" class="cp-maker-ac" data-drop="cp-regalia-drop-' + aw.CourtAwardId + '" data-hidden="cp-regalia-maker-id-' + aw.CourtAwardId + '" placeholder="Search by persona…" autocomplete="off" style="width:100%;padding:5px 8px;border:1px solid var(--ork-border-dark);border-radius:var(--ork-radius-md)"><input type="hidden" id="cp-regalia-maker-id-' + aw.CourtAwardId + '" value="0"><div id="cp-regalia-drop-' + aw.CourtAwardId + '" class="cp-ac-dropdown" style="display:none;position:fixed;z-index:1000;background:var(--ork-card-bg);border:1px solid var(--ork-divider);border-radius:var(--ork-radius-md);box-shadow:var(--ork-shadow-dropdown);max-height:200px;overflow-y:auto"></div></div></div>' +
             '</div>' +
             '<div style="margin-bottom:10px"><div class="cp-expand-label" style="margin-bottom:6px">Contributing Artisans</div><div id="cp-artisans-' + aw.CourtAwardId + '">' + (Array.isArray(aw.Artisans) ? aw.Artisans.map(cpArtisanRowHtml).join('') : '') + '</div>' +
             '<button class="cp-btn-sm cp-btn-outline" style="margin-top:6px" onclick="cpOpenArtisanModal(' + aw.CourtAwardId + ')"><i class="fas fa-plus"></i> Add Artisan</button></div>' +
@@ -6498,9 +6233,9 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
     function cpArtisanRowHtml(art) {
         var id = parseInt(art.CourtAwardArtisanId, 10) || 0;
         return '<div class="cp-artisan-row" id="cp-art-' + id + '">' +
-            '<i class="fas fa-paint-brush" style="color:#9f7aea"></i>' +
+            '<i class="fas fa-paint-brush" style="color:var(--cp-trk-assigned-mark)"></i>' +
             '<strong>' + esc(art.Persona || '') + '</strong>' + (art.IsLegend ? ' <span class="legend-pill">Legend</span>' : '') +
-            (art.Contribution ? '<span style="color:#718096">— ' + esc(art.Contribution) + '</span>' : '') +
+            (art.Contribution ? '<span style="color:var(--ork-text-muted)">— ' + esc(art.Contribution) + '</span>' : '') +
             '<button class="cp-btn-danger-sm" data-tip="Remove artisan" aria-label="Remove artisan" onclick="cpRemoveArtisan(' + id + ')"><i class="fas fa-times"></i></button>' +
             '</div>';
     }
@@ -7731,7 +7466,7 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
         if (!el) return;
         if (ok) { cpLastSyncAt = Date.now(); el.dataset.state = 'synced'; cpRenderSync(); }
         else    {
-            el.dataset.state = 'reconnecting'; el.innerHTML = '<i class="fas fa-exclamation-triangle" style="margin-right:4px;color:#dd6b20"></i>Reconnecting…';
+            el.dataset.state = 'reconnecting'; el.innerHTML = '<i class="fas fa-exclamation-triangle" style="margin-right:4px;color:#dd6b20"></i>Reconnecting…' /* color-ok: warning while the court reconnects */;
             var miniErr = gid('cp-mini-sync');
             if (miniErr) { miniErr.textContent = 'Reconnecting…'; miniErr.dataset.state = 'reconnecting'; }
         }
@@ -7741,7 +7476,7 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
         if (!el || el.dataset.state !== 'synced' || !cpLastSyncAt) return;
         var secs = Math.max(0, Math.round((Date.now() - cpLastSyncAt) / 1000));
         var ago  = secs < 5 ? 'just now' : (secs + 's ago');
-        el.innerHTML = '<i class="fas fa-check-circle" style="margin-right:4px;color:#38a169"></i>Synced ' + ago;
+        el.innerHTML = '<i class="fas fa-check-circle" style="margin-right:4px;color:var(--ork-status-success)"></i>Synced ' + ago;
         var mini = gid('cp-mini-sync');
         if (mini) { mini.textContent = 'Synced ' + ago; mini.dataset.state = 'synced'; }
     }

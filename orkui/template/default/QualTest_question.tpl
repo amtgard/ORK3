@@ -13,68 +13,65 @@
 	if (empty($correctIdxs)) { $correctIdxs = [0]; }
 	$answerMode = ($q['AnswerMode'] ?? 'single') === 'multi' ? 'multi' : 'single';
 ?>
-<link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>default/style/reports.css">
+<link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>default/style/reports.css?v=<?= filemtime(DIR_TEMPLATE . 'default/style/reports.css') ?>">
 
 <style>
-.qt-nav-link { display: flex; align-items: center; gap: 8px; padding: 7px 10px; background: #f7fafc; border: 1px solid #e2e8f0; border-radius: 5px; font-size: 13px; font-weight: 600; color: #2b6cb0; text-decoration: none; transition: background 0.15s; }
-.qt-nav-link:hover { background: #ebf4ff; border-color: #bee3f8; color: #2c5282; }
+.qt-nav-link { display: flex; align-items: center; gap: 8px; padding: 7px 10px; background: var(--ork-bg-secondary); border: 1px solid var(--ork-divider); border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-base); font-weight: 600; color: var(--ork-link); text-decoration: none; transition: background 0.15s; }
+.qt-nav-link:hover { background: var(--ork-alert-info-bg); border-color: var(--ork-line-info); color: var(--ork-blue-primary); }
 </style>
 
 <style>
-.qt-form-card { background: var(--ork-card-bg); border: 1px solid var(--ork-border); border-radius: 8px; padding: 22px 24px; }
+.qt-form-card { background: var(--ork-card-bg); border: 1px solid var(--ork-border); border-radius: var(--ork-radius-lg); padding: 22px 24px; }
 /* Light only: .rp-table-area is pure layout on this page; .qt-form-card is the
    L1 surface, so drop the wrapper chrome. Dark keeps its #1e2433 frame. */
 html:not([data-theme="dark"]) .rp-table-area {
 	background: transparent; border-color: transparent; box-shadow: none; padding: 0;
 }
 .qt-field { margin-bottom: 18px; }
-.qt-field label { display: block; font-size: 0.78rem; font-weight: 700; text-transform: uppercase;
+.qt-field label { display: block; font-size: var(--ork-font-size-sm); font-weight: 700; text-transform: uppercase;
                   letter-spacing: 0.05em; color: var(--rp-text-muted); margin-bottom: 6px; }
 .qt-field textarea, .qt-field input[type=text] {
-	width: 100%; padding: 8px 10px; border: 1px solid var(--ork-input-border); background: var(--ork-input-bg); border-radius: 4px;
-	font-size: 0.9rem; font-family: inherit; box-sizing: border-box; color: var(--rp-text);
+	width: 100%; padding: 8px 10px; border: 1px solid var(--ork-input-border); background: var(--ork-input-bg); border-radius: var(--ork-radius-sm);
+	font-size: var(--ork-font-size-md); font-family: inherit; box-sizing: border-box; color: var(--rp-text);
 }
 .qt-field textarea { min-height: 80px; resize: vertical; }
-.qt-field textarea:focus, .qt-field input[type=text]:focus { outline: none; border-color: #6366f1; box-shadow: 0 0 0 3px rgba(99,102,241,0.35); background: var(--ork-card-bg); }
+.qt-field textarea:focus, .qt-field input[type=text]:focus { outline: none; border-color: var(--ork-input-focus); box-shadow: var(--ork-shadow-focus-wide); background: var(--ork-card-bg); }
 .qt-answers-list { list-style: none; padding: 0; margin: 0; }
 .qt-answer-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
-.qt-answer-row input[type=radio] { width: 16px; height: 16px; accent-color: #2b6cb0; flex-shrink: 0; }
+.qt-answer-row input[type=radio] { width: 16px; height: 16px; accent-color: var(--ork-link); flex-shrink: 0; }
 .qt-answer-row input[type=text] { flex: 1; padding: 7px 10px; border: 1px solid var(--ork-input-border); background: var(--ork-input-bg);
-                                   border-radius: 4px; font-size: 0.9rem; }
-.qt-remove-btn { background: none; border: none; color: #c05621; cursor: pointer; font-size: 1rem; padding: 2px 4px; }
-.qt-remove-btn:hover { color: #9c4221; }
-.qt-add-answer-btn { background: none; border: none; color: #2b6cb0; cursor: pointer; font-size: 0.82rem;
+                                   border-radius: var(--ork-radius-sm); font-size: var(--ork-font-size-md); }
+.qt-remove-btn { background: none; border: none; color: var(--ork-text-warn); cursor: pointer; font-size: var(--ork-font-size-xl); padding: 2px 4px; }
+.qt-remove-btn:hover { color: var(--ork-badge-orange-text); }
+.qt-add-answer-btn { background: none; border: none; color: var(--ork-link); cursor: pointer; font-size: var(--ork-font-size-base);
                      text-decoration: underline; padding: 0; margin-top: 4px; }
-.qt-field-hint { font-size: 0.75rem; color: var(--rp-text-muted); margin-top: 4px; }
+.qt-field-hint { font-size: var(--ork-font-size-sm); color: var(--rp-text-muted); margin-top: 4px; }
 .qt-form-actions { display: flex; gap: 10px; margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--rp-divider); }
 /* Editing a question that is in the LIVE set changes the running test immediately. */
 .qt-live-edit-warning { display:flex; align-items:flex-start; gap:10px; margin:0 0 18px; padding:12px 14px;
-	background:#fffbeb; border:1px solid #fcd34d; border-left:4px solid #f59e0b; border-radius:6px;
-	font-size:0.85rem; color:#78350f; line-height:1.55; }
-.qt-live-edit-warning i { color:#f59e0b; margin-top:2px; flex-shrink:0; }
+	background:var(--ork-alert-warning-bg); border:1px solid var(--ork-alert-warning-border); border-left:4px solid var(--ork-star); border-radius:var(--ork-radius-md);
+	font-size:var(--ork-font-size-md); color:var(--ork-alert-warning-text); line-height:1.55; }
+.qt-live-edit-warning i { color:var(--ork-text-warn); margin-top:2px; flex-shrink:0; }
 .qt-draft-target-note { display:flex; align-items:flex-start; gap:10px; margin:0 0 18px; padding:10px 14px;
-	background:#faf5ff; border:1px solid #e9d8fd; border-radius:6px; font-size:0.85rem; color:#553c9a; line-height:1.5; }
+	background:var(--ork-soft-purple); border:1px solid var(--ork-line-purple); border-radius:var(--ork-radius-md); font-size:var(--ork-font-size-md); color:var(--ork-badge-purple-text); line-height:1.5; }
 .qt-draft-target-note i { margin-top:2px; flex-shrink:0; }
-html[data-theme="dark"] .qt-live-edit-warning { background:#3b2f14; border-color:#a16207; color:#fde68a; }
-html[data-theme="dark"] .qt-draft-target-note { background:#322659; border-color:#553c9a; color:#e9d8fd; }
-.qt-submit-btn { padding: 8px 22px; background: #2b6cb0; color: #fff; border: none; border-radius: 4px;
-                 font-size: 0.9rem; font-weight: 600; cursor: pointer; }
-.qt-submit-btn:hover { background: #2c5282; }
-.qt-submit-btn-ghost { background: transparent; color: #2b6cb0; border: 1px solid #2b6cb0; }
-.qt-submit-btn-ghost:hover { background: #ebf4ff; }
-.qt-cancel-btn { display: inline-block; padding: 8px 18px; background: #e2e8f0; color: #2d3748;
-                 border-radius: 4px; font-size: 0.9rem; font-weight: 600; text-decoration: none; }
-.qt-cancel-btn:hover { background: #cbd5e0; }
-.qt-error-banner { background: #fed7d7; border: 1px solid #fc8181; color: #9b2c2c; padding: 10px 14px;
-                   border-radius: 4px; font-size: 0.88rem; margin-bottom: 16px; display: none; }
+.qt-submit-btn { padding: 8px 22px; border: none; border-radius: var(--ork-radius-sm);
+                 font-size: var(--ork-font-size-md); font-weight: 600; cursor: pointer; }
+.qt-submit-btn-ghost { background: transparent; color: var(--ork-link); border: 1px solid var(--ork-accent); }
+.qt-submit-btn-ghost:hover { background: var(--ork-alert-info-bg); }
+.qt-cancel-btn { display: inline-block; padding: 8px 18px; background: var(--ork-btn-neutral-bg); color: var(--ork-text);
+                 border-radius: var(--ork-radius-sm); font-size: var(--ork-font-size-md); font-weight: 600; text-decoration: none; }
+.qt-cancel-btn:hover { background: var(--ork-btn-neutral-hover-bg); }
+.qt-error-banner { background: var(--ork-badge-red-bg); border: 1px solid var(--ork-alert-danger-border); color: var(--ork-badge-red-text); padding: 10px 14px;
+                   border-radius: var(--ork-radius-sm); font-size: var(--ork-font-size-md); margin-bottom: 16px; display: none; }
 .qt-quick-answers { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
-.qt-quick-label { font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--rp-text-muted); }
-.qt-quick-pill { display: inline-block; padding: 4px 14px; border-radius: 16px; font-size: 0.8rem; font-weight: 600;
-                 cursor: pointer; border: 1px solid #cbd5e0; background: #f7fafc; color: #4a5568; transition: all 0.15s; }
-.qt-quick-pill:hover { background: #ebf4ff; border-color: #90cdf4; color: #2b6cb0; }
+.qt-quick-label { font-size: var(--ork-font-size-sm); font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--rp-text-muted); }
+.qt-quick-pill { display: inline-block; padding: 4px 14px; border-radius: var(--ork-radius-pill); font-size: var(--ork-font-size-base); font-weight: 600;
+                 cursor: pointer; border: 1px solid var(--ork-border-dark); background: var(--ork-bg-secondary); color: var(--ork-text-secondary); transition: all 0.15s; }
+.qt-quick-pill:hover { background: var(--ork-alert-info-bg); border-color: var(--ork-alert-info-border); color: var(--ork-link); }
 /* ── Tooltips (data-tip; replaces native title=) ── */
 [data-tip] { position: relative; }
-[data-tip]::after { content: attr(data-tip); position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); background: #2d3748; color: #fff; font-size: 0.72rem; font-weight: 600; padding: 3px 8px; border-radius: 4px; white-space: normal; width: max-content; max-width: 240px; pointer-events: none; opacity: 0; transition: opacity 0.1s; z-index: 100; }
+[data-tip]::after { content: attr(data-tip); position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); background: var(--ork-tip-bg); color: var(--ork-tip-text); font-size: var(--ork-font-size-sm); font-weight: 600; padding: 3px 8px; border-radius: var(--ork-radius-sm); white-space: normal; width: max-content; max-width: 240px; pointer-events: none; opacity: 0; transition: opacity 0.1s; z-index: 100; }
 [data-tip]:hover::after,
 [data-tip]:focus-visible::after,
 [data-tip]:active::after { opacity: 1; }
@@ -83,79 +80,50 @@ html[data-theme="dark"] .qt-draft-target-note { background:#322659; border-color
 .qt-submit-btn:active, .qt-cancel-btn:active, .qt-remove-btn:active,
 .qt-add-answer-btn:active, .qt-quick-pill:active { filter: brightness(0.88); transform: scale(0.97); }
 .qt-submit-btn:focus-visible, .qt-cancel-btn:focus-visible, .qt-remove-btn:focus-visible,
-.qt-add-answer-btn:focus-visible, .qt-quick-pill:focus-visible { outline: 2px solid #2b6cb0; outline-offset: 2px; }
+.qt-add-answer-btn:focus-visible, .qt-quick-pill:focus-visible { outline: 2px solid var(--ork-accent); outline-offset: 2px; }
 
 /* ── Dark mode ────────────────────────────────────────── */
-html[data-theme="dark"] .qt-nav-link {
-	background: var(--ork-bg-secondary, #2d3748);
-	border-color: var(--ork-border, #4a5568);
-	color: #63b3ed;
-}
-html[data-theme="dark"] .qt-nav-link:hover { background: #4a5568; border-color: #718096; color: #90cdf4; }
-html[data-theme="dark"] .qt-form-card {
-	background: var(--ork-card-bg, #2d3748);
-	border-color: var(--ork-border, #4a5568);
-}
+html[data-theme="dark"] .qt-nav-link:hover { background: var(--ork-surface-hover); border-color: var(--ork-border-strong); color: var(--ork-link-bright); }
 html[data-theme="dark"] .qt-field label,
-html[data-theme="dark"] .qt-answer-row label { color: var(--ork-text-secondary, #cbd5e0); }
-html[data-theme="dark"] .qt-field input[type=text],
-html[data-theme="dark"] .qt-field textarea {
-	background: var(--ork-input-bg, #374151);
-	border-color: var(--ork-input-border, #4a5568);
-	color: var(--ork-text, #e2e8f0);
-}
+html[data-theme="dark"] .qt-answer-row label { color: var(--ork-text-secondary); }
 html[data-theme="dark"] .qt-field input[type=text]::placeholder,
-html[data-theme="dark"] .qt-field textarea::placeholder { color: var(--ork-text-muted, #a0aec0); }
-html[data-theme="dark"] .qt-field textarea:focus,
-html[data-theme="dark"] .qt-field input[type=text]:focus { border-color: #818cf8; box-shadow: 0 0 0 3px rgba(129,140,248,0.4); }
-html[data-theme="dark"] .qt-remove-btn { color: #fbd38d; }
-html[data-theme="dark"] .qt-remove-btn:hover { color: #f6ad55; }
-html[data-theme="dark"] .qt-add-answer-btn { color: #63b3ed; }
-html[data-theme="dark"] .qt-submit-btn-ghost { color: #63b3ed; border-color: #63b3ed; }
-html[data-theme="dark"] .qt-submit-btn-ghost:hover { background: #2a4365; color: #90cdf4; }
-html[data-theme="dark"] .qt-cancel-btn { background: #4a5568; color: #e2e8f0; }
-html[data-theme="dark"] .qt-cancel-btn:hover { background: #718096; }
-html[data-theme="dark"] .qt-error-banner { background: #742a2a; border-color: #fc8181; color: #feb2b2; }
-html[data-theme="dark"] .qt-quick-label { color: var(--ork-text-muted, #a0aec0); }
+html[data-theme="dark"] .qt-field textarea::placeholder { color: var(--ork-text-muted); }
+html[data-theme="dark"] .qt-remove-btn { color: var(--ork-badge-orange-text); }
+html[data-theme="dark"] .qt-remove-btn:hover { color: var(--ork-text-warn); }
+html[data-theme="dark"] .qt-submit-btn-ghost { border-color: var(--ork-input-focus); }
+html[data-theme="dark"] .qt-submit-btn-ghost:hover { color: var(--ork-link-bright); }
+html[data-theme="dark"] .qt-quick-label { color: var(--ork-text-muted); }
 html[data-theme="dark"] .qt-quick-pill {
-	background: var(--ork-bg-tertiary, #374151);
-	border-color: var(--ork-border, #4a5568);
-	color: var(--ork-text-secondary, #cbd5e0);
+	background: var(--ork-bg-tertiary);
 }
-html[data-theme="dark"] .qt-quick-pill:hover { background: #2a4365; border-color: #63b3ed; color: #90cdf4; }
-html[data-theme="dark"] label[for="qt-question-text"] span[style*="color:#e53e3e"],
-html[data-theme="dark"] .qt-field span[style*="color:#e53e3e"] { color: #fc8181 !important; }
+html[data-theme="dark"] .qt-quick-pill:hover { background: var(--ork-alert-info-bg); color: var(--ork-link-bright); }
 /* Native radios/checkboxes otherwise render as light widgets on the dark card. */
-html[data-theme="dark"] .qt-form-card { color-scheme: dark; }
 html[data-theme="dark"] .qt-form-card input[type=radio],
-html[data-theme="dark"] .qt-form-card input[type=checkbox] { accent-color: #63b3ed; }
+html[data-theme="dark"] .qt-form-card input[type=checkbox] { accent-color: var(--ork-link); }
 /* #2b6cb0 is only 2.17:1 on the dark card (and invisible on the blue Save button). */
 html[data-theme="dark"] .qt-submit-btn:focus-visible,
 html[data-theme="dark"] .qt-cancel-btn:focus-visible,
 html[data-theme="dark"] .qt-remove-btn:focus-visible,
 html[data-theme="dark"] .qt-add-answer-btn:focus-visible,
-html[data-theme="dark"] .qt-quick-pill:focus-visible { outline-color: #63b3ed; }
+html[data-theme="dark"] .qt-quick-pill:focus-visible { outline-color: var(--ork-input-focus); }
 
 /* ── Touch: no hover, so WebKit latches the hover state until the next tap ── */
 @media (hover: none) {
-	.qt-nav-link:hover { background: #f7fafc; border-color: #e2e8f0; color: #2b6cb0; }
-	.qt-submit-btn:hover { background: #2b6cb0; }
-	.qt-submit-btn-ghost:hover { background: transparent; color: #2b6cb0; }
-	.qt-cancel-btn:hover { background: #e2e8f0; }
-	.qt-remove-btn:hover { color: #c05621; }
-	.qt-quick-pill:hover { background: #f7fafc; border-color: #cbd5e0; color: #4a5568; }
+	.qt-nav-link:hover { background: var(--ork-bg-secondary); border-color: var(--ork-divider); color: var(--ork-link); }
+	.qt-submit-btn-ghost:hover { background: transparent; color: var(--ork-link); }
+	.qt-cancel-btn:hover { background: var(--ork-btn-secondary-hover-bg); }
+	.qt-remove-btn:hover { color: var(--ork-text-warn); }
+	.qt-quick-pill:hover { background: var(--ork-bg-secondary); border-color: var(--ork-border-dark); color: var(--ork-text-secondary); }
 	html[data-theme="dark"] .qt-nav-link:hover {
-		background: var(--ork-bg-secondary, #2d3748);
-		border-color: var(--ork-border, #4a5568);
-		color: #63b3ed;
+		background: var(--ork-bg-secondary);
+		color: var(--ork-link);
 	}
-	html[data-theme="dark"] .qt-submit-btn-ghost:hover { background: transparent; color: #63b3ed; }
-	html[data-theme="dark"] .qt-cancel-btn:hover { background: #4a5568; }
-	html[data-theme="dark"] .qt-remove-btn:hover { color: #fbd38d; }
+	html[data-theme="dark"] .qt-submit-btn-ghost:hover { background: transparent; color: var(--ork-link); }
+	html[data-theme="dark"] .qt-cancel-btn:hover { background: var(--ork-btn-secondary-hover-bg); }
+	html[data-theme="dark"] .qt-remove-btn:hover { color: var(--ork-badge-orange-text); }
 	html[data-theme="dark"] .qt-quick-pill:hover {
-		background: var(--ork-bg-tertiary, #374151);
-		border-color: var(--ork-border, #4a5568);
-		color: var(--ork-text-secondary, #cbd5e0);
+		background: var(--ork-bg-tertiary);
+		color: var(--ork-text-secondary);
 	}
 }
 
@@ -232,7 +200,7 @@ html[data-theme="dark"] .qt-quick-pill:focus-visible { outline-color: #63b3ed; }
 
 			<div class="rp-filter-card">
 				<div class="rp-filter-card-header"><i class="fas fa-lightbulb"></i> Tips</div>
-				<div class="rp-filter-card-body" style="font-size:12px;line-height:1.55;color:var(--rp-text-body);">
+				<div class="rp-filter-card-body" style="font-size:var(--ork-font-size-sm);line-height:1.55;color:var(--rp-text-body);">
 					<p style="margin:0 0 8px;"><strong>Single-answer:</strong> pick the one correct answer. <strong>Multiple-correct:</strong> check every answer that should count as correct (one or more).</p>
 					<p style="margin:0 0 8px;">A question needs at least 2 answer choices and at least one marked correct.</p>
 					<p style="margin:0;">Click &times; to remove an answer choice.</p>
@@ -275,13 +243,13 @@ html[data-theme="dark"] .qt-quick-pill:focus-visible { outline-color: #63b3ed; }
 					<input type="hidden" name="QuestionId" value="<?= $isEdit ? $q['QualQuestionId'] : 0 ?>">
 
 					<div class="qt-field">
-						<label for="qt-question-text">Question Text <span style="color:#e53e3e">*</span></label>
+						<label for="qt-question-text">Question Text <span style="color:var(--ork-red-danger)">*</span></label>
 						<textarea id="qt-question-text" name="QuestionText"><?= htmlspecialchars($q['QuestionText']) ?></textarea>
 					</div>
 
 					<div class="qt-field">
 						<label>Answer Mode</label>
-						<div style="display:flex;gap:14px;align-items:center;font-size:0.9rem;">
+						<div style="display:flex;gap:14px;align-items:center;font-size:var(--ork-font-size-md);">
 							<label style="display:inline-flex;align-items:center;gap:5px;font-weight:normal;text-transform:none;letter-spacing:normal;color:var(--rp-text);margin:0;">
 								<input type="radio" name="AnswerMode" value="single" id="qt-mode-single" <?= $answerMode === 'single' ? 'checked' : '' ?>>
 								Single correct answer
@@ -294,7 +262,7 @@ html[data-theme="dark"] .qt-quick-pill:focus-visible { outline-color: #63b3ed; }
 					</div>
 
 					<div class="qt-field">
-						<label>Answer Choices <span style="color:#e53e3e">*</span></label>
+						<label>Answer Choices <span style="color:var(--ork-red-danger)">*</span></label>
 						<?php if (!$isEdit): ?>
 						<div class="qt-quick-answers">
 							<span class="qt-quick-label">Quick Answers:</span>

@@ -151,7 +151,7 @@ if (isset($this->__session->park_id) && !empty($Awards)) {
 		<!-- Table area -->
 		<div class="rp-table-area">
 			<div id="awards-loading" style="text-align:center;padding:40px 0;">
-				<i class="fas fa-spinner fa-spin fa-2x" style="color:#999;"></i>
+				<i class="fas fa-spinner fa-spin fa-2x" style="color:var(--ork-text-muted);"></i>
 			</div>
 			<div id="awards-table-wrap" style="opacity:0;overflow-x:auto;">
 			<table id="awards-report-table" class="display" style="width:100%">

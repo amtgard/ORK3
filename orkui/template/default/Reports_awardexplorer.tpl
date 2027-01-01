@@ -140,7 +140,7 @@ foreach ((array)($ae_registry['criteria'] ?? []) as $_id => $_def) {
 			     group by renderGroup(); only Clear is global. -->
 			<div id="ae-tree" class="ae-tree"></div>
 			<div class="ae-treeactions">
-				<button type="button" class="ae-btn ae-btn-quiet" id="ae-clear">Clear filters</button>
+				<button type="button" class="ae-btn ae-btn-quiet ork-btn-danger-quiet" id="ae-clear">Clear filters</button>
 			</div>
 			<label class="ae-check"><input type="checkbox" id="ae-include-revoked"> Include revoked awards</label>
 			<label class="ae-check"><input type="checkbox" id="ae-include-stripped"> Include awards stripped from a player</label>

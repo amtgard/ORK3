@@ -26,136 +26,114 @@ if (($ScopeType ?? '') === 'kingdom' && !empty($ScopeId)) {
 <link rel="stylesheet" href="https://cdn.datatables.net/fixedheader/3.4.0/css/fixedHeader.dataTables.min.css">
 <link rel="stylesheet" href="https://cdn.datatables.net/responsive/2.5.0/css/responsive.dataTables.min.css">
 <link rel="stylesheet" href="https://cdn.datatables.net/fixedcolumns/4.3.0/css/fixedColumns.dataTables.min.css">
-<link rel="stylesheet" href="<?=HTTP_TEMPLATE?>default/style/reports.css">
+<link rel="stylesheet" href="<?=HTTP_TEMPLATE?>default/style/reports.css?v=<?= filemtime(DIR_TEMPLATE . 'default/style/reports.css') ?>">
 
 <style>
 .rp-pass-badge, .rp-fail-badge {
 	display: inline-block;
-	font-size: 0.75rem;
+	font-size: var(--ork-font-size-sm);
 	font-weight: 600;
 	padding: 2px 8px;
-	border-radius: 4px;
+	border-radius: var(--ork-radius-sm);
 	margin-left: 6px;
 	vertical-align: middle;
 }
 .rp-pass-badge {
-	background: #c6f6d5;
-	color: #276749;
+	background: var(--ork-badge-green-bg);
+	color: var(--ork-status-success);
 }
 .rp-fail-badge {
-	background: #fed7d7;
-	color: #9b2c2c;
-}
-.rp-flag-badge {
-	display: inline-block;
-	font-size: 0.72rem;
-	font-weight: 600;
-	padding: 1px 6px;
-	border-radius: 4px;
-	background: #fefcbf;
-	color: #975a16;
+	background: var(--ork-badge-red-bg);
+	color: var(--ork-badge-red-text);
 }
 .rp-expired-row td {
-	color: #a0aec0 !important;
+	color: var(--ork-text-muted) !important;
 }
 .rp-expired-row td a {
-	color: #a0aec0 !important;
-}
-html[data-theme="dark"] .rp-expired-row td,
-html[data-theme="dark"] .rp-expired-row td a {
-	color: var(--ork-text-muted, #a0aec0) !important;
+	color: var(--ork-text-muted) !important;
 }
 
 /* History drill-in */
 .rp-history-btn {
 	display: inline-flex; align-items: center; gap: 6px;
-	padding: 5px 12px; font-size: 0.82rem; font-weight: 600;
-	color: #2b6cb0; background: transparent;
-	border: 1px solid #bee3f8; border-radius: 6px; cursor: pointer;
+	padding: 5px 12px; font-size: var(--ork-font-size-base); font-weight: 600;
+	color: var(--ork-link); background: transparent;
+	border: 1px solid var(--ork-line-info); border-radius: var(--ork-radius-md); cursor: pointer;
 	white-space: nowrap;
 }
-.rp-history-btn:hover { background: #ebf8ff; }
+.rp-history-btn:hover { background: var(--ork-alert-info-bg); }
 .rp-history-child { padding: 10px 8px; }
-.rp-rev-empty { color: #718096; font-size: 0.86rem; padding: 6px 2px; }
+.rp-rev-empty { color: var(--ork-text-muted); font-size: var(--ork-font-size-md); padding: 6px 2px; }
 .rp-history-list { display: flex; flex-direction: column; gap: 8px; }
-.rp-history-row { border: 1px solid var(--ork-border); border-radius: 8px; overflow: hidden; }
-.rp-history-row.pass { border-left: 3px solid #48bb78; }
-.rp-history-row.fail { border-left: 3px solid #f56565; }
+.rp-history-row { border: 1px solid var(--ork-border); border-radius: var(--ork-radius-lg); overflow: hidden; }
+.rp-history-row.pass { border-left: 3px solid var(--ork-success-bright); }
+.rp-history-row.fail { border-left: 3px solid var(--ork-line-danger); }
 .rp-attempt-toggle {
 	display: flex; align-items: center; gap: 14px; width: 100%;
 	padding: 9px 13px; background: var(--ork-bg-inset); border: 0; cursor: pointer;
 	font: inherit; text-align: left;
 }
 .rp-attempt-toggle:hover { background: var(--ork-card-bg); }
-.rp-att-badge { font-weight: 700; font-size: 0.85rem; }
-.rp-history-row.pass .rp-att-badge { color: #276749; }
-.rp-history-row.fail .rp-att-badge { color: #9b2c2c; }
-.rp-att-score { font-weight: 600; color: #2d3748; }
-.rp-att-when { margin-left: auto; font-size: 0.8rem; color: #718096; }
+.rp-att-badge { font-weight: 700; font-size: var(--ork-font-size-md); }
+.rp-history-row.pass .rp-att-badge { color: var(--ork-status-success); }
+.rp-history-row.fail .rp-att-badge { color: var(--ork-badge-red-text); }
+.rp-att-score { font-weight: 600; color: var(--ork-text); }
+.rp-att-when { margin-left: auto; font-size: var(--ork-font-size-base); color: var(--ork-text-muted); }
 .rp-attempt-detail { padding: 8px 13px 12px; background: var(--ork-bg-inset); border-top: 1px solid var(--ork-divider); }
-.rp-rev-q { border: 1px solid var(--ork-border); border-radius: 7px; padding: 9px 11px; margin-bottom: 8px; background: var(--ork-card-bg); }
-.rp-rev-q.ok  .rp-rev-qh { color: #276749; }
-.rp-rev-q.bad .rp-rev-qh { color: #9b2c2c; }
-.rp-rev-qh { font-weight: 600; margin-bottom: 6px; font-size: 0.9rem; }
-.rp-rev-opt { padding: 4px 8px; border-radius: 5px; font-size: 0.84rem; color: #4a5568; margin: 2px 0; }
-.rp-rev-opt.correct { background: #f0fff4; color: #276749; }
-.rp-rev-opt.wrong   { background: #fff5f5; color: #9b2c2c; }
-.rp-rev-opt em { font-style: normal; font-size: 0.72rem; text-transform: uppercase; letter-spacing: .03em; opacity: .75; }
-html[data-theme="dark"] .rp-attempt-toggle,
-html[data-theme="dark"] .rp-rev-q { background: #2d3748; }
-html[data-theme="dark"] .rp-attempt-detail { background: #252d3a; }
-html[data-theme="dark"] .rp-att-score { color: #e2e8f0; }
+.rp-rev-q { border: 1px solid var(--ork-border); border-radius: var(--ork-radius-lg); padding: 9px 11px; margin-bottom: 8px; background: var(--ork-card-bg); }
+.rp-rev-q.ok  .rp-rev-qh { color: var(--ork-status-success); }
+.rp-rev-q.bad .rp-rev-qh { color: var(--ork-badge-red-text); }
+.rp-rev-qh { font-weight: 600; margin-bottom: 6px; font-size: var(--ork-font-size-md); }
+.rp-rev-opt { padding: 4px 8px; border-radius: var(--ork-radius-md); font-size: var(--ork-font-size-base); color: var(--ork-text-secondary); margin: 2px 0; }
+.rp-rev-opt.correct { background: var(--ork-alert-success-bg); color: var(--ork-badge-green-text); }
+.rp-rev-opt.wrong   { background: var(--ork-bg-danger-soft); color: var(--ork-badge-red-text); }
+.rp-rev-opt em { font-style: normal; font-size: var(--ork-font-size-sm); text-transform: uppercase; letter-spacing: .03em; opacity: .75; }
 /* Attempt-row meta on the navy row: the #718096 timestamp and the light-mode
    green/red pass-fail badges are too dim — lift to readable brights. */
-html[data-theme="dark"] .rp-att-when { color: #a0aec0; }
-html[data-theme="dark"] .rp-history-row.pass .rp-att-badge { color: #68d391; }
-html[data-theme="dark"] .rp-history-row.fail .rp-att-badge { color: #fc8181; }
+html[data-theme="dark"] .rp-history-row.pass .rp-att-badge { color: var(--ork-success-bright); }
+html[data-theme="dark"] .rp-history-row.fail .rp-att-badge { color: var(--ork-status-danger); }
 /* Dark: clearly-filled pills with near-white text — state stays obvious via the
    fill + left accent, and the answer/label text keeps high contrast. (A faint
    tint or a pale-on-saturated combo both read poorly here.) */
-html[data-theme="dark"] .rp-rev-opt.correct { background: #24503c; color: #eafff4; border-left: 3px solid #48bb78; }
-html[data-theme="dark"] .rp-rev-opt.wrong   { background: #532a2e; color: #ffe9e9; border-left: 3px solid #f56565; }
+html[data-theme="dark"] .rp-rev-opt.correct { border-left: 3px solid var(--ork-alert-success-border); }
+html[data-theme="dark"] .rp-rev-opt.wrong   { border-left: 3px solid var(--ork-line-danger); }
 /* The global .75 opacity on the (their pick)/(correct) labels washes them out on
    the fills; make them full-opacity and a light neutral so they stay legible. */
-html[data-theme="dark"] .rp-rev-opt em { opacity: 1; color: #cbd5e0; }
-/* Un-picked options (neither correct nor their pick): the base #4a5568 is
-   near-invisible on the navy card — lift to a readable muted grey. */
-html[data-theme="dark"] .rp-rev-opt { color: #a0aec0; }
+html[data-theme="dark"] .rp-rev-opt em { opacity: 1; }
 /* Question headers: the light-mode green/red are too dark on the navy card. */
-html[data-theme="dark"] .rp-rev-q.ok  .rp-rev-qh { color: #68d391; }
-html[data-theme="dark"] .rp-rev-q.bad .rp-rev-qh { color: #fc8181; }
+html[data-theme="dark"] .rp-rev-q.ok  .rp-rev-qh { color: var(--ork-success-bright); }
+html[data-theme="dark"] .rp-rev-q.bad .rp-rev-qh { color: var(--ork-status-danger); }
 /* Pass/Fail filter pills */
 .rp-filter-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
-.rp-filter-label { font-size: 0.82rem; font-weight: 600; color: #718096; }
-.rp-filter-pill { padding: 5px 14px; font-size: 0.84rem; font-weight: 600; color: #4a5568; background: var(--ork-card-bg); border: 1px solid #cbd5e0; border-radius: 999px; cursor: pointer; }
-.rp-filter-pill:hover { background: #f7fafc; }
-.rp-filter-pill.rp-filter-active { background: #2b6cb0; border-color: #2b6cb0; color: #fff; }
-html[data-theme="dark"] .rp-filter-label { color: var(--ork-text-muted, #a0aec0); }
-html[data-theme="dark"] .rp-filter-pill { background: #2d3748; border-color: #4a5568; color: #cbd5e0; }
+.rp-filter-label { font-size: var(--ork-font-size-base); font-weight: 600; color: var(--ork-text-muted); }
+.rp-filter-pill { padding: 5px 14px; font-size: var(--ork-font-size-base); font-weight: 600; color: var(--ork-text-secondary); background: var(--ork-card-bg); border: 1px solid var(--ork-border-dark); border-radius: var(--ork-radius-pill); cursor: pointer; }
+.rp-filter-pill:hover { background: var(--ork-bg-secondary); }
+.rp-filter-pill.rp-filter-active { background: var(--ork-btn-primary-bg); border-color: var(--ork-accent); color: var(--ork-text-on-accent); }
+html[data-theme="dark"] .rp-filter-pill { background: var(--ork-card-bg); }
 html[data-theme="dark"] .rp-filter-pill:hover { background: var(--ork-bg-tertiary); }
-html[data-theme="dark"] .rp-filter-pill.rp-filter-active { background: #2b6cb0; border-color: #2b6cb0; color: #fff; }
+html[data-theme="dark"] .rp-filter-pill.rp-filter-active { background: var(--ork-btn-primary-bg); border-color: var(--ork-btn-primary-bg); color: var(--ork-text-on-accent); }
 /* Info tooltip ("i") on stat labels */
-.rp-info { position: relative; display: inline-block; margin-left: 4px; color: #a0aec0; cursor: help; font-size: 0.82em; vertical-align: middle; }
-.rp-info:hover, .rp-info:focus { color: #2b6cb0; outline: none; }
+.rp-info { position: relative; display: inline-block; margin-left: 4px; color: var(--ork-text-muted); cursor: help; font-size: 0.82em; vertical-align: middle; }
+.rp-info:hover, .rp-info:focus { color: var(--ork-link); outline: none; }
 .rp-info-bubble {
 	display: none; position: absolute; left: 50%; transform: translateX(-50%);
 	bottom: calc(100% + 8px); width: 240px; padding: 9px 11px;
-	background: #2d3748; color: #f7fafc; border-radius: 6px;
-	font-size: 0.75rem; font-weight: 400; line-height: 1.45; text-align: left;
-	box-shadow: 0 4px 14px rgba(0,0,0,0.22); z-index: 50; white-space: normal;
+	background: var(--ork-tip-bg); color: var(--ork-tip-text); border-radius: var(--ork-radius-md);
+	font-size: var(--ork-font-size-sm); font-weight: 400; line-height: 1.45; text-align: left;
+	box-shadow: var(--ork-shadow-tooltip); z-index: 50; white-space: normal;
 }
 .rp-info-bubble::after {
 	content: ''; position: absolute; top: 100%; left: 50%; transform: translateX(-50%);
-	border: 6px solid transparent; border-top-color: #2d3748;
+	border: 6px solid transparent; border-top-color: var(--ork-tip-bg);
 }
 .rp-info:hover .rp-info-bubble, .rp-info:focus .rp-info-bubble { display: block; }
 </style>
 
 <?php if (!empty($Error)): ?>
 <div class="rp-root">
-	<div style="max-width:560px;margin:60px auto;padding:32px 28px;text-align:center;background:var(--ork-card-bg);border:1px solid var(--ork-border);border-radius:10px;box-shadow:var(--ork-shadow-card);">
-		<i class="fas fa-lock" style="font-size:2.4rem;color:#a0aec0;margin-bottom:14px;"></i>
-		<h1 style="font-size:1.3rem;color:var(--ork-text);margin:0 0 8px;background:none;border:0;padding:0;text-shadow:none;"><?= htmlspecialchars($page_title ?? 'Access Denied') ?></h1>
+	<div style="max-width:560px;margin:60px auto;padding:32px 28px;text-align:center;background:var(--ork-card-bg);border:1px solid var(--ork-border);border-radius:var(--ork-radius-xl);box-shadow:var(--ork-shadow-card);">
+		<i class="fas fa-lock" style="font-size:var(--ork-font-size-7xl);color:var(--ork-text-muted);margin-bottom:14px;"></i>
+		<h1 style="font-size:var(--ork-font-size-3xl);color:var(--ork-text);margin:0 0 8px;background:none;border:0;padding:0;text-shadow:none;"><?= htmlspecialchars($page_title ?? 'Access Denied') ?></h1>
 		<p style="color:var(--ork-text-muted);margin:0;"><?= htmlspecialchars($Error) ?></p>
 	</div>
 </div>
@@ -369,7 +347,7 @@ $(function() {
 		var html = '';
 		attempt.Questions.forEach(function(q, i) {
 			html += '<div class="rp-rev-q ' + (q.Correct ? 'ok' : 'bad') + '">';
-			var archived = (q.Archived ? ' <span style="font-size:0.66rem;font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:#92400e;background:#fef3c7;padding:1px 6px;border-radius:4px;margin-left:4px;white-space:nowrap;">Archived</span>' : '') + (q.NotInLiveSet ? ' <span style="font-size:0.64rem;font-weight:600;text-transform:uppercase;letter-spacing:.03em;color:#64748b;background:#f1f5f9;border:1px solid #e2e8f0;padding:0 6px;border-radius:4px;margin-left:4px;white-space:nowrap;">Not in current test</span>' : '');
+			var archived = (q.Archived ? ' <span style="font-size:var(--ork-font-size-xs);font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:var(--ork-badge-gold-text);background:var(--ork-badge-gold-bg);padding:1px 6px;border-radius:var(--ork-radius-sm);margin-left:4px;white-space:nowrap;">Archived</span>' : '') + (q.NotInLiveSet ? ' <span style="font-size:var(--ork-font-size-2xs);font-weight:600;text-transform:uppercase;letter-spacing:.03em;color:var(--ork-text-muted);background:var(--ork-bg-secondary);border:1px solid var(--ork-divider);padding:0 6px;border-radius:var(--ork-radius-sm);margin-left:4px;white-space:nowrap;">Not in current test</span>' : '');
 			html += '<div class="rp-rev-qh">' + (q.Correct ? '✓' : '✗') + ' ' + (i + 1) + '. ' + esc(q.QuestionText) + archived + '</div>';
 			(q.Options || []).forEach(function(o) {
 				var cls = o.IsCorrect ? 'correct' : (o.WasSelected ? 'wrong' : '');

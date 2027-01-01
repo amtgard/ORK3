@@ -28,26 +28,26 @@
 .rc-wrap { max-width: 1200px; margin: 0 auto 80px; }
 
 /* ── Reconcile-specific table/row styles ───────────────────────── */
-.rc-group-hdr td { background: #ebf8ff; color: #2b6cb0; font-weight: 600; font-size: 12px;
-                   padding: 7px 14px; border-top: 2px solid #bee3f8; }
-.rc-real-badge  { display: inline-flex; align-items: center; gap: 4px; background: #fff;
-                  border: 1px solid #90cdf4; border-radius: 10px; padding: 1px 8px;
-                  font-size: 11px; color: #2b6cb0; margin-left: 8px; font-weight: 400; }
-.rc-no-badge    { color: var(--ork-text-hint); border-color: var(--ork-border); background: transparent; }
+.rc-group-hdr td { background: var(--ork-alert-info-bg); color: var(--ork-link); font-weight: 600; font-size: var(--ork-font-size-sm);
+                   padding: 7px 14px; border-top: 2px solid var(--ork-line-info); }
+.rc-real-badge  { display: inline-flex; align-items: center; gap: 4px; background: var(--ork-card-bg);
+                  border: 1px solid var(--ork-alert-info-border); border-radius: var(--ork-radius-xl); padding: 1px 8px;
+                  font-size: var(--ork-font-size-xs); color: var(--ork-link); margin-left: 8px; font-weight: 400; }
+.rc-no-badge    { color: var(--ork-text-muted); border-color: var(--ork-border); background: transparent; }
 
 /* Inline inputs */
 .rc-table input[type="text"],
 .rc-table input[type="number"],
 .rc-table input[type="date"],
 .rc-table select {
-	padding: 5px 7px; border: 1.5px solid var(--ork-input-border); border-radius: 5px;
-	font-size: 12px; background: var(--ork-input-bg); color: #2d3748; width: 100%;
+	padding: 5px 7px; border: 1.5px solid var(--ork-input-border); border-radius: var(--ork-radius-md);
+	font-size: var(--ork-font-size-sm); background: var(--ork-input-bg); color: var(--ork-text); width: 100%;
 	box-sizing: border-box; transition: border-color .15s;
 }
 .rc-table input[type="text"]:focus,
 .rc-table input[type="number"]:focus,
 .rc-table input[type="date"]:focus,
-.rc-table select:focus { background: var(--ork-card-bg); border-color: #90cdf4; outline: none; box-shadow: 0 0 0 3px rgba(66,153,225,.15); }
+.rc-table select:focus { background: var(--ork-card-bg); border-color: var(--ork-input-focus); outline: none; box-shadow: var(--ork-shadow-focus-wide); }
 .rc-table input[type="number"] { width: 62px; }
 .rc-table input[type="date"]   { width: 148px; }
 .rc-table select               { min-width: 160px; }
@@ -56,47 +56,38 @@
 .rc-search-wrap   { position: relative; min-width: 130px; }
 .rc-ac-results    { position: absolute; left: 0; right: 0; top: 100%; z-index: 200;
                     background: var(--ork-card-bg); border: 1px solid var(--ork-input-border); border-top: none;
-                    border-radius: 0 0 6px 6px; max-height: 180px; overflow-y: auto;
+                    border-radius: 0 0 var(--ork-radius-md) var(--ork-radius-md); max-height: 180px; overflow-y: auto;
                     box-shadow: var(--ork-shadow-dropdown); display: none; }
-.rc-ac-item       { padding: 6px 10px; cursor: pointer; font-size: 12px; color: #2d3748; }
-.rc-ac-item:hover { background: #ebf8ff; }
-.rc-ac-item-sub   { font-size: 11px; color: var(--ork-text-hint); }
+.rc-ac-item       { padding: 6px 10px; cursor: pointer; font-size: var(--ork-font-size-sm); color: var(--ork-text); }
+.rc-ac-item:hover { background: var(--ork-alert-info-bg); }
+.rc-ac-item-sub   { font-size: var(--ork-font-size-xs); color: var(--ork-text-muted); }
 
 /* Row states */
 .rc-row-done td        { opacity: .55; }
 .rc-row-done input,
 .rc-row-done select    { pointer-events: none; }
-.rc-status-done        { color: #38a169; font-weight: 600; font-size: 12px; white-space: nowrap; }
-.rc-status-skip        { color: var(--ork-text-hint); font-size: 12px; white-space: nowrap; }
-.rc-row-error td       { background: #fff5f5 !important; }
-.rc-row-errmsg         { color: #c53030; font-size: 11px; margin-top: 2px; }
+.rc-status-done        { color: var(--ork-success-bright); font-weight: 600; font-size: var(--ork-font-size-sm); white-space: nowrap; }
+.rc-status-skip        { color: var(--ork-text-muted); font-size: var(--ork-font-size-sm); white-space: nowrap; }
+.rc-row-error td       { background: var(--ork-alert-danger-bg) !important; }
+.rc-row-errmsg         { color: var(--ork-status-danger); font-size: var(--ork-font-size-xs); margin-top: 2px; }
 
 /* Spinner */
 .rc-spinner { display: inline-block; width: 12px; height: 12px; vertical-align: middle;
-              border: 2px solid rgba(255,255,255,.35); border-top-color: #fff;
+              border: 2px solid var(--ork-glass-line-strong); border-top-color: var(--ork-text-on-accent);
               border-radius: 50%; animation: rc-spin .6s linear infinite; }
 @keyframes rc-spin { to { transform: rotate(360deg); } }
 /* =====================================================
    DARK MODE — Player reconcile table (.rc-*)
    ===================================================== */
-html[data-theme="dark"] .rc-group-hdr td { background: #1a365d; color: #90cdf4; border-top-color: #2a4365; }
-html[data-theme="dark"] .rc-real-badge { background: var(--ork-bg-secondary); border-color: #2a4365; color: #90cdf4; }
-html[data-theme="dark"] .rc-table input[type="text"],
-html[data-theme="dark"] .rc-table input[type="number"],
-html[data-theme="dark"] .rc-table input[type="date"],
-html[data-theme="dark"] .rc-table select { background: var(--ork-input-bg); border-color: var(--ork-input-border); color: var(--ork-text); }
-html[data-theme="dark"] .rc-ac-results { background: var(--ork-card-bg); border-color: var(--ork-border); box-shadow: 0 4px 12px rgba(0,0,0,0.4); }
-html[data-theme="dark"] .rc-ac-item { color: var(--ork-text); }
+html[data-theme="dark"] .rc-group-hdr td { background: var(--ork-bg-navy); }
+html[data-theme="dark"] .rc-real-badge { border-color: var(--ork-line-info); }
 html[data-theme="dark"] .rc-ac-item:hover { background: var(--ork-bg-secondary); }
-html[data-theme="dark"] .rc-ac-item-sub { color: var(--ork-text-muted); }
-html[data-theme="dark"] .rc-row-error td { background: #742a2a !important; }
-html[data-theme="dark"] .rc-row-errmsg { color: #feb2b2; }
 </style>
 
 <div class="rc-wrap">
 
 	<!-- ── Banner hero (ec- pattern) ── -->
-	<div class="ec-banner" style="border-radius:10px;margin-bottom:0">
+	<div class="ec-banner" style="border-radius:var(--ork-radius-xl);margin-bottom:0">
 		<div class="ec-banner-bg" style="background-image:url('<?= htmlspecialchars($heraldryUrl) ?>')"></div>
 		<div class="ec-banner-heraldry">
 			<img src="<?= htmlspecialchars($heraldryUrl) ?>"
@@ -115,20 +106,20 @@ html[data-theme="dark"] .rc-row-errmsg { color: #feb2b2; }
 	</div>
 
 	<!-- ── Content card ── -->
-	<div class="adm-card" style="border-radius:0 0 10px 10px;border-top:none">
+	<div class="adm-card" style="border-radius:0 0 var(--ork-radius-xl) var(--ork-radius-xl);border-top:none">
 
 		<?php if (!$canEditAdmin): ?>
 		<!-- Read-only info banner for players viewing their own profile -->
-		<div style="background:#ebf8ff;border:1px solid #90cdf4;border-radius:8px;padding:16px 20px;margin:20px 20px 0">
-			<div style="font-weight:600;color:#2b6cb0;margin-bottom:6px"><i class="fas fa-info-circle" style="margin-right:6px"></i>About Your Historical Awards</div>
-			<p style="margin:0 0 10px;font-size:13px;color:#2d3748;line-height:1.6">These are awards that were imported from historical records before the current award system was in place. They haven't been matched to your official award history yet, which means they may not be reflected in your class levels or progress bars. If you see a progress bar with a ~ before the number, likely it is because of historical records not having a correct rank.</p>
-			<p style="margin:0 0 10px;font-size:13px;color:#2d3748;line-height:1.6">To have these reconciled, contact your park or kingdom leadership and ask them to use the <strong>Reconcile Historical Awards</strong> tool on your profile.</p>
+		<div style="background:var(--ork-alert-info-bg);border:1px solid var(--ork-input-focus);border-radius:var(--ork-radius-lg);padding:16px 20px;margin:20px 20px 0">
+			<div style="font-weight:600;color:var(--ork-link);margin-bottom:6px"><i class="fas fa-info-circle" style="margin-right:6px"></i>About Your Historical Awards</div>
+			<p style="margin:0 0 10px;font-size:var(--ork-font-size-base);color:var(--ork-text);line-height:1.6">These are awards that were imported from historical records before the current award system was in place. They haven't been matched to your official award history yet, which means they may not be reflected in your class levels or progress bars. If you see a progress bar with a ~ before the number, likely it is because of historical records not having a correct rank.</p>
+			<p style="margin:0 0 10px;font-size:var(--ork-font-size-base);color:var(--ork-text);line-height:1.6">To have these reconciled, contact your park or kingdom leadership and ask them to use the <strong>Reconcile Historical Awards</strong> tool on your profile.</p>
 			<?php if (!empty($PreloadOfficers)): ?>
-			<div style="font-size:13px;color:#2d3748">
+			<div style="font-size:var(--ork-font-size-base);color:var(--ork-text)">
 				<strong>People who can help:</strong>
 				<ul style="margin:6px 0 0 18px;padding:0">
 					<?php foreach ($PreloadOfficers as $_po): ?>
-					<li><a href="<?= UIR ?>Player/profile/<?= (int)$_po['MundaneId'] ?>" style="color:#2b6cb0"><?= htmlspecialchars($_po['Persona']) ?></a> — <?= htmlspecialchars($_po['Role']) ?></li>
+					<li><a href="<?= UIR ?>Player/profile/<?= (int)$_po['MundaneId'] ?>" style="color:var(--ork-link)"><?= htmlspecialchars($_po['Persona']) ?></a> — <?= htmlspecialchars($_po['Role']) ?></li>
 					<?php endforeach; ?>
 				</ul>
 			</div>
@@ -138,7 +129,7 @@ html[data-theme="dark"] .rc-row-errmsg { color: #feb2b2; }
 
 		<?php if (empty($historicalAwards)): ?>
 			<div class="pn-empty" style="padding:60px 20px">
-				<i class="fas fa-check-circle" style="font-size:40px;color:#68d391;display:block;margin-bottom:10px"></i>
+				<i class="fas fa-check-circle ork-empty-icon" style="color:var(--ork-success-bright);opacity:1"></i>
 				No historical awards found — nothing to reconcile.
 			</div>
 		<?php else: ?>
@@ -154,7 +145,7 @@ html[data-theme="dark"] .rc-row-errmsg { color: #feb2b2; }
 				<?php endif; ?>
 			</div>
 			<?php if ($canEditAdmin): ?>
-			<button class="adm-btn adm-btn-primary" id="rc-reconcile-all">
+			<button class="adm-btn adm-btn-primary ork-btn-success" id="rc-reconcile-all">
 				<i class="fas fa-check-double"></i> Update All Pending
 			</button>
 			<?php endif; ?>
@@ -205,7 +196,7 @@ html[data-theme="dark"] .rc-row-errmsg { color: #feb2b2; }
 						<i class="fas fa-medal" style="margin-right:5px;opacity:.65"></i><?= htmlspecialchars($a['Name']) ?>
 						<?php if (!empty($realRanks)): ?>
 							<span class="rc-real-badge">
-								<i class="fas fa-check" style="color:#38a169"></i>
+								<i class="fas fa-check" style="color:var(--ork-success-bright)"></i>
 								Real awards held: Rank <?= implode(', ', $realRanks) ?>
 							</span>
 						<?php else: ?>
@@ -218,7 +209,7 @@ html[data-theme="dark"] .rc-row-errmsg { color: #feb2b2; }
 				<tr class="rc-award-row" data-awards-id="<?= $awardsId ?>" data-is-ladder="<?= $isLadder ?>">
 					<td class="adm-td-center">
 						<span class="rc-row-status" title="Pending">
-							<i class="fas fa-clock" style="color:#e2e8f0"></i>
+							<i class="fas fa-clock" style="color:var(--ork-text-muted)"></i>
 						</span>
 					</td>
 
@@ -244,7 +235,7 @@ html[data-theme="dark"] .rc-row-errmsg { color: #feb2b2; }
 							<input type="number" class="rc-field-rank" min="1" max="<?= $maxRank ?>"
 							       value="<?= $sugRank > 0 ? $sugRank : '' ?>" title="Rank (max <?= $maxRank ?>)">
 						<?php else: ?>
-							<span style="color:#a0aec0">—</span>
+							<span style="color:var(--ork-text-muted)">—</span>
 							<input type="hidden" class="rc-field-rank" value="0">
 						<?php endif; ?>
 					</td>
@@ -279,10 +270,10 @@ html[data-theme="dark"] .rc-row-errmsg { color: #feb2b2; }
 					</td>
 
 					<td style="white-space:nowrap">
-						<button type="button" class="adm-btn adm-btn-primary rc-do-reconcile" style="padding:5px 12px;font-size:12px">
+						<button type="button" class="adm-btn adm-btn-primary rc-do-reconcile ork-btn-success" style="padding:5px 12px;font-size:var(--ork-font-size-sm)">
 							<i class="fas fa-check"></i> Update
 						</button>
-						<button type="button" class="adm-btn adm-btn-ghost rc-do-skip" style="padding:5px 10px;font-size:12px;margin-left:3px">
+						<button type="button" class="adm-btn adm-btn-ghost rc-do-skip" style="padding:5px 10px;font-size:var(--ork-font-size-sm);margin-left:3px">
 							Skip
 						</button>
 					</td>
@@ -290,11 +281,11 @@ html[data-theme="dark"] .rc-row-errmsg { color: #feb2b2; }
 					<?php else: /* read-only view for own profile */ ?>
 
 					<td><?= htmlspecialchars($a['Name'] ?? '') ?></td>
-					<td style="width:64px"><?= $isLadder && (int)$a['Rank'] > 0 ? (int)$a['Rank'] : '<span style="color:#a0aec0">—</span>' ?></td>
-					<td style="width:130px"><?= $legacyDate ? htmlspecialchars(date('M j, Y', strtotime($legacyDate))) : '<span style="color:#a0aec0">—</span>' ?></td>
-					<td><?= $givenByName ? $givenByName : '<span style="color:#a0aec0">—</span>' ?></td>
-					<td><?= $existLocName ? htmlspecialchars($existLocName) : '<span style="color:#a0aec0">—</span>' ?></td>
-					<td><?= !empty($a['Note']) ? htmlspecialchars($a['Note']) : '<span style="color:#a0aec0">—</span>' ?></td>
+					<td style="width:64px"><?= $isLadder && (int)$a['Rank'] > 0 ? (int)$a['Rank'] : '<span style="color:var(--ork-text-muted)">—</span>' ?></td>
+					<td style="width:130px"><?= $legacyDate ? htmlspecialchars(date('M j, Y', strtotime($legacyDate))) : '<span style="color:var(--ork-text-muted)">—</span>' ?></td>
+					<td><?= $givenByName ? $givenByName : '<span style="color:var(--ork-text-muted)">—</span>' ?></td>
+					<td><?= $existLocName ? htmlspecialchars($existLocName) : '<span style="color:var(--ork-text-muted)">—</span>' ?></td>
+					<td><?= !empty($a['Note']) ? htmlspecialchars($a['Note']) : '<span style="color:var(--ork-text-muted)">—</span>' ?></td>
 					<td></td>
 
 					<?php endif; ?>
@@ -354,7 +345,7 @@ var RcConfig = {
 						return '<div class="rc-ac-item" data-id="' + p.id + '" data-name="' + escH(p.name) + '">'
 							+ escH(p.name)
 							+ (p.Legend ? ' <span class="legend-pill">Legend</span>' : '')
-							+ (p.active === 0 && !p.Legend ? ' <span style="color:#c53030;font-size:10px;font-weight:600">(Inactive)</span>' : '')
+							+ (p.active === 0 && !p.Legend ? ' <span style="color:var(--ork-status-danger);font-size:var(--ork-font-size-2xs);font-weight:600">(Inactive)</span>' : '')
 							+ (p.park ? '<div class="rc-ac-item-sub">' + escH(p.park) + '</div>' : '')
 							+ '</div>';
 					}).join('');
@@ -456,7 +447,7 @@ var RcConfig = {
 
 	function markDone(row) {
 		row.classList.add('rc-row-done');
-		row.querySelector('.rc-row-status').innerHTML = '<i class="fas fa-check-circle" style="color:#38a169"></i>';
+		row.querySelector('.rc-row-status').innerHTML = '<i class="fas fa-check-circle" style="color:var(--ork-success-bright)"></i>';
 		row.querySelector('.rc-do-reconcile').closest('td').innerHTML =
 			'<span class="rc-status-done"><i class="fas fa-check-circle"></i> Reconciled</span>';
 		clearRowError(row); updatePendingCount();
@@ -464,7 +455,7 @@ var RcConfig = {
 
 	function markSkipped(row) {
 		row.classList.add('rc-row-done');
-		row.querySelector('.rc-row-status').innerHTML = '<i class="fas fa-minus-circle" style="color:#a0aec0"></i>';
+		row.querySelector('.rc-row-status').innerHTML = '<i class="fas fa-minus-circle" style="color:var(--ork-text-muted)"></i>';
 		row.querySelector('.rc-do-reconcile').closest('td').innerHTML =
 			'<span class="rc-status-skip"><i class="fas fa-minus-circle"></i> Skipped</span>';
 		clearRowError(row); updatePendingCount();

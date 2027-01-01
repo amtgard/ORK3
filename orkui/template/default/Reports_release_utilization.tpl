@@ -35,11 +35,11 @@ $rfu_fmt_date = static function ($d) {
 .rfu-nav-card {
 	background: var(--rp-bg-table, var(--ork-card-bg));
 	border: 1px solid var(--rp-border);
-	border-radius: 10px;
+	border-radius: var(--ork-radius-xl);
 	overflow: hidden;
 }
 .rfu-nav-head {
-	font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase;
+	font-size: var(--ork-font-size-xs); font-weight: 800; letter-spacing: .06em; text-transform: uppercase;
 	color: var(--rp-text-muted);
 	padding: 11px 14px 9px;
 	border-bottom: 1px solid var(--rp-divider);
@@ -55,15 +55,15 @@ $rfu_fmt_date = static function ($d) {
 .rfu-nav-link + .rfu-nav-link { border-top: 1px solid var(--rp-divider); }
 .rfu-nav-link:hover { background: var(--rp-bg-light); border-left-color: var(--rp-accent-mid); }
 .rfu-nav-link.is-active { background: var(--rp-bg-light); border-left-color: var(--rp-accent); }
-.rfu-nav-ver  { font-weight: 800; font-size: 12.5px; color: var(--rp-accent); letter-spacing: .02em; }
-.rfu-nav-name { font-size: 13px; font-weight: 700; color: var(--rp-text); }
-.rfu-nav-date { font-size: 11px; color: var(--rp-text-muted); margin-top: 1px; }
+.rfu-nav-ver  { font-weight: 800; font-size: var(--ork-font-size-sm); color: var(--rp-accent); letter-spacing: .02em; }
+.rfu-nav-name { font-size: var(--ork-font-size-base); font-weight: 700; color: var(--rp-text); }
+.rfu-nav-date { font-size: var(--ork-font-size-xs); color: var(--rp-text-muted); margin-top: 1px; }
 
 /* ── Totals strip ── */
 .rfu-totals {
 	display: flex; flex-wrap: wrap; gap: 0;
 	border: 1px solid var(--rp-border);
-	border-radius: 10px;
+	border-radius: var(--ork-radius-xl);
 	background: var(--rp-bg-table, var(--ork-card-bg));
 	overflow: hidden;
 	margin-bottom: 22px;
@@ -74,8 +74,8 @@ $rfu_fmt_date = static function ($d) {
 	border-right: 1px solid var(--rp-divider);
 }
 .rfu-total:last-child { border-right: none; }
-.rfu-total-num   { font-size: 26px; font-weight: 800; color: var(--rp-text); line-height: 1.1; letter-spacing: -.01em; }
-.rfu-total-label { font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--rp-text-muted); margin-top: 3px; }
+.rfu-total-num   { font-size: var(--ork-font-size-5xl); font-weight: 800; color: var(--rp-text); line-height: 1.1; letter-spacing: -.01em; }
+.rfu-total-label { font-size: var(--ork-font-size-xs); font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--rp-text-muted); margin-top: 3px; }
 
 /* ── Release section ── */
 .rfu-release { margin-bottom: 30px; scroll-margin-top: 14px; }
@@ -86,34 +86,34 @@ $rfu_fmt_date = static function ($d) {
 }
 .rfu-pill {
 	display: inline-flex; align-items: center; gap: 6px;
-	background: var(--rp-accent); color: #fff;
-	font-weight: 800; font-size: 13px; letter-spacing: .02em;
-	padding: 4px 11px; border-radius: 999px;
+	background: var(--ork-report-fill); color: var(--ork-text-on-accent);
+	font-weight: 800; font-size: var(--ork-font-size-base); letter-spacing: .02em;
+	padding: 4px 11px; border-radius: var(--ork-radius-pill);
 	/* defeat orkui.css h1-h6 gray box */
 	border: none; text-shadow: none;
 }
 .rfu-release-name {
-	font-size: 20px; font-weight: 800; color: var(--rp-text); margin: 0;
+	font-size: var(--ork-font-size-3xl); font-weight: 800; color: var(--rp-text); margin: 0;
 	/* defeat orkui.css h1-h6 gray box */
 	background: transparent; border: none; padding: 0; border-radius: 0; text-shadow: none;
 }
-.rfu-release-date { font-size: 12.5px; color: var(--ork-text-on-ground); font-weight: 600; }
-.rfu-release-blurb { width: 100%; font-size: 13.5px; color: var(--rp-text-body); line-height: 1.5; margin-top: 2px; }
+.rfu-release-date { font-size: var(--ork-font-size-sm); color: var(--ork-text-muted); font-weight: 600; }
+.rfu-release-blurb { width: 100%; font-size: var(--ork-font-size-base); color: var(--rp-text-body); line-height: 1.5; margin-top: 2px; }
 
 /* ── Feature card ── */
 .rfu-card {
 	background: var(--rp-bg-table, var(--ork-card-bg));
 	border: 1px solid var(--rp-border);
-	border-radius: 12px;
+	border-radius: var(--ork-radius-2xl);
 	padding: 18px 20px 20px;
 	margin-bottom: 16px;
 }
 .rfu-card-title {
-	font-size: 15.5px; font-weight: 800; color: var(--rp-text); margin: 0 0 2px;
+	font-size: var(--ork-font-size-xl); font-weight: 800; color: var(--rp-text); margin: 0 0 2px;
 	/* defeat orkui.css h1-h6 gray box */
 	background: transparent; border: none; padding: 0; border-radius: 0; text-shadow: none;
 }
-.rfu-card-desc { font-size: 13px; color: var(--rp-text-muted); line-height: 1.5; margin: 0 0 16px; }
+.rfu-card-desc { font-size: var(--ork-font-size-base); color: var(--rp-text-muted); line-height: 1.5; margin: 0 0 16px; }
 
 /* ── KPI tiles ── */
 .rfu-kpis {
@@ -126,68 +126,60 @@ $rfu_fmt_date = static function ($d) {
 	position: relative;
 	background: var(--rp-bg-light);
 	border: 1px solid var(--rp-border);
-	border-radius: 10px;
+	border-radius: var(--ork-radius-xl);
 	padding: 13px 14px 14px;
 }
-.rfu-kpi-value { font-size: 27px; font-weight: 800; color: var(--rp-text); line-height: 1.05; letter-spacing: -.01em; }
+.rfu-kpi-value { font-size: var(--ork-font-size-5xl); font-weight: 800; color: var(--rp-text); line-height: 1.05; letter-spacing: -.01em; }
 .rfu-kpi-label {
 	display: flex; align-items: center; gap: 5px;
-	font-size: 12px; font-weight: 600; color: var(--rp-text-body); margin-top: 4px; line-height: 1.35;
+	font-size: var(--ork-font-size-sm); font-weight: 600; color: var(--rp-text-body); margin-top: 4px; line-height: 1.35;
 }
-.rfu-kpi-pct { font-size: 11.5px; font-weight: 700; color: var(--rp-accent); margin-top: 9px; }
-.rfu-bar { height: 5px; border-radius: 999px; background: var(--rp-border); margin-top: 5px; overflow: hidden; }
-.rfu-bar-fill { height: 100%; border-radius: 999px; background: var(--rp-accent); }
+.rfu-kpi-pct { font-size: var(--ork-font-size-sm); font-weight: 700; color: var(--rp-accent); margin-top: 9px; }
+.rfu-bar { height: 5px; border-radius: var(--ork-radius-pill); background: var(--rp-border); margin-top: 5px; overflow: hidden; }
+.rfu-bar-fill { height: 100%; border-radius: var(--ork-radius-pill); background: var(--rp-accent); }
 
 /* ── Before/after delta pill (themed for light + dark) ── */
 .rfu-delta {
 	display: inline-flex; align-items: center; gap: 4px;
 	margin-top: 8px;
-	padding: 2px 8px; border-radius: 999px;
-	font-size: 11.5px; font-weight: 800; letter-spacing: .01em; line-height: 1.4;
+	padding: 2px 8px; border-radius: var(--ork-radius-pill);
+	font-size: var(--ork-font-size-sm); font-weight: 800; letter-spacing: .01em; line-height: 1.4;
 	/* defeat any inherited heading styling */
 	border: 1px solid transparent; text-shadow: none;
 }
-.rfu-delta-up   { background: #dcfce7; color: #15803d; border-color: #bbf7d0; }
-.rfu-delta-down { background: #fee2e2; color: #b91c1c; border-color: #fecaca; }
+.rfu-delta-up   { background: var(--ork-badge-green-bg); color: var(--ork-badge-green-text); border-color: var(--ork-alert-success-border); }
+.rfu-delta-down { background: var(--ork-badge-red-bg); color: var(--ork-badge-red-text); border-color: var(--ork-line-danger); }
 .rfu-delta-flat { background: var(--rp-bg-light); color: var(--rp-text-muted); border-color: var(--rp-border); }
-[data-theme="dark"] .rfu-delta-up   { background: rgba(16,185,129,.16);  color: #6ee7b7; border-color: rgba(16,185,129,.35); }
-[data-theme="dark"] .rfu-delta-down { background: rgba(239,68,68,.16);   color: #fca5a5; border-color: rgba(239,68,68,.35); }
-[data-theme="dark"] .rfu-delta-flat { background: rgba(148,163,184,.14); color: #cbd5e0; border-color: rgba(148,163,184,.3); }
-@media (prefers-color-scheme: dark) {
-	:root:not([data-theme="light"]) .rfu-delta-up   { background: rgba(16,185,129,.16);  color: #6ee7b7; border-color: rgba(16,185,129,.35); }
-	:root:not([data-theme="light"]) .rfu-delta-down { background: rgba(239,68,68,.16);   color: #fca5a5; border-color: rgba(239,68,68,.35); }
-	:root:not([data-theme="light"]) .rfu-delta-flat { background: rgba(148,163,184,.14); color: #cbd5e0; border-color: rgba(148,163,184,.3); }
-}
 
 /* ── Hint (CSS data-tip, no native title) ── */
 .rfu-hint {
 	display: inline-flex; align-items: center; justify-content: center;
 	width: 14px; height: 14px; flex: 0 0 14px;
 	border-radius: 50%; background: var(--rp-border); color: var(--rp-text-muted);
-	font-size: 9px; font-weight: 800; font-style: normal; cursor: help; position: relative;
+	font-size: var(--ork-font-size-3xs); font-weight: 800; font-style: normal; cursor: help; position: relative;
 }
 .rfu-hint::after {
 	content: attr(data-tip);
 	position: absolute; bottom: 150%; left: 50%; transform: translateX(-50%);
 	white-space: normal; width: max-content; max-width: 220px;
-	background: #1a2035; color: #f1f5f9;
-	font-size: 11px; font-weight: 500; line-height: 1.4; text-align: left;
-	padding: 7px 9px; border-radius: 6px;
-	box-shadow: 0 4px 14px rgba(0,0,0,.35);
+	background: var(--ork-tip-bg); color: var(--ork-tip-text);
+	font-size: var(--ork-font-size-xs); font-weight: 500; line-height: 1.4; text-align: left;
+	padding: 7px 9px; border-radius: var(--ork-radius-md);
+	box-shadow: var(--ork-shadow-tooltip);
 	opacity: 0; visibility: hidden; transition: opacity .12s; z-index: 50; pointer-events: none;
 }
 .rfu-hint:hover::after { opacity: 1; visibility: visible; }
 
 /* ── Charts ── */
 .rfu-charts { margin-top: 18px; display: grid; grid-template-columns: 1fr; gap: 18px; }
-.rfu-chart-title { font-size: 12.5px; font-weight: 700; color: var(--rp-text-body); margin: 0 0 6px; }
+.rfu-chart-title { font-size: var(--ork-font-size-sm); font-weight: 700; color: var(--rp-text-body); margin: 0 0 6px; }
 .rfu-chart-empty {
 	display: flex; flex-direction: column; align-items: center; justify-content: center;
 	height: 200px; gap: 8px;
-	border: 1px dashed var(--rp-border); border-radius: 10px;
-	color: var(--rp-text-muted); font-size: 13px;
+	border: 1px dashed var(--rp-border); border-radius: var(--ork-radius-xl);
+	color: var(--rp-text-muted); font-size: var(--ork-font-size-base);
 }
-.rfu-chart-empty i { font-size: 24px; opacity: .4; }
+.rfu-chart-empty i { font-size: var(--ork-font-size-4xl); opacity: .4; }
 
 /* ── Link tiles ── */
 .rfu-links {
@@ -199,12 +191,12 @@ $rfu_fmt_date = static function ($d) {
 .rfu-link-tile {
 	background: var(--rp-bg-light);
 	border: 1px solid var(--rp-border);
-	border-radius: 10px;
+	border-radius: var(--ork-radius-xl);
 	padding: 13px 14px 12px;
 	min-width: 0;
 }
 .rfu-link-title {
-	font-size: 11px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase;
+	font-size: var(--ork-font-size-xs); font-weight: 800; letter-spacing: .05em; text-transform: uppercase;
 	color: var(--rp-text-muted);
 	margin: 0 0 8px;
 	line-height: 1.35;
@@ -213,19 +205,19 @@ $rfu_fmt_date = static function ($d) {
 .rfu-link-item + .rfu-link-item { border-top: 1px solid var(--rp-divider); }
 .rfu-link-a {
 	display: inline-flex; align-items: baseline; gap: 6px;
-	font-size: 13px; font-weight: 600; line-height: 1.4;
+	font-size: var(--ork-font-size-base); font-weight: 600; line-height: 1.4;
 	color: var(--rp-accent); text-decoration: none;
 	max-width: 100%;
 }
 .rfu-link-a:hover { color: var(--rp-accent-mid); text-decoration: underline; }
-.rfu-link-a i { font-size: 10px; opacity: .55; flex: 0 0 auto; }
+.rfu-link-a i { font-size: var(--ork-font-size-2xs); opacity: .55; flex: 0 0 auto; }
 .rfu-link-sub {
-	font-size: 11.5px; color: var(--rp-text-muted); line-height: 1.35; margin-top: 1px;
+	font-size: var(--ork-font-size-sm); color: var(--rp-text-muted); line-height: 1.35; margin-top: 1px;
 	overflow-wrap: anywhere;
 }
 
-.rfu-empty-state { padding: 48px 16px; text-align: center; color: var(--ork-text-on-ground); font-size: 14px; }
-.rfu-empty-state i { font-size: 30px; display: block; margin-bottom: 12px; opacity: .4; }
+.rfu-empty-state { padding: 48px 16px; text-align: center; color: var(--ork-text-muted); font-size: var(--ork-font-size-md); }
+.rfu-empty-state i { font-size: var(--ork-font-size-5xl); display: block; width:auto; margin-bottom: 12px; opacity: .4; }
 
 @media (max-width: 820px) {
 	.rfu-shell { flex-direction: column; }
@@ -243,7 +235,7 @@ $rfu_fmt_date = static function ($d) {
 	.rfu-shell { display: block; }
 	.rfu-main { width: 100%; }
 	.rfu-kpis { grid-template-columns: repeat(3, 1fr); }
-	.rfu-kpi, .rfu-feature, .rfu-total { break-inside: avoid; }
+	.rfu-kpi, .rfu-total { break-inside: avoid; }
 	.rfu-release-head { break-after: avoid; }
 	.rfu-charts > div { max-width: 100% !important; }
 }
