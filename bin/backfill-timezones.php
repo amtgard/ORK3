@@ -3,7 +3,7 @@
 
 /**
  * Fill in the timezone of every kingdom, park, park day and event date
- * (class.TimezoneBackfill.php has the rules). Works offline.
+ * (class.Timezone.php has the rules). Works offline.
  *
  *     php bin/backfill-timezones.php              # show what would change, write nothing
  *     php bin/backfill-timezones.php --write      # save it
@@ -17,7 +17,9 @@
  *     sudo docker exec -e ENVIRONMENT=PROD -e HTTP_HOST=ork.amtgard.com <app> \
  *         php /var/www/ork.amtgard.com/bin/backfill-timezones.php
  *
- * Safe to run again: without --refresh it only fills in what is empty.
+ * Safe to run again: without --refresh it only fills in what is empty. --refresh also
+ * covers past event dates, so one that used its park's timezone follows a park that has
+ * since moved.
  */
 
 $args    = array_slice($argv, 1);
@@ -31,13 +33,13 @@ ob_start();
 require(__DIR__ . '/../startup.php');
 ob_end_clean();
 
-$backfill = new TimezoneBackfill();
+$backfill = new Timezone();
 $data     = $backfill->read();
 if (in_array(array(), $data, true)) {
     fwrite(STDERR, "A table came back empty. Has db-migrations/2027-01-01-timezones.sql been applied?\n");
     exit(1);
 }
-$plan = $backfill->plan(...array_merge($data, array(in_array('--refresh', $args, true))));
+$plan = $backfill->plan(...array_merge($data, array(in_array('--refresh', $args, true) ? Timezone::EVERY_KIND : array())));
 
 printf("Boundaries: timezone-boundary-builder %s\n\n", TimezoneLookup::release());
 foreach (array('kingdom' => 'Kingdoms', 'park' => 'Parks', 'event' => 'Event dates', 'parkday' => 'Park days') as $kind => $label) {

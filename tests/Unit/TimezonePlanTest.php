@@ -5,11 +5,11 @@ declare(strict_types=1);
 use PHPUnit\Framework\TestCase;
 
 /** The rules that decide each row's timezone. No database. */
-final class TimezoneBackfillPlanTest extends TestCase
+final class TimezonePlanTest extends TestCase
 {
-    private const DENVER  = ['latitude' => 39.7392, 'longitude' => -104.9903];
-    private const EL_PASO = ['latitude' => 31.7619, 'longitude' => -106.4850];
-    private const DALLAS  = ['latitude' => 32.7767, 'longitude' => -96.7970];
+    private const DENVER  = ['address' => 'Somewhere', 'latitude' => 39.7392, 'longitude' => -104.9903];
+    private const EL_PASO = ['address' => 'Somewhere', 'latitude' => 31.7619, 'longitude' => -106.4850];
+    private const DALLAS  = ['address' => 'Somewhere', 'latitude' => 32.7767, 'longitude' => -96.7970];
 
     private function row(array $with = []): array
     {
@@ -21,10 +21,10 @@ final class TimezoneBackfillPlanTest extends TestCase
         ];
     }
 
-    private function plan(array $parks = [], array $parkdays = [], array $events = [], bool $refresh = false, array $kingdoms = []): array
+    private function plan(array $parks = [], array $parkdays = [], array $events = [], array $refresh = [], array $kingdoms = []): array
     {
         $kingdoms += [17 => $this->row(['name' => 'The Kingdom of Crystal Groves'])];
-        return (new TimezoneBackfill())->plan($kingdoms, $parks, $parkdays, $events, $refresh);
+        return (new Timezone())->plan($kingdoms, $parks, $parkdays, $events, $refresh);
     }
 
     public function testKingdomComesFromItsSeat(): void
@@ -92,18 +92,20 @@ final class TimezoneBackfillPlanTest extends TestCase
         $park = [5 => $this->row(self::DALLAS)];
         $day  = [1 => $this->row(['park_id' => 5, 'timezone' => 'America/Denver', 'timezone_source' => 'site'] + self::DALLAS)];
         $this->assertSame([], $this->plan($park, $day)['changes']['parkday']);
-        $this->assertSame([1 => [null, null]], $this->plan($park, $day, [], true)['changes']['parkday']);
+        $this->assertSame([1 => [null, null]], $this->plan($park, $day, [], Timezone::EVERY_KIND)['changes']['parkday']);
     }
 
     public function testUntrustworthyCoordinatesAreRejected(): void
     {
         $montgomery = ['latitude' => 32.3182314, 'longitude' => -86.902298];
-        $this->assertNull(TimezoneBackfill::siteTimezone($this->row(['address' => '1', 'province' => '1'] + $montgomery))[0]);
-        $this->assertNull(TimezoneBackfill::siteTimezone($this->row(['province' => 'Nevada'] + $montgomery))[0]);
-        $this->assertSame('America/Chicago', TimezoneBackfill::siteTimezone($this->row($montgomery))[0], 'a pin with no address');
+        $this->assertNull(Timezone::siteTimezone($this->row(['address' => '1', 'province' => '1'] + $montgomery))[0]);
+        $this->assertNull(Timezone::siteTimezone($this->row(['province' => 'Nevada'] + $montgomery))[0]);
+        $this->assertNull(Timezone::siteTimezone($this->row($montgomery))[0], 'left over from a removed address');
+        $this->assertSame('America/Chicago', Timezone::siteTimezone($this->row($montgomery), true)[0], 'a park keeps its last known place');
+        $this->assertSame('America/Chicago', Timezone::siteTimezone($this->row(['province' => 'Alabama'] + $montgomery))[0]);
         $this->assertSame(
             'Australia/Perth',
-            TimezoneBackfill::siteTimezone($this->row(['province' => 'WA', 'country' => 'Australia', 'latitude' => -31.9523, 'longitude' => 115.8613]))[0],
+            Timezone::siteTimezone($this->row(['province' => 'WA', 'country' => 'Australia', 'latitude' => -31.9523, 'longitude' => 115.8613]))[0],
             'WA is Washington only in the US'
         );
     }
@@ -112,9 +114,9 @@ final class TimezoneBackfillPlanTest extends TestCase
     {
         $geometry = '{"location":{"lat":31.7619,"lng":-106.485},"location_type":"APPROXIMATE"}';
         $response = '{\n "results" : [ { "geometry" : ' . str_replace('"', '\\"', $geometry) . ' } ] }';
-        $this->assertSame([31.7619, -106.485], TimezoneBackfill::coordinates($this->row(['geometry' => $geometry])));
-        $this->assertSame([31.7619, -106.485], TimezoneBackfill::coordinates($this->row(['geometry' => str_replace('"results"', '\\"results\\"', str_replace('"geometry"', '\\"geometry\\"', $response))])));
-        $this->assertNull(TimezoneBackfill::coordinates($this->row(['geometry' => 'null'])));
+        $this->assertSame([31.7619, -106.485], Timezone::coordinates($this->row(['geometry' => $geometry])));
+        $this->assertSame([31.7619, -106.485], Timezone::coordinates($this->row(['geometry' => str_replace('"results"', '\\"results\\"', str_replace('"geometry"', '\\"geometry\\"', $response))])));
+        $this->assertNull(Timezone::coordinates($this->row(['geometry' => 'null'])));
     }
 
     public function testStoredTimezonesAreKept(): void
@@ -128,6 +130,6 @@ final class TimezoneBackfillPlanTest extends TestCase
         $this->assertSame([], $plan['changes']['park']);
         $this->assertSame(['America/Phoenix', 'park'], $plan['changes']['event'][9]);
 
-        $this->assertSame([2 => ['America/Denver', 'site']], $this->plan($parks, [], [], true)['changes']['park']);
+        $this->assertSame([2 => ['America/Denver', 'site']], $this->plan($parks, [], [], Timezone::EVERY_KIND)['changes']['park']);
     }
 }

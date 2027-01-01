@@ -2,7 +2,7 @@
 
 /**
  * Works out the timezone of every kingdom, park, park day and event date from
- * what the ORK already stores, and saves it. Run by bin/backfill-timezones.php.
+ * what the ORK already stores, and saves it.
  *
  *   kingdom     its seat city
  *   park        its coordinates, else a state with a single timezone, else the kingdom
@@ -10,12 +10,16 @@
  *   park day    only when held 1 km or more from the park: its site's coordinates.
  *               Every other park day stays NULL and uses the park's timezone.
  *
- * plan() decides and touches nothing; write() saves a plan.
+ * The save screens call afterPark(), afterParkDay(), afterEvent() and
+ * afterEventDate(); bin/backfill-timezones.php does every row at once. Both go
+ * through plan(), which decides and touches nothing, and write(), which saves.
  */
-class TimezoneBackfill extends Ork3
+class Timezone extends Ork3
 {
     /** A park day nearer than this to its park is at the park. */
     public const SAME_SITE_KM = 1.0;
+
+    public const EVERY_KIND = array('kingdom', 'park', 'parkday', 'event');
 
     private const TABLES = array(
         'kingdom'  => array('kingdom', 'kingdom_id', true),
@@ -130,9 +134,10 @@ class TimezoneBackfill extends Ork3
      * Decide a timezone for every row that needs one.
      *
      * By default only rows with no timezone are considered, so a second run does
-     * nothing. With $refresh, every row not chosen by a person is worked out again
-     * (after coordinates were corrected, say).
+     * nothing. Rows of the kinds named in $refresh are worked out again, unless a
+     * person chose their timezone.
      *
+     * @param list<string> $refresh any of EVERY_KIND
      * @return array{
      *   changes: array<string, array<int, array{0: ?string, 1: ?string}>>,
      *   sources: array<string, array<string, int>>,
@@ -141,7 +146,7 @@ class TimezoneBackfill extends Ork3
      *   skipped: list<string>
      * }
      */
-    public function plan(array $kingdoms, array $parks, array $parkdays, array $events, bool $refresh = false): array
+    public function plan(array $kingdoms, array $parks, array $parkdays, array $events, array $refresh = array()): array
     {
         $plan = array(
             'changes'    => array('kingdom' => array(), 'park' => array(), 'parkday' => array(), 'event' => array()),
@@ -155,7 +160,7 @@ class TimezoneBackfill extends Ork3
         $settle = function (string $kind, int $id, array $row, callable $find) use (&$plan, $refresh): ?string {
             $zone   = $row['timezone'] ?? null;
             $source = $row['timezone_source'] ?? null;
-            if ($source !== 'manual' && ($zone === null || $refresh)) {
+            if ($source !== 'manual' && ($zone === null || in_array($kind, $refresh, true))) {
                 $found = $find();
                 // A park day moved back to its park goes back to using the park's.
                 if ($found === null && ($kind !== 'parkday' || $zone === null)) {
@@ -175,7 +180,7 @@ class TimezoneBackfill extends Ork3
             return $zone;
         };
         $site = function (string $kind, int $id, array $row) use (&$plan): ?string {
-            [$zone, $why] = self::siteTimezone($row);
+            [$zone, $why] = self::siteTimezone($row, $kind === 'park');
             if ($why !== null) {
                 $plan['rejected'][] = array($kind, $id, $why);
             }
@@ -244,19 +249,23 @@ class TimezoneBackfill extends Ork3
      * The timezone at a row's own coordinates: [timezone, null], or [null, why] when
      * its coordinates cannot be trusted, or [null, null] when it has none.
      *
+     * Coordinates with no address are left over from one that was removed. An event
+     * is then at its park, so they are not used. A park has nothing nearer to fall
+     * back on, so $isPark trusts its last known place.
+     *
      * @return array{0: ?string, 1: ?string}
      */
-    public static function siteTimezone(array $row): array
+    public static function siteTimezone(array $row, bool $isPark = false): array
     {
         $at = self::coordinates($row);
         if ($at === null) {
             return array(null, null);
         }
         // Older forms demanded an address, so people typed "1". Google put those in
-        // Alabama and Santo Domingo. A pin with no address at all is a real pin.
+        // Alabama and Santo Domingo.
         $typed = trim(implode(' ', array($row['address'] ?? '', $row['city'] ?? '', $row['province'] ?? '', $row['country'] ?? '')));
-        if ($typed !== '' && !preg_match('/\p{L}/u', $typed)) {
-            return array(null, "placeholder address \"$typed\"");
+        if (!preg_match('/\p{L}/u', $typed) && !($isPark && $typed === '')) {
+            return array(null, "no real address (\"$typed\")");
         }
         $zone = TimezoneLookup::at($at[0], $at[1]);
         if ($zone === null) {
@@ -324,23 +333,90 @@ class TimezoneBackfill extends Ork3
         return 12742 * asin(min(1.0, sqrt($h)));
     }
 
+    // ---- after a save -----------------------------------------------------
+
+    /**
+     * A park was created, moved or given to another kingdom: its timezone, its park
+     * days' and those of its event dates that have not ended. Past dates keep theirs.
+     */
+    public function afterPark(int $park_id): void
+    {
+        $this->assign(
+            array('park', 'parkday', 'event'),
+            "park_id = $park_id",
+            "park_id = $park_id",
+            self::NOT_OVER . " AND IF(d.at_park_id > 0, d.at_park_id, e.park_id) = $park_id"
+        );
+    }
+
+    public function afterParkDay(int $parkday_id): void
+    {
+        $this->assign(array('parkday'), '0', "parkday_id = $parkday_id", '0');
+    }
+
+    /** An event changed host: its dates that have not ended. */
+    public function afterEvent(int $event_id): void
+    {
+        $this->assign(array('event'), '0', '0', self::NOT_OVER . " AND d.event_id = $event_id");
+    }
+
+    public function afterEventDate(int $event_calendardetail_id): void
+    {
+        $this->assign(array('event'), '0', '0', "d.event_calendardetail_id = $event_calendardetail_id");
+    }
+
+    /**
+     * Work out and save these kinds only; the other rows are read to fall back on.
+     * The conditions hold ids, which the callers above take as ints. A failure is
+     * logged and not shown: the save it follows has already worked.
+     */
+    private function assign(array $kinds, string $parkWhere, string $parkdayWhere, string $eventWhere): void
+    {
+        try {
+            $plan = $this->plan(...array_merge($this->read($parkWhere, $parkdayWhere, $eventWhere), array($kinds)));
+            $plan['changes'] = array_intersect_key($plan['changes'], array_flip($kinds));
+            $this->write($plan);
+        } catch (Throwable $e) {
+            error_log('Timezone not saved: ' . $e->getMessage());
+        }
+    }
+
     // ---- database ---------------------------------------------------------
 
-    /** Everything plan() needs, in the order it takes it. */
-    public function read(): array
+    /** A day's grace, because the database clock is UTC. */
+    private const NOT_OVER = 'd.event_end >= NOW() - INTERVAL 1 DAY';
+
+    /**
+     * Everything plan() needs, in the order it takes it. Given conditions, only the
+     * matching rows, plus the parks and kingdoms they fall back on.
+     */
+    public function read(string $parkWhere = '1', string $parkdayWhere = '1', string $eventWhere = '1'): array
     {
-        $p     = DB_PREFIX;
-        $zone  = 'timezone, timezone_source';
-        $place = "address, city, province, latitude, longitude,
-            IF(location LIKE '%lat%', location, IF(google_geocode LIKE '%lat%', google_geocode, '')) AS geometry";
+        $p = DB_PREFIX;
+        $place = 'address, city, province, latitude, longitude, ' . self::geometry() . ', timezone, timezone_source';
+        $events = $this->rows('event_calendardetail_id', "SELECT d.event_calendardetail_id, d.event_id, d.at_park_id, d.country,
+                d.address, d.city, d.province, d.latitude, d.longitude, " . self::geometry('d.') . ",
+                d.timezone, d.timezone_source, e.park_id, e.kingdom_id, e.name
+            FROM {$p}event_calendardetail d LEFT JOIN {$p}event e ON e.event_id = d.event_id
+            WHERE $eventWhere");
+        $days = $this->rows('parkday_id', "SELECT parkday_id, park_id, $place FROM {$p}parkday WHERE $parkdayWhere");
+        if ($parkWhere !== '1') {
+            $ids = array_merge(array_column($events, 'park_id'), array_column($events, 'at_park_id'), array_column($days, 'park_id'), array(0));
+            $parkWhere = "($parkWhere) OR park_id IN (" . implode(',', array_unique(array_map('intval', $ids))) . ')';
+        }
+        $parks = $this->rows('park_id', "SELECT park_id, kingdom_id, name, $place FROM {$p}park WHERE $parkWhere");
         return array(
-            $this->rows('kingdom_id', "SELECT kingdom_id, name, $zone FROM {$p}kingdom"),
-            $this->rows('park_id', "SELECT park_id, kingdom_id, name, $place, $zone FROM {$p}park"),
-            $this->rows('parkday_id', "SELECT parkday_id, park_id, $place, $zone FROM {$p}parkday"),
-            $this->rows('event_calendardetail_id', "SELECT d.*, e.park_id, e.kingdom_id, e.name FROM
-                (SELECT event_calendardetail_id, event_id, at_park_id, country, $place, $zone FROM {$p}event_calendardetail) d
-                LEFT JOIN {$p}event e ON e.event_id = d.event_id"),
+            $this->rows('kingdom_id', "SELECT kingdom_id, name, timezone, timezone_source FROM {$p}kingdom"),
+            $parks,
+            $days,
+            $events,
         );
+    }
+
+    /** Only the saved Google answer that holds coordinates; most rows need neither. */
+    private static function geometry(string $t = ''): string
+    {
+        return "IF({$t}location LIKE '%lat%', {$t}location, IF({$t}google_geocode LIKE '%lat%', {$t}google_geocode, '')) AS geometry";
     }
 
     private function rows(string $key, string $sql): array

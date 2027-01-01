@@ -200,6 +200,7 @@ class Park extends Ork3
                     $this->park->abbreviation = strtoupper($request[ 'Abbreviation' ]);
                 }
                 $this->park->save();
+                Ork3::$Lib->timezone->afterPark((int)$request[ 'ParkId' ]);
                 // Move all players in the park to the new kingdom
                 $sql = "update " . DB_PREFIX . "mundane set kingdom_id = '" . mysql_real_escape_string($request[ 'KingdomId' ]) . "' where park_id = '" . mysql_real_escape_string($request[ 'ParkId' ]) . "'";
                 $this->db->query($sql);
@@ -285,6 +286,7 @@ class Park extends Ork3
             }
             $this->parkday->location_url = $request[ 'LocationUrl' ];
             $this->parkday->save();
+            Ork3::$Lib->timezone->afterParkDay((int)$this->parkday->parkday_id);
             $_audit_req = $request;
             unset($_audit_req[ 'Token' ]);
             Ork3::$Lib->dangeraudit->audit(__CLASS__ . '::' . __FUNCTION__, $_audit_req, 'Park', (int)$request[ 'ParkId' ], null, [
@@ -360,6 +362,13 @@ class Park extends Ork3
                 $this->parkday->location = '';
                 $this->parkday->map_url = '';
             } elseif ($request[ 'AlternateLocation' ] > 0) {
+                // A new address must not keep the old one's coordinates if Google cannot place it.
+                foreach ([ 'address' => 'Address', 'city' => 'City', 'province' => 'Province', 'postal_code' => 'PostalCode' ] as $_field => $_key) {
+                    if (strcasecmp(trim((string)$this->parkday->$_field), trim((string)$request[ $_key ])) !== 0) {
+                        $this->clear_location_h($this->parkday);
+                        break;
+                    }
+                }
                 $this->parkday->address = $request[ 'Address' ];
                 $this->parkday->city = $request[ 'City' ];
                 $this->parkday->province = $request[ 'Province' ];
@@ -382,6 +391,7 @@ class Park extends Ork3
             }
             $this->parkday->location_url = $request[ 'LocationUrl' ];
             $this->parkday->save();
+            Ork3::$Lib->timezone->afterParkDay((int)$this->parkday->parkday_id);
             $_audit_req = $request;
             unset($_audit_req[ 'Token' ]);
             Ork3::$Lib->dangeraudit->audit(__CLASS__ . '::' . __FUNCTION__, $_audit_req, 'Park', (int)$park_id, $_audit_prior, [
@@ -885,10 +895,13 @@ class Park extends Ork3
         } else {
             $details = Common::Geocode($parkobject->address, $parkobject->city, $parkobject->province, $parkobject->postal_code);
         }
-        if ($details[ 'status' ] == 'OVER_QUERY_LIMIT') {
+        if (($details[ 'status' ] ?? '') == 'OVER_QUERY_LIMIT') {
             return;
         }
-        $geocode = json_decode($details[ 'Geocode' ]);
+        $geocode = json_decode($details[ 'Geocode' ] ?? '');
+        if (!isset($geocode->results[ 0 ])) {
+            return; // not found: keep what was typed
+        }
         $parkobject->latitude = $geocode->results[ 0 ]->geometry->location->lat;
         $parkobject->longitude = $geocode->results[ 0 ]->geometry->location->lng;
         $parkobject->google_geocode = $details[ 'Geocode' ];
@@ -903,6 +916,34 @@ class Park extends Ork3
         if (isset($details[ 'PostalCode' ])) {
             $parkobject->postal_code = $details[ 'PostalCode' ];
         }
+    }
+
+    /**
+     * A park day held at the park stores a copy of the park's location. When the
+     * park moves, copies of the old location follow it; a day entered with a
+     * location of its own stays where it is.
+     */
+    private function move_days_with_park_h(int $park_id, float $old_lat, float $old_lng): void
+    {
+        $this->db->Clear();
+        $this->db->Execute(
+            'UPDATE ' . DB_PREFIX . 'parkday d JOIN ' . DB_PREFIX . 'park p ON p.park_id = d.park_id
+                SET d.address = p.address, d.city = p.city, d.province = p.province, d.postal_code = p.postal_code,
+                    d.latitude = p.latitude, d.longitude = p.longitude, d.google_geocode = p.google_geocode,
+                    d.location = p.location, d.map_url = p.map_url
+              WHERE d.park_id = ' . $park_id . ' AND d.alternate_location = 0 AND d.online = 0
+                AND ABS(d.latitude - ' . sprintf('%.8F', $old_lat) . ') < 0.00001
+                AND ABS(d.longitude - ' . sprintf('%.8F', $old_lng) . ') < 0.00001'
+        );
+    }
+
+    /** Forget where a park or park day is on the map. */
+    private function clear_location_h($parkobject): void
+    {
+        $parkobject->latitude = 0;
+        $parkobject->longitude = 0;
+        $parkobject->google_geocode = '';
+        $parkobject->location = '';
     }
 
     public function ParkGeocode($park_id)
@@ -974,6 +1015,7 @@ class Park extends Ork3
             $this->park->directions     = '';
             $this->park->save();
             $new_park_id = (int)$this->park->park_id;
+            Ork3::$Lib->timezone->afterPark($new_park_id);
             $t = new Treasury();
             $t->create_accounts($mundane_id, 'park', $new_park_id, $request[ 'KingdomId' ]);
             $c = new Common();
@@ -1069,7 +1111,14 @@ class Park extends Ork3
                 $this->park->park_id = $request[ 'ParkId' ];
                 if ($this->park->find()) {
 
+                    $_old_lat = (float)$this->park->latitude;
+                    $_old_lng = (float)$this->park->longitude;
                     if ($address_change) {
+                        // A new address must not keep the old one's place if Google cannot find
+                        // it. With the address blanked, the last known place is kept.
+                        if ($_audit_prior[ 'address' ] != $request[ 'Address' ] && trimlen($request[ 'Address' ]) > 0) {
+                            $this->clear_location_h($this->park);
+                        }
                         if (isset($request[ 'GeoCode' ]) && trimlen($request[ 'GeoCode' ]) > 0) {
                             $this->park_geocode_h($request[ 'GeoCode' ]);
                         } else {
@@ -1092,6 +1141,9 @@ class Park extends Ork3
                     }
 
                     $this->park->save();
+                    if ($address_change) {
+                        $this->move_days_with_park_h((int)$request[ 'ParkId' ], $_old_lat, $_old_lng);
+                    }
                     $_audit_post = [
                         'name'         => $this->park->name,
                         'abbreviation' => $this->park->abbreviation,
@@ -1107,6 +1159,12 @@ class Park extends Ork3
                         'description'  => $this->park->description,
                         'map_url'      => $this->park->map_url,
                     ];
+                    foreach ([ 'address', 'city', 'province', 'postal_code', 'kingdom_id' ] as $_k) {
+                        if ((string)$_audit_post[ $_k ] !== (string)$_audit_prior[ $_k ]) {
+                            Ork3::$Lib->timezone->afterPark((int)$request[ 'ParkId' ]);
+                            break;
+                        }
+                    }
                     $_audit_req = $request;
                     unset($_audit_req[ 'Token' ], $_audit_req[ 'GeoCode' ]);
                     $_heraldry_uploaded = !empty($request[ 'Heraldry' ]);

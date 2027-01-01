@@ -2715,6 +2715,11 @@ class EventPlanning extends Ork3
         $mur = $mod['details'] ? (string) $sd->map_url : '';
         $murn = $mod['details'] ? (string) $sd->map_url_name : '';
         $etp = $mod['details'] ? (string) $sd->event_type : '';
+        // The address's place on the map comes with it.
+        $lat = $mod['details'] ? (float) $sd->latitude : 0.0;
+        $lng = $mod['details'] ? (float) $sd->longitude : 0.0;
+        $loc = $mod['details'] ? (string) $sd->location : '';
+        $geo = $mod['details'] ? (string) $sd->google_geocode : '';
 
         foreach (['url' => &$url, 'mur' => &$mur] as $_v) {
             if ($_v !== '') {
@@ -2732,12 +2737,14 @@ class EventPlanning extends Ork3
         $this->db->Execute(
             'INSERT INTO ' . DB_PREFIX . "event_calendardetail
              (event_id, at_park_id, current, price, event_start, event_end, description, url, url_name,
-              address, province, postal_code, city, country, map_url, map_url_name, event_type)
+              address, province, postal_code, city, country, map_url, map_url_name, event_type,
+              latitude, longitude, location, google_geocode)
              VALUES (" . $newEventId . ', ' . $atParkSql . ', 1, ' . (float) $prc . ", '"
             . $newStartFmt . "', '" . $newEndFmt . "', '" . $this->sq($dsc) . "', '" . $this->sq($url) . "', '"
             . $this->sq($urln) . "', '" . $this->sq($adr) . "', '" . $this->sq($prv) . "', '" . $this->sq($pst)
             . "', '" . $this->sq($cty) . "', '" . $this->sq($cnt) . "', '" . $this->sq($mur) . "', '"
-            . $this->sq($murn) . "', '" . $this->sq($etp) . "')"
+            . $this->sq($murn) . "', '" . $this->sq($etp) . "', " . $lat . ', ' . $lng . ", '" . $this->sq($loc)
+            . "', '" . $this->sq($geo) . "')"
         );
 
         $this->db->Clear();
@@ -2750,6 +2757,7 @@ class EventPlanning extends Ork3
             $this->rollbackCopiedEvent($newEventId);
             return ProcessingError('Failed to create event occurrence.');
         }
+        Ork3::$Lib->timezone->afterEventDate($newDetailId);
 
         if ($mod['details']) {
             $this->copyDetailFeesAndLinks($srcDetailId, $newDetailId);

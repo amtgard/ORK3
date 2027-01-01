@@ -36,7 +36,7 @@ final class TimezoneLookupTest extends TestCase
     public function testEveryKingdomTimezoneIsOnePhpKnows(): void
     {
         $known = DateTimeZone::listIdentifiers(DateTimeZone::ALL_WITH_BC);
-        foreach (TimezoneBackfill::KINGDOMS as $kingdom) {
+        foreach (Timezone::KINGDOMS as $kingdom) {
             $this->assertContains($kingdom[1], $known, $kingdom[0]);
         }
     }

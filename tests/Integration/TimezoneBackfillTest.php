@@ -49,16 +49,16 @@ final class TimezoneBackfillTest extends TestCase
     }
 
     /** read() and plan(), cut down to this test's parks. */
-    private function planFor(TimezoneBackfill $backfill, bool $refresh = false): array
+    private function planFor(Timezone $backfill): array
     {
         $parks = array_intersect_key($backfill->read()[1], array_flip($this->parks));
-        return $backfill->plan([], $parks, [], [], $refresh);
+        return $backfill->plan([], $parks, [], []);
     }
 
     public function testSavesAndASecondRunChangesNothing(): void
     {
         $id = $this->park();
-        $backfill = new TimezoneBackfill();
+        $backfill = new Timezone();
         $backfill->write($this->planFor($backfill));
         $this->assertSame(['America/Denver', 'site', '2020-02-03 04:05:06'], $this->saved($id), 'modified must not move');
         $this->assertSame([], $this->planFor($backfill)['changes']['park']);
@@ -67,7 +67,7 @@ final class TimezoneBackfillTest extends TestCase
     public function testNeverOverwritesAChoiceMadeAfterPlanning(): void
     {
         $id = $this->park();
-        $backfill = new TimezoneBackfill();
+        $backfill = new Timezone();
         $plan = $this->planFor($backfill);
         $this->pdo->exec('UPDATE ' . DB_PREFIX . "park SET timezone = 'America/Phoenix', timezone_source = 'manual' WHERE park_id = $id");
         $backfill->write($plan);

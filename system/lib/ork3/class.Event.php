@@ -954,6 +954,7 @@ class Event extends Ork3
             $newDetail->latitude       = $latitude;
             $newDetail->longitude      = $longitude;
             $newDetail->save();
+            Ork3::$Lib->timezone->afterEventDate((int) $newDetail->event_calendardetail_id);
             Ork3::$Lib->ghettocache->bust_event_search((int) $request['EventId']);
             return Success($newDetail->event_calendardetail_id);
         } else {
@@ -1263,6 +1264,13 @@ class Event extends Ork3
         $details  = $hasAddress ? $this->_geocodeCached($request['Address'], $request['City'], $request['Province'], $request['PostalCode']) : false;
         $geocode  = ($details && !empty($details['Geocode'])) ? json_decode($details['Geocode']) : null;
 
+        // Did the address change? Yapo does not save null, so coordinates left alone
+        // here are kept: right for the same address when Google cannot be reached,
+        // wrong for a new or removed one, which would stay pinned to the old place.
+        $addressOf = fn (array $a) => array_map(fn ($v) => strtolower(trim((string) $v)), $a);
+        $moved = $addressOf([$this->detail->address, $this->detail->city, $this->detail->province, $this->detail->postal_code])
+            !== $addressOf([$request['Address'] ?? '', $request['City'] ?? '', $request['Province'] ?? '', $request['PostalCode'] ?? '']);
+
         // event_id is deliberately NOT reassigned from the request. Editing an
         // occurrence must never re-parent it onto a different event.
         $this->detail->price = $request['Price'];
@@ -1288,12 +1296,20 @@ class Event extends Ork3
         $this->detail->map_url_name = $request['MapUrlName'];
         $this->detail->event_type = $request['EventType'] ?? null;
         $this->detail->modified = date('Y-m-d H:i:s');
-        $this->detail->google_geocode = $details ? $details['Geocode'] : null;
-        $this->detail->location = $details ? $details['Location'] : null;
-        $this->detail->latitude = ($geocode && isset($geocode->results[0])) ? $geocode->results[0]->geometry->location->lat : null;
-        $this->detail->longitude = ($geocode && isset($geocode->results[0])) ? $geocode->results[0]->geometry->location->lng : null;
+        if ($geocode && isset($geocode->results[0])) {
+            $this->detail->google_geocode = $details['Geocode'];
+            $this->detail->location = $details['Location'];
+            $this->detail->latitude = $geocode->results[0]->geometry->location->lat;
+            $this->detail->longitude = $geocode->results[0]->geometry->location->lng;
+        } elseif ($moved || !$hasAddress) {
+            $this->detail->google_geocode = '';
+            $this->detail->location = '';
+            $this->detail->latitude = 0;
+            $this->detail->longitude = 0;
+        }
         Ork3::$Lib->heraldry->SetEventHeraldry($request);
         $this->detail->save();
+        Ork3::$Lib->timezone->afterEventDate((int) $request['EventCalendarDetailId']);
         if (valid_id($request['Current'])) {
             logtrace("SetEventDetails", array( 'Token' => $request['Token'], 'EventId' => $request['EventId'], 'EventCalendarDetailId' => $request['EventCalendarDetailId'], 'Current' => 1));
             $this->SetCurrent(array( 'Token' => $request['Token'], 'EventCalendarDetailId' => $request['EventCalendarDetailId'], 'Current' => 1));
@@ -1367,6 +1383,7 @@ class Event extends Ork3
                     $this->event->name = $request['Name'];
                 }
                 $this->event->save();
+                Ork3::$Lib->timezone->afterEvent((int) $request['EventId']);
                 Ork3::$Lib->heraldry->SetEventHeraldry($request);
                 logtrace("SetEvent", array($request, $this->event));
                 Ork3::$Lib->ghettocache->bust_event_search((int) $request['EventId']);
