@@ -392,6 +392,9 @@ class Kingdom extends Ork3
 
     public function CreateKingdom($request)
     {
+        if (!Timezone::acceptable($request)) {
+            return InvalidParameter('That timezone does not exist.');
+        }
         $response = array();
         if (($mundane_id = Ork3::$Lib->authorization->IsAuthorized($request['Token'])) > 0
                 && Ork3::$Lib->authorization->HasAuthority($mundane_id, AUTH_ADMIN, 0, AUTH_CREATE)) {
@@ -409,6 +412,7 @@ class Kingdom extends Ork3
             $this->kingdom->parent_kingdom_id = $request['ParentKingdomId'];
             $this->kingdom->modified = date("Y-m-d H:i:s", time());
             $this->kingdom->save();
+            Ork3::$Lib->timezone->afterKingdom((int)$this->kingdom->kingdom_id, $request['Timezone'] ?? null);
 
             $c = new Common();
             $c->add_config(
@@ -608,6 +612,9 @@ class Kingdom extends Ork3
 
     public function SetKingdomDetails($request)
     {
+        if (!Timezone::acceptable($request)) {
+            return InvalidParameter('That timezone does not exist.');
+        }
         $response = array();
         if (($mundane_id = Ork3::$Lib->authorization->IsAuthorized($request['Token'])) > 0
                 && Ork3::$Lib->authorization->HasAuthority($mundane_id, AUTH_KINGDOM, $request['KingdomId'], AUTH_EDIT)) {
@@ -634,6 +641,7 @@ class Kingdom extends Ork3
                 }
                 $this->kingdom->modified = date("Y-m-d H:i:s", time());
                 $this->kingdom->save();
+                Ork3::$Lib->timezone->afterKingdom((int)$this->kingdom->kingdom_id, $request['Timezone'] ?? null);
 
                 $_audit_req = $request;
                 unset($_audit_req['Heraldry']);

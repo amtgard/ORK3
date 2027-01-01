@@ -772,6 +772,7 @@
 					data-startdate="<?= htmlspecialchars($day['StartDate'] ?? '') ?>"
 					data-interval="<?= (int)($day['WeekInterval'] ?? 0) ?>"
 					data-time="<?= htmlspecialchars($day['Time'] ?? '') ?>"
+					data-timezone="<?= htmlspecialchars($day['ChosenTimezone'] ?? '') ?>"
 					data-desc="<?= htmlspecialchars($day['Description'] ?? '', ENT_QUOTES) ?>"
 					data-online="<?= (int)($day['Online'] ?? 0) ?>"
 					data-altloc="<?= (int)($day['AlternateLocation'] ?? 0) ?>"
@@ -3160,6 +3161,11 @@ tr:hover .pk-copy-link { opacity: 1; }
 			</div>
 
 			<div class="pk-addday-field">
+				<label for="pk-addday-timezone">Timezone</label>
+				<?= ork_tz_picker('parkday', 0, 'id="pk-addday-timezone"') ?>
+			</div>
+
+			<div class="pk-addday-field">
 				<label for="pk-addday-desc">Description <span style="color:#a0aec0;font-weight:400;font-size:11px">(optional)</span></label>
 				<input type="text" id="pk-addday-desc" maxlength="200" placeholder="e.g. Amtgard, practice, etc." />
 			</div>
@@ -3621,6 +3627,10 @@ html[data-theme="dark"] #pk-addday-startdate { color-scheme:dark; }
 							<label for="pk-editdetails-mapurl">Map URL</label>
 							<input type="url" id="pk-editdetails-mapurl" placeholder="Google Maps link..." />
 						</div>
+					</div>
+					<div class="kn-admin-field">
+						<label for="pk-editdetails-timezone">Timezone</label>
+						<?= ork_tz_picker('park', (int)$park_id, 'id="pk-editdetails-timezone"') ?>
 					</div>
 					<div class="kn-admin-field">
 						<label for="pk-editdetails-description" style="display:flex;align-items:center;gap:6px;">

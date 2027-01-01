@@ -228,6 +228,9 @@ class Park extends Ork3
 
     public function AddParkDay($request)
     {
+        if (!Timezone::acceptable($request)) {
+            return InvalidParameter('That timezone does not exist.');
+        }
         if (($mundane_id = Ork3::$Lib->authorization->IsAuthorized($request[ 'Token' ])) > 0
             && Ork3::$Lib->authorization->HasAuthority($mundane_id, AUTH_PARK, $request[ 'ParkId' ], AUTH_EDIT)
         ) {
@@ -286,7 +289,7 @@ class Park extends Ork3
             }
             $this->parkday->location_url = $request[ 'LocationUrl' ];
             $this->parkday->save();
-            Ork3::$Lib->timezone->afterParkDay((int)$this->parkday->parkday_id);
+            Ork3::$Lib->timezone->afterParkDay((int)$this->parkday->parkday_id, $request[ 'Timezone' ] ?? null);
             $_audit_req = $request;
             unset($_audit_req[ 'Token' ]);
             Ork3::$Lib->dangeraudit->audit(__CLASS__ . '::' . __FUNCTION__, $_audit_req, 'Park', (int)$request[ 'ParkId' ], null, [
@@ -311,6 +314,9 @@ class Park extends Ork3
 
     public function EditParkDay($request)
     {
+        if (!Timezone::acceptable($request)) {
+            return InvalidParameter('That timezone does not exist.');
+        }
         $this->parkday->clear();
         $this->parkday->parkday_id = $request[ 'ParkDayId' ];
         if (!valid_id($request[ 'ParkDayId' ]) || !$this->parkday->find()) {
@@ -391,7 +397,7 @@ class Park extends Ork3
             }
             $this->parkday->location_url = $request[ 'LocationUrl' ];
             $this->parkday->save();
-            Ork3::$Lib->timezone->afterParkDay((int)$this->parkday->parkday_id);
+            Ork3::$Lib->timezone->afterParkDay((int)$this->parkday->parkday_id, $request[ 'Timezone' ] ?? null);
             $_audit_req = $request;
             unset($_audit_req[ 'Token' ]);
             Ork3::$Lib->dangeraudit->audit(__CLASS__ . '::' . __FUNCTION__, $_audit_req, 'Park', (int)$park_id, $_audit_prior, [
@@ -729,9 +735,12 @@ class Park extends Ork3
                     'Online'            => (int)$parkday->online,
                 ];
             } while ($parkday->next());
-            $zones = Ork3::$Lib->timezone->forParkDays(array_column($response[ 'ParkDays' ], 'ParkDayId'));
+            $ids = array_column($response[ 'ParkDays' ], 'ParkDayId');
+            $zones = Ork3::$Lib->timezone->forParkDays($ids);
+            $chosen = Ork3::$Lib->timezone->chosen('parkday', $ids);
             foreach ($response[ 'ParkDays' ] as &$day) {
                 $day[ 'Timezone' ] = $zones[ (int)$day[ 'ParkDayId' ] ] ?? null;
+                $day[ 'ChosenTimezone' ] = $chosen[ (int)$day[ 'ParkDayId' ] ] ?? '';
             }
             unset($day);
         } else {
@@ -1047,6 +1056,9 @@ class Park extends Ork3
 
     public function SetParkDetails($request)
     {
+        if (!Timezone::acceptable($request)) {
+            return InvalidParameter('That timezone does not exist.');
+        }
         logtrace("SetParkDetails", $request);
         $this->park->clear();
         if (trimlen($request[ 'Name' ]) > 0) {
@@ -1164,9 +1176,15 @@ class Park extends Ork3
                         'description'  => $this->park->description,
                         'map_url'      => $this->park->map_url,
                     ];
-                    foreach ([ 'address', 'city', 'province', 'postal_code', 'kingdom_id' ] as $_k) {
-                        if ((string)$_audit_post[ $_k ] !== (string)$_audit_prior[ $_k ]) {
-                            Ork3::$Lib->timezone->afterPark((int)$request[ 'ParkId' ]);
+                    // A change of timezone alone is audited too.
+                    $_choice = $request[ 'Timezone' ] ?? null;
+                    if ($_choice !== null) {
+                        $_audit_prior[ 'timezone' ] = Ork3::$Lib->timezone->chosen('park', [ (int)$request[ 'ParkId' ] ])[ (int)$request[ 'ParkId' ] ] ?? '';
+                        $_audit_post[ 'timezone' ] = $_choice;
+                    }
+                    foreach ([ 'address', 'city', 'province', 'postal_code', 'kingdom_id', 'timezone' ] as $_k) {
+                        if ((string)($_audit_post[ $_k ] ?? '') !== (string)($_audit_prior[ $_k ] ?? '')) {
+                            Ork3::$Lib->timezone->afterPark((int)$request[ 'ParkId' ], $_choice);
                             break;
                         }
                     }

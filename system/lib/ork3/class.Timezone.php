@@ -63,6 +63,21 @@ class Timezone extends Ork3
         40 => array('Painted Skies', 'America/Vancouver', 'manual'),             // all 4 parks are in BC
     );
 
+    /** What the picker offers first. The short names match timezone-labels.js. */
+    public const COMMON = array(
+        'America/New_York'    => 'Eastern (ET)',
+        'America/Chicago'     => 'Central (CT)',
+        'America/Denver'      => 'Mountain (MT)',
+        'America/Phoenix'     => 'Arizona (MST)',
+        'America/Los_Angeles' => 'Pacific (PT)',
+        'America/Vancouver'   => 'British Columbia',
+        'America/Anchorage'   => 'Alaska (AKT)',
+        'Pacific/Honolulu'    => 'Hawaii (HST)',
+        'America/Regina'      => 'Saskatchewan (CST)',
+        'America/Halifax'     => 'Atlantic (AT)',
+        'America/St_Johns'    => 'Newfoundland (NT)',
+    );
+
     /** State or province => [full name, every timezone found in it]. */
     private const STATES = array(
         'AL' => array('Alabama', 'America/Chicago'),
@@ -338,9 +353,13 @@ class Timezone extends Ork3
     /**
      * A park was created, moved or given to another kingdom: its timezone, its park
      * days' and those of its event dates that have not ended. Past dates keep theirs.
+     *
+     * Here and below, $choice is what the picker sent: a timezone someone chose, ''
+     * for automatic, or null when it was not shown and nothing was chosen.
      */
-    public function afterPark(int $park_id): void
+    public function afterPark(int $park_id, ?string $choice = null): void
     {
+        $this->choose('park', $park_id, $choice);
         $this->assign(
             array('park', 'parkday', 'event'),
             "park_id = $park_id",
@@ -349,8 +368,9 @@ class Timezone extends Ork3
         );
     }
 
-    public function afterParkDay(int $parkday_id): void
+    public function afterParkDay(int $parkday_id, ?string $choice = null): void
     {
+        $this->choose('parkday', $parkday_id, $choice);
         $this->assign(array('parkday'), '0', "parkday_id = $parkday_id", '0');
     }
 
@@ -360,21 +380,74 @@ class Timezone extends Ork3
         $this->assign(array('event'), '0', '0', self::NOT_OVER . " AND d.event_id = $event_id");
     }
 
-    public function afterEventDate(int $event_calendardetail_id): void
+    public function afterEventDate(int $event_calendardetail_id, ?string $choice = null): void
     {
+        $this->choose('event', $event_calendardetail_id, $choice);
         $this->assign(array('event'), '0', '0', "d.event_calendardetail_id = $event_calendardetail_id");
+    }
+
+    /**
+     * A kingdom's timezone was chosen: also that of the parks and coming event dates
+     * that have nothing nearer to go by.
+     */
+    public function afterKingdom(int $kingdom_id, ?string $choice): void
+    {
+        if ($choice === null) {
+            return;
+        }
+        $this->choose('kingdom', $kingdom_id, $choice);
+        $this->assign(
+            array('kingdom', 'park', 'event'),
+            "kingdom_id = $kingdom_id",
+            '0',
+            self::NOT_OVER . " AND e.kingdom_id = $kingdom_id",
+            $kingdom_id
+        );
+    }
+
+    /** False when a request carries a timezone that does not exist. */
+    public static function acceptable(array $request): bool
+    {
+        $choice = $request['Timezone'] ?? '';
+        return $choice === '' || in_array($choice, DateTimeZone::listIdentifiers(), true);
+    }
+
+    /** Keep someone's choice, or with '' let go of the last one. */
+    private function choose(string $kind, int $id, ?string $choice): void
+    {
+        if ($choice === null || !self::acceptable(array('Timezone' => $choice))) {
+            return;
+        }
+        [$table, $key, $hasModified] = self::TABLES[$kind];
+        $set = $choice === ''
+            ? "timezone = NULL, timezone_source = NULL"
+            : 'timezone = ' . self::literal($choice) . ", timezone_source = 'manual'";
+        try {
+            $this->db->Clear();
+            $ok = $this->db->ExecuteChecked(
+                'UPDATE ' . DB_PREFIX . "$table SET $set" . ($hasModified ? ', modified = modified' : '')
+                . " WHERE $key = $id" . ($choice === '' ? " AND timezone_source = 'manual'" : '')
+            );
+            if (!$ok) {
+                throw new RuntimeException("Could not save the chosen timezone to $table");
+            }
+        } catch (Throwable $e) {
+            error_log('Timezone not saved: ' . $e->getMessage());
+        }
     }
 
     /**
      * Work out and save these kinds only; the other rows are read to fall back on.
      * The conditions hold ids, which the callers above take as ints. A failure is
-     * logged and not shown: the save it follows has already worked.
+     * logged and not shown: the save it follows has already worked. Every kingdom is
+     * read, so $kingdom_id names the one that may change.
      */
-    private function assign(array $kinds, string $parkWhere, string $parkdayWhere, string $eventWhere): void
+    private function assign(array $kinds, string $parkWhere, string $parkdayWhere, string $eventWhere, int $kingdom_id = 0): void
     {
         try {
             $plan = $this->plan(...array_merge($this->read($parkWhere, $parkdayWhere, $eventWhere), array($kinds)));
             $plan['changes'] = array_intersect_key($plan['changes'], array_flip($kinds));
+            $plan['changes']['kingdom'] = array_intersect_key($plan['changes']['kingdom'] ?? array(), array($kingdom_id => true));
             $this->write($plan);
         } catch (Throwable $e) {
             error_log('Timezone not saved: ' . $e->getMessage());
@@ -382,6 +455,50 @@ class Timezone extends Ork3
     }
 
     // ---- for display ------------------------------------------------------
+
+    /**
+     * What the picker shows for a row: the timezone someone chose, or '', and the
+     * name of the one in use otherwise, or ''.
+     *
+     * @return array{chosen: string, automatic: string}
+     */
+    public function pickerState(string $kind, int $id): array
+    {
+        [$table, $key] = self::TABLES[$kind];
+        $chosen = $this->chosen($kind, array($id))[$id] ?? '';
+        $inUse  = $id > 0 && $chosen === '' ? match ($kind) {
+            'event'   => $this->forEventDate($id),
+            'parkday' => $this->forParkDays(array($id))[$id] ?? null,
+            default   => $this->zones("SELECT 1 AS id, timezone AS zone FROM {p}$table WHERE $key = $id")[1] ?? null,
+        } : null;
+        return array('chosen' => $chosen, 'automatic' => $inUse === null ? '' : self::name($inUse));
+    }
+
+    /** @return array<int, string> id => the timezone someone chose, for the rows that have one */
+    public function chosen(string $kind, array $ids): array
+    {
+        [$table, $key] = self::TABLES[$kind];
+        $ids = implode(',', array_map('intval', $ids)) ?: '0';
+        return $this->zones("SELECT $key AS id, timezone AS zone FROM {p}$table WHERE $key IN ($ids) AND timezone_source = 'manual'");
+    }
+
+    /** "Eastern (ET)" for anywhere on that clock all year, else the city. */
+    public static function name(string $timezone): string
+    {
+        $clock = fn (string $zone) => array_map(
+            fn ($day) => (new DateTime(date('Y') . $day, new DateTimeZone($zone)))->getOffset(),
+            array('-01-15', '-07-15')
+        );
+        if (isset(self::COMMON[$timezone])) {
+            return self::COMMON[$timezone];
+        }
+        foreach (self::COMMON as $common => $name) {
+            if ($clock($common) === $clock($timezone)) {
+                return $name;
+            }
+        }
+        return str_replace('_', ' ', basename($timezone));
+    }
 
     /** An event date's timezone, or null when unknown. */
     public function forEventDate(int $event_calendardetail_id): ?string

@@ -1955,7 +1955,6 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 
 				<div class="ev-modal-section">
 					<h4>Dates</h4>
-					<div class="ev-tz-note"><?= $tzNote ?></div>
 					<div class="ev-modal-row">
 						<div class="ev-modal-field">
 							<label>Start Date &amp; Time</label>
@@ -1966,6 +1965,10 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 							<label>End Date &amp; Time</label>
 							<input type="text" name="EndDate" id="ev-fp-end" autocomplete="off"
 								value="<?php $eTs = $eventEnd ? strtotime($eventEnd) : 0; echo ($eTs > 0) ? date('Y-m-d\TH:i', $eTs) : ''; ?>">
+						</div>
+						<div class="ev-modal-field">
+							<label for="ev-edit-timezone">Timezone</label>
+							<?= ork_tz_picker('event', $detailId, 'name="Timezone" id="ev-edit-timezone"') ?>
 						</div>
 					</div>
 				</div>

@@ -91,6 +91,10 @@
 						<label>End Date &amp; Time</label>
 						<input type="text" name="EndDate" id="ec-fp-end" autocomplete="off"<?= !empty($PresetEndDate) ? ' value="' . htmlspecialchars($PresetEndDate) . '"' : '' ?>>
 					</div>
+					<div class="ec-field">
+						<label for="ec-timezone">Timezone</label>
+						<?= ork_tz_picker('event', 0, 'name="Timezone" id="ec-timezone"') ?>
+					</div>
 				</div>
 			</div>
 

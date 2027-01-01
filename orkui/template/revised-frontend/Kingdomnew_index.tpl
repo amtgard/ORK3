@@ -2024,6 +2024,10 @@ var KnBannerConfig = {
 						<label for="kn-admin-url">Website URL <span class="kn-admin-hint-inline">(optional)</span></label>
 						<input type="url" id="kn-admin-url" value="<?= htmlspecialchars($AdminInfo['Url'] ?? '') ?>" data-original="<?= htmlspecialchars($AdminInfo['Url'] ?? '') ?>" placeholder="https://">
 					</div>
+					<div class="kn-admin-field">
+						<label for="kn-admin-timezone">Timezone</label>
+						<?= ork_tz_picker('kingdom', (int)$kingdom_id, 'id="kn-admin-timezone"') ?>
+					</div>
 					<button class="kn-admin-save-btn" id="kn-admin-details-save"<?= (empty($AdminInfo['Name']) || empty($AdminInfo['Abbreviation'])) ? ' disabled' : '' ?>>
 						<i class="fas fa-save"></i> Save Details
 					</button>

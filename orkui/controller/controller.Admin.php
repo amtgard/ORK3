@@ -2474,6 +2474,7 @@ class Controller_Admin extends Controller
                 'Name'                    => $name,
                 'Abbreviation'            => $abbr,
                 'ParentKingdomId'         => $parentId,
+                'Timezone'                => $_POST['Timezone'] ?? null,
                 'AttendancePeriodType'    => in_array($_POST['AttendancePeriodType'] ?? '', ['week','month']) ? $_POST['AttendancePeriodType'] : 'week',
                 'AttendancePeriod'        => max(1, (int)($_POST['AttendancePeriod']        ?? 26)),
                 'AttendanceWeeklyMinimum' => strlen(trim($_POST['AttendanceWeeklyMinimum'] ?? '')) ? max(0, (int)$_POST['AttendanceWeeklyMinimum']) : null,

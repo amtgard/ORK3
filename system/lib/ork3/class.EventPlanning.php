@@ -2759,7 +2759,11 @@ class EventPlanning extends Ork3
             $this->rollbackCopiedEvent($newEventId);
             return ProcessingError('Failed to create event occurrence.');
         }
-        Ork3::$Lib->timezone->afterEventDate($newDetailId);
+        // A timezone chosen by hand goes with the address it was chosen for.
+        Ork3::$Lib->timezone->afterEventDate(
+            $newDetailId,
+            $mod['details'] ? (Ork3::$Lib->timezone->chosen('event', [$sd->event_calendardetail_id])[(int) $sd->event_calendardetail_id] ?? null) : null
+        );
 
         if ($mod['details']) {
             $this->copyDetailFeesAndLinks($srcDetailId, $newDetailId);

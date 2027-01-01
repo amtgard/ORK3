@@ -892,6 +892,9 @@ class Event extends Ork3
 
     public function CreateEventDetails($request)
     {
+        if (!Timezone::acceptable($request)) {
+            return InvalidParameter('That timezone does not exist.');
+        }
         $mundane_id = Ork3::$Lib->authorization->IsAuthorized($request['Token']);
 
         if ($mundane_id > 0 && Ork3::$Lib->authorization->HasAuthority($mundane_id, AUTH_EVENT, $request['EventId'], AUTH_CREATE)) {
@@ -954,7 +957,7 @@ class Event extends Ork3
             $newDetail->latitude       = $latitude;
             $newDetail->longitude      = $longitude;
             $newDetail->save();
-            Ork3::$Lib->timezone->afterEventDate((int) $newDetail->event_calendardetail_id);
+            Ork3::$Lib->timezone->afterEventDate((int) $newDetail->event_calendardetail_id, $request['Timezone'] ?? null);
             Ork3::$Lib->ghettocache->bust_event_search((int) $request['EventId']);
             return Success($newDetail->event_calendardetail_id);
         } else {
@@ -1227,6 +1230,9 @@ class Event extends Ork3
 
     public function SetEventDetails($request)
     {
+        if (!Timezone::acceptable($request)) {
+            return InvalidParameter('That timezone does not exist.');
+        }
         $mundane_id = Ork3::$Lib->authorization->IsAuthorized($request['Token']);
 
         logtrace("SetEventDetails()", $request);
@@ -1309,7 +1315,7 @@ class Event extends Ork3
         }
         Ork3::$Lib->heraldry->SetEventHeraldry($request);
         $this->detail->save();
-        Ork3::$Lib->timezone->afterEventDate((int) $request['EventCalendarDetailId']);
+        Ork3::$Lib->timezone->afterEventDate((int) $request['EventCalendarDetailId'], $request['Timezone'] ?? null);
         if (valid_id($request['Current'])) {
             logtrace("SetEventDetails", array( 'Token' => $request['Token'], 'EventId' => $request['EventId'], 'EventCalendarDetailId' => $request['EventCalendarDetailId'], 'Current' => 1));
             $this->SetCurrent(array( 'Token' => $request['Token'], 'EventCalendarDetailId' => $request['EventCalendarDetailId'], 'Current' => 1));

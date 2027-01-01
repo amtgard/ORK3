@@ -726,6 +726,10 @@ html[data-theme="dark"] .cp-warning { background: #744210; border-color: #975a16
 				<input type="hidden" id="cp-crkn-parent-id">
 				<div class="kn-ac-results" id="cp-crkn-parent-results"></div>
 			</div>
+			<div class="cp-field" style="margin-top:12px">
+				<label for="cp-crkn-timezone">Timezone</label>
+				<?= ork_tz_picker('kingdom', 0, 'id="cp-crkn-timezone"') ?>
+			</div>
 			<details style="margin-top:16px">
 				<summary style="cursor:pointer;font-weight:600;color:#4a5568;font-size:13px">Advanced Settings</summary>
 				<div style="margin-top:12px">
@@ -1547,6 +1551,7 @@ html[data-theme="dark"] .cp-warning { background: #744210; border-color: #975a16
 				Name:                   name,
 				Abbreviation:           abbr,
 				ParentKingdomId:        isPrinz ? parentId : 0,
+				Timezone:               document.getElementById('cp-crkn-timezone').value,
 				AttendancePeriodType:   document.getElementById('cp-crkn-att-type').value,
 				AttendancePeriod:       document.getElementById('cp-crkn-att-period').value,
 				AttendanceWeeklyMinimum:  document.getElementById('cp-crkn-att-weekly-min').value,

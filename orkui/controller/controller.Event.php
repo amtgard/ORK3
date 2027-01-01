@@ -433,6 +433,7 @@ class Controller_Event extends Controller
                         'MapUrl'                => $this->request->Eventnew_edit->MapUrl,
                         'MapUrlName'            => $this->request->Eventnew_edit->MapUrlName,
                         'EventType'             => $this->request->Eventnew_edit->EventType,
+                        'Timezone'              => $_POST['Timezone'] ?? null,
                     ]);
                     $_evType = trim($this->request->Eventnew_edit->EventType ?? '');
                     $this->Event->set_calendar_detail_event_type($event_id, $detail_id, $_evType, $this->session->token);
@@ -719,6 +720,7 @@ class Controller_Event extends Controller
                 'MapUrl'      => $this->request->Eventcreate->MapUrl,
                 'MapUrlName'  => $this->request->Eventcreate->MapUrlName,
                 'EventType'   => $this->request->Eventcreate->EventType,
+                'Timezone'    => $_POST['Timezone'] ?? null,
             ]);
             if ($this->Event->event_api_ok($r)) {
                 // Some SOAP implementations return new ID in Detail; fallback to newest detail

@@ -6297,6 +6297,7 @@ $(document).ready(function() {
             fd.append('Abbreviation', abbr);
             fd.append('Description',  description);
             fd.append('Url',          url);
+            fd.append('Timezone',     gid('kn-admin-timezone').value);
 
             btn.disabled = true;
             $.ajax({
@@ -14823,6 +14824,8 @@ function setupPronounPicker(cfg) {
         if (fb) { fb.style.display = 'none'; fb.textContent = ''; }
         var timeEl = gid('pk-addday-time');
         if (timeEl) timeEl.value = '';
+        var tzEl = gid('pk-addday-timezone');
+        if (tzEl) tzEl.value = '';
         var descEl = gid('pk-addday-desc');
         if (descEl) descEl.value = '';
         var intervalEl = gid('pk-addday-interval');
@@ -14942,6 +14945,8 @@ function setupPronounPicker(cfg) {
         pkToggleAltLoc(locVal === '1');
 
         // Alternate location fields
+        var tzEl = gid('pk-addday-timezone');
+        if (tzEl) tzEl.value = card.dataset.timezone || '';
         var addrEl = gid('pk-addday-address');
         if (addrEl) addrEl.value = card.dataset.address || '';
         var cityEl = gid('pk-addday-city');
@@ -15017,6 +15022,7 @@ function setupPronounPicker(cfg) {
                 fd.append('City',              gid('pk-addday-city')     ? gid('pk-addday-city').value     : '');
                 fd.append('Province',          gid('pk-addday-province') ? gid('pk-addday-province').value : '');
                 fd.append('PostalCode',        gid('pk-addday-postal')   ? gid('pk-addday-postal').value   : '');
+                fd.append('Timezone',          gid('pk-addday-timezone') ? gid('pk-addday-timezone').value : '');
                 var url = ADD_DAY_URL;
                 var successMsg = 'Park day added!';
                 if (_editingDayId) {
@@ -15548,6 +15554,8 @@ function setupPronounPicker(cfg) {
         Object.keys(fields).forEach(function(id) {
             var el = gid(id); if (el) el.value = fields[id];
         });
+        var tzEl = gid('pk-editdetails-timezone');
+        if (tzEl) tzEl.value = tzEl.dataset.original;
         pkClearDetailsDirty();
         pkClearFeedback('pk-admin-details-feedback');
         pkClearFeedback('pk-admin-ops-feedback');
@@ -15593,7 +15601,7 @@ function setupPronounPicker(cfg) {
         // Dirty tracking on Details fields
         ['pk-editdetails-url', 'pk-editdetails-address', 'pk-editdetails-city',
          'pk-editdetails-province', 'pk-editdetails-postalcode', 'pk-editdetails-mapurl',
-         'pk-editdetails-description', 'pk-editdetails-directions'].forEach(function(id) {
+         'pk-editdetails-description', 'pk-editdetails-directions', 'pk-editdetails-timezone'].forEach(function(id) {
             var el = gid(id); if (el) el.addEventListener('input', pkMarkDetailsDirty);
         });
 
@@ -15610,7 +15618,8 @@ function setupPronounPicker(cfg) {
                     + '&PostalCode='  + encodeURIComponent((gid('pk-editdetails-postalcode')  || {}).value || '')
                     + '&MapUrl='      + encodeURIComponent((gid('pk-editdetails-mapurl')      || {}).value || '')
                     + '&Description=' + encodeURIComponent((gid('pk-editdetails-description') || {}).value || '')
-                    + '&Directions='  + encodeURIComponent((gid('pk-editdetails-directions')  || {}).value || '');
+                    + '&Directions='  + encodeURIComponent((gid('pk-editdetails-directions')  || {}).value || '')
+                    + '&Timezone='    + encodeURIComponent((gid('pk-editdetails-timezone')    || {}).value || '');
                 fetch(AJAX_BASE + 'setdetails', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },

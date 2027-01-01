@@ -46,6 +46,36 @@ if (!function_exists('ork_tz_label')) {
     }
 }
 
+if (!function_exists('ork_tz_picker')) {
+    /**
+     * A <select> for the timezone of a kingdom, park, parkday or event date. It posts
+     * the chosen timezone, or '' for automatic.
+     *
+     * @param string $kind       one of Timezone::EVERY_KIND
+     * @param int    $id         0 for one being created
+     * @param string $attributes its name and id, as HTML
+     */
+    function ork_tz_picker(string $kind, int $id, string $attributes): string
+    {
+        $state  = Ork3::$Lib->timezone->pickerState($kind, $id);
+        $none   = $kind === 'kingdom' && $state['chosen'] === '' && $state['automatic'] === '';
+        $option = fn (string $value, string $text) => '<option value="' . htmlspecialchars($value) . '"'
+            . ($value === $state['chosen'] ? ' selected' : '') . '>' . htmlspecialchars($text) . '</option>';
+
+        $common = $others = '';
+        foreach (Timezone::COMMON as $zone => $name) {
+            $common .= $option($zone, $name);
+        }
+        foreach (array_diff(DateTimeZone::listIdentifiers(), array_keys(Timezone::COMMON)) as $zone) {
+            $others .= $option($zone, str_replace('_', ' ', $zone));
+        }
+
+        return '<select ' . $attributes . ' data-original="' . htmlspecialchars($state['chosen']) . '">'
+            . $option('', $none ? 'Not set' : 'Automatic' . ($state['automatic'] !== '' ? ': ' . $state['automatic'] : ''))
+            . $common . '<optgroup label="By city">' . $others . '</optgroup></select>';
+    }
+}
+
 if (!function_exists('nav_persona')) {
     function nav_persona(int $mundaneId, string $fallback = ''): string
     {

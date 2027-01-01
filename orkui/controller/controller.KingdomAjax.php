@@ -101,6 +101,7 @@ class Controller_KingdomAjax extends Controller
                 'Abbreviation' => $abbr,
                 'Description'  => trim($_POST['Description'] ?? ''),
                 'Url'          => trim($_POST['Url'] ?? ''),
+                'Timezone'     => $_POST['Timezone'] ?? null,
             ];
 
             if (!empty($_FILES['Heraldry']['tmp_name']) && is_uploaded_file($_FILES['Heraldry']['tmp_name'])) {

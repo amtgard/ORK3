@@ -92,6 +92,7 @@ class Controller_ParkAjax extends Controller
                 'PostalCode'        => trim($_POST['PostalCode']  ?? ''),
                 'MapUrl'            => trim($_POST['MapUrl']      ?? ''),
                 'LocationUrl'       => trim($_POST['LocationUrl'] ?? ''),
+                'Timezone'          => $_POST['Timezone'] ?? null,
             ]);
             echo (!isset($r['Status']) || $r['Status'] == 0)
                 ? json_encode(['status' => 0])
@@ -139,6 +140,7 @@ class Controller_ParkAjax extends Controller
                 'PostalCode'        => trim($_POST['PostalCode']  ?? ''),
                 'MapUrl'            => trim($_POST['MapUrl']      ?? ''),
                 'LocationUrl'       => trim($_POST['LocationUrl'] ?? ''),
+                'Timezone'          => $_POST['Timezone'] ?? null,
             ]);
             echo (!isset($r['Status']) || $r['Status'] == 0)
                 ? json_encode(['status' => 0])
@@ -170,6 +172,7 @@ class Controller_ParkAjax extends Controller
                 'MapUrl'      => trim($_POST['MapUrl']      ?? ''),
                 'Description' => trim($_POST['Description'] ?? ''),
                 'Directions'  => trim($_POST['Directions']  ?? ''),
+                'Timezone'    => $_POST['Timezone'] ?? null,
             ]);
             echo ($r['Status'] == 0)
                 ? json_encode(['status' => 0])

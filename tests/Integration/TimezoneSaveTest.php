@@ -19,7 +19,7 @@ final class TimezoneSaveTest extends TestCase
     private object $cache;
     private string $token = '';
     /** @var array<string, list<int>> table => ids to delete */
-    private array $made = ['park' => [], 'parkday' => [], 'event' => [], 'event_calendardetail' => []];
+    private array $made = ['park' => [], 'parkday' => [], 'event' => [], 'event_calendardetail' => [], 'kingdom' => []];
 
     protected function setUp(): void
     {
@@ -203,6 +203,116 @@ final class TimezoneSaveTest extends TestCase
         $this->addToAssertionCount(1);
     }
 
+    // ---- the picker -----------------------------------------------------------
+
+    public function testAChosenTimezoneStaysUntilSetBackToAutomatic(): void
+    {
+        $this->geocoderAnswers(self::DENVER);
+        $event = $this->event($this->park(self::DALLAS));
+        $id = $this->createDate($event, self::DENVER, '+30 days', ['Timezone' => 'America/Phoenix']);
+        $this->assertSame(['America/Phoenix', 'manual'], $this->zone('event_calendardetail', $id));
+
+        $this->editDate($event, $id, self::DENVER);
+        $this->assertSame(['America/Phoenix', 'manual'], $this->zone('event_calendardetail', $id), 'a save without the picker');
+
+        $this->editDate($event, $id, self::DENVER, ['Timezone' => '']);
+        $this->assertSame(['America/Denver', 'site'], $this->zone('event_calendardetail', $id));
+    }
+
+    public function testATimezoneThatDoesNotExistIsRefused(): void
+    {
+        $response = (new Event())->CreateEventDetails(['Timezone' => 'Mars/Olympus'] + $this->dateRequest($this->event(0), null));
+        $this->assertNotSame(0, $response['Status']);
+    }
+
+    public function testACopiedEventKeepsAChosenTimezone(): void
+    {
+        $this->geocoderAnswers(self::DENVER);
+        $source = $this->event(0);
+        $this->createDate($source, self::DENVER, '+30 days', ['Timezone' => 'America/Phoenix']);
+        $response = (new EventPlanning())->CreateEventWithCopy([
+            'Token' => $this->token, 'KingdomId' => self::KINGDOM, 'ParkId' => 0, 'Name' => 'TZ copy',
+            'SourceEventId' => $source, 'NewStart' => date('Y-m-d H:i:s', strtotime('+90 days')),
+            'NewEnd' => date('Y-m-d H:i:s', strtotime('+91 days')), 'Modules' => ['details' => true],
+        ]);
+        $this->made['event'][] = $response['EventId'];
+        $this->made['event_calendardetail'][] = $response['DetailId'];
+        $this->assertSame(['America/Phoenix', 'manual'], $this->zone('event_calendardetail', $response['DetailId']));
+    }
+
+    public function testChoosingAParksTimezoneCarriesToItsComingEvents(): void
+    {
+        $this->geocoderAnswers(null);
+        $park = $this->park(self::DENVER);
+        $event = $this->createDate($this->event($park), null);
+        $this->setPark($park, ['Timezone' => 'America/Phoenix']);
+        $this->assertSame(['America/Phoenix', 'manual'], $this->zone('park', $park));
+        $this->assertSame(['America/Phoenix', 'park'], $this->zone('event_calendardetail', $event));
+        $this->setPark($park, ['Timezone' => '']);
+        $this->assertSame(['America/Denver', 'site'], $this->zone('park', $park));
+        $this->assertSame(['America/Denver', 'park'], $this->zone('event_calendardetail', $event));
+    }
+
+    public function testChoosingAParkDaysTimezone(): void
+    {
+        $park = $this->park(self::DENVER);
+        $day = $this->parkday($park, self::DENVER, 0);
+        $save = fn (string $choice) => (new Park())->EditParkDay([
+            'Token' => $this->token, 'ParkDayId' => $day, 'Recurrence' => 'weekly', 'WeekOfMonth' => 0, 'WeekDay' => 'Saturday',
+            'MonthDay' => 0, 'Time' => '12:00', 'Purpose' => 'park-day', 'Description' => 'tz ' . $day, 'AlternateLocation' => 0,
+            'Online' => 1, 'LocationUrl' => '', 'Timezone' => $choice,
+        ]);
+        $save('America/New_York');
+        $this->assertSame(['America/New_York', 'manual'], $this->zone('parkday', $day));
+        $days = (new Park())->GetParkDays(['ParkId' => $park])['ParkDays'];
+        $this->assertSame(['America/New_York', 'America/New_York'], [$days[0]['Timezone'], $days[0]['ChosenTimezone']]);
+        $save('');
+        $this->assertSame([null, null], $this->zone('parkday', $day));
+    }
+
+    public function testChoosingAKingdomsTimezoneCarriesToWhatDependsOnIt(): void
+    {
+        $this->pdo->exec('INSERT INTO ' . DB_PREFIX . "kingdom (name, abbreviation, active) VALUES ('TZ Save Test " . uniqid() . "', 'TZS', 'Active')");
+        $kingdom = $this->made['kingdom'][] = (int)$this->pdo->lastInsertId();
+        $this->geocoderAnswers(null);
+        $placed = $this->park(self::DENVER);
+        $unplaced = $this->park(null);
+        $event = $this->event(0);
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . "park SET kingdom_id = $kingdom WHERE park_id IN ($placed, $unplaced)");
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . "event SET kingdom_id = $kingdom WHERE event_id = $event");
+        $next = $this->createDate($event, null);
+        $this->assertSame([null, null], $this->zone('event_calendardetail', $next));
+
+        $save = function (string $choice) use ($kingdom) {
+            $response = (new Kingdom())->SetKingdomDetails([
+                'Token' => $this->token, 'KingdomId' => $kingdom, 'Name' => '', 'Abbreviation' => '', 'Heraldry' => '',
+                'KingdomConfiguration' => null, 'Timezone' => $choice,
+            ]);
+            $this->assertSame(0, $response['Status']);
+        };
+        $save('America/Anchorage');
+        $this->assertSame(['America/Anchorage', 'manual'], $this->zone('kingdom', $kingdom));
+        $this->assertSame(['America/Anchorage', 'kingdom'], $this->zone('park', $unplaced));
+        $this->assertSame(['America/Denver', 'site'], $this->zone('park', $placed));
+        $this->assertSame(['America/Anchorage', 'kingdom'], $this->zone('event_calendardetail', $next));
+        $this->assertSame([null, null], $this->zone('kingdom', self::KINGDOM), 'no other kingdom changes');
+    }
+
+    public function testThePicker(): void
+    {
+        $park = $this->park(self::DENVER);
+        Ork3::$Lib->timezone->afterPark($park);
+        $this->assertStringContainsString('<option value="" selected>Automatic: Mountain (MT)</option>', ork_tz_picker('park', $park, ''));
+        Ork3::$Lib->timezone->afterPark($park, 'America/Phoenix');
+        $html = ork_tz_picker('park', $park, 'name="Timezone"');
+        $this->assertStringContainsString('<option value="America/Phoenix" selected>Arizona (MST)</option>', $html);
+        $this->assertStringContainsString('<option value="">Automatic</option>', $html);
+        $this->assertStringContainsString('selected>Not set<', ork_tz_picker('kingdom', 0, ''));
+
+        $this->assertSame('Eastern (ET)', Timezone::name('America/Indiana/Indianapolis'));
+        $this->assertSame('Tokyo', Timezone::name('Asia/Tokyo'));
+    }
+
     // ---- for display --------------------------------------------------------
 
     public function testWhatTheLabelsRead(): void
@@ -293,16 +403,16 @@ final class TimezoneSaveTest extends TestCase
         ];
     }
 
-    private function createDate(int $event, ?array $place, string $when = '+30 days'): int
+    private function createDate(int $event, ?array $place, string $when = '+30 days', array $more = []): int
     {
-        $response = (new Event())->CreateEventDetails($this->dateRequest($event, $place, $when));
+        $response = (new Event())->CreateEventDetails($more + $this->dateRequest($event, $place, $when));
         $this->assertSame(0, $response['Status'], json_encode($response));
         return $this->made['event_calendardetail'][] = (int)$response['Detail'];
     }
 
-    private function editDate(int $event, int $id, ?array $place): void
+    private function editDate(int $event, int $id, ?array $place, array $more = []): void
     {
-        $response = (new Event())->SetEventDetails(['EventCalendarDetailId' => $id] + $this->dateRequest($event, $place));
+        $response = (new Event())->SetEventDetails(['EventCalendarDetailId' => $id] + $more + $this->dateRequest($event, $place));
         $this->assertSame(0, $response['Status'], json_encode($response));
     }
 
