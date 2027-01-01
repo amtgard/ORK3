@@ -4,6 +4,7 @@
  * cursor, halo, arrow, spotlight and captions. See README.md.
  *
  * Captions may mark words with **double asterisks** to print them in the accent colour.
+ * The narrator reads the caption, or opts.say when the spoken words should differ.
  */
 const fs = require('fs');
 const path = require('path');
@@ -22,6 +23,13 @@ const DEV_ONLY_CSS = `
   /* The Amtgard-wide survey list is real data, not part of the demo park. */
   .sv-hide-real { display: none !important; }`;
 
+const PORTRAIT = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#cbd5e0"/><circle cx="50" cy="40" r="18" fill="#718096"/><path d="M14 100a36 36 0 0 1 72 0z" fill="#718096"/></svg>';
+
+const addStyle = (css) => {
+  const add = () => { const s = document.createElement('style'); s.textContent = css; document.documentElement.appendChild(s); };
+  if (document.documentElement) { add(); } else { document.addEventListener('DOMContentLoaded', add); }
+};
+
 async function open(demo, outDir) {
   fs.rmSync(outDir, { recursive: true, force: true });
   fs.mkdirSync(outDir, { recursive: true });
@@ -31,13 +39,10 @@ async function open(demo, outDir) {
   await context.route(/googletagmanager|cloudflareinsights/, (r) => r.abort());
   // Default portraits are not in the repository, so a local checkout shows broken images.
   // Always answer here: route.fetch() would ignore the host mapping and reach the live site.
-  await context.route(/assets\/(players|heraldry\/player)\//, (r) => r.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#cbd5e0"/><circle cx="50" cy="40" r="18" fill="#718096"/><path d="M14 100a36 36 0 0 1 72 0z" fill="#718096"/></svg>' }));
+  await context.route(/assets\/(players|heraldry\/player)\//, (r) => r.fulfill({ contentType: 'image/svg+xml', body: PORTRAIT }));
   const page = await context.newPage();
   page.on('pageerror', (e) => console.log('  page error:', e.message));
-  await page.addInitScript((css) => {
-    const add = () => { const s = document.createElement('style'); s.textContent = css; document.documentElement.appendChild(s); };
-    if (document.documentElement) { add(); } else { document.addEventListener('DOMContentLoaded', add); }
-  }, DEV_ONLY_CSS);
+  await page.addInitScript(addStyle, DEV_ONLY_CSS);
 
   const shots = [];
   let chapter = { n: 0, title: '' };
@@ -81,13 +86,80 @@ async function open(demo, outDir) {
     console.log(`${String(shots.length).padStart(3)} ${shot.kind.padEnd(6)} ${shot.caption || shot.title}`);
   }
 
+  /**
+   * A second, signed-out visitor on a phone. Its screen is shown inside a drawn phone on
+   * a plain stage, so a viewer can tell whose screen they are looking at.
+   */
+  async function phone(route, label) {
+    const W = 390, H = 610, SCALE = 610 / H, X = 800, Y = 40;       // the phone screen on the stage
+    const own = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: DRAFT ? 1 : 3, isMobile: true, hasTouch: true, timezoneId: 'America/Chicago' });
+    own.setDefaultTimeout(6000);
+    await own.route(/googletagmanager|cloudflareinsights/, (r) => r.abort());
+    await own.route(/assets\/(players|heraldry\/player)\//, (r) => r.fulfill({ contentType: 'image/svg+xml', body: PORTRAIT }));
+    const p = await own.newPage();
+    await p.addInitScript(addStyle, DEV_ONLY_CSS);
+    await p.goto(SITE + route); await p.waitForLoadState('networkidle', { timeout: 4000 }).catch(() => {});
+    const stage = await context.newPage();
+    await stage.setContent(`<style>body{margin:0;height:${VIEW.height}px;background:linear-gradient(135deg,#dfe7f1,#b9c7da);font-family:Inter,sans-serif;color:#1e2942;overflow:hidden}
+      .t{position:absolute;left:110px;top:225px;width:560px}.t b{display:block;font-size:54px;line-height:1.12;letter-spacing:-1px}.t span{display:block;margin-top:18px;font-size:25px;line-height:1.4;color:#475569}
+      .p{position:absolute;left:${X - 14}px;top:${Y - 20}px;width:${W * SCALE + 28}px;height:${H * SCALE + 40}px;border-radius:40px;background:#111827;box-shadow:0 24px 60px rgba(15,23,42,.45)}
+      img{position:absolute;left:14px;top:20px;width:${W * SCALE}px;height:${H * SCALE}px;border-radius:22px;background:#fff}</style>
+      <div class="t"><b></b><span></span></div><div class="p"><img></div>`);
+    await stage.evaluate(([a, b]) => { document.querySelector('.t b').textContent = a; document.querySelector('.t span').textContent = b; }, label);
+    const snap = async () => {
+      const png = await p.screenshot({ type: 'jpeg', quality: 95 });
+      await stage.evaluate((src) => { const i = document.querySelector('img'); i.src = src; return i.decode(); }, 'data:image/jpeg;base64,' + png.toString('base64'));
+      const file = String(++count).padStart(4, '0') + '.jpg';
+      await stage.screenshot({ path: path.join(outDir, file), type: 'jpeg', quality: 93 });
+      return file;
+    };
+    const rect = async (t) => {
+      if (!t) { return [X, Y, W * SCALE, H * SCALE]; }
+      const b = await p.locator(t).first().boundingBox();
+      const top = Math.max(0, b.y), bottom = Math.min(H, b.y + b.height);
+      return [X + b.x * SCALE, Y + top * SCALE, b.width * SCALE, (bottom - top) * SCALE].map((v) => Math.round(v * 10) / 10);
+    };
+    const add = (shot) => push({ flat: true, ...shot });            // flat: keep the whole stage in view
+    return {
+      page: p,
+      async point(targets, caption, opts = {}) {
+        const list = Array.isArray(targets) ? targets : [targets];
+        const rects = [];
+        for (const t of list) { rects.push(await rect(t)); }
+        await add({ kind: 'point', img: [await snap()], rects, caption, ...opts });
+      },
+      async tap(target, caption, opts = {}) {
+        const r = await rect(target);
+        await add({ kind: 'click', img: [await snap()], rects: [r], at: r, caption, ...opts });
+        await p.locator(target).first().click();
+        await p.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {});
+        await p.waitForTimeout(opts.wait || 500);
+      },
+      async type(target, text, caption, opts = {}) {
+        await p.locator(target).first().click(); await p.waitForTimeout(200);
+        const img = [await snap()];
+        for (let i = 0; i < text.length; i += 2) { await p.keyboard.type(text.slice(i, i + 2)); img.push(await snap()); }
+        await p.waitForTimeout(700); img.push(await snap());
+        await add({ kind: 'type', img, rects: [await rect(target)], caption, chars: text.length, ...opts });
+      },
+      async scrollTo(target, where = 0.4) {
+        const [from, to] = await p.locator(target).first().evaluate((el, w) => {
+          const r = el.getBoundingClientRect();
+          return [scrollY, Math.max(0, Math.min(document.documentElement.scrollHeight - innerHeight, scrollY + r.top + r.height / 2 - innerHeight * w))];
+        }, where);
+        for (let i = 1; i <= 12; i++) { const t = i / 12; await p.evaluate((y) => scrollTo(0, y), from + (to - from) * t * t * (3 - 2 * t)); pre.push(await snap()); }
+      },
+      async close() { await own.close(); await stage.close(); },
+    };
+  }
+
   const api = {
-    page, settle,
+    page, settle, phone,
     async goto(route) { await page.goto(SITE + route); await page.waitForLoadState('networkidle', { timeout: 4000 }).catch(() => {}); await settle(); },
 
     /** Full-screen card. items makes a list. */
     card(title, subtitle, opts = {}) { shots.push({ kind: 'card', title, subtitle, chapter: { ...chapter }, pre: [], ...opts }); },
-    chapter(title, subtitle) { chapter = { n: chapter.n + 1, title }; camera = null; api.card(title, subtitle, { number: chapter.n }); },
+    chapter(title, subtitle, opts = {}) { chapter = { n: chapter.n + 1, title }; camera = null; api.card(title, subtitle, { number: chapter.n, ...opts }); },
 
     /** One chapter. A draft run reports a broken scene and carries on, so one pass finds them all. */
     async scene(run) {
@@ -136,6 +208,7 @@ async function open(demo, outDir) {
         await page.waitForTimeout(30);
         img.push(await still());
       }
+      if (opts.until) { await loc(opts.until).waitFor(); }              // e.g. slow search results
       await settle(700);
       img.push(await still());
       await push({ kind: 'type', img, rects: [await rectOf(target)], caption, chars: text.length, ...opts });

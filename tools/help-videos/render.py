@@ -6,7 +6,8 @@
 Draws what a screen recording cannot: a large pointer, a halo and arrow on the thing
 to click, a spotlight that dims the rest, a click ripple, smooth zoom, captions and
 chapter cards. Also writes <output>.vtt (captions) and <output>.chapters.txt.
-Needs ffmpeg, numpy, pillow and opencv-python-headless.
+Run narrate.py first for a voiceover; without it the video is silent.
+Needs ffmpeg, numpy, pillow and opencv-python-headless (and soundfile for a voiceover).
 """
 import bisect, json, math, os, re, subprocess, sys, tempfile
 from concurrent.futures import ProcessPoolExecutor
@@ -42,7 +43,23 @@ def plain(s):
     return s.replace('**', '')
 
 
+VOICE_LEAD = 0.35             # the voice starts this long after a step appears
+
+
 def duration(s):
+    quiet = silent_duration(s)
+    if not s.get('voice'):
+        return quiet
+    need = VOICE_LEAD + s['voice']['seconds'] + (0.8 if s['kind'] == 'click' else 0.55)   # finish speaking, then click
+    if s['kind'] == 'card':
+        return max(need, 2.2)
+    shortest = 2.9 if s['kind'] == 'click' else 2.6
+    if s['kind'] == 'type':
+        shortest = 0.9 + len(s['img']) * 0.085 + 0.9
+    return max(need, shortest + (0.7 if s['pre'] else 0))
+
+
+def silent_duration(s):
     if s['kind'] == 'card':
         if s.get('items'):
             return 2.0 + 0.75 * len(s['items'])
@@ -59,6 +76,8 @@ def duration(s):
 # ---- camera: (centre x, centre y, zoom) in page coordinates --------------------------
 def camera_for(s, view):
     vw, vh = view['width'], view['height']
+    if s.get('flat'):                           # a composed picture: never crop it
+        return (vw / 2, vh / 2, 1.0)
     if not s.get('camera'):                     # whole page: lean in a little on small targets
         x0, y0 = min(r[0] for r in s['rects']), min(r[1] for r in s['rects'])
         x1, y1 = max(r[0] + r[2] for r in s['rects']), max(r[1] + r[3] for r in s['rects'])
@@ -444,6 +463,19 @@ def encode(job):
     return path
 
 
+def soundtrack(film, path):
+    """Lay each spoken line at the start of its step."""
+    import soundfile as sf
+    rate = 24000
+    track = np.zeros(int((film.total + 0.1) * rate), dtype=np.float32)
+    for at, s in zip(film.start, film.shots):
+        audio, r = sf.read(s['voice']['file'], dtype='float32')
+        assert r == rate
+        i = int((at + VOICE_LEAD) * rate)
+        track[i:i + len(audio)] += audio
+    sf.write(path, track, rate)
+
+
 def stamp(t, sep='.'):
     return f'{int(t // 3600):02d}:{int(t // 60) % 60:02d}:{t % 60:06.3f}'.replace('.', sep)
 
@@ -474,14 +506,21 @@ def main():
         marks = [(0, 'Introduction')] + chapters + [(film.total, '')]
         for (a, name), (b, _) in zip(marks, marks[1:]):
             f.write(f'[CHAPTER]\nTIMEBASE=1/1000\nSTART={int(a * 1000)}\nEND={int(b * 1000)}\ntitle={name}\n')
-    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', f'{tmp}/list.txt', '-i', f'{tmp}/meta.txt',
-                    '-map_metadata', '1', '-map_chapters', '1', '-map', '0:v', '-c', 'copy', '-movflags', '+faststart', out], check=True)
+    cmd = ['ffmpeg', '-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', f'{tmp}/list.txt', '-i', f'{tmp}/meta.txt']
+    sound = ['-map', '0:v']
+    if all(s.get('voice') for s in film.shots):
+        soundtrack(film, f'{tmp}/voice.wav')
+        cmd += ['-i', f'{tmp}/voice.wav']
+        # a little body, a little less edge, and an even level
+        sound += ['-map', '2:a', '-af', 'highpass=f=70,equalizer=f=210:t=q:w=0.9:g=2,equalizer=f=6500:t=q:w=1:g=-1.5,loudnorm=I=-16:TP=-1.5:LRA=9',
+                  '-c:a', 'aac', '-b:a', '160k', '-ar', '48000']
+    subprocess.run(cmd + ['-map_metadata', '1', '-map_chapters', '1', *sound, '-c:v', 'copy', '-movflags', '+faststart', out], check=True)
     with open(base + '.chapters.txt', 'w') as f:
         f.write('0:00 Introduction\n' + ''.join(f'{int(a // 60)}:{int(a % 60):02d} {name}\n' for a, name in chapters))
     with open(base + '.vtt', 'w') as f:
         f.write('WEBVTT\n\n')
         for i, s in enumerate(film.shots):
-            text = plain(s['caption']) if s['kind'] != 'card' else '\n'.join([s['title']] + (s.get('items') or [s['subtitle']]))
+            text = plain(s['say']) if s.get('say') else plain(s['caption']) if s['kind'] != 'card' else '\n'.join([s['title']] + (s.get('items') or [s['subtitle']]))
             f.write(f"{stamp(film.start[i])} --> {stamp(film.start[i] + s['dur'])}\n{text}\n\n")
     print(f'{out}: {int(film.total // 60)}m{int(film.total % 60):02d}s, {len(film.shots)} shots, {os.path.getsize(out) / 1e6:.1f} MB')
 

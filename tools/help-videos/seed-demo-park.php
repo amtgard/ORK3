@@ -107,7 +107,7 @@ $title = (int) val("SELECT parktitle_id FROM ork_parktitle WHERE kingdom_id = $k
     ?: (int) val("SELECT parktitle_id FROM ork_parktitle WHERE kingdom_id = $kid ORDER BY class LIMIT 1", 'parktitle_id');
 $mk = fn ($name, $abbr) => (int) ok('park', $lib->park->CreatePark(['Token' => $T, 'KingdomId' => $kid, 'Name' => $name, 'Abbreviation' => $abbr, 'ParkTitleId' => $title, 'Heraldry' => '']));
 $pid = $mk(PARK, 'WM');
-$mk('Foxglove Hollow', 'FH');
+$pid2 = $mk('Foxglove Hollow', 'FH');
 ok('kingdom heraldry', $lib->heraldry->SetKingdomHeraldry(['Token' => $T, 'KingdomId' => $kid] + shield([43, 58, 103], [203, 213, 225], 'tower')));
 ok('park heraldry', $lib->heraldry->SetParkHeraldry(['Token' => $T, 'ParkId' => $pid] + shield([22, 101, 82], [240, 199, 94], 'leaf')));
 run("UPDATE ork_park SET city = 'Willowmere', province = 'Silver Reach', address = '12 Old Mill Green',
@@ -130,6 +130,10 @@ foreach ($personas as $name) {
 foreach (['Monarch' => 'maren', 'Regent' => 'osric', 'Prime Minister' => 'tamsin', 'Champion' => 'bram', 'GMR' => 'isolde'] as $role => $who) {
     ok($role, $lib->park->SetOfficer(['Token' => $T, 'ParkId' => $pid, 'KingdomId' => $kid, 'MundaneId' => $p[$who], 'Role' => $role]));
 }
+
+// Someone from another park, for the "played before?" search.
+ok('Briony', $lib->player->CreatePlayer(['Token' => $T, 'GivenName' => '', 'Surname' => '', 'OtherName' => '', 'UserName' => 'demo.briony', 'Persona' => 'Briony Tarnwick', 'Email' => 'briony@example.com',
+    'ParkId' => $pid2, 'KingdomId' => $kid, 'Restricted' => 0, 'Waivered' => 1, 'Waiver' => '', 'WaiverMimeType' => '', 'HasImage' => 0, 'Image' => '', 'ImageMimeType' => '', 'IsActive' => 1, 'Password' => 'password']));
 
 // ---- a season of Saturdays -----------------------------------------------------
 mt_srand(7);
