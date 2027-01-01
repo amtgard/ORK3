@@ -18,7 +18,6 @@ use PHPUnit\Framework\TestCase;
 final class ReleaseUtilizationGarberTest extends TestCase
 {
     private PDO $pdo;
-    private \Report $report;
     private int $surveyId = 0;
     private int $categoryId = 0;
     /** @var int[] */
@@ -38,7 +37,6 @@ final class ReleaseUtilizationGarberTest extends TestCase
             'secret',
             [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
         );
-        $this->report = new \Report();
     }
 
     protected function tearDown(): void
@@ -65,7 +63,7 @@ final class ReleaseUtilizationGarberTest extends TestCase
 
     private function garber(): array
     {
-        foreach ($this->report->ReleaseFeatureUtilization()['releases'] as $release) {
+        foreach ((new \ReleaseUtilization())->Report()['releases'] as $release) {
             if ($release['version'] === '3.5.7') {
                 return $release;
             }
@@ -123,10 +121,10 @@ final class ReleaseUtilizationGarberTest extends TestCase
     /** Releases run newest first, so Dragon II sits directly above Garber. */
     public function testDragonIISitsAboveGarber(): void
     {
-        $versions = array_column($this->report->ReleaseFeatureUtilization()['releases'], 'version');
+        $versions = array_column((new \ReleaseUtilization())->Report()['releases'], 'version');
 
-        $this->assertSame('3.5.8', $versions[0]);
-        $this->assertSame('3.5.7', $versions[1]);
+        $this->assertSame('3.5.8', $versions[1]);
+        $this->assertSame('3.5.7', $versions[2]);
     }
 
     public function testSurveysCreatedCountsSurveysAndOpenOnes(): void

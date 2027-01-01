@@ -2038,19 +2038,61 @@ class Controller_Reports extends Controller
         exit;
     }
 
+    private function _rfu_is_ork_admin(): bool
+    {
+        $uid = isset($this->session->user_id) ? (int)$this->session->user_id : 0;
+        return $uid > 0 && (bool)$this->Authorization->has_authority($uid, AUTH_ADMIN, 0, AUTH_ADMIN);
+    }
+
+    /** The page draws every card as a placeholder; each asks release_utilization_card for its numbers. */
     public function release_utilization($params = null)
     {
-        $_uid = isset($this->session->user_id) ? (int)$this->session->user_id : 0;
-        $_isOrkAdmin = $_uid > 0 && $this->Authorization->has_authority($_uid, AUTH_ADMIN, 0, AUTH_ADMIN);
-        if (!$_isOrkAdmin) {
+        if (!$this->_rfu_is_ork_admin()) {
             header('Location: ' . UIR);
             exit;
         }
-
-        $result = $this->Reports->ReleaseFeatureUtilization();
-        $this->data['Report'] = $result;
+        $this->data['Releases'] = $this->Reports->release_utilization_outline();
         $this->data['page_title'] = 'Release Feature Utilization';
         $this->template = 'Reports_release_utilization.tpl';
+    }
+
+    /**
+     * JSON for one card, {status: 0, html, charts}, or for the strip at the top of
+     * the page when $key is 'totals', {status: 0, totals}.
+     */
+    public function release_utilization_card($key = null)
+    {
+        header('Content-Type: application/json');
+        header('Cache-Control: no-store');
+        if (!$this->_rfu_is_ork_admin()) {
+            http_response_code(403);
+            echo json_encode(['status' => 5, 'error' => 'Sign in as an ORK administrator to see this report.']);
+            exit;
+        }
+        // The page asks for several cards at once, and PHP answers one request per
+        // session at a time until the session is let go.
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_write_close();
+        }
+        if ($key === 'totals') {
+            echo json_encode(['status' => 0, 'totals' => $this->Reports->release_utilization_totals()]);
+            exit;
+        }
+        $card = $this->Reports->release_utilization_card((string)$key);
+        if ($card === null) {
+            http_response_code(404);
+            echo json_encode(['status' => 1, 'error' => 'There is no such card.']);
+            exit;
+        }
+        if ($card['unavailable']) {
+            echo json_encode(['status' => 1, 'error' => 'These numbers could not be read. That is a problem with the report, not a sign that nobody uses the feature.']);
+            exit;
+        }
+        $rfu_charts = [];
+        ob_start();
+        include DIR_TEMPLATE . 'default/_release_utilization_card.tpl';
+        echo json_encode(['status' => 0, 'html' => ob_get_clean(), 'charts' => $rfu_charts], JSON_INVALID_UTF8_SUBSTITUTE);
+        exit;
     }
 
     private function award_rec_can_delete(int $uid): bool

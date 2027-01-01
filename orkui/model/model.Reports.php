@@ -8,6 +8,7 @@ class Model_Reports extends Model
         $this->Report = new APIModel('Report');
         $this->PopulationExplorer = new APIModel('PopulationExplorer');
         $this->AwardExplorer = new APIModel('AwardExplorer');
+        $this->ReleaseUtilization = new APIModel('ReleaseUtilization');
     }
 
     /**
@@ -99,9 +100,21 @@ class Model_Reports extends Model
         return PopulationExplorer::DecodeLink($q, $known);
     }
 
-    public function ReleaseFeatureUtilization()
+    /** Every release and card on the Release Feature Utilization page, without running a query. */
+    public function release_utilization_outline(): array
     {
-        return $this->Report->ReleaseFeatureUtilization();
+        return $this->ReleaseUtilization->Outline();
+    }
+
+    /** One card's numbers, or null when there is no such card. */
+    public function release_utilization_card(string $key): ?array
+    {
+        return $this->ReleaseUtilization->Card($key);
+    }
+
+    public function release_utilization_totals(): array
+    {
+        return $this->ReleaseUtilization->Totals();
     }
 
     public function get_tournaments($limit = 10, $kingdom_id = null, $park_id = null, $event_id = null, $event_calendardetail_id = null)
