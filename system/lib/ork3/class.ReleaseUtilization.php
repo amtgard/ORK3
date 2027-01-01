@@ -840,10 +840,11 @@ class ReleaseUtilization extends Ork3
     private function cardDuesSetup(): array
     {
         $p = DB_PREFIX;
+        // 'None' is off, as in DuesPayment::isConfigured(); instructions stay on file but nobody sees them.
         [$ready, $button, $kingdoms] = $this->tally("`{$p}park` WHERE active = 'Active'", [
-            self::rows("dues_cta_type <> 'None' OR (dues_instructions IS NOT NULL AND dues_instructions <> '')"),
+            self::rows("dues_cta_type <> 'None'"),
             self::rows("dues_cta_type NOT IN ('None', 'PrimeMinister')"),
-            self::distinct('kingdom_id', "dues_cta_type <> 'None' OR (dues_instructions IS NOT NULL AND dues_instructions <> '')"),
+            self::distinct('kingdom_id', "dues_cta_type <> 'None'"),
         ]);
         $types = $this->breakdown(
             "SELECT CASE dues_cta_type WHEN 'CashApp' THEN 'Cash App' WHEN 'PrimeMinister' THEN 'See the Prime Minister' ELSE dues_cta_type END AS k, COUNT(*) AS c
@@ -851,7 +852,7 @@ class ReleaseUtilization extends Ork3
         );
         return [
             'kpis' => [
-                self::kpi('Parks with dues set up', $ready, $this->activeParks(), self::share($ready, $this->activeParks()), 'active parks that chose a way to pay or wrote instructions', null, null, 'of active parks'),
+                self::kpi('Parks with dues set up', $ready, $this->activeParks(), self::share($ready, $this->activeParks()), 'active parks that chose a way to pay, so members see the Pay dues button', null, null, 'of active parks'),
                 self::kpi('Parks with a payment link', $button, $this->activeParks(), self::share($button, $this->activeParks()), 'active parks sending members to a payment site or app', null, null, 'of active parks'),
                 self::kpi('Kingdoms with a park set up', $kingdoms, $this->activeKingdoms(), $this->pctOfKingdoms($kingdoms), 'Kingdoms where at least one active park has dues set up', null, null, 'of active Kingdoms'),
             ],
@@ -1071,10 +1072,14 @@ class ReleaseUtilization extends Ork3
             self::rows('ended_at IS NULL AND expires_at > NOW()'),
         ]);
         $needed = $pieces - $notNeeded;
+        // Skipped awards are left out of the pieces above, so they are left out here too.
+        $awards = $this->scalar(
+            "SELECT COUNT(*) AS c FROM `{$p}court_award` ca JOIN `{$p}court` c ON c.court_id = ca.court_id WHERE ca.status <> 'cancelled'"
+        );
         return [
             'kpis' => [
                 self::kpi('Pieces tracked', $pieces, null, null, 'pieces of regalia listed on court awards, leaving out skipped awards'),
-                self::kpi('Court awards with pieces', $lines, $this->courtAwards(), self::share($lines, $this->courtAwards()), 'awards with at least one piece listed', null, null, 'of court awards'),
+                self::kpi('Court awards with pieces', $lines, $awards, self::share($lines, $awards), 'awards with at least one piece listed, leaving out skipped awards', null, null, 'of court awards not skipped'),
                 self::kpi('Pieces finished', $done, $needed, self::share($done, $needed), 'marked Complete', null, null, 'of pieces needed'),
                 self::kpi('Pieces with a maker', $credited, $pieces, self::share($credited, $pieces), 'someone is named as making it', null, null, 'of pieces'),
                 self::kpi('Assignments made', $jobs, null, null, 'times a maker was asked to make something, at court or not'),

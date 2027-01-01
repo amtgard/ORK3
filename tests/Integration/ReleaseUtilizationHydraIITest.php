@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Integration;
 
+use CourtFixture;
 use EventRsvpFixture;
 use PDO;
 use PHPUnit\Framework\TestCase;
@@ -182,6 +183,48 @@ final class ReleaseUtilizationHydraIITest extends TestCase
         $charts = array_column((new \ReleaseUtilization())->Card('event_rsvp')['charts'], null, 'id');
 
         return $charts['rfu-rsvp-show']['data'] ?? [0, 0];
+    }
+
+    /** Switching the helper off keeps the instructions on file, but members no longer see a Pay dues button. */
+    public function testAParkWithDuesSwitchedOffIsNotSetUp(): void
+    {
+        if (!$this->pdo->query('SHOW COLUMNS FROM ' . DB_PREFIX . "park LIKE 'dues_cta_type'")->fetchColumn()) {
+            $this->markTestSkipped('The sandbox has no dues_cta_type column; apply its migration.');
+        }
+        $park = $this->pdo->query('SELECT park_id, dues_cta_type, dues_instructions FROM ' . DB_PREFIX . "park WHERE active = 'Active' LIMIT 1")->fetch(PDO::FETCH_NUM);
+        $set  = $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'park SET dues_cta_type = ?, dues_instructions = ? WHERE park_id = ?');
+        try {
+            $set->execute(['None', null, $park[0]]);
+            $before = $this->kpis('dues_setup');
+            $set->execute(['None', 'Pay at the gate', $park[0]]);
+            $this->assertSame($before, $this->kpis('dues_setup'), 'switched off, instructions kept');
+            $set->execute(['PayPal', 'Pay at the gate', $park[0]]);
+            $this->assertGrew(['Parks with dues set up' => 1, 'Parks with a payment link' => 1], $before, $this->kpis('dues_setup'));
+        } finally {
+            $set->execute([$park[1], $park[2], $park[0]]);
+        }
+    }
+
+    public function testSkippedAwardsLeaveTheRegaliaShare(): void
+    {
+        $this->requireTable('court_regalia_item');
+        $court  = CourtFixture::create();
+        $share  = static fn (): array => array_column((new \ReleaseUtilization())->Card('regalia_court')['kpis'], null, 'label')['Court awards with pieces'];
+        $before = $share();
+        try {
+            $player  = $court->createPlayer('rfureg', $court->firstKingdomId())['mundane_id'];
+            $courtId = $court->createCourt();
+            foreach (['staged', 'cancelled'] as $status) {
+                $this->insert('court_regalia_item', 'item_id', [
+                    'court_award_id' => $court->createAward($courtId, $player, ['status' => $status]), 'piece' => 'belt',
+                ]);
+            }
+            $after = $share();
+            $this->assertSame(1, $after['value'] - $before['value']);
+            $this->assertSame(1, $after['denom'] - $before['denom'], 'a skipped award is in neither half of the share');
+        } finally {
+            $court->cleanup();
+        }
     }
 
     public function testDuesPanelOpensAndPresses(): void

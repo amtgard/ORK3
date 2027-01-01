@@ -296,7 +296,8 @@ html[data-theme="dark"] .rfu-card-title, html[data-theme="dark"] .rfu-release-na
 	.rfu-shell { display: block; }
 	.rfu-main { width: 100%; }
 	.rfu-kpis { grid-template-columns: repeat(3, 1fr); }
-	.rfu-skeleton { display: none; }
+	.rfu-skeleton, .rfu-screen-only { display: none; }
+	.rfu-in .rfu-kpi, .rfu-in .rfu-link-tile, .rfu-in .rfu-charts, .rfu-in .rfu-bar-fill { animation: none; }
 	.rfu-card[aria-busy="true"] .rfu-card-body::after { content: 'Not loaded. Use the Print button on the page to load every card first.'; font-size: 12px; font-style: italic; }
 	.rfu-kpi, .rfu-feature, .rfu-total { break-inside: avoid; }
 	.rfu-release-head { break-after: avoid; }
@@ -314,7 +315,7 @@ html[data-theme="dark"] .rfu-card-title, html[data-theme="dark"] .rfu-release-na
 				<h1 class="rp-header-title">Release Feature Utilization</h1>
 			</div>
 			<div class="rp-header-scope">
-				<span class="rp-scope-chip"><i class="fas fa-clock"></i> Live numbers, loaded as you scroll</span>
+				<span class="rp-scope-chip"><i class="fas fa-clock"></i> <span>Generated <?=date('M j, Y, g:i A T')?><span class="rfu-screen-only">, loading as you scroll</span></span></span>
 			</div>
 		</div>
 		<div class="rp-header-actions">
@@ -503,6 +504,9 @@ html[data-theme="dark"] .rfu-card-title, html[data-theme="dark"] .rfu-release-na
 				cfg.legend.enabled = false;
 			}
 		}
+		/* Nothing may still be growing when the page is printed. */
+		if (loadAll) { cfg.plotOptions.series = Object.assign({}, cfg.plotOptions.series, { animation: false }); }
+		else { settled = Date.now() + CHART_IN; }
 		return new Highcharts.Chart(cfg);
 	}
 
@@ -523,6 +527,8 @@ html[data-theme="dark"] .rfu-card-title, html[data-theme="dark"] .rfu-release-na
 	var near     = new Set();
 	var active   = 0;
 	var loadAll  = null;  // set while printing: called after each card
+	var CHART_IN = 1200;  // ms until a chart's opening animation is surely over
+	var settled  = 0;     // when the last animated chart will be at full size
 
 	function ask(key) {
 		return fetch(URL_BASE + encodeURIComponent(key), { credentials: 'same-origin' }).then(function (r) {
@@ -550,7 +556,7 @@ html[data-theme="dark"] .rfu-card-title, html[data-theme="dark"] .rfu-release-na
 		ask(card.dataset.rfuCard).then(function (d) {
 			swap(card, function (body) {
 				body.innerHTML = d.html;
-				body.classList.add('rfu-in');
+				if (!loadAll) { body.classList.add('rfu-in'); }
 				d.charts.forEach(function (spec) {
 					specs.push(spec);
 					try { draw(spec); } catch (e) { if (window.console) { console.error(e); } }
@@ -621,7 +627,8 @@ html[data-theme="dark"] .rfu-card-title, html[data-theme="dark"] .rfu-release-na
 			loadAll = null;
 			printBtn.disabled = false;
 			label.textContent = 'Print';
-			setTimeout(function () { window.print(); }, 500);   // let the last tiles finish arriving
+			/* Cards loaded for printing do not animate; one that arrived just before may still be. */
+			setTimeout(function () { window.print(); }, Math.max(100, settled - Date.now()));
 		};
 		loadAll();
 		pump();
