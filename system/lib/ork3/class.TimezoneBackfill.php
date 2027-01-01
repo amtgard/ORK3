@@ -1,0 +1,395 @@
+<?php
+
+/**
+ * Works out the timezone of every kingdom, park, park day and event date from
+ * what the ORK already stores, and saves it. Run by bin/backfill-timezones.php.
+ *
+ *   kingdom     its seat city
+ *   park        its coordinates, else a state with a single timezone, else the kingdom
+ *   event date  its site's coordinates, else its park, else its kingdom
+ *   park day    only when held 1 km or more from the park: its site's coordinates.
+ *               Every other park day stays NULL and uses the park's timezone.
+ *
+ * plan() decides and touches nothing; write() saves a plan.
+ */
+class TimezoneBackfill extends Ork3
+{
+    /** A park day nearer than this to its park is at the park. */
+    public const SAME_SITE_KM = 1.0;
+
+    private const TABLES = array(
+        'kingdom'  => array('kingdom', 'kingdom_id', true),
+        'park'     => array('park', 'park_id', true),
+        'parkday'  => array('parkday', 'parkday_id', false),
+        'event'    => array('event_calendardetail', 'event_calendardetail_id', true),
+    );
+
+    /**
+     * kingdom_id => [words its name must contain, timezone, source].
+     * 'seat' rows are the seat cities in the Corpora's kingdom boundaries. The
+     * 'manual' rows have no seat there and were chosen by hand.
+     */
+    public const KINGDOMS = array(
+        1  => array('Wetlands', 'America/Chicago', 'seat'),                      // College Station, TX
+        3  => array('Iron Mountains', 'America/Denver', 'seat'),                 // Denver, CO
+        4  => array('Goldenvale', 'America/New_York', 'seat'),                   // Nashua, NH
+        5  => array('Neverwinter', 'America/New_York', 'seat'),                  // Lake Worth, FL
+        6  => array('Emerald Hills', 'America/Chicago', 'seat'),                 // Duncanville, TX
+        7  => array('Burning Lands', 'America/Denver', 'seat'),                  // El Paso, TX
+        8  => array('Freeholds', 'America/Chicago', 'manual'),                   // parks span 11 zones; most are Central
+        10 => array('Rising Winds', 'America/Indiana/Indianapolis', 'seat'),     // Indianapolis, IN
+        11 => array('Golden Plains', 'America/Chicago', 'seat'),                 // Lubbock, TX
+        12 => array('Dragonspine', 'America/Denver', 'seat'),                    // Las Cruces, NM
+        14 => array('Celestial Kingdom', 'America/Chicago', 'seat'),             // San Antonio, TX
+        16 => array('Blackspire', 'America/Los_Angeles', 'seat'),                // Salem, OR
+        17 => array('Crystal Groves', 'America/New_York', 'seat'),               // Hagerstown, MD
+        18 => array('Desert Winds', 'America/Denver', 'seat'),                   // Salt Lake City, UT
+        19 => array('Tal Dagore', 'America/Chicago', 'seat'),                    // Rolla, MO
+        20 => array('Northern Lights', 'America/Los_Angeles', 'seat'),           // Redmond, WA
+        21 => array('Westmarch', 'America/Los_Angeles', 'seat'),                 // Santa Clara, CA
+        22 => array('Rivermoor', 'America/Chicago', 'seat'),                     // Omaha, NE
+        24 => array('Winters Edge', 'America/New_York', 'seat'),                 // Knoxville, TN
+        25 => array('Viridian Outlands', 'America/Los_Angeles', 'seat'),         // Kennewick, WA
+        27 => array('Polaris', 'America/Chicago', 'seat'),                       // Eau Claire, WI
+        31 => array('Nine Blades', 'America/Toronto', 'seat'),                   // Peterborough, ON
+        34 => array('Golden City', 'America/Chicago', 'manual'),                 // both parks are Central
+        36 => array('Northreach', 'America/Anchorage', 'seat'),                  // Anchorage, AK
+        38 => array('13 Roads', 'America/Chicago', 'seat'),                      // Bloomington, IL
+        39 => array('Crimson Sands', 'America/Phoenix', 'manual'),               // 3 of 5 parks
+        40 => array('Painted Skies', 'America/Vancouver', 'manual'),             // all 4 parks are in BC
+    );
+
+    /** State or province => [full name, every timezone found in it]. */
+    private const STATES = array(
+        'AL' => array('Alabama', 'America/Chicago'),
+        'AK' => array('Alaska', 'America/Anchorage', 'America/Adak'),
+        'AZ' => array('Arizona', 'America/Phoenix', 'America/Denver'),
+        'AR' => array('Arkansas', 'America/Chicago'),
+        'CA' => array('California', 'America/Los_Angeles'),
+        'CO' => array('Colorado', 'America/Denver'),
+        'CT' => array('Connecticut', 'America/New_York'),
+        'DE' => array('Delaware', 'America/New_York'),
+        'DC' => array('District of Columbia', 'America/New_York'),
+        'FL' => array('Florida', 'America/New_York', 'America/Chicago'),
+        'GA' => array('Georgia', 'America/New_York'),
+        'HI' => array('Hawaii', 'Pacific/Honolulu'),
+        'ID' => array('Idaho', 'America/Boise', 'America/Los_Angeles'),
+        'IL' => array('Illinois', 'America/Chicago'),
+        'IN' => array('Indiana', 'America/Indiana/Indianapolis', 'America/Chicago'),
+        'IA' => array('Iowa', 'America/Chicago'),
+        'KS' => array('Kansas', 'America/Chicago', 'America/Denver'),
+        'KY' => array('Kentucky', 'America/New_York', 'America/Chicago'),
+        'LA' => array('Louisiana', 'America/Chicago'),
+        'ME' => array('Maine', 'America/New_York'),
+        'MD' => array('Maryland', 'America/New_York'),
+        'MA' => array('Massachusetts', 'America/New_York'),
+        'MI' => array('Michigan', 'America/Detroit', 'America/Chicago'),
+        'MN' => array('Minnesota', 'America/Chicago'),
+        'MS' => array('Mississippi', 'America/Chicago'),
+        'MO' => array('Missouri', 'America/Chicago'),
+        'MT' => array('Montana', 'America/Denver'),
+        'NE' => array('Nebraska', 'America/Chicago', 'America/Denver'),
+        'NV' => array('Nevada', 'America/Los_Angeles', 'America/Denver'),
+        'NH' => array('New Hampshire', 'America/New_York'),
+        'NJ' => array('New Jersey', 'America/New_York'),
+        'NM' => array('New Mexico', 'America/Denver'),
+        'NY' => array('New York', 'America/New_York'),
+        'NC' => array('North Carolina', 'America/New_York'),
+        'ND' => array('North Dakota', 'America/Chicago', 'America/Denver'),
+        'OH' => array('Ohio', 'America/New_York'),
+        'OK' => array('Oklahoma', 'America/Chicago'),
+        'OR' => array('Oregon', 'America/Los_Angeles', 'America/Boise'),
+        'PA' => array('Pennsylvania', 'America/New_York'),
+        'RI' => array('Rhode Island', 'America/New_York'),
+        'SC' => array('South Carolina', 'America/New_York'),
+        'SD' => array('South Dakota', 'America/Chicago', 'America/Denver'),
+        'TN' => array('Tennessee', 'America/New_York', 'America/Chicago'),
+        'TX' => array('Texas', 'America/Chicago', 'America/Denver'),
+        'UT' => array('Utah', 'America/Denver'),
+        'VT' => array('Vermont', 'America/New_York'),
+        'VA' => array('Virginia', 'America/New_York'),
+        'WA' => array('Washington', 'America/Los_Angeles'),
+        'WV' => array('West Virginia', 'America/New_York'),
+        'WI' => array('Wisconsin', 'America/Chicago'),
+        'WY' => array('Wyoming', 'America/Denver'),
+        'AB' => array('Alberta', 'America/Edmonton'),
+        'BC' => array('British Columbia', 'America/Vancouver', 'America/Edmonton', 'America/Creston'),
+        'MB' => array('Manitoba', 'America/Winnipeg'),
+        'NB' => array('New Brunswick', 'America/Moncton'),
+        'NL' => array('Newfoundland and Labrador', 'America/St_Johns', 'America/Halifax'),
+        'NS' => array('Nova Scotia', 'America/Halifax'),
+        'ON' => array('Ontario', 'America/Toronto', 'America/Winnipeg', 'America/Atikokan'),
+        'PE' => array('Prince Edward Island', 'America/Halifax'),
+        'QC' => array('Quebec', 'America/Toronto', 'America/Halifax', 'America/Blanc-Sablon'),
+        'SK' => array('Saskatchewan', 'America/Regina', 'America/Edmonton'),
+    );
+
+    // ---- deciding ---------------------------------------------------------
+
+    /**
+     * Decide a timezone for every row that needs one.
+     *
+     * By default only rows with no timezone are considered, so a second run does
+     * nothing. With $refresh, every row not chosen by a person is worked out again
+     * (after coordinates were corrected, say).
+     *
+     * @return array{
+     *   changes: array<string, array<int, array{0: ?string, 1: ?string}>>,
+     *   sources: array<string, array<string, int>>,
+     *   unresolved: list<array{0: string, 1: int, 2: string}>,
+     *   rejected: list<array{0: string, 1: int, 2: string}>,
+     *   skipped: list<string>
+     * }
+     */
+    public function plan(array $kingdoms, array $parks, array $parkdays, array $events, bool $refresh = false): array
+    {
+        $plan = array(
+            'changes'    => array('kingdom' => array(), 'park' => array(), 'parkday' => array(), 'event' => array()),
+            'sources'    => array('kingdom' => array(), 'park' => array(), 'parkday' => array(), 'event' => array()),
+            'unresolved' => array(),
+            'rejected'   => array(),
+            'skipped'    => array(),
+        );
+
+        // $found is [timezone, source] or null; returns the timezone the row ends up with.
+        $settle = function (string $kind, int $id, array $row, callable $find) use (&$plan, $refresh): ?string {
+            $zone   = $row['timezone'] ?? null;
+            $source = $row['timezone_source'] ?? null;
+            if ($source !== 'manual' && ($zone === null || $refresh)) {
+                $found = $find();
+                // A park day moved back to its park goes back to using the park's.
+                if ($found === null && ($kind !== 'parkday' || $zone === null)) {
+                    $found = array($zone, $source);
+                }
+                [$newZone, $newSource] = $found ?? array(null, null);
+                if ($newZone !== $zone || $newSource !== $source) {
+                    $plan['changes'][$kind][$id] = array($newZone, $newSource);
+                }
+                [$zone, $source] = array($newZone, $newSource);
+            }
+            $key = $zone === null ? 'none' : (string)$source;
+            $plan['sources'][$kind][$key] = ($plan['sources'][$kind][$key] ?? 0) + 1;
+            if ($zone === null && $kind !== 'parkday') {
+                $plan['unresolved'][] = array($kind, $id, (string)($row['name'] ?? ''));
+            }
+            return $zone;
+        };
+        $site = function (string $kind, int $id, array $row) use (&$plan): ?string {
+            [$zone, $why] = self::siteTimezone($row);
+            if ($why !== null) {
+                $plan['rejected'][] = array($kind, $id, $why);
+            }
+            return $zone;
+        };
+
+        $kingdomZone = array();
+        foreach ($kingdoms as $id => $row) {
+            $kingdomZone[$id] = $settle('kingdom', $id, $row, function () use ($id, $row, &$plan) {
+                $known = self::KINGDOMS[$id] ?? null;
+                if ($known === null) {
+                    return null;
+                }
+                if (stripos($row['name'], $known[0]) === false) {
+                    $plan['skipped'][] = "kingdom $id is \"{$row['name']}\", expected \"{$known[0]}\"";
+                    return null;
+                }
+                return array($known[1], $known[2]);
+            });
+        }
+
+        $parkZone = array();
+        foreach ($parks as $id => $row) {
+            $parkZone[$id] = $settle('park', $id, $row, function () use ($id, $row, $site, $kingdomZone) {
+                if (($zone = $site('park', $id, $row)) !== null) {
+                    return array($zone, 'site');
+                }
+                $state = self::stateTimezones($row);
+                if (count($state) === 1) {
+                    return array($state[0], 'state');
+                }
+                $zone = $kingdomZone[$row['kingdom_id']] ?? null;
+                return $zone === null ? null : array($zone, 'kingdom');
+            });
+        }
+
+        foreach ($parkdays as $id => $row) {
+            $settle('parkday', $id, $row, function () use ($id, $row, $site, $parks) {
+                $here = self::coordinates($row);
+                $park = self::coordinates($parks[$row['park_id']] ?? array());
+                if ($here === null || ($park !== null && self::kilometres($here, $park) < self::SAME_SITE_KM)) {
+                    return null;
+                }
+                $zone = $site('parkday', $id, $row);
+                return $zone === null ? null : array($zone, 'site');
+            });
+        }
+
+        foreach ($events as $id => $row) {
+            $settle('event', $id, $row, function () use ($id, $row, $site, $parks, $parkZone, $kingdomZone) {
+                if (($zone = $site('event', $id, $row)) !== null) {
+                    return array($zone, 'site');
+                }
+                $park = $row['at_park_id'] ?: $row['park_id'];
+                if (isset($parkZone[$park])) {
+                    return array($parkZone[$park], 'park');
+                }
+                $zone = $kingdomZone[$row['kingdom_id'] ?: ($parks[$park]['kingdom_id'] ?? 0)] ?? null;
+                return $zone === null ? null : array($zone, 'kingdom');
+            });
+        }
+        return $plan;
+    }
+
+    /**
+     * The timezone at a row's own coordinates: [timezone, null], or [null, why] when
+     * its coordinates cannot be trusted, or [null, null] when it has none.
+     *
+     * @return array{0: ?string, 1: ?string}
+     */
+    public static function siteTimezone(array $row): array
+    {
+        $at = self::coordinates($row);
+        if ($at === null) {
+            return array(null, null);
+        }
+        // Older forms demanded an address, so people typed "1". Google put those in
+        // Alabama and Santo Domingo. A pin with no address at all is a real pin.
+        $typed = trim(implode(' ', array($row['address'] ?? '', $row['city'] ?? '', $row['province'] ?? '', $row['country'] ?? '')));
+        if ($typed !== '' && !preg_match('/\p{L}/u', $typed)) {
+            return array(null, "placeholder address \"$typed\"");
+        }
+        $zone = TimezoneLookup::at($at[0], $at[1]);
+        if ($zone === null) {
+            return array(null, sprintf('no timezone at %.4f, %.4f', $at[0], $at[1]));
+        }
+        $expected = self::stateTimezones($row);
+        foreach ($expected as $candidate) {
+            if (self::sameClock($zone, $candidate)) {
+                return array($zone, null);
+            }
+        }
+        return $expected
+            ? array(null, "coordinates are in $zone but the address says \"{$row['province']}\"")
+            : array($zone, null);
+    }
+
+    /** [lat, lng] from the columns, else from the saved Google geometry, else null. */
+    public static function coordinates(array $row): ?array
+    {
+        $lat = (float)($row['latitude'] ?? 0);
+        $lng = (float)($row['longitude'] ?? 0);
+        if ($lat == 0.0 || $lng == 0.0) {
+            $raw  = (string)($row['geometry'] ?? '');
+            // Some rows were stored with their quotes and line breaks still escaped.
+            $json = json_decode($raw, true) ?? json_decode(strtr($raw, array('\\n' => "\n", '\\"' => '"')), true);
+            $geo  = $json['results'][0]['geometry'] ?? $json;
+            $lat  = (float)($geo['location']['lat'] ?? 0);
+            $lng  = (float)($geo['location']['lng'] ?? 0);
+        }
+        return $lat == 0.0 || $lng == 0.0 ? null : array($lat, $lng);
+    }
+
+    /** Every timezone found in the row's state or province; empty when it is not one we know. */
+    private static function stateTimezones(array $row): array
+    {
+        $country = strtoupper(trim((string)($row['country'] ?? '')));
+        if (!in_array($country, array('', 'US', 'USA', 'U.S.', 'U.S.A.', 'UNITED STATES', 'UNITED STATES OF AMERICA', 'CA', 'CAN', 'CANADA'), true)) {
+            return array();
+        }
+        $state = strtoupper(trim((string)($row['province'] ?? '')));
+        foreach (self::STATES as $code => $info) {
+            if ($state === $code || $state === strtoupper($info[0])) {
+                return array_slice($info, 1);
+            }
+        }
+        return array();
+    }
+
+    /** Do two timezones read the same in winter and in summer? */
+    private static function sameClock(string $a, string $b): bool
+    {
+        foreach (array('2025-01-15 12:00', '2025-07-15 12:00') as $when) {
+            $utc = new DateTimeImmutable($when, new DateTimeZone('UTC'));
+            if ((new DateTimeZone($a))->getOffset($utc) !== (new DateTimeZone($b))->getOffset($utc)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static function kilometres(array $a, array $b): float
+    {
+        $h = sin(deg2rad($b[0] - $a[0]) / 2) ** 2
+            + cos(deg2rad($a[0])) * cos(deg2rad($b[0])) * sin(deg2rad($b[1] - $a[1]) / 2) ** 2;
+        return 12742 * asin(min(1.0, sqrt($h)));
+    }
+
+    // ---- database ---------------------------------------------------------
+
+    /** Everything plan() needs, in the order it takes it. */
+    public function read(): array
+    {
+        $p     = DB_PREFIX;
+        $zone  = 'timezone, timezone_source';
+        $place = "address, city, province, latitude, longitude,
+            IF(location LIKE '%lat%', location, IF(google_geocode LIKE '%lat%', google_geocode, '')) AS geometry";
+        return array(
+            $this->rows('kingdom_id', "SELECT kingdom_id, name, $zone FROM {$p}kingdom"),
+            $this->rows('park_id', "SELECT park_id, kingdom_id, name, $place, $zone FROM {$p}park"),
+            $this->rows('parkday_id', "SELECT parkday_id, park_id, $place, $zone FROM {$p}parkday"),
+            $this->rows('event_calendardetail_id', "SELECT d.*, e.park_id, e.kingdom_id, e.name FROM
+                (SELECT event_calendardetail_id, event_id, at_park_id, country, $place, $zone FROM {$p}event_calendardetail) d
+                LEFT JOIN {$p}event e ON e.event_id = d.event_id"),
+        );
+    }
+
+    private function rows(string $key, string $sql): array
+    {
+        $this->db->Clear();
+        $rs  = $this->db->DataSet($sql);
+        $out = array();
+        while ($rs->Next()) {
+            $row = $rs->CurrentFieldSet();
+            $out[(int)$row[$key]] = $row;
+        }
+        return $out;
+    }
+
+    /**
+     * Save a plan. A timezone someone chose in the meantime is left alone, and
+     * `modified` keeps its value: these rows were not edited.
+     *
+     * @throws RuntimeException when a statement fails; run again to finish.
+     */
+    public function write(array $plan): void
+    {
+        foreach ($plan['changes'] as $kind => $changes) {
+            [$table, $key, $hasModified] = self::TABLES[$kind];
+            $groups = array();
+            foreach ($changes as $id => $change) {
+                $groups[json_encode($change)][] = (int)$id;
+            }
+            foreach ($groups as $change => $ids) {
+                [$zone, $source] = json_decode($change, true);
+                foreach (array_chunk($ids, 500) as $chunk) {
+                    $this->db->Clear();
+                    $ok = $this->db->ExecuteChecked(
+                        'UPDATE ' . DB_PREFIX . $table
+                        . ' SET timezone = ' . self::literal($zone) . ', timezone_source = ' . self::literal($source)
+                        . ($hasModified ? ', modified = modified' : '')
+                        . " WHERE $key IN (" . implode(',', $chunk) . ')'
+                        . " AND (timezone_source IS NULL OR timezone_source <> 'manual')"
+                    );
+                    if (!$ok) {
+                        throw new RuntimeException("Could not save timezones to $table");
+                    }
+                }
+            }
+        }
+    }
+
+    private static function literal(?string $value): string
+    {
+        return $value === null ? 'NULL' : "'" . mysql_real_escape_string($value) . "'";
+    }
+}

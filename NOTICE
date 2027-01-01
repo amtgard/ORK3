@@ -12,6 +12,15 @@ system/lib/ork3/data/profanity-words.txt
     characters, lowercased, sorted, deduplicated. See header of vendored file for
     full provenance.
 
+system/lib/ork3/data/timezone-boundaries.bin
+  Timezone boundaries from timezone-boundary-builder, release 2026f.
+  Author: Evan Siroky. Contains data (c) OpenStreetMap contributors.
+  Source: https://github.com/evansiroky/timezone-boundary-builder
+  License: Open Database License (ODbL) v1.0
+  https://opendatacommons.org/licenses/odbl/1-0/
+  Modifications: borders simplified and repacked by tools/timezone-boundaries/build.py.
+    The resulting data file stays under the ODbL.
+
 assets/scrolls/**
 orkui/template/revised-frontend/scroll/**
   Award certificate artwork, layer designs and flavour text originate in the
