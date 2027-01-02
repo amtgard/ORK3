@@ -111,7 +111,7 @@
     function renderData(container, data) {
         var html = ['<div class="ork-sched" role="region" aria-label="Event schedule">'];
         html.push('<a class="ork-sched-title" href="' + esc(data.detail_url) + '" target="_blank" rel="noopener">' + esc(data.name) + '</a>');
-        var sub = [data.date_label, timesNote(data), data.park_name].filter(Boolean).join(' · ');
+        var sub = [data.date_label, timesNote(data), data.park_name].filter(Boolean).join(' \u00b7 ');
         if (sub) html.push('<div class="ork-sched-date">' + esc(sub) + '</div>');
 
         var days = data.days || [];
@@ -131,7 +131,7 @@
             });
         }
         var moreUrl = data.grid_url || data.schedule_url || data.detail_url;
-        html.push('<a class="ork-sched-more" href="' + esc(moreUrl) + '" target="_blank" rel="noopener">See full schedule →</a>');
+        html.push('<a class="ork-sched-more" href="' + esc(moreUrl) + '" target="_blank" rel="noopener">See full schedule \u2192</a>');
         html.push('</div>');
         container.innerHTML = html.join('');
     }
