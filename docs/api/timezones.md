@@ -24,7 +24,7 @@ Use the name, not a fixed offset: a place's offset changes with daylight saving.
 | `Park/GetParkDetails` | the answer itself |
 | `Kingdom/GetKingdomShortInfo`, `Kingdom/GetKingdomDetails` | `KingdomInfo` |
 | `Kingdom/GetKingdoms` | each of `Kingdoms` |
-| `Calendar/Next` | each event in `Dates` |
+| `Calendar/Next` | each of `Dates` |
 | `SearchService/Event`, `SearchService/CalendarDetail` | each event; it goes with `NextDate` or `EventStart` |
 | `Report/TournamentReport`, `Report/EventAttendanceReport`, `Report/AttendanceSummary`, `Report/AttendanceForDate` | each row |
 

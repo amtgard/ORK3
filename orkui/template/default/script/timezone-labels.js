@@ -41,7 +41,7 @@
     /** The instant a wall time such as "2027-01-09 13:00" happens in tz, or NaN. */
     function instantOf(tz, at) {
         var m = /^(\d{4})-(\d\d)-(\d\d)[T ](\d\d):(\d\d)/.exec(at || '');
-        if (!m) return NaN;
+        if (!m || m[1] === '0000') return NaN;
         var wall = Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5]);
         return wall - offset(tz, wall - offset(tz, wall));
     }

@@ -1184,7 +1184,7 @@ class Event extends Ork3
                   left join ork_park p on e.park_id = p.park_id
                   left join ork_unit u on e.unit_id = u.unit_id
             WHERE
-              event_start between '$start' and '$end' and current = 1 
+              event_start between '$start' and '$end' and current = 1 and (e.status is null or e.status = 'published')
             HAVING distance < $distance
             ORDER BY starts_about asc, distance asc LIMIT $limit";
 

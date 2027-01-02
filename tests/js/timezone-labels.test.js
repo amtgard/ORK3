@@ -44,6 +44,7 @@ test('the clock change is judged at the time of the event', () => {
 test('nothing to say without a timezone, a time or a known place', () => {
   assert.equal(label(null, WINTER, 'America/New_York'), '');
   assert.equal(label('America/Denver', '', 'America/New_York'), '');
+  assert.equal(label('America/Denver', '0000-00-00 00:00:00', 'America/New_York'), '');
   assert.equal(label('Mars/Olympus', WINTER, 'America/New_York'), '');
   assert.equal(label('America/Denver', WINTER, '', ''), '');
 });

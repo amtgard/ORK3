@@ -665,46 +665,6 @@ class Park extends Ork3
         return $out;
     }
 
-    public static function CalculateNextParkDay($recurrence, $week_of_month, $month_day, $week_day, $from_date = null, $start_date = null, $week_interval = 0)
-    {
-        if (is_null($from_date)) {
-            $from_date = strtotime(date("Y-m-d"));
-        }
-        switch ($recurrence) {
-            case 'weekly':
-                return date("Y-m-d", strtotime("next $week_day", $from_date));
-            case 'week-of-month':
-                switch ($week_of_month) {
-                    case 1:
-                        return date("Y-m-d", strtotime("first $week_day of " . date("F Y", $from_date), $from_date));
-                    case 2:
-                        return date("Y-m-d", strtotime("second $week_day of " . date("F Y", $from_date), $from_date));
-                    case 3:
-                        return date("Y-m-d", strtotime("third $week_day of " . date("F Y", $from_date), $from_date));
-                    case 4:
-                        return date("Y-m-d", strtotime("fourth $week_day of " . date("F Y", $from_date), $from_date));
-                    case 5:
-                        return date("Y-m-d", strtotime("fifth $week_day of " . date("F Y", $from_date), $from_date));
-                }
-                // no break
-            case 'monthly':
-                return date("Y-m-d", strtotime(date("F $month_day, Y", $from_date), $from_date));
-            case 'every-x-weeks':
-                $interval = max(1, (int)$week_interval);
-                $step     = $interval * 7;
-                $anchor   = strtotime(substr((string)$start_date, 0, 10));
-                if ($anchor === false) {
-                    return date("Y-m-d", $from_date);
-                }
-                if ($anchor >= $from_date) {
-                    return date("Y-m-d", $anchor);
-                }
-                $daysBehind = floor(($from_date - $anchor) / 86400);
-                $cycles     = (int)ceil($daysBehind / $step);
-                return date("Y-m-d", strtotime("+" . ($cycles * $step) . " days", $anchor));
-        }
-    }
-
     public function GetParkDays($request)
     {
         $parkday = new yapo($this->db, DB_PREFIX . 'parkday');
@@ -1115,11 +1075,17 @@ class Park extends Ork3
                     $this->park->active = trimlen($request[ 'Active' ]) == 0 ? $this->park->active : $request[ 'Active' ];
                 }
 
-                $address_change = false;
-
-                if (isset($request[ 'Address' ]) && ($this->park->address != $request[ 'Address' ] || trimlen($this->park->location) == 0)) {
-                    $address_change = true;
+                // Any part of the address moves the park; a part that is not sent stays as it is.
+                $moved = $new_place = false;
+                foreach ([ 'address' => 'Address', 'city' => 'City', 'province' => 'Province', 'postal_code' => 'PostalCode' ] as $_field => $_key) {
+                    $_was = trim((string)$this->park->$_field);
+                    $_now = trim((string)($request[ $_key ] ?? $_was));
+                    if (strcasecmp($_was, $_now) !== 0) {
+                        $moved = true;
+                        $new_place = $new_place || $_now !== '';
+                    }
                 }
+                $address_change = $moved || (isset($request[ 'Address' ]) && trimlen($this->park->location) == 0);
 
                 $this->park->url = isset($request[ 'Url' ]) ? ($request[ 'Url' ]) : $this->park->url;
                 $this->park->address = isset($request[ 'Address' ]) ? ($request[ 'Address' ]) : $this->park->address;
@@ -1139,8 +1105,8 @@ class Park extends Ork3
                     $_old_lng = (float)$this->park->longitude;
                     if ($address_change) {
                         // A new address must not keep the old one's place if Google cannot find
-                        // it. With the address blanked, the last known place is kept.
-                        if ($_audit_prior[ 'address' ] != $request[ 'Address' ] && trimlen($request[ 'Address' ]) > 0) {
+                        // it. With parts only blanked, the last known place is kept.
+                        if ($new_place) {
                             $this->clear_location_h($this->park);
                         }
                         if (isset($request[ 'GeoCode' ]) && trimlen($request[ 'GeoCode' ]) > 0) {

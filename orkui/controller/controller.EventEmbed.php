@@ -44,7 +44,7 @@ class Controller_EventEmbed extends Controller
         }
 
         $detailId  = (int) $embed['detail_id'];
-        $startTs   = strtotime((string) $embed['event_start']);
+        $startTs   = max(0, (int) strtotime((string) $embed['event_start'])); // 0 for 0000-00-00
         $dateLabel = $startTs ? date('l, F j, Y', $startTs) : '';
 
         $zone      = $embed['timezone'] ?? null;

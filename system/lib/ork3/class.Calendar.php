@@ -2,36 +2,49 @@
 
 class Calendar extends Ork3 {
 
+	private const PERIODS = array('Week' => '7 day', 'Month' => '1 month', 'Year' => '1 year');
+
 	public function __construct() {
 		parent::__construct();
 	}
-	
+
+	/** Every published event and park day in the Type (Week, Month or Year) that starts on Date. */
 	public function Next($request) {
-		switch ($request['Type']) {
-			case 'Week': return $this->NextWeek($request); 
-			case 'Month': return $this->NextMonth($request); 
-			case 'Year': return $this->NextYear($request); 
-		}
+		return $this->_next($request['Type'] ?? '', $request['Date'] ?? '');
 	}
-	
+
 	public function NextWeek($request) {
-		$sql = "select event.event_id, detail.event_calendardetail_id, event.name, detail.event_start, detail.event_end, detail.url, detail.description from " . DB_PREFIX . "event event left join " . DB_PREFIX . "event_calendardetail detail on detail.event_id = event.event_id where event_start >= '" . mysql_real_escape_string($request['Date']) ."' and event_end <= date_add('" . mysql_real_escape_string($request['Date']) ."', interval 7 day)";
-		return array('Status'=>Success(), 'Dates' => array_merge($this->_make_calendar_set($sql), $this->_park_days(strtotime($request['Date']), 'week')));
+		return $this->_next('Week', $request['Date'] ?? '');
 	}
-	
+
 	public function NextMonth($request) {
-		$sql = "select event.event_id, detail.event_calendardetail_id, event.name, detail.event_start, detail.event_end, detail.url, detail.description from " . DB_PREFIX . "event event left join " . DB_PREFIX . "event_calendardetail detail on detail.event_id = event.event_id where event_start >= '" . mysql_real_escape_string($request['Date']) ."' and event_end <= date_add('" . mysql_real_escape_string($request['Date']) ."', interval 1 month)";
-		return array('Status'=>Success(), 'Dates' => array_merge($this->_make_calendar_set($sql), $this->_park_days(strtotime($request['Date']), 'month')));
+		return $this->_next('Month', $request['Date'] ?? '');
 	}
-	
+
 	public function NextYear($request) {
-		$sql = "select event.event_id, detail.event_calendardetail_id, event.name, detail.event_start, detail.event_end, detail.url, detail.description from " . DB_PREFIX . "event event left join " . DB_PREFIX . "event_calendardetail detail on detail.event_id = event.event_id where event_start >= '" . mysql_real_escape_string($request['Date']) ."' and event_end <= date_add('" . mysql_real_escape_string($request['Date']) ."', interval 1 year)";
-		return array('Status'=>Success(), 'Dates' => array_merge($this->_make_calendar_set($sql), $this->_park_days(strtotime($request['Date']), 'year')));
+		return $this->_next('Year', $request['Date'] ?? '');
 	}
-	
-	private function _make_calendar_set($sql) {
+
+	private function _next($type, $date) {
+		$start = is_string($date) ? strtotime($date) : false; // false for '' too
+		if ($start === false || !is_string($type) || !isset(self::PERIODS[$type])) {
+			return array('Status' => InvalidParameter('Type must be Week, Month or Year, and Date a date.'), 'Dates' => array());
+		}
+		$from = date('Y-m-d H:i:s', $start);
+		$this->db->Clear();
+		$end = $this->db->DataSet("select date_add('$from', interval " . self::PERIODS[$type] . ") as at");
+		$end->Next();
+		$to = $end->at;
+		return array('Status' => Success(), 'Dates' => array_merge($this->_events($from, $to), $this->_park_days($from, $to)));
+	}
+
+	private function _events($from, $to) {
 		$response = array();
-		$events = $this->db->query($sql);
+		$this->db->Clear();
+		$events = $this->db->query("select event.event_id, detail.event_calendardetail_id, event.name, detail.event_start, detail.event_end, detail.url, detail.description
+			from " . DB_PREFIX . "event event
+				join " . DB_PREFIX . "event_calendardetail detail on detail.event_id = event.event_id
+			where event_start >= '$from' and event_end <= '$to' and (event.status is null or event.status = 'published')");
 		if ($events !== false && $events->size() > 0) while ($events->next()) {
 			$response[] = array(
 					'DateStart' => $events->event_start,
@@ -45,52 +58,42 @@ class Calendar extends Ork3 {
 		}
 		return Ork3::$Lib->timezone->addToEvents($response);
 	}
-	
-	public function _park_days($start_date, $period) {
-		$sql = "
-				select 
-						park.name, park.park_id, recurrence, week_of_month, week_day, month_day, start_date, week_interval, purpose, description, time 
-					from " . DB_PREFIX . "park park 
-						left join " . DB_PREFIX . "parkday parkday on parkday.park_id = park.park_id 
-					where 
-						park.active = 'Active' and
-						recurrence is not null";
+
+	/** Each day an active park meets, from the first day up to but not on the last. */
+	private function _park_days($from, $to) {
+		$days = (int)round((strtotime(substr($to, 0, 10)) - strtotime(substr($from, 0, 10))) / 86400);
+		$this->db->Clear();
+		$parkdays = $this->db->query("select park.name, park.park_id, parkday.parkday_id, parkday.recurrence, parkday.week_of_month, parkday.week_day,
+				parkday.month_day, parkday.start_date, parkday.week_interval, parkday.purpose, parkday.description, parkday.time
+			from " . DB_PREFIX . "park park
+				join " . DB_PREFIX . "parkday parkday on parkday.park_id = park.park_id
+			where park.active = 'Active'");
 		$dates = array();
-		$parkdays = $this->db->query($sql);
-		switch ($period) {
-			case 'week': $final_date = strtotime("+1 week", $start_date); break;
-			case 'month': $final_date = strtotime("+1 month", $start_date); break;
-			case 'year': $final_date = strtotime("+1 year", $start_date); break;
-		}
+		$ids = array();
 		if ($parkdays !== false && $parkdays->size() > 0) while ($parkdays->next()) {
-			$currdate = $start_date;
-			$moredates = true;
-			$counter = 0;
-			while ($moredates) {
-				$counter++;
-				$date = Park::CalculateNextParkDay($parkdays->recurrence, $parkdays->week_of_month, $parkdays->month_day, $parkdays->week_day, $currdate, $parkdays->start_date, $parkdays->week_interval);
-				switch($parkdays->recurrence) {
-					case 'weekly': $currdate = strtotime("+1 week", $currdate); break;
-					case 'every-x-weeks': $currdate = strtotime("+" . max(1, (int)$parkdays->week_interval) . " weeks", $currdate); break;
-					case 'monthly': 
-					case 'week-of-month': $currdate = strtotime("+1 month", $currdate); break;
-					default:
-						$moredates = false;
-						break;
-				}
-				if ($currdate > $final_date) {
-					$moredates = false;
-				}
-				if (strtotime($date) <= $final_date)
-					$dates[] = array(
-							'DateStart' => $date,
-							'DateEnd' => $date,
-							'Time' => $parkdays->time,
-							'Title' => $parkdays->name . " ({$parkdays->purpose})",
-							'Url' => HTTP_UI . 'Park/profile/' . $parkdays->park_id,
-							'Description' => $parkdays->description
-						);
+			$rule = array(
+					'Recurrence' => $parkdays->recurrence,
+					'WeekDay' => $parkdays->week_day,
+					'WeekOfMonth' => $parkdays->week_of_month,
+					'MonthDay' => $parkdays->month_day,
+					'StartDate' => $parkdays->start_date,
+					'WeekInterval' => $parkdays->week_interval
+				);
+			foreach (ork_parkday_next_occurrences($rule, substr($from, 0, 10), $days, $days) as $date) {
+				$ids[] = (int)$parkdays->parkday_id;
+				$dates[] = array(
+						'DateStart' => $date,
+						'DateEnd' => $date,
+						'Time' => $parkdays->time,
+						'Title' => $parkdays->name . " ({$parkdays->purpose})",
+						'Url' => HTTP_UI . 'Park/profile/' . $parkdays->park_id,
+						'Description' => $parkdays->description
+					);
 			}
+		}
+		$zones = Ork3::$Lib->timezone->forParkDays(array_unique($ids));
+		foreach ($ids as $i => $id) {
+			$dates[$i]['Timezone'] = $zones[$id] ?? null;
 		}
 		return $dates;
 	}

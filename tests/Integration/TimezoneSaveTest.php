@@ -171,11 +171,25 @@ final class TimezoneSaveTest extends TestCase
         $this->assertSame(['America/Los_Angeles', 'park'], $this->zone('event_calendardetail', $event));
     }
 
+    public function testAParkMovesWithItsCityAlone(): void
+    {
+        $park = $this->park(self::DENVER);
+        $this->setPark($park, ['Address' => self::DENVER['address'], 'City' => 'Fresno', 'Province' => 'California', 'PostalCode' => '']);
+        $this->assertSame([0.0, 0.0], $this->position('park', $park));
+        $this->assertSame(['America/Los_Angeles', 'state'], $this->zone('park', $park));
+
+        $park = $this->park(self::DENVER);
+        $this->setPark($park, ['Province' => 'California']);
+        $this->assertSame(['America/Los_Angeles', 'state'], $this->zone('park', $park), 'parts that are not sent stay as they are');
+    }
+
     public function testAParkKeepsItsPlaceWithoutANewAddress(): void
     {
         $park = $this->park(self::DENVER);
         $this->setPark($park, ['Description' => 'New words']);
         $this->assertSame([39.7392, -104.9903], $this->position('park', $park));
+        $this->setPark($park, ['Address' => '', 'City' => self::DENVER['city'], 'Province' => self::DENVER['province'], 'PostalCode' => '']);
+        $this->assertSame([39.7392, -104.9903], $this->position('park', $park), 'a street taken off keeps the last known place');
         $this->setPark($park, ['Address' => '', 'City' => '', 'Province' => '', 'PostalCode' => '']);
         $this->assertSame([39.7392, -104.9903], $this->position('park', $park), 'a blanked address keeps the last known place');
         $this->assertSame(['America/Denver', 'site'], $this->zone('park', $park));

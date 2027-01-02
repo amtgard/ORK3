@@ -7496,9 +7496,7 @@ function pnOpenTestChooser() {
 			var valId = currentType === 'reeve' ? 'pn-qual-reeve-val' : 'pn-qual-corpora-val';
 			var sideVal = document.getElementById(valId);
 			if (sideVal && j.expires_at) {
-				var dSide = new Date(j.expires_at.replace(' ', 'T'));
-				var until = dSide.toISOString().slice(0,10);
-				sideVal.innerHTML = '<span class="pn-badge pn-badge-green">Until ' + until + '</span>';
+				sideVal.innerHTML = '<span class="pn-badge pn-badge-green">Until ' + j.expires_at.slice(0, 10) + '</span>';
 			}
 		}
 	}

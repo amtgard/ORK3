@@ -485,11 +485,11 @@ class Timezone extends Ork3
     /**
      * "PT" on a date, where a page's own labels cannot reach. Same names as timezone-labels.js:
      * a place that never changes its clock keeps its exact code (Phoenix is MST), and one
-     * outside North America gets its offset (Berlin is GMT+1).
+     * outside North America gets its offset (Berlin is GMT+1). '' without a real date.
      */
     public static function short(?string $timezone, string $at): string
     {
-        if (!$timezone) {
+        if (!$timezone || $at === '' || str_starts_with($at, '0000')) {
             return '';
         }
         $on   = fn (string $when) => new DateTime($when, new DateTimeZone($timezone));
