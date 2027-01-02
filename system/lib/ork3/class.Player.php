@@ -2240,20 +2240,8 @@ class Player extends Ork3
             return NoAuthorization();
         }
 
-        // A13: Reuse unexpired unused token for same park
-        global $DB;
-        $DB->Clear();
-        $park_id = (int)$request['ParkId'];
-        $existing = $DB->DataSet("SELECT token, expires_at FROM " . DB_PREFIX . "selfreg_link WHERE park_id = {$park_id} AND used_by IS NULL AND expires_at > NOW() ORDER BY created_at DESC LIMIT 1");
-        if ($existing && $existing->Next()) {
-            $seconds_remaining = max(0, strtotime($existing->expires_at) - time());
-            return Success([
-                'token'             => $existing->token,
-                'expires_at'        => $existing->expires_at,
-                'seconds_remaining' => $seconds_remaining,
-            ]);
-        }
-
+        // Always a new code: each works once, so two newcomers must never share one.
+        $park_id    = (int)$request['ParkId'];
         $token      = bin2hex(random_bytes(24));
         $expires_at = date('Y-m-d H:i:s', time() + 15 * 60);
 
