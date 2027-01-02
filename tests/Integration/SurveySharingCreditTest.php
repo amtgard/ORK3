@@ -1444,10 +1444,11 @@ final class SurveySharingCreditTest extends TestCase
             $this->answer($ks, $uid, 'full');
         }
         $m = DB_PREFIX . 'mundane';
+        $today = Ork3::$Lib->timezone->todayFor(0, $this->k);
         $this->pdo->exec("UPDATE {$m} SET penalty_box = 1 WHERE mundane_id = {$banned}");
-        $this->pdo->exec("UPDATE {$m} SET suspended = 1, suspended_at = CURDATE(), suspended_until = CURDATE() + INTERVAL 30 DAY WHERE mundane_id = {$susp}");
+        $this->pdo->exec("UPDATE {$m} SET suspended = 1, suspended_at = '{$today}', suspended_until = '{$today}' + INTERVAL 30 DAY WHERE mundane_id = {$susp}");
         $this->pdo->exec("UPDATE {$m} SET suspended = 1, suspended_at = CURDATE(), suspended_until = NULL WHERE mundane_id = {$forever}");
-        $this->pdo->exec("UPDATE {$m} SET suspended = 1, suspended_at = CURDATE() - INTERVAL 30 DAY, suspended_until = CURDATE() - INTERVAL 1 DAY WHERE mundane_id = {$expired}");
+        $this->pdo->exec("UPDATE {$m} SET suspended = 1, suspended_at = '{$today}' - INTERVAL 30 DAY, suspended_until = '{$today}' - INTERVAL 1 DAY WHERE mundane_id = {$expired}");
 
         $this->assertSame(0, $this->credit()->enable($this->kOfficer, $ks, $g)['Status']);
         $got = array_map(static fn (array $x): int => (int) $x['mundane_id'], $this->grants($ks));

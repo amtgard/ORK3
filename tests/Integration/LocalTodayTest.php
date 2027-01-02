@@ -156,6 +156,44 @@ final class LocalTodayTest extends TestCase
         }
     }
 
+    /** In 1995, so that no other suspension in the database is due. */
+    public function testASuspensionLiftsAfterItsLastDayInTheKingdom(): void
+    {
+        $id = $this->people->createPlayer($this->park(self::PACIFIC, null), 'susp')['mundane_id'];
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . "mundane SET active = 1, suspended = 1, suspended_until = '1995-02-09' WHERE mundane_id = $id");
+        $suspended = fn () => (int) $this->pdo->query('SELECT suspended FROM ' . DB_PREFIX . "mundane WHERE mundane_id = $id")->fetchColumn();
+        $held      = fn () => (int) $this->pdo->query('SELECT ' . (new ReflectionMethod(SurveyCredit::class, 'heldSql'))->invoke(null) . ' FROM ' . DB_PREFIX . "mundane m WHERE mundane_id = $id")->fetchColumn();
+        $may       = function () use ($id): bool {
+            $planning = new EventPlanning();
+            (new ReflectionMethod($planning, 'primeMundaneEligible'))->invoke($planning, [$id]);
+            return (new ReflectionProperty($planning, 'mundaneEligibleCache'))->getValue($planning)[$id];
+        };
+        foreach ([['1995-02-10 07:30 UTC', true], ['1995-02-10 08:30 UTC', false]] as [$when, $still]) {
+            $this->at($when);
+            $this->assertSame((int) $still, $held(), "survey credit, $when");
+            $this->assertSame(!$still, $may(), "event staff, $when");
+            (new Player())->_ClearSuspensions();
+            $this->assertSame((int) $still, $suspended(), $when);
+        }
+    }
+
+    public function testDaysSinceTheLastSignInCountsTheKingdomsDays(): void
+    {
+        $park = $this->park(self::PACIFIC, null);
+        $id   = $this->people->createPlayer($park, 'days')['mundane_id'];
+        $this->pdo->exec('INSERT INTO ' . DB_PREFIX . "attendance (mundane_id, park_id, kingdom_id, date, credits) VALUES ($id, $park, " . self::PACIFIC . ", '2027-02-08', 1)");
+        $this->at(self::CENTRAL_MIDNIGHT);
+        $sql = (new ReflectionMethod(PopulationExplorer::class, '_lastSigninDaysAgoExpr'))->invoke(new PopulationExplorer());
+        $this->assertSame(1, (int) $this->pdo->query("SELECT $sql FROM " . DB_PREFIX . "mundane m WHERE mundane_id = $id")->fetchColumn());
+    }
+
+    public function testDatabaseStampsReadInAPlacesTime(): void
+    {
+        $this->assertSame('2027-02-09 23:30:00', Timezone::fromUtc('2027-02-10 07:30:00', 'America/Los_Angeles'));
+        $this->assertSame('2027-07-10 02:30:00', Timezone::fromUtc('2027-07-10 07:30:00', null), 'Central, in summer');
+        $this->assertSame(['', '', ''], [Timezone::fromUtc(null, null), Timezone::fromUtc('', null), Timezone::fromUtc('0000-00-00 00:00:00', null)]);
+    }
+
     /** @param array<int, ?string> $zones */
     private function setZones(array $zones): void
     {

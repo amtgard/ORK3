@@ -1213,6 +1213,7 @@ html[data-theme="dark"] .qt-confirm-cancel:hover { background: #718096; }
 
 				<?php if (!empty($PlayerAttempts)): ?>
 				<!-- Durable history: every past attempt (pass or fail), reviewable. -->
+				<?php $qt_zone = Ork3::$Lib->timezone->forPlace(0, (int)$KingdomId); ?>
 				<div class="qt-history-section">
 					<div class="qt-history-title"><i class="fas fa-history"></i> Your Test History</div>
 					<?php foreach ($PlayerAttempts as $att): ?>
@@ -1226,7 +1227,7 @@ html[data-theme="dark"] .qt-confirm-cancel:hover { background: #718096; }
 							</span>
 							<span class="qt-history-meta">
 								<span class="qt-history-score"><?= $att_passed ? 'Passed' : 'Did not pass' ?> &middot; <?= (int)$att['ScorePercent'] ?>%</span>
-								<span class="qt-history-date"><?= date('M j, Y \a\t g:i A', strtotime($att['TakenAt'])) ?><?= !empty($att['RulesVersion']) ? ' &middot; ' . htmlspecialchars($att['RulesVersion']) : '' ?></span>
+								<span class="qt-history-date"><?php $att_at = Timezone::fromUtc($att['TakenAt'], $qt_zone); ?><?= date('M j, Y \a\t g:i A', strtotime($att_at)) . ork_tz_label($qt_zone, $att_at) ?><?= !empty($att['RulesVersion']) ? ' &middot; ' . htmlspecialchars($att['RulesVersion']) : '' ?></span>
 							</span>
 							<span class="qt-history-chevron"><i class="fas fa-chevron-down"></i></span>
 						</button>

@@ -189,7 +189,7 @@ class Legend
             'IsLegend'        => self::isLegend($mundaneId),
             'CanManageLegend' => $canManage,
             'MarkedBy'        => (string) ($marked['persona'] ?? ''),
-            'MarkedOn'        => substr((string) ($marked['created'] ?? ''), 0, 10),
+            'MarkedOn'        => substr(Timezone::fromUtc($marked['created'] ?? '', Ork3::$Lib->timezone->forMember($mundaneId)), 0, 10),
             'CanViewAdmin'    => $viewAdmin,
             'CanEditAdmin'    => self::canEditAdmin($uid, $mundaneId, $parkId),
             'CanEditAwards'   => $manageAwards && !$blocked,

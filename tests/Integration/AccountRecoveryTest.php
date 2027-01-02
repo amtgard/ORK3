@@ -86,6 +86,26 @@ final class AccountRecoveryTest extends TestCase
         $this->assertSame(0, $r['Status']);
     }
 
+    public function testTheUtilizationReportCountsANewCodeAsOpen(): void
+    {
+        $counts = function (): array {
+            foreach ((new Report())->ReleaseFeatureUtilization()['releases'] as $release) {
+                foreach ($release['features'] as $feature) {
+                    foreach ($feature['kpis'] as $kpi) {
+                        if ($kpi['label'] === 'Codes that expired unscanned') {
+                            preg_match('/([\d,]+) open right now/', json_encode($kpi), $open);
+                            return [(int) $kpi['value'], (int) str_replace(',', '', $open[1])];
+                        }
+                    }
+                }
+            }
+            $this->fail('Account recovery counts missing.');
+        };
+        [$expired, $open] = $counts();
+        $this->assertSame(0, AccountRecovery::issue($this->officer, $this->player)['Status']);
+        $this->assertSame([$expired, $open + 1], $counts());
+    }
+
     public function testOfficerOfOtherParkMayNotIssue(): void
     {
         $this->assertFalse(AccountRecovery::mayIssue($this->otherOfficer, $this->player));

@@ -656,7 +656,7 @@ class PopulationExplorer extends Ork3
      */
     private function _lastSigninDaysAgoExpr(): string
     {
-        return 'DATEDIFF(CURDATE(), ' . $this->_lastSigninExpr() . ')';
+        return 'DATEDIFF(' . Ork3::$Lib->timezone->todaySql('m.kingdom_id') . ', ' . $this->_lastSigninExpr() . ')';
     }
 
     /** Earliest sign-in date that counts (Player::get_earliest_attendance_date's floor). */

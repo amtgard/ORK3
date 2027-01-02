@@ -27,7 +27,8 @@ $courtSt = $court['Status'] ?? 'draft';
 // this is a count, not a court_award.modified timestamp comparison (that
 // column is ON UPDATE CURRENT_TIMESTAMP, so it would fire on every mark).
 $courtChangedSincePrint = $CourtChangedSincePrint ?? false;
-$lastPrintedHuman = !empty($court['LastPrintedAt']) ? date('F j, Y', strtotime($court['LastPrintedAt'])) : '';
+$lastPrintedAt    = Timezone::fromUtc($court['LastPrintedAt'] ?? '', Ork3::$Lib->timezone->forPlace((int)($court['ParkId'] ?? 0), (int)($court['KingdomId'] ?? 0)));
+$lastPrintedHuman = $lastPrintedAt !== '' ? date('F j, Y', strtotime($lastPrintedAt)) : '';
 
 $statusLabel      = ['draft' => 'Draft', 'published' => 'Published', 'complete' => 'Complete'];
 $statusBadgeClass = ['draft' => 'cp-badge-draft', 'published' => 'cp-badge-published', 'complete' => 'cp-badge-complete'];

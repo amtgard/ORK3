@@ -6,6 +6,7 @@
 	$typeLabel  = ($TestType === 'corpora') ? 'Corpora Test' : "Reeve's Test";
 	$activeQs   = array_values(array_filter($Questions, fn($q) => $q['Status'] === 'active'));
 	$archivedQs = array_values(array_filter($Questions, fn($q) => $q['Status'] === 'archived'));
+	$qtZone     = Ork3::$Lib->timezone->forPlace(0, (int)$KingdomId);
 ?>
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>default/style/reports.css">
 
@@ -790,7 +791,7 @@ html[data-theme="dark"] .qt-ver-past:focus-visible { outline-color:#63b3ed; }
 					      // only still-active questions would shrink history each time one is archived. ?>
 					<span class="qt-ver-meta"><?= (int)$_s['TotalCount'] ?> question<?= ((int)$_s['TotalCount']) !== 1 ? 's' : '' ?></span>
 					<?php if (!empty($_s['PublishedAt'])): ?>
-						<span class="qt-ver-meta">ran from <?= date('M j, Y', strtotime($_s['PublishedAt'])) ?></span>
+						<span class="qt-ver-meta">ran from <?= date('M j, Y', strtotime(Timezone::fromUtc($_s['PublishedAt'], $qtZone))) ?></span>
 					<?php endif; ?>
 					<span class="qt-ver-view"><i class="fas fa-eye"></i> View</span>
 				</button>
@@ -953,7 +954,7 @@ html[data-theme="dark"] .qt-ver-past:focus-visible { outline-color:#63b3ed; }
 								echo '<span class="qt-success-badge qt-success-none">—</span>';
 							}
 						?></td>
-						<td><?= date('Y-m-d', strtotime($q['CreatedAt'])) ?></td>
+						<td><?= date('Y-m-d', strtotime(Timezone::fromUtc($q['CreatedAt'], $qtZone))) ?></td>
 						<td>
 							<div class="qt-actions-cell">
 								<a class="qt-action-btn qt-action-btn-edit"
@@ -1039,7 +1040,7 @@ html[data-theme="dark"] .qt-ver-past:focus-visible { outline-color:#63b3ed; }
 								echo '<span class="qt-success-badge qt-success-none">—</span>';
 							}
 						?></td>
-						<td><?= date('Y-m-d', strtotime($q['CreatedAt'])) ?></td>
+						<td><?= date('Y-m-d', strtotime(Timezone::fromUtc($q['CreatedAt'], $qtZone))) ?></td>
 						<td>
 							<div class="qt-actions-cell">
 								<a class="qt-action-btn qt-action-btn-edit"
@@ -1990,7 +1991,7 @@ $(function() {
 				: name;
 			var when = '';
 			if (rp.CreatedAt) {
-				var d = new Date(String(rp.CreatedAt).replace(' ', 'T'));
+				var d = new Date(String(rp.CreatedAt).replace(' ', 'T') + 'Z');
 				when = isNaN(d.getTime()) ? repEsc(rp.CreatedAt)
 					: d.toLocaleDateString([], { year:'numeric', month:'short', day:'numeric' });
 			}

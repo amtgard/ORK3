@@ -598,12 +598,13 @@ class BonusCredit
     /** Every live Amtgard-wide credit, each marked with whether this kingdom (itself, not a parent) has adopted it. */
     public function orkCreditsFor(int $kingdomId): array
     {
-        $out = [];
+        $out  = [];
+        $zone = Ork3::$Lib->timezone->forPlace(0, $kingdomId);
         foreach ($this->categories('ork', 0) as $rs) {
             $ad = $this->adoptionRow($rs['CategoryId'], $kingdomId);
             $rs['Adopted']          = $ad !== null && $ad['WithdrawnAt'] === null;
             $rs['AdoptedByPersona'] = $rs['Adopted'] ? $ad['AdoptedByPersona'] : '';
-            $rs['AdoptedAt']        = $rs['Adopted'] ? $ad['AdoptedAt'] : null;
+            $rs['AdoptedAt']        = $rs['Adopted'] ? Timezone::fromUtc($ad['AdoptedAt'], $zone) : null;
             $rs['InheritedFrom']    = '';
             if (!$rs['Adopted']) {
                 foreach (array_slice($this->kingdomAncestry($kingdomId), 1) as $parent) {
@@ -838,7 +839,7 @@ class BonusCredit
                 'AcceptsOutside'   => (int) $r->accepts_outside === 1,
                 'UpdatedBy'        => (int) $r->updated_by,
                 'UpdatedByPersona' => (string) ($r->updated_by_persona ?? ''),
-                'UpdatedAt'        => (string) $r->updated_at,
+                'UpdatedAt'        => Timezone::fromUtc($r->updated_at, Ork3::$Lib->timezone->forPlace(0, $kingdomId)),
             ];
         }
         return null;

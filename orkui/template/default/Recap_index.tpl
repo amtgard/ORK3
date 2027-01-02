@@ -669,7 +669,8 @@ html[data-theme="dark"] .recap-foot a { color: #6b7280; }
 <?php endif; ?>
 
 	<div class="recap-foot">
-		Computed <?=htmlspecialchars($recap['ComputedAt'] ?? '')?> ·
+		<?php $_computed = Timezone::fromUtc($recap['ComputedAt'] ?? '', null); ?>
+		Computed <?=substr($_computed, 0, 16) . ork_tz_label(date_default_timezone_get(), $_computed)?> ·
 		<a href="<?=UIR ?><?=$url_json?><?=urlencode($recap['WeekStart'])?>">JSON</a> ·
 		<a href="<?=UIR ?>Recap/trends">Trends</a>
 	</div>

@@ -7,7 +7,8 @@ $test_icon  = $test_icon  ?? 'fa-check';
 // Short qualification name for copy, e.g. "Corpora Test" -> "Corpora", "Reeve's Test" -> "Reeve's".
 $qual_name  = preg_replace('/\s*Test$/', '', $test_label);
 $now        = time();
-$today      = Ork3::$Lib->timezone->todayFor(0, (int)($ScopeId ?? 0));
+$zone       = Ork3::$Lib->timezone->forPlace(0, (int)($ScopeId ?? 0));
+$today      = Timezone::today($zone);
 
 $qualPct = ($stats['ActivePlayers'] ?? 0) > 0
 	? round(($stats['ActiveQualified'] / $stats['ActivePlayers']) * 100, 1)
@@ -284,7 +285,7 @@ html[data-theme="dark"] .rp-filter-pill.rp-filter-active { background: #2b6cb0; 
 	$expired  = $hasQual && substr($row['ExpiresAt'], 0, 10) < $today;
 ?>
 				<tr class="<?=$expired ? 'rp-expired-row' : ''?>" data-passed="<?=$passed ? '1' : '0'?>">
-					<td data-order="<?=htmlspecialchars($row['PassedAt'])?>"><?=date('M j, Y', strtotime($row['PassedAt']))?></td>
+					<td data-order="<?=htmlspecialchars($row['PassedAt'])?>"><?=date('M j, Y', strtotime(Timezone::fromUtc($row['PassedAt'], $zone)))?></td>
 					<td><a href="<?=UIR?>Player/profile/<?=$row['MundaneId']?>"><?=htmlspecialchars($row['Persona'] ?: 'No Persona')?></a></td>
 					<td><?php if ($row['ParkId']): ?><a href="<?=UIR?>Park/profile/<?=$row['ParkId']?>"><?=htmlspecialchars($row['ParkName'])?></a><?php else: ?>—<?php endif; ?></td>
 					<td data-order="<?=htmlspecialchars($row['ScorePercent'])?>"><?=$row['ScorePercent']?>%<?php if ($passed): ?><span class="rp-pass-badge">Pass</span><?php else: ?><span class="rp-fail-badge">Fail</span><?php endif; ?></td>
@@ -420,7 +421,7 @@ $(function() {
 			}
 			var list = $('<div class="rp-history-list"></div>');
 			j.attempts.forEach(function(a) {
-				var when = a.TakenAt ? new Date(a.TakenAt.replace(' ', 'T')).toLocaleString() : '';
+				var when = a.TakenAt ? new Date(a.TakenAt.replace(' ', 'T') + 'Z').toLocaleString() : '';
 				var item = $(
 					'<div class="rp-history-row ' + (a.Passed ? 'pass' : 'fail') + '">' +
 						'<button type="button" class="rp-attempt-toggle" data-attempt-id="' + a.QualAttemptId + '">' +

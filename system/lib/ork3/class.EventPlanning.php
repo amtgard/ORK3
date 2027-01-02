@@ -4250,7 +4250,7 @@ class EventPlanning extends Ork3
         }
         $this->db->Clear();
         $rows = $this->db->DataSet(
-            'SELECT mundane_id, active, suspended, suspended_until FROM ' . DB_PREFIX . 'mundane
+            'SELECT mundane_id, active, suspended, suspended_until, ' . Ork3::$Lib->timezone->todaySql('kingdom_id') . ' AS today FROM ' . DB_PREFIX . 'mundane
              WHERE mundane_id IN (' . implode(',', array_keys($ids)) . ')'
         );
         $found = [];
@@ -4261,7 +4261,7 @@ class EventPlanning extends Ork3
                     $ok = true;
                 } else {
                     $until = $rows->suspended_until;
-                    if ($until && strtotime((string) $until) !== false && strtotime((string) $until) < strtotime(date('Y-m-d'))) {
+                    if ($until && strtotime((string) $until) !== false && strtotime((string) $until) < strtotime((string) $rows->today)) {
                         $ok = true;
                     }
                 }

@@ -600,9 +600,28 @@ class Timezone extends Ork3
     /** Today in a player's home kingdom, which decides their dues and tests. */
     public function todayForMember(int $mundane_id): string
     {
-        return self::today($this->zones("SELECT 1 AS id, k.timezone AS zone
+        return self::today($this->forMember($mundane_id));
+    }
+
+    /** The timezone of a player's home kingdom. */
+    public function forMember(int $mundane_id): ?string
+    {
+        return $this->zones("SELECT 1 AS id, k.timezone AS zone
             FROM {p}mundane m JOIN {p}kingdom k ON k.kingdom_id = m.kingdom_id
-            WHERE m.mundane_id = $mundane_id")[1] ?? null);
+            WHERE m.mundane_id = $mundane_id")[1] ?? null;
+    }
+
+    /**
+     * A moment the database stamped with NOW() or CURRENT_TIMESTAMP, which are UTC, as
+     * 'Y-m-d H:i:s' in a timezone. Without one, the server's. Not for columns PHP fills in.
+     */
+    public static function fromUtc(?string $stamp, ?string $timezone): string
+    {
+        if (!$stamp || str_starts_with($stamp, '0000')) {
+            return '';
+        }
+        return (new DateTime('@' . self::instant($stamp, 'UTC')))
+            ->setTimezone(new DateTimeZone($timezone ?: date_default_timezone_get()))->format('Y-m-d H:i:s');
     }
 
     /**

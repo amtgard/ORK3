@@ -2560,9 +2560,7 @@ class Report extends Ork3
         $order_by = "k.name, p.name";
         $restrict_clause = array();
         if (true == $request['Suspended']) {
-            /* Borrowed from Player class to clear the suspensions past their suspended_until date before running the report */
-            $sql = "update " . DB_PREFIX . "mundane set suspended = 0, suspended_by_id = null, suspended_at = null, suspended_until = null, suspension = null, suspension_propagates = 1 where suspended_until < curdate() and suspended_until is not null and suspended_until != '0000-00-00'";
-            $this->db->query($sql);
+            Ork3::$Lib->player->_ClearSuspensions();
         }
         switch ($request['Type']) {
             case AUTH_PARK:
@@ -7227,7 +7225,7 @@ class Report extends Ork3
         $courtsPrinted  = $this->_rfuScalar("SELECT COUNT(*) AS c FROM `{$p}court` WHERE last_printed_at IS NOT NULL");
         $courtsOverdue  = $this->_rfuScalar(
             "SELECT COUNT(*) AS c FROM `{$p}court`
-              WHERE status = 'published' AND court_date IS NOT NULL AND court_date < CURDATE()"
+              WHERE status = 'published' AND court_date IS NOT NULL AND court_date < " . Ork3::$Lib->timezone->todaySql('kingdom_id')
         );
         $awardsGiven    = $this->_rfuScalar(
             "SELECT COUNT(*) AS c
@@ -9173,9 +9171,11 @@ class Report extends Ork3
         // code deletes the player's open one, and their spent or expired codes go a
         // day later. Redeems are permanent in ork_danger_audit, so every "recovered"
         // figure reads from there and only the code counts are a floor.
+        // PHP stamps these columns, so they are compared with its clock, not NOW().
+        $acrNow     = date('Y-m-d H:i:s');
         $acrIssued  = $this->_rfuScalar("SELECT COUNT(*) AS c FROM `{$p}account_recovery`");
-        $acrOpen    = $this->_rfuScalar("SELECT COUNT(*) AS c FROM `{$p}account_recovery` WHERE used_at IS NULL AND expires_at > NOW()");
-        $acrExpired = $this->_rfuScalar("SELECT COUNT(*) AS c FROM `{$p}account_recovery` WHERE used_at IS NULL AND expires_at <= NOW()");
+        $acrOpen    = $this->_rfuScalar("SELECT COUNT(*) AS c FROM `{$p}account_recovery` WHERE used_at IS NULL AND expires_at > '$acrNow'");
+        $acrExpired = $this->_rfuScalar("SELECT COUNT(*) AS c FROM `{$p}account_recovery` WHERE used_at IS NULL AND expires_at <= '$acrNow'");
         $acrIssuers = $this->_rfuScalar("SELECT COUNT(DISTINCT created_by) AS c FROM `{$p}account_recovery`");
         $acrAudit   = "`{$p}danger_audit` da WHERE da.method_call = 'AccountRecovery::Redeem'";
         $acrRedeems = $this->_rfuScalar("SELECT COUNT(*) AS c FROM {$acrAudit}");

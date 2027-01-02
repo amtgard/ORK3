@@ -826,7 +826,7 @@ final class PopulationExplorerTest extends TestCase
     {
         $last = $this->pe->ColumnSelectSql('last_signin', []);
         $s = $this->sql(['op' => 'AND', 'children' => [$this->leaf('last_signin_days_ago', 'gt', 180)]]);
-        $this->assertSame('((DATEDIFF(CURDATE(), ' . $last . ') > 180))', $s);
+        $this->assertSame('((DATEDIFF(' . Ork3::$Lib->timezone->todaySql('m.kingdom_id') . ', ' . $last . ') > 180))', $s);
         // The same expression the Last sign-in date criterion compiles.
         $d = $this->sql(['op' => 'AND', 'children' => [$this->leaf('last_signin', 'lt', '2025-01-01')]]);
         $this->assertSame('((' . $last . " < '2025-01-01'))", $d);

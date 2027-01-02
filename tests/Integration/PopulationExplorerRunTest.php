@@ -1843,7 +1843,7 @@ final class PopulationExplorerRunTest extends TestCase
 
     public function testLastSigninDaysAgoCountsWholeDaysAndNeverMatchesNeverSignedIn(): void
     {
-        $today = $this->dbToday();
+        $today = Ork3::$Lib->timezone->todayFor(0, $this->kid);
         $d180 = $this->player('pe-da-180');
         $d181 = $this->player('pe-da-181');
         $d0 = $this->player('pe-da-0');
@@ -1876,7 +1876,7 @@ final class PopulationExplorerRunTest extends TestCase
 
     public function testLastSigninDaysAgoMatchesTheEquivalentLastSigninDateFilter(): void
     {
-        $today = $this->dbToday();
+        $today = Ork3::$Lib->timezone->todayFor(0, $this->kid);
         foreach ([179, 180, 181, 900] as $n) {
             $p = $this->player('pe-da-eq-' . $n);
             $this->fixture->insertAttendance($p['mundane_id'], $this->parkId, $this->kid, $this->daysBefore($today, $n));

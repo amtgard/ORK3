@@ -204,7 +204,7 @@ class SurveyCredit
     private static function heldSql(): string
     {
         return 'COALESCE(m.penalty_box <> 0 OR (m.suspended = 1 AND (m.suspended_until IS NULL'
-            . ' OR m.suspended_until = \'0000-00-00\' OR m.suspended_until >= CURDATE())), 0)';
+            . ' OR m.suspended_until = \'0000-00-00\' OR m.suspended_until >= ' . Ork3::$Lib->timezone->todaySql('m.kingdom_id') . ')), 0)';
     }
 
     // -----------------------------------------------------------------------

@@ -259,7 +259,7 @@
 
 <?php if (!function_exists('pnaRelTime')) {
     function pnaRelTime($ts) {
-        $t = strtotime((string)$ts);
+        $t = strtotime($ts . ' UTC'); // stamped by the database
         if (!$t) return '';
         $d = time() - $t;
         if ($d < 60)     return 'just now';
@@ -7655,7 +7655,7 @@ function pnOpenTestChooser() {
 					if (!j.attempts.length) { panelBody.innerHTML = '<div class="pn-qt-hist-empty">No attempts recorded yet.</div>'; revealPanel(); return; }
 					panelBody.innerHTML = '';
 					j.attempts.forEach(function(a) {
-						var when = a.TakenAt ? new Date(a.TakenAt.replace(' ', 'T')).toLocaleString() : '';
+						var when = a.TakenAt ? new Date(a.TakenAt.replace(' ', 'T') + 'Z').toLocaleString() : '';
 						var row = document.createElement('div');
 						row.className = 'pn-qt-hist-row ' + (a.Passed ? 'pass' : 'fail');
 						row.innerHTML =
