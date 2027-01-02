@@ -267,6 +267,11 @@ class Report extends Ork3
                             'DateTime' => $r->date_time
                         );
                 }
+                // At the event, else the park or kingdom holding it.
+                $response['Tournaments'] = array_map(function (array $t): array {
+                    $t['Timezone'] ??= Ork3::$Lib->timezone->forPlace((int)$t['ParkId'], (int)$t['KingdomId']);
+                    return $t;
+                }, Ork3::$Lib->timezone->addToEvents($response['Tournaments']));
             }
             $response['Status'] = Success();
         } else {
@@ -2257,6 +2262,7 @@ class Report extends Ork3
                         'EventName' => $r->event_name
                     );
             }
+            $response['Dates'] = Ork3::$Lib->timezone->addToEvents($response['Dates']);
         } else {
             $response['Status'] = InvalidParameter('A parameter was set incorrectly: ' . $sql . "\n" . print_r($request, true));
         }
@@ -2422,6 +2428,7 @@ class Report extends Ork3
                         'Online' => (int) $r->online,
                     );
             }
+            $response['Attendance'] = Ork3::$Lib->timezone->addToEvents($response['Attendance']);
             $response['Status'] = Success($sql);
         } else {
             $response['Status'] = InvalidParameter();
@@ -4621,6 +4628,7 @@ class Report extends Ork3
                         'RsvpCount'       => (int)$r->rsvp_count,
                     );
                 }
+                $response['Events'] = Ork3::$Lib->timezone->addToEvents($response['Events'], 'DetailId');
             }
             $response['Status'] = Success();
         } else {

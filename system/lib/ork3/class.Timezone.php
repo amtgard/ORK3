@@ -482,6 +482,25 @@ class Timezone extends Ork3
         return $this->zones("SELECT $key AS id, timezone AS zone FROM {p}$table WHERE $key IN ($ids) AND timezone_source = 'manual'");
     }
 
+    /**
+     * "PT" on a date, where a page's own labels cannot reach. Same names as timezone-labels.js:
+     * a place that never changes its clock keeps its exact code (Phoenix is MST), and one
+     * outside North America gets its offset (Berlin is GMT+1).
+     */
+    public static function short(?string $timezone, string $at): string
+    {
+        if (!$timezone) {
+            return '';
+        }
+        $on   = fn (string $when) => new DateTime($when, new DateTimeZone($timezone));
+        $year = substr($at, 0, 4);
+        $code = $on($at)->format('T');
+        if ($on($at)->getOffset() >= 0 || !preg_match('/^(AK|H|[ACEMP])[SD]T$/', $code)) {
+            return 'GMT' . preg_replace(array('/^[+]00:00$/', '/^([+-])0/', '/:00$/'), array('', '$1', ''), $on($at)->format('P'));
+        }
+        return $on("$year-01-15")->getOffset() === $on("$year-07-15")->getOffset() ? $code : substr($code, 0, -2) . 'T';
+    }
+
     /** "Eastern (ET)" for anywhere on that clock all year, else the city. */
     public static function name(string $timezone): string
     {
@@ -519,6 +538,20 @@ class Timezone extends Ork3
             WHERE d.event_calendardetail_id IN (' . $ids . ')');
     }
 
+    /**
+     * Give each row its event date's Timezone, null when unknown.
+     *
+     * @param string $key holds the event_calendardetail_id
+     */
+    public function addToEvents(array $rows, string $key = 'EventCalendarDetailId'): array
+    {
+        $zones = $this->forEventDates(array_filter(array_column($rows, $key)));
+        foreach ($rows as &$row) {
+            $row['Timezone'] = $zones[(int) $row[$key]] ?? null;
+        }
+        return $rows;
+    }
+
     /** @return array<int, string> parkday_id => timezone, without the unknown ones */
     public function forParkDays(array $parkday_ids): array
     {
@@ -528,6 +561,12 @@ class Timezone extends Ork3
             JOIN {p}park p ON p.park_id = d.park_id
             LEFT JOIN {p}kingdom k ON k.kingdom_id = p.kingdom_id
             WHERE d.parkday_id IN ($ids)");
+    }
+
+    /** @return array<int, string> kingdom_id => timezone, without the unknown ones */
+    public function forKingdoms(): array
+    {
+        return $this->zones('SELECT kingdom_id AS id, timezone AS zone FROM {p}kingdom');
     }
 
     /** The park's timezone, or the kingdom's when there is no park. */
@@ -634,7 +673,7 @@ class Timezone extends Ork3
         $usual = self::today(null);
         $when  = '';
         $dates = array();
-        foreach ($this->zones('SELECT kingdom_id AS id, timezone AS zone FROM {p}kingdom') as $kingdom_id => $zone) {
+        foreach ($this->forKingdoms() as $kingdom_id => $zone) {
             $dates[self::today($zone)][] = (int) $kingdom_id;
         }
         unset($dates[$usual]);

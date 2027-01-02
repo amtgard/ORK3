@@ -350,6 +350,7 @@ class Model_Event extends Model
                 'park_name' => (string) ($r['ParkName'] ?? ''),
                 'event_start' => (string) ($r['EventStart'] ?? ''),
                 'event_end' => (string) ($r['EventEnd'] ?? ''),
+                'timezone' => $r['Timezone'] ?? null,
                 'schedule' => $r['ScheduleList'] ?? [],
             ];
         }

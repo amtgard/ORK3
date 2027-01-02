@@ -58,6 +58,7 @@ class EventEmbed extends Ork3
             'ParkName' => (string) ($ev->park_name ?? ''),
             'EventStart' => (string) $cd->event_start,
             'EventEnd' => (string) ($cd->event_end ?? ''),
+            'Timezone' => Ork3::$Lib->timezone->forEventDate($resolvedDetailId),
             'ScheduleList' => $scheduleList,
         ];
     }

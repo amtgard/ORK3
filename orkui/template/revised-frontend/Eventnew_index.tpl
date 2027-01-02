@@ -2392,6 +2392,7 @@ var EvConfig = {
 	eventStart: '<?= $eventStart ? date('Y-m-d\TH:i', strtotime($eventStart)) : '' ?>',
 	eventEnd:   '<?= $eventEnd   ? date('Y-m-d\TH:i', strtotime($eventEnd))   : '' ?>',
 	timezone:   <?= json_encode($cd['Timezone'] ?? null) ?>,
+	timezoneLabel: <?= json_encode($eventStart ? Timezone::short($cd['Timezone'] ?? null, $eventStart) : '') ?>,
 	// The schedule as emitted in #evb-schedule-data (naive local datetimes).
 	schedule:   (function() { try { return JSON.parse(document.getElementById('evb-schedule-data').textContent); } catch (e) { return []; } })(),
 	// Most operations one schedule batch may carry.

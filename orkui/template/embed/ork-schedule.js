@@ -83,6 +83,16 @@
         return /^#[0-9a-f]{3,8}$/i.test(String(c)) ? c : UNKNOWN_CAT_COLOR;
     }
 
+    // "Times are PT", only for a reader whose own clock differs from the event's that day.
+    // starts_at is like "2027-02-25T12:00:00-08:00"; its offset is the event's clock.
+    function timesNote(data) {
+        var m = /([+-])(\d\d):(\d\d)$/.exec(data.starts_at || '');
+        if (!m || !data.timezone_label) return '';
+        var there = (m[1] === '-' ? -1 : 1) * (m[2] * 60 + +m[3]);
+        var here = -new Date(data.starts_at).getTimezoneOffset();
+        return here === there ? '' : 'Times are ' + data.timezone_label;
+    }
+
     function renderItem(item, colors) {
         var accent = accentFor(colors, item.category);
         var parts = [];
@@ -101,8 +111,7 @@
     function renderData(container, data) {
         var html = ['<div class="ork-sched" role="region" aria-label="Event schedule">'];
         html.push('<a class="ork-sched-title" href="' + esc(data.detail_url) + '" target="_blank" rel="noopener">' + esc(data.name) + '</a>');
-        var sub = data.date_label || '';
-        if (data.park_name) sub += (sub ? ' · ' : '') + data.park_name;
+        var sub = [data.date_label, timesNote(data), data.park_name].filter(Boolean).join(' · ');
         if (sub) html.push('<div class="ork-sched-date">' + esc(sub) + '</div>');
 
         var days = data.days || [];

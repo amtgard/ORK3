@@ -551,7 +551,7 @@ class Event extends Ork3
                 ];
             }
         }
-        return $this->_rsvpOkResponse(['UpcomingRsvps' => $list]);
+        return $this->_rsvpOkResponse(['UpcomingRsvps' => Ork3::$Lib->timezone->addToEvents($list)]);
     }
 
     public function GetKingdomUpcomingEventsWithoutRsvp($request)
@@ -594,7 +594,7 @@ class Event extends Ork3
                 ];
             }
         }
-        return $this->_rsvpOkResponse(['KingdomEvents' => $list]);
+        return $this->_rsvpOkResponse(['KingdomEvents' => Ork3::$Lib->timezone->addToEvents($list)]);
     }
 
     // GhettoCache-backed wrapper around Common::Geocode. Saves of the same address
@@ -839,7 +839,7 @@ class Event extends Ork3
             $nr['MapURL'] = $this->detail->map_url;
             $nr['MapUrlName'] = $this->detail->map_url_name;
             $nr['Modified'] = $this->detail->modified;
-            $response['CalendarEventDetails'][] = $nr;
+            $response['CalendarEventDetails'] = Ork3::$Lib->timezone->addToEvents([$nr]);
             $response['Status'] = Success();
         } else {
             logtrace('Event->GetEventDetail()', array($request, $this->detail, $this->detail->lastSql()));
@@ -882,6 +882,7 @@ class Event extends Ork3
                 $nr['Modified'] = $this->detail->modified;
                 $response['CalendarEventDetails'][] = $nr;
             } while ($this->detail->next());
+            $response['CalendarEventDetails'] = Ork3::$Lib->timezone->addToEvents($response['CalendarEventDetails']);
             $response['Status'] = Success();
         } else {
             $response['Status'] = InvalidParameter();
@@ -1024,7 +1025,7 @@ class Event extends Ork3
                 }
             }
         }
-        $response = ['Status' => Success(), 'Events' => $events];
+        $response = ['Status' => Success(), 'Events' => Ork3::$Lib->timezone->addToEvents($events)];
         return Ork3::$Lib->ghettocache->cache(__CLASS__ . '.' . __FUNCTION__, $cacheKey, $response);
     }
 
@@ -1220,6 +1221,7 @@ class Event extends Ork3
                         'StartsAbout' => $r->starts_about
                     );
             }
+            $response['ParkDays'] = Ork3::$Lib->timezone->addToEvents($response['ParkDays'], 'DetailId');
             $response['Status'] = Success();
         } else {
             $response['Status'] = InvalidParameter();

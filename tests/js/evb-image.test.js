@@ -173,3 +173,8 @@ test('a rail past midnight puts a midnight mark on its column', () => {
   const days = [{ day: '2026-11-21', segs: [], rails: [{ startMin: 540, endMin: 1500 }] }];
   assert.deepEqual(I.midnightMarks(days), [{ index: 0, day: 'Sunday' }]);
 });
+
+test('the picture always names the timezone, before a place that may be cut short', () => {
+  assert.equal(I.subtitle('Feb 25 – 28, 2027', 'PT', 'Blackspire'), 'Feb 25 – 28, 2027 · Times are PT · Blackspire');
+  assert.equal(I.subtitle('', '', 'Blackspire'), 'Blackspire');
+});

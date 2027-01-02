@@ -566,6 +566,7 @@ class Park extends Ork3
             $response[ 'ParkInfo' ][ 'Url' ] = $this->park->url;
             $response[ 'ParkInfo' ][ 'Location' ] = $this->park->location;
             $response[ 'ParkInfo' ][ 'Active' ] = $this->park->active;
+            $response[ 'ParkInfo' ][ 'Timezone' ] = Ork3::$Lib->timezone->forPlace((int)$this->park->park_id);
             $k = Ork3::$Lib->kingdom->GetKingdomShortInfo([ 'KingdomId' => $this->park->kingdom_id ]);
             if (0 == $k[ 'Status' ][ 'Status' ]) {
                 $response[ 'KingdomInfo' ] = $k[ 'KingdomInfo' ];
@@ -614,6 +615,7 @@ class Park extends Ork3
             $response[ 'Description' ] = stripslashes(nl2br($this->park->description));
             $response[ 'GoogleGeocode' ] = $this->park->google_geocode;
             $response[ 'Location' ] = $this->park->location;
+            $response[ 'Timezone' ] = Ork3::$Lib->timezone->forPlace((int)$this->park->park_id);
         } else {
             $response[ 'Status' ] = InvalidParameter();
         }
@@ -870,6 +872,11 @@ class Park extends Ork3
                         'NextDay' => $r->next_day
                     );
             }
+            $zones = Ork3::$Lib->timezone->forParkDays(array_column($response['ParkDays'], 'ParkdayId'));
+            foreach ($response['ParkDays'] as &$day) {
+                $day['Timezone'] = $zones[(int)$day['ParkdayId']] ?? null;
+            }
+            unset($day);
             $response['Status'] = Success();
         } else {
             $response['Status'] = InvalidParameter();

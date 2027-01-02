@@ -266,7 +266,7 @@ class SearchService extends Ork3
                 }
             }
         }
-        return Ork3::$Lib->ghettocache->cache(__CLASS__ . '.' . __FUNCTION__, $key, $r);
+        return Ork3::$Lib->ghettocache->cache(__CLASS__ . '.' . __FUNCTION__, $key, Ork3::$Lib->timezone->addToEvents($r, 'NextDetailId'));
     }
 
     public function Kingdom($name, $limit = null)

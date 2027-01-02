@@ -582,12 +582,18 @@
         return C.buildBoard(view.getItems() || [], { eventStart: c.eventStart || '', eventEnd: c.eventEnd || '' });
     }
 
+    // The line under the title. A posted picture can't tell who sees it, so unlike the
+    // page it always names the timezone; before the place, which may be cut short.
+    function subtitle(when, zone, place) {
+        return [when, zone ? 'Times are ' + zone : '', place].filter(Boolean).join(' · ');
+    }
+
     function metaFor(day) {
         var c = cfg();
         var when = day ? C.dayLabelLong(day) : (c.eventDateLabel || '');
         return {
             title: c.eventName || 'Event',
-            subtitle: [when, c.eventPlace || ''].filter(Boolean).join(' · '),
+            subtitle: subtitle(when, c.timezoneLabel, c.eventPlace),
             url: eventUrl(),
             categories: Array.isArray(c.scheduleCategories) ? c.scheduleCategories : []
         };
@@ -755,6 +761,7 @@
         fileName: fileName,
         fitScale: fitScale,
         modelFor: modelFor,
+        subtitle: subtitle,
         render: render,
         download: download,
         copy: copy,

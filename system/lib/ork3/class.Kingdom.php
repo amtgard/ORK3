@@ -58,6 +58,7 @@ class Kingdom extends Ork3
             $response['KingdomInfo']['Active'] = $this->kingdom->active;
             $response['KingdomInfo']['Description'] = $this->kingdom->description ?? '';
             $response['KingdomInfo']['Url'] = $this->kingdom->url ?? '';
+            $response['KingdomInfo']['Timezone'] = Ork3::$Lib->timezone->forPlace(0, (int)$this->kingdom->kingdom_id);
         } else {
             $response['Status'] = InvalidParameter();
         }
@@ -353,6 +354,7 @@ class Kingdom extends Ork3
             $response['KingdomInfo']['ParentKingdomId'] = $this->kingdom->parent_kingdom_id;
             $response['KingdomInfo']['Description'] = $this->kingdom->description ?? '';
             $response['KingdomInfo']['Url'] = $this->kingdom->url ?? '';
+            $response['KingdomInfo']['Timezone'] = Ork3::$Lib->timezone->forPlace(0, (int)$this->kingdom->kingdom_id);
 
             // Fetch configs
             $response['KingdomConfiguration'] = Common::get_configs($request['KingdomId']);
@@ -1020,6 +1022,11 @@ class Kingdom extends Ork3
                                             'Active' => $this->kingdom->active
                     );
             } while ($this->kingdom->next());
+            $zones = Ork3::$Lib->timezone->forKingdoms();
+            foreach ($response['Kingdoms'] as $id => &$kingdom) {
+                $kingdom['Timezone'] = $zones[(int)$id] ?? null;
+            }
+            unset($kingdom);
         }
         return $response;
     }

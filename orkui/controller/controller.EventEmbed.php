@@ -7,6 +7,7 @@
  *
  *   GET /index.php?Route=EventEmbed/schedule/{event_id}/{detail_id}
  *     → { ok, event_id, detail_id, name, park_name, date_label,
+ *          timezone, timezone_label, starts_at,   (null, '' and null when unknown)
  *          detail_url, schedule_url, grid_url,
  *          days: [ { date, day_label, items: [
  *              { id, title, start, end, time_label, location, category, leads[] }
@@ -45,6 +46,8 @@ class Controller_EventEmbed extends Controller
         $detailId  = (int) $embed['detail_id'];
         $startTs   = strtotime((string) $embed['event_start']);
         $dateLabel = $startTs ? date('l, F j, Y', $startTs) : '';
+
+        $zone      = $embed['timezone'] ?? null;
 
         // Group by the item's start-time calendar day for a tidy per-day render.
         $days = [];
@@ -91,6 +94,9 @@ class Controller_EventEmbed extends Controller
             'name'         => $embed['name'],
             'park_name'    => $embed['park_name'],
             'date_label'   => $dateLabel,
+            'timezone'       => $zone,
+            'timezone_label' => Timezone::short($zone, (string) $embed['event_start']),
+            'starts_at'      => $zone && $startTs ? (new DateTime((string) $embed['event_start'], new DateTimeZone($zone)))->format('c') : null,
             'detail_url'   => $detailUrl,
             'schedule_url' => $detailUrl . '#ev-tab-schedule',
             'grid_url'     => $detailUrl . '#ev-tab-schedule?view=grid',
