@@ -1054,12 +1054,13 @@ class Legend
         };
         $p = DB_PREFIX;
 
+        $now = Ork3::$Lib->timezone->nowSql('cd.timezone');
         foreach (self::rows(
             "SELECT r.rsvp_id, e.name, cd.event_start
              FROM {$p}event_rsvp r
              JOIN {$p}event_calendardetail cd ON cd.event_calendardetail_id = r.event_calendardetail_id
              LEFT JOIN {$p}event e ON e.event_id = cd.event_id
-             WHERE r.mundane_id = {$mundaneId} AND " . self::EVENT_END_SQL . " > NOW()
+             WHERE r.mundane_id = {$mundaneId} AND " . self::EVENT_END_SQL . " > $now
              ORDER BY r.rsvp_id"
         ) as $r) {
             $add('rsvp', 'RSVP for ' . self::onDate((string) $r['name'], (string) $r['event_start']), $r['rsvp_id']);
@@ -1069,7 +1070,7 @@ class Legend
              FROM {$p}event_staff s
              JOIN {$p}event_calendardetail cd ON cd.event_calendardetail_id = s.event_calendardetail_id
              LEFT JOIN {$p}event e ON e.event_id = cd.event_id
-             WHERE s.mundane_id = {$mundaneId} AND " . self::EVENT_END_SQL . " > NOW()
+             WHERE s.mundane_id = {$mundaneId} AND " . self::EVENT_END_SQL . " > $now
              ORDER BY s.event_staff_id"
         ) as $r) {
             $role = trim((string) $r['role_name']) !== '' ? trim((string) $r['role_name']) : 'Staff';
@@ -1081,7 +1082,7 @@ class Legend
              JOIN {$p}event_schedule sc ON sc.event_schedule_id = l.event_schedule_id
              JOIN {$p}event_calendardetail cd ON cd.event_calendardetail_id = sc.event_calendardetail_id
              LEFT JOIN {$p}event e ON e.event_id = cd.event_id
-             WHERE l.mundane_id = {$mundaneId} AND " . self::EVENT_END_SQL . " > NOW()
+             WHERE l.mundane_id = {$mundaneId} AND " . self::EVENT_END_SQL . " > $now
              ORDER BY l.event_schedule_lead_id"
         ) as $r) {
             $add('schedule_lead', 'Lead of ' . $r['title'] . ' at ' . self::onDate((string) $r['name'], (string) $r['event_start']), $r['event_schedule_lead_id']);

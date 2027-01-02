@@ -593,7 +593,7 @@ class EventPlanning extends Ork3
             return NoAuthorization();
         }
 
-        $today = date('Y-m-d');
+        $today = Timezone::today(Ork3::$Lib->timezone->forEventDate($detailId));
         $this->db->Clear();
         $pastCountRow = $this->db->DataSet(
             'SELECT COUNT(*) AS cnt FROM ' . DB_PREFIX . 'attendance
@@ -829,10 +829,11 @@ class EventPlanning extends Ork3
 
     private function resolveDefaultOccurrenceId(int $eventId): int
     {
+        $now = Ork3::$Lib->timezone->nowSql('timezone');
         $this->db->Clear();
         $cdRow = $this->db->DataSet(
             'SELECT event_calendardetail_id FROM ' . DB_PREFIX . 'event_calendardetail
-             WHERE event_id = ' . $eventId . ' AND event_start >= NOW()
+             WHERE event_id = ' . $eventId . ' AND event_start >= ' . $now . '
              ORDER BY event_start ASC LIMIT 1'
         );
         if (!$cdRow || !$cdRow->Next()) {
@@ -2233,6 +2234,7 @@ class EventPlanning extends Ork3
             $nameWhere = " AND e.name LIKE '%" . $safe . "%'";
         }
         $excludeWhere = $exclude > 0 ? ' AND e.event_id != ' . $exclude : '';
+        $now = Ork3::$Lib->timezone->nowSql('cd.timezone');
 
         $this->db->Clear();
         $rs = $this->db->DataSet(
@@ -2242,7 +2244,7 @@ class EventPlanning extends Ork3
                     COUNT(cd.event_calendardetail_id) AS occ_count
              FROM ' . DB_PREFIX . 'event e
              JOIN ' . DB_PREFIX . 'event_calendardetail cd
-               ON cd.event_id = e.event_id AND cd.event_start < NOW()
+               ON cd.event_id = e.event_id AND cd.event_start < ' . $now . '
              WHERE ' . $scopeWhere . $excludeWhere . "
                AND e.status = 'published'" . $nameWhere . '
              GROUP BY e.event_id
@@ -2557,6 +2559,7 @@ class EventPlanning extends Ork3
             return $sources;
         }
 
+        $now = Ork3::$Lib->timezone->nowSql('cd.timezone');
         $this->db->Clear();
         $latestRs = $this->db->DataSet(
             'SELECT cd.event_id, cd.event_calendardetail_id, cd.event_start,
@@ -2564,7 +2567,7 @@ class EventPlanning extends Ork3
                      WHERE s.event_calendardetail_id = cd.event_calendardetail_id) AS item_count
              FROM ' . DB_PREFIX . 'event_calendardetail cd
              WHERE cd.event_id IN (' . implode(',', array_map('intval', array_keys($names))) . ')
-               AND cd.event_start < NOW()
+               AND cd.event_start < ' . $now . '
              ORDER BY cd.event_start DESC, cd.event_calendardetail_id DESC'
         );
         $latest = [];
@@ -4292,10 +4295,11 @@ class EventPlanning extends Ork3
 
         $parkId = (int) $evRow->park_id;
         $kingdomId = (int) $evRow->kingdom_id;
+        $now = Ork3::$Lib->timezone->nowSql('timezone');
         $this->db->Clear();
         $dates = $this->db->DataSet(
             'SELECT DISTINCT DATE(event_start) AS d FROM ' . DB_PREFIX . 'event_calendardetail
-             WHERE event_id = ' . $eventId . ' AND event_end >= NOW()'
+             WHERE event_id = ' . $eventId . ' AND event_end >= ' . $now
         );
         while ($dates && $dates->Next()) {
             $d = (string) $dates->d;

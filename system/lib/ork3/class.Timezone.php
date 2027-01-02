@@ -503,13 +503,20 @@ class Timezone extends Ork3
     /** An event date's timezone, or null when unknown. */
     public function forEventDate(int $event_calendardetail_id): ?string
     {
-        return $this->zones('SELECT 1 AS id, COALESCE(d.timezone, a.timezone, p.timezone, k.timezone) AS zone
+        return $this->forEventDates(array($event_calendardetail_id))[$event_calendardetail_id] ?? null;
+    }
+
+    /** @return array<int, string> event_calendardetail_id => timezone, without the unknown ones */
+    public function forEventDates(array $event_calendardetail_ids): array
+    {
+        $ids = implode(',', array_map('intval', $event_calendardetail_ids));
+        return $ids === '' ? array() : $this->zones('SELECT d.event_calendardetail_id AS id, COALESCE(d.timezone, a.timezone, p.timezone, k.timezone) AS zone
             FROM {p}event_calendardetail d
             LEFT JOIN {p}event e ON e.event_id = d.event_id
             LEFT JOIN {p}park a ON a.park_id = d.at_park_id
             LEFT JOIN {p}park p ON p.park_id = e.park_id
             LEFT JOIN {p}kingdom k ON k.kingdom_id = e.kingdom_id
-            WHERE d.event_calendardetail_id = ' . $event_calendardetail_id)[1] ?? null;
+            WHERE d.event_calendardetail_id IN (' . $ids . ')');
     }
 
     /** @return array<int, string> parkday_id => timezone, without the unknown ones */
@@ -556,15 +563,24 @@ class Timezone extends Ork3
     /** Tests set this to the moment they want it to be. */
     public static ?int $now = null;
 
-    /** The date in a timezone right now. Without one, the server's. */
-    public static function today(?string $timezone): string
+    /**
+     * The date and time in a timezone right now, as 'Y-m-d H:i:s': event times are stored
+     * that way, so the two compare as text. Without a timezone, the server's.
+     */
+    public static function wall(?string $timezone): string
     {
         $now = self::$now ?? time();
         try {
-            return (new DateTime("@$now"))->setTimezone(new DateTimeZone($timezone ?: date_default_timezone_get()))->format('Y-m-d');
+            return (new DateTime("@$now"))->setTimezone(new DateTimeZone($timezone ?: date_default_timezone_get()))->format('Y-m-d H:i:s');
         } catch (Exception $e) {
-            return date('Y-m-d', $now);
+            return date('Y-m-d H:i:s', $now);
         }
+    }
+
+    /** The date in a timezone right now. Without one, the server's. */
+    public static function today(?string $timezone): string
+    {
+        return substr(self::wall($timezone), 0, 10);
     }
 
     /** Today at a park, or in a kingdom when there is no park. */
@@ -605,6 +621,26 @@ class Timezone extends Ork3
         unset($dates[$usual]);
         foreach ($dates as $date => $ids) {
             $when .= " WHEN $column IN (" . implode(',', $ids) . ") THEN '$date'";
+        }
+        return $when === '' ? "'$usual'" : "(CASE$when ELSE '$usual' END)";
+    }
+
+    /**
+     * The time right now where each event is, as SQL to compare its times with.
+     *
+     * @param string $column holds the event date's timezone, such as "cd.timezone"
+     */
+    public function nowSql(string $column): string
+    {
+        $usual = self::wall(null);
+        $times = array();
+        foreach ($this->zones('SELECT MIN(event_calendardetail_id) AS id, timezone AS zone FROM {p}event_calendardetail GROUP BY timezone') as $zone) {
+            $times[self::wall($zone)][] = "'" . addslashes($zone) . "'";
+        }
+        unset($times[$usual]);
+        $when = '';
+        foreach ($times as $time => $zones) {
+            $when .= " WHEN $column IN (" . implode(',', $zones) . ") THEN '$time'";
         }
         return $when === '' ? "'$usual'" : "(CASE$when ELSE '$usual' END)";
     }

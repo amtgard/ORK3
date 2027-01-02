@@ -88,11 +88,12 @@ class Event extends Ork3
             return false;
         }
         $hasRealEnd = $endTs && $endTs >= $startTs;
+        $now = Timezone::wall(Ork3::$Lib->timezone->forEventDate((int)$detailId));
         if ($gateMode === 'datetime' && $hasRealEnd) {
-            return $endTs < time();
+            return date('Y-m-d H:i:s', $endTs) < $now;
         }
         if ($gateMode === 'datetime' || $gateMode === 'date_only') {
-            return date('Y-m-d', $hasRealEnd ? $endTs : $startTs) < date('Y-m-d');
+            return date('Y-m-d', $hasRealEnd ? $endTs : $startTs) < substr($now, 0, 10);
         }
         return false;
     }
@@ -518,19 +519,16 @@ class Event extends Ork3
     // a midnight end time is still running that day -- and an occurrence with a
     // missing or zero event_end falls back to its start date.
     //
-    // The cutoff date comes from PHP, NOT from CURDATE(). PHP runs
-    // America/Chicago (config.php) while MySQL runs UTC, so CURDATE() rolls over
-    // to tomorrow at 7 PM Central -- and every event still running that evening
-    // would be compared against tomorrow's date and dropped. That is the exact
-    // window this method exists to cover, so both sides of the comparison have
-    // to be read off the same clock.
+    // The cutoff is the date where the event is, NOT CURDATE(): MySQL runs UTC, so
+    // CURDATE() rolls over to tomorrow in the evening, and every event still running
+    // would be dropped.
     public function GetUpcomingRsvps($request)
     {
         $mundaneId = (int)($request['MundaneId'] ?? 0);
         if (!valid_id($mundaneId)) {
             return InvalidParameter('MundaneId is required.');
         }
-        $today = date('Y-m-d');
+        $now = Ork3::$Lib->timezone->nowSql('cd.timezone');
         $this->db->Clear();
         $r = $this->db->DataSet(
             "SELECT er.event_calendardetail_id, e.event_id, e.name AS event_name, cd.event_start, cd.event_end
@@ -538,7 +536,7 @@ class Event extends Ork3
 			 JOIN " . DB_PREFIX . "event_calendardetail cd ON cd.event_calendardetail_id = er.event_calendardetail_id
 			 JOIN " . DB_PREFIX . "event e ON e.event_id = cd.event_id
 			 WHERE er.mundane_id = " . (int)$mundaneId . "
-			   AND DATE(CASE WHEN cd.event_end >= cd.event_start THEN cd.event_end ELSE cd.event_start END) >= '" . $today . "'
+			   AND DATE(CASE WHEN cd.event_end >= cd.event_start THEN cd.event_end ELSE cd.event_start END) >= DATE(" . $now . ")
 			 ORDER BY cd.event_start ASC"
         );
         $list = [];
@@ -567,6 +565,7 @@ class Event extends Ork3
         if ($limit <= 0) {
             $limit = 6;
         }
+        $now = Ork3::$Lib->timezone->nowSql('cd.timezone');
         $this->db->Clear();
         $r = $this->db->DataSet(
             "SELECT DISTINCT cd.event_calendardetail_id, e.event_id, e.name AS event_name, cd.event_start, cd.event_end,
@@ -576,7 +575,7 @@ class Event extends Ork3
 			 LEFT JOIN " . DB_PREFIX . "park p ON p.park_id = e.park_id
 			 WHERE e.kingdom_id = " . (int)$kingdomId . "
 			   AND (e.status IS NULL OR e.status = 'published')
-			   AND cd.event_start > NOW()
+			   AND cd.event_start > " . $now . "
 			   AND cd.event_calendardetail_id NOT IN (
 			     SELECT event_calendardetail_id FROM " . DB_PREFIX . "event_rsvp WHERE mundane_id = " . (int)$mundaneId . "
 			   )

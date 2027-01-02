@@ -358,7 +358,7 @@ html[data-theme="dark"] .se-empty i { color: var(--ork-text-muted); }
 
 			// Upcoming: from today onwards (server already filtered by date_start)
 			// Past: all occurrences before today, sorted desc
-			var todayStr = new Date().toISOString().slice(0, 10);
+			var todayStr = OrkTz.today();
 			var upcoming = upcomingData.filter(hasLocation);
 			var past = allData.filter(function(v) {
 					return hasLocation(v) && v.NextDate && v.NextDate.slice(0, 10) < todayStr;
@@ -374,7 +374,7 @@ html[data-theme="dark"] .se-empty i { color: var(--ork-text-muted); }
 
 		// Request 1: events with a scheduled upcoming date (sorted by date asc)
 		$.getJSON('<?= HTTP_SERVICE ?>Search/SearchService.php',
-			$.extend({}, base, { date_order: 1, date_start: new Date().toISOString().slice(0,10) }),
+			$.extend({}, base, { date_order: 1, date_start: OrkTz.today() }),
 			function(data) { upcomingData = data || []; tryRender(); }
 		);
 
@@ -386,7 +386,7 @@ html[data-theme="dark"] .se-empty i { color: var(--ork-text-muted); }
 	}
 
 	function loadDefaults() {
-		var base = { Action: 'Search/Event', name: '', limit: 25, date_order: 1, date_start: new Date().toISOString().slice(0, 10) };
+		var base = { Action: 'Search/Event', name: '', limit: 25, date_order: 1, date_start: OrkTz.today() };
 		if (_kid > 0)     base.kingdom_id = _kid;
 		if (_pid > 0)     base.park_id    = _pid;
 		if (_uid_val > 0) base.unit_id    = _uid_val;

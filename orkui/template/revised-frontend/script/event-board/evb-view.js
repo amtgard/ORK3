@@ -323,9 +323,8 @@
 
     function pad2(n) { return (n < 10 ? '0' : '') + n; }
 
-    // The device's wall clock as a naive 'YYYY-MM-DD HH:MM'. The one place the
-    // view reads a Date in the browser's zone: the device's wall clock is the
-    // attendee's local time, which is what the event's naive times mean.
+    // The device's wall clock as a naive 'YYYY-MM-DD HH:MM', for when the page does
+    // not give the event's own through setClock.
     function deviceClock() {
         var d = new Date();
         return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + ' ' +
@@ -1241,7 +1240,7 @@
     api.applyFilter = function () { applyFilter(); };
     api.setDay = setDay;
     api.getDay = resolvedDay;
-    // fn returns a naive 'YYYY-MM-DD HH:MM' for "now"; null restores the device clock.
+    // fn returns a naive 'YYYY-MM-DD HH:MM' for "now" at the event; null restores the device clock.
     api.setClock = function (fn) {
         clockFn = typeof fn === 'function' ? fn : deviceClock;
         if (state.rootEl && api.board) { applyDay(); renderNow(); renderStrip(); }

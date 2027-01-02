@@ -164,7 +164,7 @@ class SearchService extends Ork3
 
         $pastOnly = ($current === 0 || $current === '0');
         if ($multiMode) {
-            $cdJoin = "cd.event_id = e.event_id and cd.event_start < now()";
+            $cdJoin = "cd.event_id = e.event_id and cd.event_start < " . Ork3::$Lib->timezone->nowSql('cd.timezone');
         } elseif ($pastOnly) {
             $cdJoin = "cd.event_calendardetail_id = (
 							select ecd.event_calendardetail_id from " . DB_PREFIX . "event_calendardetail ecd

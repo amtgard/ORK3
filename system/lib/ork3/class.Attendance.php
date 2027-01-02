@@ -660,13 +660,15 @@ class Attendance extends Ork3
                 $event_start = $cd['EventStart'] ?? '';
             } else {
                 $this->db->Clear();
-                $row = $this->db->DataSet('SELECT MAX(event_end) AS event_end, MAX(event_start) AS event_start FROM ' . DB_PREFIX . 'event_calendardetail WHERE event_id = ' . $event_id);
+                $row = $this->db->DataSet('SELECT event_calendardetail_id, event_end, event_start FROM ' . DB_PREFIX . 'event_calendardetail WHERE event_id = ' . $event_id . ' ORDER BY GREATEST(event_end, event_start) DESC LIMIT 1');
                 if (!$row || !$row->Next()) {
                     return InvalidParameter('Event not found.');
                 }
                 $event_end   = $row->event_end;
                 $event_start = $row->event_start;
+                $zone_of     = (int)$row->event_calendardetail_id;
             }
+            $timezone = Ork3::$Lib->timezone->forEventDate($zone_of ?? $event_calendardetail_id);
             if (!$event_end || $event_end === '0000-00-00 00:00:00') {
                 $event_end = $event_start;
             }
@@ -677,14 +679,14 @@ class Attendance extends Ork3
             // "Create sign-in link" affordance only when the event starts within 24h;
             // enforce the same on the server so a hand-crafted request cannot create
             // a link weeks in advance.
-            $_event_start_ts = $event_start ? strtotime($event_start) : false;
+            $_event_start_ts = $event_start ? Timezone::instant($event_start, $timezone) : false;
             if ($_event_start_ts !== false && $_event_start_ts > (time() + 86400)) {
                 return InvalidParameter('Check-in window not yet open.');
             }
             // Store as UTC — MySQL `NOW()` returns UTC on this server, so PHP
             // must too or all `expires_at > NOW()` checks silently misfire by
             // the PHP-to-MySQL timezone offset (gave links 0 effective hours).
-            $expires_at = gmdate('Y-m-d H:i:s', strtotime($event_end) + 86400);
+            $expires_at = gmdate('Y-m-d H:i:s', Timezone::instant($event_end, $timezone) + 86400);
             if (strtotime($expires_at . ' UTC') <= time()) {
                 return InvalidParameter('This event has already ended.');
             }

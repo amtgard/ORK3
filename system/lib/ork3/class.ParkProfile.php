@@ -41,6 +41,7 @@ class ParkProfile extends Ork3
                    cd.event_start, cd.event_end, cd.event_calendardetail_id AS next_detail_id, e.has_heraldry,
                    COALESCE(rsvp.rsvp_going, 0) AS rsvp_going,
                    COALESCE(rsvp.rsvp_interested, 0) AS rsvp_interested,
+                   DATE(cd.event_start) < DATE(' . Ork3::$Lib->timezone->nowSql('cd.timezone') . ') AS is_past,
                    ' . $myRsvpSubq . ' AS my_rsvp
             FROM ' . DB_PREFIX . 'event e
             LEFT JOIN ' . DB_PREFIX . 'park p ON p.park_id = e.park_id
@@ -75,6 +76,7 @@ class ParkProfile extends Ork3
                 'ParkName' => $evtResult->park_name,
                 'NextDate' => $evtResult->event_start,
                 'NextEndDate' => $evtResult->event_end,
+                'IsPast' => (bool) $evtResult->is_past,
                 'NextDetailId' => (int) $evtResult->next_detail_id,
                 'HasHeraldry' => (int) $evtResult->has_heraldry,
                 'RsvpGoing' => (int) $evtResult->rsvp_going,

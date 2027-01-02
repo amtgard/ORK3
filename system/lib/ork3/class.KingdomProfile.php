@@ -287,6 +287,7 @@ class KingdomProfile extends Ork3
                    COALESCE(rsvp.rsvp_going, 0) AS rsvp_going,
                    COALESCE(rsvp.rsvp_interested, 0) AS rsvp_interested,
                    ' . $royalSelectCols . ',
+                   DATE(cd.event_start) < DATE(' . Ork3::$Lib->timezone->nowSql('cd.timezone') . ') AS is_past,
                    ' . $myRsvpSubq . ' AS my_rsvp
             FROM ' . DB_PREFIX . 'event e
             LEFT JOIN ' . DB_PREFIX . 'park p ON p.park_id = e.park_id
@@ -322,6 +323,7 @@ class KingdomProfile extends Ork3
                 'Name' => $evtResult->name,
                 'ParkName' => $evtResult->park_name,
                 'NextDate' => $evtResult->event_start,
+                'IsPast' => (bool) $evtResult->is_past,
                 'NextDetailId' => (int) $evtResult->next_detail_id,
                 'HasHeraldry' => (int) $evtResult->has_heraldry,
                 'ParkAbbr' => $evtResult->park_abbr,
@@ -461,20 +463,28 @@ class KingdomProfile extends Ork3
             }
         }
 
-        $sql = 'SELECT e.event_id, e.name, p.name AS park_name,
-                   cd.event_calendardetail_id, cd.event_start, cd.event_end,
-                   cd.description, cd.url,
-                   cd.address, cd.city, cd.province, cd.postal_code, cd.country
+        $from = '
             FROM ' . DB_PREFIX . 'event e
             LEFT JOIN ' . DB_PREFIX . 'park p ON p.park_id = e.park_id
             JOIN ' . DB_PREFIX . 'event_calendardetail cd ON cd.event_id = e.event_id
-                AND cd.event_start >= CURDATE()
+                AND cd.event_start >= DATE(' . Ork3::$Lib->timezone->nowSql('cd.timezone') . ')
                 AND cd.event_start <= DATE_ADD(NOW(), INTERVAL 12 MONTH)
-            WHERE e.kingdom_id IN (' . $statsEvtKids . ')
-            ORDER BY cd.event_start ASC';
+            WHERE e.kingdom_id IN (' . $statsEvtKids . ')';
 
         $this->db->Clear();
-        $result = $this->db->DataSet($sql);
+        $result = $this->db->DataSet('SELECT cd.event_calendardetail_id' . $from);
+        $ids = [];
+        while ($result && $result->Next()) {
+            $ids[] = (int) $result->event_calendardetail_id;
+        }
+        $zones = Ork3::$Lib->timezone->forEventDates($ids);
+
+        $this->db->Clear();
+        $result = $this->db->DataSet('SELECT e.event_id, e.name, p.name AS park_name,
+                   cd.event_calendardetail_id, cd.event_start, cd.event_end,
+                   cd.description, cd.url,
+                   cd.address, cd.city, cd.province, cd.postal_code, cd.country' . $from . '
+            ORDER BY cd.event_start ASC');
 
         $lines = [];
         $lines[] = 'BEGIN:VCALENDAR';
@@ -488,11 +498,13 @@ class KingdomProfile extends Ork3
             if ((int) $result->event_calendardetail_id === 0) {
                 continue;
             }
-            $dtstart = self::icsDt($result->event_start);
+            $zone = $zones[(int) $result->event_calendardetail_id] ?? null;
+            $start = Timezone::instant($result->event_start, $zone);
+            $dtstart = self::icsDt($start);
             $rawEnd = $result->event_end;
-            $dtend = (!empty($rawEnd) && $rawEnd !== '0000-00-00 00:00:00')
-                ? self::icsDt($rawEnd)
-                : self::icsDtPlus1hr($result->event_start);
+            $dtend = self::icsDt(
+                (!empty($rawEnd) && $rawEnd !== '0000-00-00 00:00:00') ? Timezone::instant($rawEnd, $zone) : $start + 3600
+            );
 
             $uid = 'event-' . (int) $result->event_id . '-' . (int) $result->event_calendardetail_id . '@ork3';
             $location = self::icsLocation($result->address, $result->city, $result->province, $result->postal_code, $result->country);
@@ -1146,14 +1158,9 @@ class KingdomProfile extends Ork3
         ];
     }
 
-    private static function icsDt(string $str): string
+    private static function icsDt(int $instant): string
     {
-        return gmdate('Ymd\THis\Z', strtotime($str));
-    }
-
-    private static function icsDtPlus1hr(string $str): string
-    {
-        return gmdate('Ymd\THis\Z', strtotime($str) + 3600);
+        return gmdate('Ymd\THis\Z', $instant);
     }
 
     private static function icsEscape(string $str): string

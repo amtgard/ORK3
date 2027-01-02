@@ -1218,8 +1218,7 @@ final class OnlineAttendanceReportsTest extends TestCase
 
     public function testParkFieldCountTodayIsInPersonOnly(): void
     {
-        // The count uses the DB's CURDATE(), which can differ from PHP's date().
-        $today = (string) $this->fixture->pdo()->query('SELECT CURDATE()')->fetchColumn();
+        $today = Ork3::$Lib->timezone->todayFor($this->parkId);
         $before = (int) $this->report->GetParkFieldCountToday(['ParkId' => $this->parkId])['Count'];
         $p = $this->fixture->createPlayer($this->parkId, 'oar-field');
         $this->fixture->insertAttendance($p['mundane_id'], $this->parkId, $this->kingdomId, $today, 0, 1);

@@ -32,11 +32,10 @@
 
 	// FullCalendar event objects (all occurrences)
 	$enCalEvents = [];
-	$now = time();
-	foreach ( array_merge($upcomingList, $pastList) as $cd ) {
+	foreach ( array_merge($upcomingList, $pastList) as $_i => $cd ) {
 		$start   = date('Y-m-d', strtotime($cd['EventStart']));
 		$end     = !empty($cd['EventEnd']) ? date('Y-m-d', strtotime($cd['EventEnd'])) : null;
-		$isFuture = strtotime($cd['EventStart']) >= $now;
+		$isFuture = $_i < count($upcomingList);
 		$loc     = htmlspecialchars($cd['_LocationDisplay'] ?? '');
 		$enCalEvents[] = [
 			'id'              => (int)$cd['EventCalendarDetailId'],

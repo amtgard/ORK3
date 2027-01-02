@@ -55,3 +55,8 @@ test('today is the place\'s date, or the device\'s without a place', () => {
   assert.equal(today(null), '2027-02-09');
   assert.equal(viewer('Asia/Tokyo', '').today(null, now), '2027-02-10');
 });
+test('wall is the clock at the event, for the schedule board', () => {
+  const now = Date.UTC(2027, 1, 10, 5, 30, 45, 500);
+  assert.equal(viewer('America/Denver', '').wall('America/New_York', now), '2027-02-10 00:30');
+  assert.equal(viewer('America/Denver', '').wall(null, now), '2027-02-09 22:30');
+});

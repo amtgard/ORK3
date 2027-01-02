@@ -102,15 +102,18 @@
         time.textContent += suffix(tz, info.event.startStr);
     }
 
-    /** Today's date in tz as "2027-01-09", or on this device when tz is unknown. */
-    function today(tz, now) {
+    /** The clock in tz right now as "2027-01-09 13:00", or this device's when tz is unknown. */
+    function wall(tz, now) {
         var t = now === undefined ? Date.now() : now;
-        try {
-            return new Date(t + offset(tz || deviceTz, t)).toISOString().slice(0, 10);
-        } catch (e) {
-            return new Date(t).toLocaleDateString('en-CA');
-        }
+        var ahead;
+        try { ahead = offset(tz || deviceTz, t); } catch (e) { ahead = -new Date(t).getTimezoneOffset() * 6e4; }
+        return new Date(t + ahead).toISOString().slice(0, 16).replace('T', ' ');
     }
 
-    return { today: today, describe: describe, suffix: suffix, apply: apply, calendarEntry: calendarEntry };
+    /** Today's date in tz as "2027-01-09". */
+    function today(tz, now) {
+        return wall(tz, now).slice(0, 10);
+    }
+
+    return { wall: wall, today: today, describe: describe, suffix: suffix, apply: apply, calendarEntry: calendarEntry };
 });

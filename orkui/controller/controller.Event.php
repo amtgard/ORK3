@@ -118,7 +118,7 @@ class Controller_Event extends Controller
             ];
         }
 
-        $now      = time();
+        $zones    = Ork3::$Lib->timezone->forEventDates(array_column($details['CalendarEventDetails'] ?? [], 'EventCalendarDetailId'));
         $upcoming = [];
         $past     = [];
 
@@ -141,7 +141,7 @@ class Controller_Event extends Controller
             ]);
             $cd['_LocationDisplay'] = implode(', ', $parts);
 
-            if (strtotime($cd['EventStart']) > $now) {
+            if ($cd['EventStart'] > Timezone::wall($zones[(int)$cd['EventCalendarDetailId']] ?? null)) {
                 $upcoming[] = $cd;
             } else {
                 $past[] = $cd;
@@ -389,7 +389,7 @@ class Controller_Event extends Controller
             }
             $cdCheck = $this->Attendance->get_eventdetail_info($detail_id);
             $_refDate = $cdCheck['EventEnd'] ?: ($cdCheck['EventStart'] ?? '');
-            if ($_refDate && strtotime(date('Y-m-d', strtotime($_refDate))) < strtotime(date('Y-m-d'))) {
+            if ($_refDate && substr($_refDate, 0, 10) < Timezone::today($cdCheck['Timezone'] ?? null)) {
                 header('Location: ' . UIR . 'Event/detail/' . $event_id . '/' . $detail_id);
                 exit;
             }
@@ -489,7 +489,7 @@ class Controller_Event extends Controller
                         exit;
                     }
                     $attData = $this->data['AttendanceReport'] = $this->Attendance->get_attendance_for_event($event_id, $detail_id);
-                    $today   = date('Y-m-d');
+                    $today   = Timezone::today(Ork3::$Lib->timezone->forEventDate((int)$detail_id));
                     $pastAtt = array_filter(
                         $attData['Attendance'] ?? [],
                         fn ($a) => !empty($a['Date']) && strtotime($a['Date']) < strtotime($today)
@@ -560,9 +560,9 @@ class Controller_Event extends Controller
         }
         $this->data['MapLink'] = $mapLink;
 
-        $now = time();
-        $this->data['IsUpcoming']      = strtotime($cd['EventStart'] ?? '') > $now;
-        $this->data['IsOngoing']       = !$this->data['IsUpcoming'] && strtotime($cd['EventEnd'] ?? $cd['EventStart'] ?? '') > $now;
+        $now = Timezone::wall($cd['Timezone'] ?? null);
+        $this->data['IsUpcoming']      = ($cd['EventStart'] ?? '') > $now;
+        $this->data['IsOngoing']       = !$this->data['IsUpcoming'] && ($cd['EventEnd'] ?? $cd['EventStart'] ?? '') > $now;
         $this->data['AttendanceCount'] = count($this->data['AttendanceReport']['Attendance'] ?? []);
 
         $this->data['CanManageEvent'] = $uid > 0

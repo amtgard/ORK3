@@ -197,10 +197,11 @@
 
 	// Detect attendance-date mismatch: event is in the future but attendance dates are all in the past
 	$attDateMismatch = false;
-	if (!empty($attendanceList) && $eventStart && strtotime($eventStart) > time()) {
+	$eventToday = Timezone::today($cd['Timezone'] ?? null);
+	if (!empty($attendanceList) && $isUpcoming) {
 		$allPast = true;
 		foreach ($attendanceList as $_ar) {
-			if (!empty($_ar['Date']) && strtotime($_ar['Date']) >= strtotime(date('Y-m-d'))) {
+			if (!empty($_ar['Date']) && $_ar['Date'] >= $eventToday) {
 				$allPast = false;
 				break;
 			}
@@ -236,10 +237,10 @@
 
 	// Past-event check (date only, ignoring time)
 	$_refDateStr  = $eventEnd ?: $eventStart;
-	$isPastEvent  = $_refDateStr && (strtotime(date('Y-m-d', strtotime($_refDateStr))) < strtotime(date('Y-m-d')));
+	$isPastEvent  = $_refDateStr && substr($_refDateStr, 0, 10) < $eventToday;
 	// Sign-in date for every check-in path on this page (Attendance tab form,
 	// RSVP quick check-in, RSVP check-in modal): today during the event, else day one.
-	$evAttendanceDate = Event::DefaultAttendanceDate($eventStart, $eventEnd, Timezone::today($cd['Timezone'] ?? null));
+	$evAttendanceDate = Event::DefaultAttendanceDate($eventStart, $eventEnd, $eventToday);
 	// 24-hour check-in window
 	$checkinOpenTs    = $eventStart ? Timezone::instant($eventStart, $cd['Timezone'] ?? null) - 86400 : 0;
 	$checkinOpen      = !$isUpcoming || !$checkinOpenTs || time() >= $checkinOpenTs;
@@ -973,15 +974,8 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 		if ($evWxHasCoords && $eventStart) {
 			$_evStartDay = substr($eventStart, 0, 10);
 			$_evEndDay   = $eventEnd ? substr($eventEnd, 0, 10) : $_evStartDay;
-			// "Today" in the park's local timezone — not server time (Chicago).
-			$_today    = date('Y-m-d');
+			$_today    = $eventToday;
 			$_parkRow  = wx_for_park($evWxParkId);
-			if (!empty($_parkRow['forecast_json'])) {
-				$_pwx = @json_decode($_parkRow['forecast_json'], true);
-				if (!empty($_pwx['timezone'])) {
-					try { $_today = (new DateTime('now', new DateTimeZone($_pwx['timezone'])))->format('Y-m-d'); } catch (Exception $e) {}
-				}
-			}
 			$_archiveCutoff = date('Y-m-d', strtotime('-5 days'));
 			if ($_today >= $_evStartDay && $_today <= $_evEndDay) {
 				$evWxDate = $_today;       $evWxMode = 'live';
@@ -2397,8 +2391,8 @@ var EvConfig = {
 	kingdomId:  <?= (int)$kingdomId ?>,
 	eventStart: '<?= $eventStart ? date('Y-m-d\TH:i', strtotime($eventStart)) : '' ?>',
 	eventEnd:   '<?= $eventEnd   ? date('Y-m-d\TH:i', strtotime($eventEnd))   : '' ?>',
-	// The schedule as emitted in #evb-schedule-data (naive local datetimes). The board's
-	// now line reads the device's wall clock (evb-view.js), not the server's.
+	timezone:   <?= json_encode($cd['Timezone'] ?? null) ?>,
+	// The schedule as emitted in #evb-schedule-data (naive local datetimes).
 	schedule:   (function() { try { return JSON.parse(document.getElementById('evb-schedule-data').textContent); } catch (e) { return []; } })(),
 	// Most operations one schedule batch may carry.
 	scheduleBatchMax: <?= (int)($ScheduleBatchMax ?? 200) ?>,
@@ -4109,7 +4103,11 @@ html[data-theme="dark"] #ev-schedule-modal select:disabled { opacity:.6; cursor:
 if (window.EvBoardCore && window.EvBoardCore.setCategories && window.EvConfig && Array.isArray(EvConfig.scheduleCategories)) {
 	EvBoardCore.setCategories(EvConfig.scheduleCategories);
 }
-if (window.EvBoardView) EvBoardView.init();
+if (window.EvBoardView) {
+	EvBoardView.init();
+	// "Now" is the event's clock, for someone following along from elsewhere.
+	if (EvConfig.timezone) EvBoardView.setClock(function () { return OrkTz.wall(EvConfig.timezone); });
+}
 if (window.EvBoardImage) EvBoardImage.init();
 if (window.EvBoardEdit) EvBoardEdit.init();
 if (window.EvBoardBulk) EvBoardBulk.init();
