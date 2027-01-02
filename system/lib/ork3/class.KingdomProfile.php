@@ -469,7 +469,8 @@ class KingdomProfile extends Ork3
             JOIN ' . DB_PREFIX . 'event_calendardetail cd ON cd.event_id = e.event_id
                 AND cd.event_start >= DATE(' . Ork3::$Lib->timezone->nowSql('cd.timezone') . ')
                 AND cd.event_start <= DATE_ADD(NOW(), INTERVAL 12 MONTH)
-            WHERE e.kingdom_id IN (' . $statsEvtKids . ')';
+            WHERE e.kingdom_id IN (' . $statsEvtKids . ')
+              AND (e.status IS NULL OR e.status = \'published\')';
 
         $this->db->Clear();
         $result = $this->db->DataSet('SELECT cd.event_calendardetail_id' . $from);

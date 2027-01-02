@@ -133,6 +133,16 @@ final class EventNowTest extends TestCase
         $this->assertStringContainsString("DTSTART:20270720T140000Z\r\nDTEND:20270720T150000Z", $this->entry($feed, $east), '10 AM Eastern, in summer');
     }
 
+    public function testTheCalendarFeedLeavesOutDrafts(): void
+    {
+        $event = $this->event(self::WEST, '2027-02-20 10:00:00', '2027-02-20 16:00:00');
+        Timezone::$now = strtotime(self::LATE);
+        $listed = fn (): bool => str_contains((new KingdomProfile())->ExportKingdomEventsIcs($event['kingdom_id'], 'Test'), "UID:event-{$event['event_id']}-");
+        $this->assertTrue($listed());
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . "event SET status = 'draft' WHERE event_id = {$event['event_id']}");
+        $this->assertFalse($listed());
+    }
+
     public function testACheckInLinkLastsADayPastTheEndThere(): void
     {
         $admin = $this->fixture->createGrantorWithAuth(AUTH_ADMIN, 0, AUTH_ADMIN, 'link');
